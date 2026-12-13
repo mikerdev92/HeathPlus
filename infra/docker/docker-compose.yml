@@ -4,28 +4,22 @@
 name: healthplus
 
 services:
-  sqlserver: # Azure SQL Database
-    image: mcr.microsoft.com/mssql/server:2022-latest
+  oracle: # Oracle Database (Free edition locally)
+    image: gvenzl/oracle-free:23-slim
     environment:
-      ACCEPT_EULA: "Y"
-      MSSQL_SA_PASSWORD: ${MSSQL_SA_PASSWORD}
-      MSSQL_PID: Developer
-    ports: ["1433:1433"]
-    volumes: [sqldata:/var/opt/mssql]
+      ORACLE_PASSWORD: ${ORACLE_PASSWORD}
+      APP_DB_PASSWORD: ${DB_PASSWORD}
+    ports: ["1521:1521"]
+    volumes:
+      - oradata:/opt/oracle/oradata
+      # Creates one schema per service on first start.
+      - ./init-db.sh:/container-entrypoint-initdb.d/init-db.sh:ro
     healthcheck:
-      test: ["CMD-SHELL", "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P \"$$MSSQL_SA_PASSWORD\" -C -Q 'SELECT 1' || exit 1"]
+      test: ["CMD", "healthcheck.sh"]
       interval: 10s
-      retries: 10
-
-  sql-init: # creates one database per service (data ownership per microservice)
-    image: mcr.microsoft.com/mssql/server:2022-latest
-    depends_on:
-      sqlserver: { condition: service_healthy }
-    environment:
-      MSSQL_SA_PASSWORD: ${MSSQL_SA_PASSWORD}
-    volumes: [./init-db.sql:/init-db.sql:ro]
-    entrypoint: ["/bin/bash", "-c", "/opt/mssql-tools18/bin/sqlcmd -S sqlserver -U sa -P \"$$MSSQL_SA_PASSWORD\" -C -i /init-db.sql"]
-    restart: "no"
+      timeout: 5s
+      retries: 30
+      start_period: 30s
 
   redis: # Azure Cache for Redis
     image: redis:7-alpine
@@ -44,11 +38,14 @@ services:
     build: { context: ../../backend, args: { SERVICE: auth-service } }
     env_file: ../../.env
     environment: &svc-env
-      DB_HOST: sqlserver
+      DB_HOST: oracle
+      DB_SERVICE: FREEPDB1
       REDIS_HOST: redis
       USER_SERVICE_URL: http://user-service:8082
-      DB_NAME: healthplus_auth
-    depends_on: [sql-init, redis]
+      DB_USER: healthplus_auth
+    depends_on:
+      oracle: { condition: service_healthy }
+      redis: { condition: service_started }
 
   user-service:
     profiles: [apps]
@@ -56,8 +53,10 @@ services:
     env_file: ../../.env
     environment:
       <<: *svc-env
-      DB_NAME: healthplus_users
-    depends_on: [sql-init, redis]
+      DB_USER: healthplus_users
+    depends_on:
+      oracle: { condition: service_healthy }
+      redis: { condition: service_started }
 
   translation-service:
     profiles: [apps]
@@ -66,6 +65,17 @@ services:
     environment:
       REDIS_HOST: redis
     depends_on: [redis]
+
+  notice-service:
+    profiles: [apps]
+    build: { context: ../../backend, args: { SERVICE: notice-service } }
+    env_file: ../../.env
+    environment:
+      <<: *svc-env
+      DB_USER: healthplus_notices
+    depends_on:
+      oracle: { condition: service_healthy }
+      redis: { condition: service_started }
 
   gateway:
     profiles: [apps]
@@ -76,8 +86,9 @@ services:
       AUTH_SERVICE_URL: http://auth-service:8081
       USER_SERVICE_URL: http://user-service:8082
       TRANSLATION_SERVICE_URL: http://translation-service:8083
+      NOTICE_SERVICE_URL: http://notice-service:8084
     ports: ["8080:8080"]
-    depends_on: [auth-service, user-service, translation-service]
+    depends_on: [auth-service, user-service, translation-service, notice-service]
 
   admin:
     profiles: [apps]
@@ -86,6 +97,6 @@ services:
     depends_on: [gateway]
 
 volumes:
-  sqldata:
+  oradata:
   redisdata:
   azurite:

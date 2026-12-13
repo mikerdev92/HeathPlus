@@ -6,10 +6,12 @@ data:
   AUTH_SERVICE_URL: http://auth-service:8081
   USER_SERVICE_URL: http://user-service:8082
   TRANSLATION_SERVICE_URL: http://translation-service:8083
+  NOTICE_SERVICE_URL: http://notice-service:8084
   REDIS_SSL: "true"
   REDIS_PORT: "6380"
-  DB_PORT: "1433"
-  DB_ENCRYPT: "true"
+  # Oracle: DB_HOST and DB_PASSWORD come from healthplus-secrets; each service sets its own DB_USER (schema).
+  DB_PORT: "1521"
+  DB_SERVICE: HEALTHPLUS
 ---
 # Only service-to-service traffic from the gateway (and the auth->user Feign call) is allowed.
 apiVersion: networking.k8s.io/v1
@@ -19,7 +21,7 @@ metadata:
 spec:
   podSelector:
     matchExpressions:
-      - { key: app, operator: In, values: [auth-service, user-service, translation-service] }
+      - { key: app, operator: In, values: [auth-service, user-service, translation-service, notice-service] }
   policyTypes: [Ingress]
   ingress:
     - from:

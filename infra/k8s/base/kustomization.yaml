@@ -6,5 +6,6 @@ resources:
   - auth-service.yaml
   - user-service.yaml
   - translation-service.yaml
+  - notice-service.yaml
 # healthplus-secrets is synced from Azure Key Vault via the Secrets Store CSI driver
 # (see infra/bicep: aks enables azureKeyvaultSecretsProvider).

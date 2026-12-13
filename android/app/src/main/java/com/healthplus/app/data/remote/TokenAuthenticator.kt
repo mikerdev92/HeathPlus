@@ -10,7 +10,7 @@ import okhttp3.Response
 import okhttp3.Route
 import javax.inject.Inject
 
-/** On 401, refreshes the access token once and retries; clears the session if refresh fails. */
+/** On 401, refreshes the access token once and retries; clears the session if the server refuses the refresh. */
 class TokenAuthenticator @Inject constructor(
     private val session: SessionStore,
     private val authApi: Lazy<AuthApi>,
@@ -18,23 +18,24 @@ class TokenAuthenticator @Inject constructor(
 
     @Synchronized // one refresh at a time; parallel 401s reuse the new token
     override fun authenticate(route: Route?, response: Response): Request? = runBlocking {
-        if (response.request.url.encodedPath.startsWith("/api/auth/")) return@runBlocking null
-        if (response.priorResponse != null) return@runBlocking null // already retried once
+        if (response.request().url().encodedPath().startsWith("/api/auth/")) return@runBlocking null
+        if (response.priorResponse() != null) return@runBlocking null // already retried once
 
-        val sent = response.request.header("Authorization")?.removePrefix("Bearer ")
+        val sent = response.request().header("Authorization")?.removePrefix("Bearer ")
         val current = session.accessToken()
         if (current != null && current != sent) {
-            return@runBlocking response.request.withToken(current) // another call already refreshed
+            return@runBlocking response.request().withToken(current) // another call already refreshed
         }
 
         val refresh = session.refreshToken() ?: return@runBlocking null
         when (val result = safeApiCall { authApi.get().refresh(RefreshRequest(refresh)) }) {
             is ApiResult.Success -> {
                 session.save(result.data)
-                response.request.withToken(result.data.accessToken)
+                response.request().withToken(result.data.accessToken)
             }
             is ApiResult.Failure -> {
-                session.clear()
+                // Offline: keep the session so the app still opens; sign out only when the server refuses the token.
+                if (result.kind != ApiResult.Kind.NETWORK) session.clear()
                 null
             }
         }

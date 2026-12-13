@@ -36,7 +36,7 @@ jobs:
         run: |
           az acr login --name "${{ vars.ACR_NAME }}"
           REG="${{ vars.ACR_NAME }}.azurecr.io/healthplus"
-          for svc in gateway auth-service user-service translation-service; do
+          for svc in gateway auth-service user-service translation-service notice-service; do
             docker build --build-arg SERVICE=$svc -t $REG/$svc:$TAG backend
             docker push $REG/$svc:$TAG
           done
@@ -54,6 +54,6 @@ jobs:
         run: |
           sed -i "s/ACR_NAME/${{ vars.ACR_NAME }}/g; s/newTag: latest/newTag: $TAG/g" kustomization.yaml
           kubectl apply -k .
-          for d in gateway auth-service user-service translation-service; do
+          for d in gateway auth-service user-service translation-service notice-service; do
             kubectl -n healthplus-$ENV rollout status deploy/$d --timeout=5m
           done

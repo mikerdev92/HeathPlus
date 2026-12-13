@@ -1,6 +1,9 @@
 spring:
+  jpa:
+    hibernate:
+      ddl-auto: none
   datasource:
-    url: jdbc:h2:mem:auth;MODE=MSSQLServer;DB_CLOSE_DELAY=-1
+    url: jdbc:h2:mem:auth;MODE=Oracle;DB_CLOSE_DELAY=-1
     username: sa
     password:
 management:

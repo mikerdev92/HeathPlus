@@ -1,0 +1,308 @@
+package com.healthplus.app.ui.main
+
+import android.app.Dialog
+import android.os.Bundle
+import android.view.Gravity
+import android.view.LayoutInflater
+import android.view.View
+import android.view.ViewGroup
+import android.widget.TextView
+import androidx.annotation.DrawableRes
+import androidx.annotation.StringRes
+import androidx.appcompat.app.AlertDialog
+import androidx.fragment.app.Fragment
+import androidx.fragment.app.viewModels
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.healthplus.app.R
+import com.healthplus.app.data.remote.UserDto
+import com.healthplus.app.data.repository.AuthRepository
+import com.healthplus.app.data.repository.UserRepository
+import com.healthplus.app.data.shop.ShopRepository
+import com.healthplus.app.domain.ProductMenuItem
+import com.healthplus.app.ui.common.MainAreaModal
+import com.healthplus.app.ui.common.bottomSheet
+import com.healthplus.app.ui.common.sheetRow
+import com.healthplus.app.ui.kit.MATCH
+import com.healthplus.app.ui.kit.UiColors
+import com.healthplus.app.ui.kit.WRAP
+import com.healthplus.app.ui.kit.circle
+import com.healthplus.app.ui.kit.collect
+import com.healthplus.app.ui.kit.divider
+import com.healthplus.app.ui.kit.dp
+import com.healthplus.app.ui.kit.horizontal
+import com.healthplus.app.ui.kit.icon
+import com.healthplus.app.ui.kit.iconButton
+import com.healthplus.app.ui.kit.lp
+import com.healthplus.app.ui.kit.onBack
+import com.healthplus.app.ui.kit.onClick
+import com.healthplus.app.ui.kit.outlineButton
+import com.healthplus.app.ui.kit.padDp
+import com.healthplus.app.ui.kit.statusBar
+import com.healthplus.app.ui.kit.text
+import com.healthplus.app.ui.kit.vertical
+import com.healthplus.app.ui.navigation.nav
+import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.launch
+import javax.inject.Inject
+
+/**
+ * Base of every signed-in page: builds the [PageFrame] and keeps its bottom area (notice panel, strip, tabs) in step.
+ * Subclasses fill the header and body in [build]. Pop-ups opened by the page are closed with its view.
+ */
+abstract class PageFragment : Fragment() {
+    private val panelVm: NoticePanelViewModel by viewModels()
+    protected lateinit var frame: PageFrame
+    private val openPopups = mutableListOf<Dialog>()
+    private val openModals = mutableListOf<MainAreaModal>()
+
+    protected open val selectedTab: MainTab? get() = null
+    protected open val withDrawer: Boolean get() = true
+    /** The "Don't show for a day" strip appears only on the Notice page. */
+    protected open val showStrip: Boolean get() = false
+    protected open val blueStatusBar: Boolean get() = false
+    /** False for pages with their own footer: no notice panel or navigation bar. */
+    protected open val showBottomArea: Boolean get() = true
+
+    abstract fun build(frame: PageFrame, savedInstanceState: Bundle?)
+
+    override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {
+        frame = PageFrame(requireContext(), withDrawer)
+        frame.setTabs(selectedTab) { nav.openTab(it) }
+        return frame
+    }
+
+    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+        build(frame, savedInstanceState)
+        if (!showBottomArea) {
+            frame.hideBottomArea()
+            return
+        }
+        collect(panelVm.panelNotice) { n ->
+            frame.setPanel(n, onOpen = { nav.openNotice(it) }, onAll = ::onAllNotices, onDismiss = panelVm::dismissPanel)
+        }
+        if (showStrip) {
+            collect(panelVm.stripNotice) { n -> frame.setStrip(n, onOpen = { nav.openNotice(it) }, onHideForToday = panelVm::hideStripForToday) }
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (blueStatusBar) statusBar(UiColors.Blue, lightIcons = true) else statusBar(UiColors.White, lightIcons = false)
+    }
+
+    protected open fun onAllNotices(): Unit = nav.openNoticeList()
+
+    /** Keeps [dialog] so it closes with the page. */
+    protected fun <D : Dialog> track(dialog: D): D {
+        openPopups += dialog
+        return dialog
+    }
+
+    /** Opens the shared modal over the page's main area (once the area has been laid out). */
+    protected fun showModal(content: View, dismissOnBackdrop: Boolean = true, onDismiss: () -> Unit) {
+        frame.body.post {
+            if (view == null) return@post
+            lateinit var modal: MainAreaModal
+            modal = MainAreaModal(requireActivity(), frame.body, content, dismissOnBackdrop) {
+                openModals -= modal
+                onDismiss()
+            }
+            openModals += modal
+        }
+    }
+
+    /** Closes the page's open modals (e.g. after OK). */
+    protected fun closeModals(): Unit = openModals.toList().forEach { it.dismiss() }
+
+    override fun onDestroyView() {
+        openPopups.forEach { it.setOnDismissListener(null); it.dismiss() }
+        openPopups.clear()
+        openModals.toList().forEach { it.detach() }
+        openModals.clear()
+        super.onDestroyView()
+    }
+}
+
+@HiltViewModel
+class DrawerViewModel @Inject constructor(
+    private val users: UserRepository,
+    private val auth: AuthRepository,
+    shop: ShopRepository,
+) : ViewModel() {
+    val profile: StateFlow<UserDto?> = users.profile
+
+    /** Counts for the Products bottom sheet (example data). */
+    val productMenu: List<Pair<ProductMenuItem, Int>> = shop.productMenuCounts()
+
+    init {
+        // Always refresh: the cached profile shows meanwhile (and stays when offline).
+        viewModelScope.launch { users.refresh() }
+    }
+
+    fun logout() {
+        viewModelScope.launch { auth.logout() }
+    }
+}
+
+/**
+ * Page with the white header (sidebar button, page name, actions) and the left sidebar: Home and the other
+ * non-Notice pages.
+ */
+abstract class MainPageFragment : PageFragment() {
+    private val drawerVm: DrawerViewModel by viewModels()
+    protected open val selectedItem: DrawerItem? get() = null
+    private var productsOpen = false
+
+    /** The page's normal white header. */
+    protected fun whiteHeader(title: String, actions: List<View> = emptyList(), onBack: (() -> Unit)? = null): Header =
+        requireContext().whiteHeader(title, onMenu = { frame.openDrawer() }, actions = actions, onBack = onBack)
+
+    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+        super.onViewCreated(view, savedInstanceState)
+        onBack({ frame.isDrawerOpen() }) { frame.closeDrawer() }
+        collect(drawerVm.profile) { buildDrawer(it) }
+        if (savedInstanceState?.getBoolean(KEY_PRODUCTS) == true) showProductsSheet()
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putBoolean(KEY_PRODUCTS, productsOpen)
+    }
+
+    private fun buildDrawer(profile: UserDto?) {
+        val ctx = requireContext()
+        frame.drawer.removeAllViews()
+        frame.drawer.addView(drawerUserHeader(profile))
+        frame.drawer.addView(ctx.divider())
+        DrawerItem.entries.forEach { item ->
+            frame.drawer.addView(drawerRow(item, selected = item == selectedItem) {
+                if (item == DrawerItem.PRODUCTS) {
+                    // The sidebar stays open; the sheet shows above it.
+                    showProductsSheet()
+                } else {
+                    frame.closeDrawer(animate = false)
+                    nav.openDrawerItem(item)
+                }
+            })
+        }
+    }
+
+    /** Top of the sidebar: avatar, name, CID / Net ID, the logout icon and the User page button. */
+    private fun drawerUserHeader(profile: UserDto?): View {
+        val ctx = requireContext()
+        val name = profile?.displayName?.takeIf { it.isNotBlank() } ?: profile?.netId
+        return ctx.vertical {
+            setBackgroundColor(0xFFF5F7FA.toInt())
+            padDp(16)
+            addView(ctx.horizontal {
+                addView(ctx.text((name?.firstOrNull() ?: '?').uppercase(), 20, UiColors.White, bold = true) {
+                    gravity = Gravity.CENTER
+                    background = circle(UiColors.Blue)
+                }, lp(dp(48), dp(48)))
+                addView(ctx.vertical {
+                    addView(ctx.text(name ?: getString(R.string.profile_unavailable), 16, UiColors.Title, bold = true, maxLines = 1))
+                    if (profile != null) {
+                        addView(ctx.text(listOfNotNull(profile.cid, profile.netId).joinToString(" · "), 13, UiColors.Grey, maxLines = 1))
+                    }
+                }, lp(0, WRAP, 1f).apply { leftMargin = dp(12) })
+                addView(ctx.iconButton(R.drawable.ic_tb_logout, UiColors.Title, getString(R.string.logout)) { confirmLogout() })
+            })
+            addView(ctx.outlineButton(getString(R.string.user_page), UiColors.Blue) {
+                frame.closeDrawer(animate = false)
+                nav.openUserPage()
+            }, lp(MATCH, dp(40)).apply { topMargin = dp(12) })
+        }
+    }
+
+    /** Compact full-width sidebar row: icon, label and ">", highlighted when selected. */
+    private fun drawerRow(item: DrawerItem, selected: Boolean, onClick: () -> Unit): View {
+        val ctx = requireContext()
+        val color = if (selected) UiColors.Blue else UiColors.Title
+        return ctx.horizontal {
+            padDp(16, 0)
+            background = ctx.let { c ->
+                if (selected) com.healthplus.app.ui.kit.rounded(UiColors.SoftBlue, 0f) else com.healthplus.app.ui.kit.selectable(c)
+            }
+            onClick(onClick)
+            addView(ctx.icon(item.icon, color, 20))
+            addView(ctx.text(getString(item.label), 15, color, bold = selected), lp(0, WRAP, 1f).apply { leftMargin = dp(14) })
+            addView(ctx.icon(R.drawable.ic_tb_chevron_right, UiColors.Grey, 18))
+            layoutParams = lp(MATCH, dp(44))
+        }
+    }
+
+    /** Bottom sheet from the sidebar's Products item: duplicates, approved, under review, photography, lowest price. */
+    private fun showProductsSheet() {
+        val ctx = requireContext()
+        productsOpen = true
+        lateinit var sheet: Dialog
+        val content = ctx.vertical {
+            padDp(0, 8, 0, 16)
+            drawerVm.productMenu.forEachIndexed { i, (item, count) ->
+                if (i > 0) addView(ctx.divider())
+                addView(ctx.sheetRow(item.icon(), getString(item.label()), count.toString()) {
+                    sheet.dismiss()
+                    frame.closeDrawer(animate = false)
+                    nav.openProductMenu(item)
+                })
+            }
+        }
+        sheet = track(ctx.bottomSheet(content) { productsOpen = false })
+    }
+
+    private fun confirmLogout() {
+        track(
+            AlertDialog.Builder(requireContext())
+                .setMessage(R.string.logout_confirm)
+                .setPositiveButton(R.string.logout) { _, _ -> drawerVm.logout() }
+                .setNegativeButton(R.string.cancel, null)
+                .show(),
+        )
+    }
+
+    private companion object {
+        const val KEY_PRODUCTS = "products_sheet"
+    }
+}
+
+/** Placeholder text for pages not specified yet. */
+fun PageFragment.comingSoon(): TextView = requireContext().text(getString(R.string.coming_soon), 14, UiColors.Grey) {
+    gravity = Gravity.CENTER
+}
+
+@DrawableRes
+fun ProductMenuItem.icon(): Int = when (this) {
+    ProductMenuItem.DUPLICATES -> R.drawable.ic_tb_copy
+    ProductMenuItem.APPROVED -> R.drawable.ic_tb_circle_check
+    ProductMenuItem.UNDER_REVIEW -> R.drawable.ic_tb_clock
+    ProductMenuItem.PHOTOGRAPHY -> R.drawable.ic_tb_camera
+    ProductMenuItem.LOWEST_PRICE -> R.drawable.ic_tb_discount_2
+}
+
+@StringRes
+fun ProductMenuItem.label(): Int = when (this) {
+    ProductMenuItem.DUPLICATES -> R.string.products_duplicates
+    ProductMenuItem.APPROVED -> R.string.products_approved
+    ProductMenuItem.UNDER_REVIEW -> R.string.products_under_review
+    ProductMenuItem.PHOTOGRAPHY -> R.string.products_photography
+    ProductMenuItem.LOWEST_PRICE -> R.string.products_lowest_price
+}
+
+/** Orders / Suggestions / Feedback: placeholder pages until those features are specified. */
+@dagger.hilt.android.AndroidEntryPoint
+class TabFragment : MainPageFragment() {
+    private val tab get() = MainTab.valueOf(requireArguments().getString(ARG_TAB)!!)
+    override val selectedTab get() = tab
+
+    override fun build(frame: PageFrame, savedInstanceState: Bundle?) {
+        frame.setHeader(whiteHeader(getString(tab.label)).view)
+        frame.setBody(comingSoon())
+    }
+
+    companion object {
+        private const val ARG_TAB = "tab"
+        fun of(tab: MainTab) = TabFragment().apply { arguments = Bundle().apply { putString(ARG_TAB, tab.name) } }
+    }
+}

@@ -8,8 +8,9 @@ spring:
   profiles:
     default: dev
   datasource:
-    url: jdbc:sqlserver://${DB_HOST:localhost}:${DB_PORT:1433};databaseName=${DB_NAME:healthplus_auth};encrypt=${DB_ENCRYPT:false};trustServerCertificate=true
-    username: ${DB_USER:sa}
+    # Oracle: one schema (user) per service.
+    url: jdbc:oracle:thin:@//${DB_HOST:localhost}:${DB_PORT:1521}/${DB_SERVICE:FREEPDB1}
+    username: ${DB_USER:healthplus_auth}
     password: ${DB_PASSWORD:}
     hikari:
       maximum-pool-size: ${DB_POOL_MAX:20}
@@ -19,13 +20,13 @@ spring:
     open-in-view: false
     hibernate:
       ddl-auto: validate
-  data:
-    redis:
-      host: ${REDIS_HOST:localhost}
-      port: ${REDIS_PORT:6379}
-      password: ${REDIS_PASSWORD:}
-      ssl:
-        enabled: ${REDIS_SSL:false}
+  flyway:
+    locations: classpath:db/migration
+  redis:
+    host: ${REDIS_HOST:localhost}
+    port: ${REDIS_PORT:6379}
+    password: ${REDIS_PASSWORD:}
+    ssl: ${REDIS_SSL:false}
   cloud:
     openfeign:
       circuitbreaker:

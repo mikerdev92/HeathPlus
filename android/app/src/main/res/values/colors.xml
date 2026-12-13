@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="ic_launcher_background">#FFFFFF</color>
+    <color name="splash_background">#FFFFFF</color>
+    <color name="hp_blue">#1E5BD8</color>
+    <color name="hp_title">#1B1F24</color>
+</resources>

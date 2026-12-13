@@ -5,6 +5,8 @@ import com.healthplus.common.error.ApiException;
 import com.healthplus.user.api.UserDtos.CreateUserRequest;
 import com.healthplus.user.api.UserDtos.UpdateUserRequest;
 import com.healthplus.user.api.UserDtos.UserView;
+import com.healthplus.user.domain.IssuedCid;
+import com.healthplus.user.domain.IssuedCidRepository;
 import com.healthplus.user.domain.UserProfile;
 import com.healthplus.user.domain.UserProfileRepository;
 import org.springframework.cache.annotation.CacheEvict;
@@ -20,17 +22,46 @@ public class UserService {
     public static final String CACHE = "users";
 
     private final UserProfileRepository repository;
+    private final IssuedCidRepository issuedCids;
 
-    public UserService(UserProfileRepository repository) {
+    public UserService(UserProfileRepository repository, IssuedCidRepository issuedCids) {
         this.repository = repository;
+        this.issuedCids = issuedCids;
     }
 
     @Transactional
     public UserView create(CreateUserRequest request) {
+        return request.cid() != null ? createAppUser(request) : createStaff(request);
+    }
+
+    private UserView createStaff(CreateUserRequest request) {
+        if (request.email() == null) {
+            throw ApiException.badRequest("VALIDATION_FAILED", "email or cid is required");
+        }
         if (repository.existsByEmailIgnoreCase(request.email())) {
             throw ApiException.conflict("EMAIL_TAKEN", "Email already registered");
         }
         var saved = repository.save(new UserProfile(request.email().toLowerCase(), request.displayName(), request.locale()));
+        return UserView.of(saved);
+    }
+
+    /** Registers an app user. The CID must have been issued by an operator and not used yet. */
+    private UserView createAppUser(CreateUserRequest r) {
+        if (r.netId() == null || r.mobile() == null || r.gender() == null || r.birthday() == null) {
+            throw ApiException.badRequest("VALIDATION_FAILED", "netId, mobile, gender and birthday are required");
+        }
+        String cid = r.cid().toUpperCase();
+        IssuedCid issued = issuedCids.findById(cid)
+                .orElseThrow(() -> ApiException.badRequest("CID_NOT_ISSUED", "This CID has not been issued"));
+        if (issued.getStatus() != IssuedCid.Status.AVAILABLE || repository.existsByCid(cid)) {
+            throw ApiException.conflict("CID_ALREADY_REGISTERED", "An account already exists for this CID");
+        }
+        if (repository.existsByNetIdIgnoreCase(r.netId())) {
+            throw ApiException.conflict("NET_ID_TAKEN", "This Net ID is already in use");
+        }
+        var saved = repository.save(UserProfile.appUser(cid, r.netId().toLowerCase(), r.displayName(), r.mobile(),
+                UserProfile.Gender.valueOf(r.gender()), r.birthday(), r.job(), r.locale()));
+        issued.markRegistered(saved.getId()); // @Version guards against two registrations racing for one CID
         return UserView.of(saved);
     }
 
@@ -45,7 +76,8 @@ public class UserService {
         var pageable = PageRequest.of(Math.max(page - 1, 0), Math.min(Math.max(size, 1), 100), Sort.by("id").descending());
         var result = (query == null || query.isBlank())
                 ? repository.findAll(pageable)
-                : repository.findByEmailContainingIgnoreCaseOrDisplayNameContainingIgnoreCase(query, query, pageable);
+                : repository.findByEmailContainingIgnoreCaseOrDisplayNameContainingIgnoreCaseOrCidContainingIgnoreCaseOrNetIdContainingIgnoreCaseOrMobileContaining(
+                        query, query, query, query, query, pageable);
         return new PageResult<>(result.map(UserView::of).getContent(), result.getTotalElements(), page, pageable.getPageSize());
     }
 
@@ -58,6 +90,12 @@ public class UserService {
         }
         if (request.locale() != null) {
             user.setLocale(request.locale());
+        }
+        if (request.mobile() != null) {
+            user.setMobile(request.mobile());
+        }
+        if (request.job() != null) {
+            user.setJob(request.job());
         }
         return UserView.of(user);
     }

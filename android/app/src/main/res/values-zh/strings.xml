@@ -1,20 +1,357 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">HealthPLUS</string>
+    <string name="app_name">HealthPlus</string>
+
+    <!-- Login -->
     <string name="login_title">登录</string>
-    <string name="email">邮箱</string>
-    <string name="password">密码</string>
     <string name="sign_in">登录</string>
-    <string name="sign_out">退出登录</string>
-    <string name="home_title">首页</string>
-    <string name="welcome">欢迎使用 HealthPLUS</string>
+    <string name="go_register">还没有账号？注册</string>
+
+    <!-- Register -->
+    <string name="register_title">注册</string>
+    <string name="register">注册</string>
+    <string name="back">返回</string>
+    <string name="cid">CID</string>
+    <string name="cid_hint">请使用发放给您的 CID</string>
+    <string name="mobile">手机号码</string>
+    <string name="mobile_hint">11 位数字，以 199 或 197 开头</string>
+    <string name="name">姓名</string>
+    <string name="gender">性别</string>
+    <string name="gender_male">男</string>
+    <string name="gender_female">女</string>
+    <string name="birthday">出生日期</string>
+    <string name="job">职业</string>
+    <string name="net_id">Net ID</string>
+    <string name="net_id_hint">3–32 位字母、数字、. _ 或 -</string>
+    <string name="password">密码</string>
+    <string name="password_hint">至少 8 个字符</string>
+    <string name="password_confirm">确认密码</string>
+
+    <!-- Field validation -->
+    <string name="field_required">必填</string>
+    <string name="field_cid_format">只能包含字母和数字（最多 32 位）</string>
+    <string name="field_mobile_format">必须是以 199 或 197 开头的 11 位数字</string>
+    <string name="field_too_long">内容过长（最多 100 个字符）</string>
+    <string name="field_birthday_past">出生日期必须早于今天</string>
+    <string name="field_net_id_format">3–32 位字母、数字、. _ 或 -</string>
+    <string name="field_password_short">至少 8 个字符</string>
+    <string name="field_password_mismatch">两次输入的密码不一致</string>
+
+    <!-- Home -->
     <string name="language">语言</string>
     <string name="language_en">English</string>
     <string name="language_zh">简体中文</string>
-    <string name="translate_hint">要翻译的文本</string>
-    <string name="translate">翻译</string>
-    <string name="environment">环境：%1$s</string>
+
+    <!-- Errors -->
     <string name="error_network">网络错误，请检查网络连接后重试。</string>
     <string name="error_unauthorized">登录已过期，请重新登录。</string>
+    <string name="error_invalid_credentials">CID、Net ID 或密码不正确。</string>
+    <string name="error_cid_not_issued">此 CID 未发放，请核对您收到的 CID。</string>
+    <string name="error_cid_registered">此 CID 已注册账号。</string>
+    <string name="error_net_id_taken">此 Net ID 已被使用，请换一个。</string>
+    <string name="error_validation">部分信息无效，请检查后重试。</string>
     <string name="error_unknown">出现了问题。</string>
+
+    <!-- Notice pages -->
+    <string name="notice_title">公告</string>
+    <string name="notice_detail_title">公告详情</string>
+    <string name="close_search">关闭搜索</string>
+    <string name="search">搜索</string>
+    <string name="previous_notice">上一条公告</string>
+    <string name="next_notice">下一条公告</string>
+    <string name="badge_important">重要</string>
+    <string name="badge_new">新</string>
+    <string name="no_notices">暂无公告。</string>
+    <string name="no_search_results">没有符合搜索条件的公告。</string>
+    <string name="all_notices">全部公告</string>
+    <string name="dont_show_for_a_day">一天内不再显示</string>
+    <string name="close">关闭</string>
+
+    <!-- Bottom navigation -->
+    <string name="tab_home">首页</string>
+    <string name="tab_orders">订单</string>
+    <string name="tab_suggestions">建议</string>
+    <string name="tab_products">产品</string>
+    <string name="tab_feedback">反馈</string>
+    <string name="coming_soon">即将推出</string>
+
+    <!-- Sidebar and page frame -->
+    <string name="open_menu">打开菜单</string>
+    <string name="menu_home">首页</string>
+    <string name="menu_products">产品</string>
+    <string name="menu_notices">通知</string>
+    <string name="menu_settings">设置</string>
+    <string name="user_page">我的主页</string>
+    <string name="user_page_title">我的主页</string>
+    <string name="settings_title">设置</string>
+    <string name="logout">退出登录</string>
+    <string name="logout_confirm">确定退出 HealthPlus 吗？</string>
+    <string name="cancel">取消</string>
+    <string name="shop_balance">商店余额</string>
+    <string name="balance_unknown">--</string>
+    <string name="profile_unavailable">未能加载个人信息</string>
+    <string name="retry">重试</string>
+
+    <!-- Home dashboard -->
+    <string name="order_status">订单状态</string>
+    <string name="sales_status">销售状态</string>
+    <string name="shop_info">店铺信息</string>
+    <string name="shop_owner">店主</string>
+    <string name="shop_phone">电话</string>
+    <string name="shop_address">地址</string>
+    <string name="shop_hours">营业时间</string>
+    <string name="shop_rating">评分</string>
+    <string name="product_questions">商品咨询</string>
+    <string name="no_questions">暂无咨询</string>
+
+    <!-- Order status chart -->
+    <string name="series_submit">已提交</string>
+    <string name="series_complete">已完成</string>
+    <string name="series_cancel">已取消</string>
+    <string name="range_today">今天</string>
+    <string name="range_this_week">本周</string>
+    <string name="range_this_month">本月</string>
+    <string name="range_last_30_days">最近30天</string>
+    <string name="submitted_orders">已提交订单</string>
+    <string name="completed_orders">已完成订单</string>
+    <string name="canceled_orders">已取消订单</string>
+    <string name="orders_count">订单</string>
+    <string name="products_count">商品</string>
+    <string name="delivery_fee">运费</string>
+    <string name="free_delivery">免运费</string>
+    <string name="range_last_7_days">最近7天</string>
+    <string name="date_period">日期区间</string>
+    <string name="turnover">流水</string>
+    <!-- Shop info -->
+    <string name="shop_products">商品</string>
+    <string name="products_permitted_current">%1$d / %2$d</string>
+    <string name="products_permitted_current_hint">当前 / 允许</string>
+    <string name="in_use">使用中</string>
+    <string name="not_in_use">未使用</string>
+    <string name="stock_status">库存状态</string>
+    <string name="stock_low">库存不足</string>
+    <string name="stock_out">缺货</string>
+    <string name="visitors_today">今日访客</string>
+    <string name="visitors_wired">有线网络</string>
+    <string name="visitors_mobile">移动网络</string>
+    <string name="question_pending">待处理</string>
+    <string name="question_accepted">已受理</string>
+    <string name="question_discussing">沟通中</string>
+    <string name="question_resolved">已解决</string>
+    <plurals name="orders_n"><item quantity="other">%d 单</item></plurals>
+    <plurals name="age_n"><item quantity="other">%d岁</item></plurals>
+    <!-- Home info tooltips -->
+    <string name="unpaid_delivery">未付运费</string>
+    <string name="tip_submitted">所选时段内顾客提交的订单。合计 = 订单数 + 商品数。</string>
+    <string name="tip_completed">所选时段内已送达并确认的订单。合计 = 订单数 + 商品数。</string>
+    <string name="tip_canceled">所选时段内被顾客或店铺取消的订单。合计 = 订单数 + 商品数。</string>
+    <string name="tip_delivery_fee">所选时段内订单收取的运费。</string>
+    <string name="tip_unpaid_delivery">运费尚未支付的订单数（未完成的订单）。</string>
+    <string name="tip_free_delivery">免运费发货的订单数。</string>
+    <string name="tip_date_period">图表包含的起止日期。</string>
+    <string name="tip_turnover">所选时段内的销售总额（流水）。</string>
+    <!-- Products bottom sheet -->
+    <string name="products_duplicates">重复商品</string>
+    <string name="products_approved">已上架商品</string>
+    <string name="products_under_review">审核中</string>
+    <string name="products_photography">商品拍摄</string>
+    <string name="products_lowest_price">最低价管理</string>
+    <!-- Product duplication -->
+    <string name="dup_notice">审核通过后，复制的商品即可很快开始销售。</string>
+    <string name="dup_confirm_title">确认</string>
+    <string name="dup_confirm_intro">请确认以下内容：</string>
+    <string name="dup_point_same">商品与您要复制的商品相同。</string>
+    <string name="dup_point_price">价格不能高于原商品价格，系统会自动设为相同价格。</string>
+    <string name="dup_point_inventory">如未设置库存，系统会自动设为 1。</string>
+    <string name="dup_agree">我同意以上内容。</string>
+    <string name="dup_search_hint">搜索要复制的商品</string>
+    <string name="dup_search_examples">示例：维生素C、体温计、口罩</string>
+    <string name="dup_no_results">没有符合搜索条件的商品。</string>
+    <string name="dup_product_number">编号 %1$s</string>
+    <string name="page_previous">上一页</string>
+    <string name="page_next">下一页</string>
+    <string name="dup_done">完成 (%1$d)</string>
+    <plurals name="products_found">
+        <item quantity="other">找到 %1$d 件商品</item>
+    </plurals>
+    <string name="delete">删除</string>
+    <string name="dup_price_stock">价格和库存</string>
+    <string name="dup_duplicate_items">复制商品 (%1$d)</string>
+    <string name="dup_price_label">价格</string>
+    <string name="dup_price_hint">最多 %1$s</string>
+    <string name="dup_price_too_high">不能高于 %1$s</string>
+    <string name="dup_price_invalid">请输入有效价格</string>
+    <plurals name="dup_selected_n">
+        <item quantity="other">已选择 %1$d 件商品</item>
+    </plurals>
+    <plurals name="dup_submitted">
+        <item quantity="other">已提交 %1$d 件商品进行复制</item>
+    </plurals>
+    <string name="dup_pi_title">价格和库存设置</string>
+    <string name="dup_pi_rules">价格不能高于原商品价格。请移除您不销售的规格。</string>
+    <string name="dup_pi_none">已移除全部规格。请取消，或在列表中删除该商品。</string>
+    <string name="dup_inventory_label">库存</string>
+    <string name="dup_remove_option">移除规格</string>
+    <string name="confirm">确认</string>
+    <plurals name="dup_options_n">
+        <item quantity="other">%1$d 个规格</item>
+    </plurals>
+    <string name="dup_inventory_n">库存 %1$d</string>
+    <string name="dup_delete_confirm">要从列表中删除此商品吗？</string>
+    <!-- Approved listings -->
+    <string name="reload">刷新</string>
+    <string name="approved_search_hint">搜索已上架商品</string>
+    <string name="approved_empty">这里没有商品。</string>
+    <string name="status_all">全部</string>
+    <string name="status_selling">在售</string>
+    <string name="status_banned">禁售</string>
+    <string name="status_trash">回收站</string>
+    <string name="kind_all">全部类型</string>
+    <string name="kind_vitamin">维生素</string>
+    <string name="kind_device">器械</string>
+    <string name="kind_mask">口罩</string>
+    <string name="kind_care">个人护理</string>
+    <string name="kind_medicine">药品</string>
+    <string name="sort_latest">最新</string>
+    <string name="sort_sales">销量</string>
+    <string name="sort_price">价格</string>
+    <string name="sort_inventory">库存</string>
+    <string name="sort_low_high">（从低到高）</string>
+    <string name="sort_high_low">（从高到低）</string>
+    <string name="filter">筛选</string>
+    <string name="reset">重置</string>
+    <string name="filter_out_of_stock">仅缺货</string>
+    <string name="filter_no_inventory">无库存设置</string>
+    <string name="filter_no_price">无价格</string>
+    <string name="no_price">无价格</string>
+    <string name="no_inventory">无库存设置</string>
+    <string name="out_of_stock">缺货</string>
+    <string name="listing_no">编号</string>
+    <string name="listing_inventory_id">库存 ID</string>
+    <string name="listing_inventory">库存</string>
+    <string name="listing_price">价格</string>
+    <string name="listing_move_to_trash">移至回收站</string>
+    <string name="listing_history">历史记录</string>
+    <string name="listing_trash_confirm">要将此商品移至回收站吗？</string>
+    <string name="ok">确定</string>
+    <string name="inventory_reason">原因</string>
+    <string name="inventory_reason_hint">库存为什么变动？</string>
+    <string name="history_inventory">库存记录</string>
+    <string name="history_price">价格变更记录</string>
+    <string name="history_empty">暂无变更。</string>
+    <string name="history_all_time">全部时间</string>
+    <string name="reason_all">全部原因</string>
+    <string name="reason_request">请求</string>
+    <string name="reason_product_add">添加商品</string>
+    <string name="reason_cancel">取消</string>
+    <string name="reason_inventory_upgrade">库存更新</string>
+    <string name="reason_summation">盘点汇总</string>
+    <string name="reason_error">错误</string>
+    <string name="history_inbound_return">入库/退货</string>
+    <string name="history_sale">销售</string>
+    <string name="history_current_inventory">当前库存</string>
+    <string name="history_raised">涨价次数</string>
+    <string name="history_lowered">降价次数</string>
+    <string name="history_current_price">当前价格</string>
+    <string name="history_search_hint">搜索备注或数量</string>
+    <string name="history_period_title">时间</string>
+    <string name="history_reason_title">原因</string>
+    <string name="product_edit_title">商品编辑</string>
+    <string name="preview">预览</string>
+    <string name="save">保存</string>
+    <string name="product_saved">商品已保存</string>
+    <string name="edit_section_price">价格审批</string>
+    <string name="edit_section_product">商品</string>
+    <string name="edit_section_info">商品附加信息</string>
+    <string name="edit_section_sales">销售设置</string>
+    <string name="currency_type">货币</string>
+    <string name="currency_usd">美元 ($)</string>
+    <string name="currency_rmb">人民币 (¥)</string>
+    <string name="price_number">价格编号</string>
+    <string name="price_number_hint">价格备案编号</string>
+    <string name="price_approval_number">审批编号</string>
+    <string name="price_approval_number_hint">价格审批编号</string>
+    <string name="price_approval_date">审批日期</string>
+    <string name="edit_product_number">商品编号</string>
+    <string name="inventory_auto_placeholder">1</string>
+    <string name="inventory_auto_note">如不设置库存，将自动设为 1。</string>
+    <string name="additional_info_hint">成分、用法、储存、注意事项…</string>
+    <string name="recommend_product">推荐商品</string>
+    <string name="recommend_product_hint">在推荐商品中展示</string>
+    <string name="no_duplication">不允许复制</string>
+    <string name="no_duplication_hint">其他店铺不能复制此商品</string>
+    <string name="collateral_date">担保日期</string>
+    <string name="min_buy_count">最低购买量</string>
+    <string name="min_buy_invalid">请输入 1 或以上的整数</string>
+    <string name="search_query">搜索词</string>
+    <string name="search_query_hint">买家搜索时使用的词</string>
+    <string name="select_date">选择日期</string>
+    <string name="clear_date">清除日期</string>
+    <string name="discard_changes">放弃所做的更改？</string>
+    <string name="discard">放弃</string>
+    <string name="keep_editing">继续编辑</string>
+    <string name="recommended_badge">推荐</string>
+    <string name="ban_reason">禁售原因</string>
+    <string name="min_buy_n">每单最少 %1$d 件</string>
+    <string name="restore">恢复</string>
+    <string name="listing_restore_confirm">将此商品从回收站恢复？恢复后将重新上架销售。</string>
+    <string name="inventory_total">库存合计</string>
+    <string name="trash_management">回收站管理</string>
+    <string name="trash_rule">在所属分类设定的期间内未补充库存的商品将自动隐藏（移入回收站）。补充库存后将自动重新显示。</string>
+    <string name="trash_add_class">添加分类</string>
+    <string name="trash_edit_class">编辑分类</string>
+    <string name="trash_default">默认</string>
+    <string name="trash_note_delete">删除正在使用的分类时，使用该分类的所有商品将自动归入“其他”。</string>
+    <string name="trash_note_name">分类名称最多 %1$d 个字符。</string>
+    <string name="trash_delete_confirm">删除此分类？</string>
+    <string name="trash_name">名称</string>
+    <string name="trash_name_hint">分类名称</string>
+    <string name="trash_period">期间</string>
+    <string name="trash_period_hint">未补充库存多少天后隐藏商品。</string>
+    <string name="days_unit">天</string>
+    <string name="trash_name_taken">此名称已被使用。</string>
+    <string name="edit">编辑</string>
+    <string name="trash_class_title">回收站分类</string>
+    <string name="trash_class_set">已设为分类：%1$s</string>
+    <plurals name="trash_period_days">
+        <item quantity="other">%1$d 天</item>
+    </plurals>
+    <plurals name="products_n">
+        <item quantity="other">%1$d 件商品</item>
+    </plurals>
+    <plurals name="trash_delete_move">
+        <item quantity="other">“%1$s”中的 %2$d 件商品将归入“其他”。</item>
+    </plurals>
+    <!-- 审核中页面 -->
+    <string name="review_search_hint">搜索审核中的商品</string>
+    <string name="review_draft">草稿</string>
+    <string name="review_updating">更新中</string>
+    <string name="review_reviewing">审核中</string>
+    <string name="review_rejected">已驳回</string>
+    <string name="review_submitted_at">提交日期</string>
+    <string name="review_shipment">发货</string>
+    <string name="review_scheduled">已安排</string>
+    <string name="review_submit">提交</string>
+    <string name="review_resubmit">重新提交</string>
+    <string name="review_withdraw">撤回</string>
+    <string name="review_reject_reason">驳回原因</string>
+    <string name="review_submit_confirm">提交此商品进行审核？</string>
+    <string name="review_withdraw_confirm">撤回此商品的审核？商品将回到草稿。</string>
+    <string name="review_trash_confirm">将此商品移到回收站？</string>
+    <string name="review_restore_confirm">从回收站恢复此商品？商品将回到草稿。</string>
+    <string name="filter_scheduled_shipment">仅显示已安排发货的商品</string>
+    <!-- 创建草稿页面 -->
+    <string name="draft_create">创建草稿</string>
+    <string name="draft_edit_title">编辑草稿</string>
+    <string name="draft_section_basic">基本信息</string>
+    <string name="draft_section_price">价格和库存</string>
+    <string name="draft_name">商品名称</string>
+    <string name="draft_name_hint">最多 60 个字符</string>
+    <string name="draft_kind">商品类型</string>
+    <string name="draft_description">商品描述</string>
+    <string name="draft_description_hint">商品是什么以及如何使用</string>
+    <string name="draft_inventory_note">价格和库存可以先不填，之后再添加。</string>
+    <string name="draft_required_note">商品名称和商品类型为必填项。</string>
+    <string name="draft_save">保存草稿</string>
+    <string name="draft_saved">草稿已保存</string>
 </resources>

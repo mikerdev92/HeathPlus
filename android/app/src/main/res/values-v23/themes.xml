@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- API 23+: white status bar with dark icons (pages with a blue header switch it while shown). -->
+    <style name="Theme.HealthPlus" parent="Base.Theme.HealthPlus">
+        <item name="android:statusBarColor">@android:color/white</item>
+        <item name="android:windowLightStatusBar">true</item>
+    </style>
+</resources>

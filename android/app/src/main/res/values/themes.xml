@@ -1,7 +1,60 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- AppCompat theme is required for AppCompatDelegate per-app language switching. Compose draws the UI. -->
-    <style name="Theme.HealthPlus" parent="Theme.AppCompat.DayNight.NoActionBar">
-        <item name="android:windowBackground">@android:color/white</item>
+    <!--
+        Android Views UI (minSdk 19). MaterialComponents (an AppCompat theme) for text inputs and bottom sheets;
+        AppCompat is also what switches the per-app language.
+    -->
+    <style name="Base.Theme.HealthPlus" parent="Theme.MaterialComponents.Light.NoActionBar">
+        <item name="colorPrimary">@color/hp_blue</item>
+        <item name="colorPrimaryDark">@color/hp_title</item>
+        <item name="colorAccent">@color/hp_blue</item>
+        <item name="colorSecondary">@color/hp_blue</item>
+        <item name="android:windowBackground">@color/splash_background</item>
+        <item name="android:textColorPrimary">@color/hp_title</item>
+        <item name="bottomSheetDialogTheme">@style/ThemeOverlay.HealthPlus.BottomSheet</item>
+    </style>
+    <style name="Theme.HealthPlus" parent="Base.Theme.HealthPlus" />
+
+    <!-- Bottom sheets: white, square top corners like the rest of the app's sheets, no drag handle. -->
+    <style name="ThemeOverlay.HealthPlus.BottomSheet" parent="ThemeOverlay.MaterialComponents.BottomSheetDialog">
+        <item name="bottomSheetStyle">@style/HealthPlus.BottomSheet</item>
+    </style>
+    <style name="HealthPlus.BottomSheet" parent="Widget.MaterialComponents.BottomSheet.Modal">
+        <item name="backgroundTint">@android:color/white</item>
+        <item name="shapeAppearanceOverlay">@style/HealthPlus.BottomSheetShape</item>
+    </style>
+    <style name="HealthPlus.BottomSheetShape" parent="">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSizeTopLeft">16dp</item>
+        <item name="cornerSizeTopRight">16dp</item>
+        <item name="cornerSizeBottomLeft">0dp</item>
+        <item name="cornerSizeBottomRight">0dp</item>
+    </style>
+
+    <!-- Full-screen transparent dialog for the right sidebar (Filter). -->
+    <style name="HealthPlus.EndSheetDialog" parent="Theme.AppCompat.Light.Dialog">
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowNoTitle">true</item>
+        <item name="windowNoTitle">true</item>
+        <item name="android:windowIsFloating">false</item>
+        <item name="android:backgroundDimEnabled">false</item>
+        <item name="android:windowAnimationStyle">@style/HealthPlus.EndSheetAnimation</item>
+    </style>
+    <style name="HealthPlus.EndSheetAnimation" parent="">
+        <item name="android:windowEnterAnimation">@anim/fade_in</item>
+        <item name="android:windowExitAnimation">@anim/fade_out</item>
+    </style>
+
+    <!-- Centred pop-up (confirmations). -->
+    <style name="HealthPlus.PopupDialog" parent="Theme.AppCompat.Light.Dialog">
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowNoTitle">true</item>
+        <item name="windowNoTitle">true</item>
+        <item name="android:backgroundDimAmount">0.45</item>
+    </style>
+
+    <!-- Auth screens: outlined text fields on a mostly opaque white fill. -->
+    <style name="HealthPlus.AuthField" parent="Widget.MaterialComponents.TextInputLayout.OutlinedBox">
+        <item name="boxBackgroundColor">#E0FFFFFF</item>
     </style>
 </resources>

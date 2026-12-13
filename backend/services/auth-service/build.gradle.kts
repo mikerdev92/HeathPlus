@@ -19,12 +19,11 @@ dependencies {
     implementation("com.fasterxml.jackson.module:jackson-module-kotlin")
     implementation("org.jetbrains.kotlin:kotlin-reflect")
     implementation("org.flywaydb:flyway-core")
-    implementation("org.flywaydb:flyway-sqlserver")
     implementation(libs.jjwt.api)
     implementation(libs.springdoc.webmvc)
     runtimeOnly(libs.jjwt.impl)
     runtimeOnly(libs.jjwt.jackson)
-    runtimeOnly("com.microsoft.sqlserver:mssql-jdbc")
+    runtimeOnly("com.oracle.database.jdbc:ojdbc8")
 
     testImplementation("org.springframework.boot:spring-boot-starter-test")
     testImplementation("org.jetbrains.kotlin:kotlin-test-junit5")

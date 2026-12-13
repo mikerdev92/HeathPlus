@@ -8,6 +8,10 @@ public interface UserProfileRepository extends JpaRepository<UserProfile, Long> 
 
     boolean existsByEmailIgnoreCase(String email);
 
-    Page<UserProfile> findByEmailContainingIgnoreCaseOrDisplayNameContainingIgnoreCase(
-            String email, String displayName, Pageable pageable);
+    boolean existsByCid(String cid);
+
+    boolean existsByNetIdIgnoreCase(String netId);
+
+    Page<UserProfile> findByEmailContainingIgnoreCaseOrDisplayNameContainingIgnoreCaseOrCidContainingIgnoreCaseOrNetIdContainingIgnoreCaseOrMobileContaining(
+            String email, String displayName, String cid, String netId, String mobile, Pageable pageable);
 }

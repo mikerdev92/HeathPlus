@@ -4,3 +4,7 @@ logging:
 springdoc:
   swagger-ui:
     enabled: true
+spring:
+  flyway:
+    # Dev only: also load sample issued CIDs (db/dev-seed) so the app can register locally.
+    locations: classpath:db/migration,classpath:db/dev-seed

@@ -8,12 +8,11 @@ param env string
 param location string = resourceGroup().location
 @description('Short globally-unique prefix, lowercase letters/digits.')
 param prefix string = 'hplus'
-param sqlAdminLogin string
-@secure()
-param sqlAdminPassword string
-@description('Entra ID group object id that administers Azure SQL.')
-param sqlEntraAdminObjectId string
-param sqlEntraAdminName string
+@description('Oracle host the services connect to. The database is Oracle (Oracle Database@Azure or an Oracle VM), provisioned outside this template.')
+param oracleHost string
+param oraclePort int = 1521
+@description('Oracle service name of the HealthPlus pluggable database.')
+param oracleService string = 'HEALTHPLUS'
 
 var isProd = env == 'prod'
 var name = '${prefix}-${env}'
@@ -104,39 +103,9 @@ resource kv 'Microsoft.KeyVault/vaults@2023-07-01' = {
 }
 
 // ---------- Data ----------
-resource sql 'Microsoft.Sql/servers@2023-08-01-preview' = {
-  name: 'sql-${name}'
-  location: location
-  tags: tags
-  properties: {
-    administratorLogin: sqlAdminLogin
-    administratorLoginPassword: sqlAdminPassword
-    minimalTlsVersion: '1.2'
-    publicNetworkAccess: isProd ? 'Disabled' : 'Enabled'
-    administrators: {
-      administratorType: 'ActiveDirectory'
-      login: sqlEntraAdminName
-      sid: sqlEntraAdminObjectId
-      tenantId: subscription().tenantId
-      azureADOnlyAuthentication: false
-    }
-  }
-}
-
-// One database per service. Prod: Business Critical (zone-redundant, built-in read replica).
-var databases = ['healthplus_auth', 'healthplus_users']
-resource sqlDbs 'Microsoft.Sql/servers/databases@2023-08-01-preview' = [for db in databases: {
-  parent: sql
-  name: db
-  location: location
-  tags: tags
-  sku: isProd ? { name: 'BC_Gen5', tier: 'BusinessCritical', capacity: 4 } : { name: 'GP_S_Gen5', tier: 'GeneralPurpose', capacity: 2 }
-  properties: {
-    zoneRedundant: isProd
-    readScale: isProd ? 'Enabled' : 'Disabled'
-    autoPauseDelay: isProd ? -1 : 60
-  }
-}]
+// The database is Oracle (see docs/architecture.md). It is not created here: use Oracle Database@Azure
+// (Exadata / Autonomous) or an Oracle VM, then pass its host and service name. Each service connects as its own
+// schema: healthplus_auth, healthplus_users, healthplus_notices; their password goes in Key Vault as DB-PASSWORD.
 
 resource redis 'Microsoft.Cache/redis@2024-03-01' = {
   name: 'redis-${name}'
@@ -203,6 +172,6 @@ resource frontDoor 'Microsoft.Cdn/profiles@2024-02-01' = {
 output aksName string = aks.name
 output acrLoginServer string = acr.properties.loginServer
 output keyVaultUri string = kv.properties.vaultUri
-output sqlFqdn string = sql.properties.fullyQualifiedDomainName
+output oracleJdbcUrl string = 'jdbc:oracle:thin:@//${oracleHost}:${oraclePort}/${oracleService}'
 output redisHost string = redis.properties.hostName
 output appInsightsConnectionString string = appInsights.properties.ConnectionString

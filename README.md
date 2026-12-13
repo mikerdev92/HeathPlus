@@ -4,9 +4,9 @@ Monorepo for the HealthPLUS ecosystem: an Android app, a web admin panel and a s
 
 | Folder | What | Stack |
 |---|---|---|
-| [`android/`](android) | Mobile app | Kotlin, Jetpack Compose, Material 3, Hilt, Navigation, Room, Retrofit, Coil |
+| [`android/`](android) | Mobile app | Kotlin, Android Views (built in code), AppCompat/Material Components, Hilt, Room, Retrofit + OkHttp 3.12, Glide; minSdk 19, works offline |
 | [`admin/`](admin) | Web administration panel | Next.js (App Router), TypeScript, Ant Design |
-| [`backend/`](backend) | Microservices | Spring Boot 3 (Java 17 + Kotlin), Spring Cloud Gateway, OpenFeign, Resilience4j |
+| [`backend/`](backend) | Microservices | Spring Boot 2.6.7 (Java 17 + Kotlin), Oracle, Spring Cloud Gateway, OpenFeign, Resilience4j |
 | [`infra/`](infra) | Local + cloud infrastructure | Docker Compose, Kubernetes (AKS), Bicep |
 | [`.github/workflows/`](.github/workflows) | CI/CD | GitHub Actions |
 | [`docs/`](docs) | Architecture & decisions | Markdown |
@@ -18,7 +18,7 @@ Monorepo for the HealthPLUS ecosystem: an Android app, a web admin panel and a s
 | JDK | 17 | backend, android |
 | Android SDK | platform 36, build-tools 36 | android |
 | Node.js | 20+ | admin |
-| Docker Desktop | latest | local SQL Server / Redis / Azurite |
+| Docker Desktop | latest | local Oracle / Redis / Azurite |
 | Azure CLI | latest | deploying `infra/bicep` |
 
 Gradle is not needed: both Gradle projects ship a wrapper (`gradlew`).
@@ -29,7 +29,7 @@ Gradle is not needed: both Gradle projects ship a wrapper (`gradlew`).
 # 1. Copy env templates and fill in secrets
 Copy-Item .env.example .env
 
-# 2. Start local infrastructure (SQL Server, Redis, Azurite)
+# 2. Start local infrastructure (Oracle, Redis, Azurite); Oracle takes a minute or two on first start
 docker compose -f infra/docker/docker-compose.yml --env-file .env up -d
 
 # 3. Backend: run each service (gateway on :8080)
@@ -53,4 +53,4 @@ Three environments, as the spec requires: **dev**, **staging**, **prod**.
 | Android | Product flavors `dev`, `staging`, `prod` (each sets its own `API_BASE_URL`) |
 | Infra | `infra/bicep/parameters/<env>.bicepparam`, `infra/k8s/overlays/<env>` |
 
-See [docs/architecture.md](docs/architecture.md) for the full design.
+See [docs/architecture.md](docs/architecture.md) for the full design, [docs/requirements/auth.md](docs/requirements/auth.md) for app registration and sign-in, [docs/requirements/notice.md](docs/requirements/notice.md) for the Notice pages, and [docs/requirements/home.md](docs/requirements/home.md) for Home, the header and the sidebar.

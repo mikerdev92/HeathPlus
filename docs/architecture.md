@@ -4,10 +4,11 @@
 
 ```
  Android app ─┐                        ┌─► auth-service ───────┐
-              ├─► Azure Front Door ─► APIM ─► gateway ─┼─► user-service ───────┼─► Azure SQL (per-service schema)
- Admin panel ─┘     (CDN, WAF)        (rate     (routing,   └─► translation-service ─┘   Azure Cache for Redis
-                                       limit)    JWT check,         │                     Azure Service Bus (events)
-                                                 circuit breaker)   └─► Azure AI Translator  Blob Storage (media)
+              ├─► Azure Front Door ─► APIM ─► gateway ─┼─► user-service ───────┼─► Oracle Database (schema per service)
+ Admin panel ─┘     (CDN, WAF)        (rate     (routing,   ├─► notice-service ─────┤   Azure Cache for Redis
+                                       limit)    JWT check, └─► translation-service ─┘
+                                                 circuit breaker)   │                     Azure Service Bus (events)
+                                                                    └─► Azure AI Translator  Blob Storage (media)
 ```
 
 All services run in **AKS** with Horizontal Pod Autoscalers. Identity for staff/admins comes from **Microsoft Entra ID**; end-user accounts are issued by `auth-service` (JWT, refresh tokens in Redis).
@@ -20,6 +21,7 @@ All services run in **AKS** with Horizontal Pod Autoscalers. Identity for staff/
 | `auth-service` | Kotlin | 8081 | Login, registration, token issue/refresh/revoke, roles & permissions |
 | `user-service` | Java | 8082 | User profiles and accounts, admin user management |
 | `translation-service` | Kotlin | 8083 | Chinese ↔ English translation (Azure AI Translator) with Redis cache |
+| `notice-service` | Kotlin | 8084 | App notices (public list, admin create/update/delete, drafts and scheduling) with Redis cache |
 | `libs/common` | Java | – | Shared API envelope, error model, exceptions, Feign error decoding |
 
 Service-to-service calls use **OpenFeign** with **Resilience4j** (circuit breaker, retry, timeout). In Kubernetes, services find each other through cluster DNS (`http://user-service:8082`), so no Eureka server is needed. URLs live in config (`healthplus.services.*`) and can change per environment.
@@ -30,7 +32,7 @@ Asynchronous work (notifications, audit logs, analytics) goes through **Azure Se
 
 - Stateless services, so you can scale them out with an HPA on CPU and RPS.
 - Redis for caching (Spring Cache), sessions/refresh tokens and gateway rate limiting.
-- HikariCP connection pooling. Read replicas in Azure SQL (Business Critical / Hyperscale) for read-heavy queries.
+- HikariCP connection pooling. Oracle Database (Oracle Database@Azure, or an Oracle VM) with one schema per service; Active Data Guard standbys can serve read-heavy queries.
 - Async processing over Service Bus. Idempotent consumers.
 - Circuit breakers and bulkheads stop failures from spreading between services.
 - Front Door CDN for static admin assets and media from Blob Storage.
@@ -38,13 +40,39 @@ Asynchronous work (notifications, audit logs, analytics) goes through **Azure Se
 
 ## Android
 
-- **Clean Architecture** in a single module, split into packages: `data` (Room, Retrofit, repositories), `domain` (models, use cases), `ui` (Compose screens + ViewModels), `di` (Hilt modules). It can be split into Gradle modules as it grows.
+- **Clean Architecture** in a single module, split into packages: `data` (Room, Retrofit, repositories), `domain` (models, use cases), `ui` (Android View fragments + ViewModels), `di` (Hilt modules). It can be split into Gradle modules as it grows.
 - **Language switching** with `AppCompatDelegate.setApplicationLocales` (backported per-app language). Strings live in `values/` (English) and `values-zh/` (Simplified Chinese). Dynamic content is translated through `translation-service`.
-- Offline-first caching: Room is the single source of truth, refreshed from the network.
+- **Offline**: the app opens and works without a network.
+  - The session (tokens) and the last profile fetched are kept on the device (DataStore). A token refresh that fails only for lack of network keeps the user signed in; only a refusal from the server signs them out.
+  - Notices are cached in Room (shown from Room, refreshed from the network when it is reachable), and so are translations.
+  - Shop data (dashboard, products, listings) is example data on the device until a shop backend exists.
+  - Signing in and registering need the server.
 
-### ⚠️ Minimum Android version
+### Minimum Android version: 19 (Android 4.4)
 
-The spec asks for **Android 4.0 (API 14)**, but it also requires **Jetpack Compose and Hilt**. Current Compose and AndroidX releases need **API 23 (Android 6.0)**, and API 21 was the oldest Compose ever supported. Both requirements can't be met at once. The project uses **minSdk 23**, which covers about 99% of active devices. Reaching Android 4.x would mean dropping Compose for XML Views and pinning AndroidX libraries years back. That is a business decision to make before development starts.
+Jetpack Compose needs API 21, so the UI is written with **Android Views**, built in Kotlin code (no XML layouts) through small helpers in `ui/kit`. One `MainActivity` hosts fragments (`ui/**/…Fragment.kt`); `PageFrame` is the shared page shell (header, body, notice panel/strip, bottom navigation, left drawer). ViewModels are unchanged.
+
+Every library is pinned to the last version that still supports API 19 — upgrading any of them can silently raise minSdk, so check the manifest merge (`:app:processDevDebugMainManifest`) after each bump:
+
+| Library | Version | Note |
+|---|---|---|
+| AppCompat / Material Components | 1.6.1 / 1.11.0 | |
+| Core / Activity / Fragment / Lifecycle | 1.12.0 / 1.8.2 / 1.6.2 / 2.7.0 | |
+| Room | 2.6.1 | fails under KSP2, so `ksp.useKSP2=false` in `gradle.properties` |
+| Retrofit / OkHttp | 2.6.4 / 3.12.13 | OkHttp 3.12 is the API‑19 line; JSON via our own kotlinx-serialization converter |
+| Glide | 4.16.0 | |
+| DataStore | 1.0.0 | |
+
+- **TLS 1.2 on Android 4.4**: it is supported but not enabled by default; `Tls12.kt` turns it on for API < 21 (servers that only allow TLS 1.3 cannot be reached from those devices).
+- **Multidex** is on (API 19 has no native multidex).
+- Vector icons are drawn through AppCompat (`vectorDrawables.useSupportLibrary`); path numbers keep their leading zero (`0.5`, not `.5`), which old versions need.
+
+## Backend versions
+
+- **Spring Boot 2.6.7** with Spring Cloud **2021.0.2**, Java 17 toolchain, Kotlin 2.2 (the Spring Boot BOM's Kotlin version is overridden to match), `javax.*` APIs, springdoc 1.6.
+- Spring Boot 2.6 has been out of open-source support since November 2022 and its dependencies carry known CVEs; moving to a supported line should be planned.
+- **Oracle** via `ojdbc8`: `jdbc:oracle:thin:@//DB_HOST:DB_PORT/DB_SERVICE`, each service connecting as its own schema (`healthplus_auth`, `healthplus_users`, `healthplus_notices`). Flyway migrations are Oracle SQL; tests run them on H2 in Oracle mode.
+- Local: `gvenzl/oracle-free` in `infra/docker/docker-compose.yml` (`init-db.sh` creates the schemas). Azure: the database is not created by `infra/bicep`; pass `oracleHost` / `oracleService`.
 
 ## Admin panel
 

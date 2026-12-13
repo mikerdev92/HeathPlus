@@ -1,0 +1,229 @@
+package com.healthplus.app.ui.main
+
+import android.content.Context
+import android.graphics.drawable.GradientDrawable
+import android.animation.ValueAnimator
+import android.os.SystemClock
+import android.view.animation.DecelerateInterpolator
+import android.view.Gravity
+import android.view.View
+import android.widget.FrameLayout
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import androidx.appcompat.widget.AppCompatCheckBox
+import androidx.core.view.GravityCompat
+import androidx.drawerlayout.widget.DrawerLayout
+import androidx.recyclerview.widget.RecyclerView
+import com.healthplus.app.R
+import com.healthplus.app.domain.Notice
+import com.healthplus.app.ui.kit.MATCH
+import com.healthplus.app.ui.kit.UiColors
+import com.healthplus.app.ui.kit.WRAP
+import com.healthplus.app.ui.kit.divider
+import com.healthplus.app.ui.kit.dp
+import com.healthplus.app.ui.kit.frame
+import com.healthplus.app.ui.kit.horizontal
+import com.healthplus.app.ui.kit.icon
+import com.healthplus.app.ui.kit.iconButton
+import com.healthplus.app.ui.kit.lp
+import com.healthplus.app.ui.kit.onClick
+import com.healthplus.app.ui.kit.padDp
+import com.healthplus.app.ui.kit.screenWidth
+import com.healthplus.app.ui.kit.selectable
+import com.healthplus.app.ui.kit.text
+import com.healthplus.app.ui.kit.vertical
+
+/**
+ * Page frame shared by every signed-in page: [header], [body], then at the bottom the red notice panel (with X),
+ * the "Don't show for a day" strip (Notice page only) and the white navigation bar. The navigation bar hides while
+ * the page scrolls and comes back when scrolling stops. With [withDrawer] the frame is also the left sidebar's host.
+ */
+class PageFrame(context: Context, val withDrawer: Boolean) : DrawerLayout(context) {
+    val header: FrameLayout = context.frame()
+    val body: FrameLayout = context.frame()
+    private val panel: FrameLayout = context.frame()
+    private val strip: FrameLayout = context.frame()
+    private val navShadow = View(context).apply {
+        background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(0, 0x24000000))
+    }
+    private val bottomNav: LinearLayout = context.horizontal { setBackgroundColor(UiColors.White) }
+    private val bottomArea: LinearLayout
+    /** The sidebar (only with [withDrawer]); two thirds of the screen width, square corners. */
+    val drawer: LinearLayout = context.vertical { setBackgroundColor(UiColors.White); isClickable = true }
+
+    init {
+        setBackgroundColor(UiColors.White)
+        bottomArea = context.vertical {
+            addView(navShadow, lp(MATCH, dp(8)))
+            addView(bottomNav, lp(MATCH, dp(60)))
+        }
+        val content = context.vertical {
+            setBackgroundColor(UiColors.White)
+            addView(header, lp(MATCH, WRAP))
+            addView(body, lp(MATCH, 0, 1f))
+            addView(panel, lp(MATCH, WRAP))
+            addView(strip, lp(MATCH, WRAP))
+            addView(bottomArea, lp(MATCH, WRAP))
+        }
+        addView(content, LayoutParams(MATCH, MATCH))
+        if (withDrawer) {
+            addView(drawer, LayoutParams(context.screenWidth() * 2 / 3, MATCH, Gravity.START))
+        } else {
+            setDrawerLockMode(LOCK_MODE_LOCKED_CLOSED)
+        }
+    }
+
+    fun setHeader(view: View) {
+        header.removeAllViews()
+        header.addView(view, FrameLayout.LayoutParams(MATCH, WRAP))
+    }
+
+    fun setBody(view: View) {
+        body.removeAllViews()
+        body.addView(view, FrameLayout.LayoutParams(MATCH, MATCH))
+    }
+
+    /** Hides the notice panel, strip and navigation bar (pages with their own footer). */
+    fun hideBottomArea() {
+        panel.visibility = View.GONE
+        strip.visibility = View.GONE
+        bottomArea.visibility = View.GONE
+        hideBottom = true
+    }
+    private var hideBottom = false
+
+    fun isDrawerOpen() = withDrawer && isDrawerOpen(GravityCompat.START)
+    fun openDrawer() = openDrawer(GravityCompat.START)
+    fun closeDrawer(animate: Boolean = true) = closeDrawer(GravityCompat.START, animate)
+
+    /** The five bottom tabs; [selected] is highlighted. */
+    fun setTabs(selected: MainTab?, onTab: (MainTab) -> Unit) {
+        bottomNav.removeAllViews()
+        MainTab.entries.forEach { tab ->
+            val color = if (tab == selected) UiColors.Blue else UiColors.Grey
+            bottomNav.addView(context.vertical {
+                gravity = Gravity.CENTER
+                background = selectable(context)
+                onClick { onTab(tab) }
+                addView(context.icon(tab.icon, color, 24))
+                addView(context.text(context.getString(tab.label), 11, color, maxLines = 1), lp(WRAP, WRAP))
+            }, lp(0, MATCH, 1f))
+        }
+    }
+
+    /** Red area: the top important / unread notice, a button to the full list and X. Null hides it. */
+    fun setPanel(notice: Notice?, onOpen: (Long) -> Unit, onAll: () -> Unit, onDismiss: () -> Unit) {
+        panel.removeAllViews()
+        if (notice != null) {
+            panel.addView(context.horizontal {
+                setBackgroundColor(UiColors.PanelRed)
+                padDp(16, 0, 0, 0)
+                addView(context.icon(R.drawable.ic_tb_bell, UiColors.White, 18))
+                addView(context.text(notice.title, 14, UiColors.White, bold = true, maxLines = 1) {
+                    padDp(8, 12, 8, 12)
+                    onClick { onOpen(notice.id) }
+                }, lp(0, WRAP, 1f))
+                addView(context.horizontal {
+                    onClick(onAll)
+                    addView(context.text(context.getString(R.string.all_notices), 13, UiColors.White))
+                    addView(context.icon(R.drawable.ic_tb_chevron_right, UiColors.White, 18))
+                })
+                addView(context.iconButton(R.drawable.ic_tb_x, UiColors.White, context.getString(R.string.close), onClick = onDismiss))
+            }, FrameLayout.LayoutParams(MATCH, WRAP))
+        }
+        updateShadow()
+    }
+
+    /** White strip: the newest other notice and a "Don't show for a day" checkbox. Null hides it. */
+    fun setStrip(notice: Notice?, onOpen: (Long) -> Unit, onHideForToday: () -> Unit) {
+        strip.removeAllViews()
+        if (notice != null) {
+            strip.addView(context.vertical {
+                setBackgroundColor(UiColors.White)
+                addView(context.divider())
+                addView(context.horizontal {
+                    addView(context.text(notice.title, 14, UiColors.Title, maxLines = 1) {
+                        padDp(16, 12, 0, 12)
+                        onClick { onOpen(notice.id) }
+                    }, lp(0, WRAP, 1f))
+                    addView(context.horizontal {
+                        padDp(8, 0, 12, 0)
+                        val box = AppCompatCheckBox(context).apply { isChecked = false; isClickable = false }
+                        addView(box)
+                        addView(context.text(context.getString(R.string.dont_show_for_a_day), 13))
+                        onClick { box.isChecked = true; onHideForToday() }
+                    })
+                })
+            }, FrameLayout.LayoutParams(MATCH, WRAP))
+        }
+        updateShadow()
+    }
+
+    // With no notice rows above it, the nav bar gets a shadow along its top edge.
+    private fun updateShadow() {
+        navShadow.visibility = if (panel.childCount == 0 && strip.childCount == 0) View.VISIBLE else View.GONE
+    }
+
+    private var ignoreScrollUntil = 0L
+    private val showNav = Runnable { setNavVisible(true) }
+    private var navShown = true
+    private var navAnimator: ValueAnimator? = null
+
+    /**
+     * Slides the navigation bar (with the notice rows above it) down out of the page, or back up. The bar's bottom
+     * margin goes from 0 to minus its height, so the page grows into the space as the bar leaves.
+     */
+    private fun setNavVisible(visible: Boolean) {
+        if (hideBottom || navShown == visible) return
+        navShown = visible
+        val params = bottomArea.layoutParams as LinearLayout.LayoutParams
+        val height = bottomArea.height.takeIf { it > 0 } ?: return
+        navAnimator?.cancel()
+        // Showing shrinks the page, which can move its scroll position; ignore the scroll events that causes.
+        if (visible) ignoreScrollUntil = SystemClock.uptimeMillis() + NAV_ANIM_MS + 100
+        navAnimator = ValueAnimator.ofInt(params.bottomMargin, if (visible) 0 else -height).apply {
+            duration = NAV_ANIM_MS
+            interpolator = DecelerateInterpolator()
+            addUpdateListener {
+                params.bottomMargin = it.animatedValue as Int
+                bottomArea.requestLayout()
+            }
+            start()
+        }
+    }
+
+    private fun onScrolled() {
+        if (SystemClock.uptimeMillis() < ignoreScrollUntil) return
+        setNavVisible(false)
+        removeCallbacks(showNav)
+        // Back once scrolling has stopped for a moment.
+        postDelayed(showNav, 350)
+    }
+
+    /** The navigation bar hides while [view] scrolls and returns shortly after it stops. */
+    fun hideNavWhileScrolling(view: ScrollView) {
+        var lastY = view.scrollY
+        view.viewTreeObserver.addOnScrollChangedListener {
+            if (view.scrollY != lastY) {
+                lastY = view.scrollY
+                onScrolled()
+            }
+        }
+    }
+
+    fun hideNavWhileScrolling(list: RecyclerView) {
+        list.addOnScrollListener(object : RecyclerView.OnScrollListener() {
+            override fun onScrolled(recyclerView: RecyclerView, dx: Int, dy: Int) {
+                if (dy != 0) this@PageFrame.onScrolled()
+            }
+        })
+    }
+
+    override fun onDetachedFromWindow() {
+        removeCallbacks(showNav)
+        navAnimator?.cancel()
+        super.onDetachedFromWindow()
+    }
+}
+
+private const val NAV_ANIM_MS = 220L

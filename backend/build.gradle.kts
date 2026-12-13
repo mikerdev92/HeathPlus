@@ -12,6 +12,7 @@ plugins {
 
 val springCloudBom = libs.spring.cloud.bom.get().toString()
 val springBootVersion = libs.versions.springBoot.get()
+val kotlinVersion = libs.versions.kotlin.get()
 
 subprojects {
     group = "com.healthplus"
@@ -26,7 +27,10 @@ subprojects {
 
     extensions.configure<DependencyManagementExtension> {
         imports {
-            mavenBom("org.springframework.boot:spring-boot-dependencies:$springBootVersion")
+            // Spring Boot 2.6 pins Kotlin 1.6; keep the stdlib in step with the Kotlin compiler used here.
+            mavenBom("org.springframework.boot:spring-boot-dependencies:$springBootVersion") {
+                bomProperty("kotlin.version", kotlinVersion)
+            }
             mavenBom("$springCloudBom")
         }
     }

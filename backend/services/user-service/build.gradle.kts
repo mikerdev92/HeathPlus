@@ -12,9 +12,8 @@ dependencies {
     implementation("org.springframework.boot:spring-boot-starter-actuator")
     implementation("io.micrometer:micrometer-registry-prometheus")
     implementation("org.flywaydb:flyway-core")
-    implementation("org.flywaydb:flyway-sqlserver")
     implementation(libs.springdoc.webmvc)
-    runtimeOnly("com.microsoft.sqlserver:mssql-jdbc")
+    runtimeOnly("com.oracle.database.jdbc:ojdbc8")
 
     testImplementation("org.springframework.boot:spring-boot-starter-test")
     testRuntimeOnly("com.h2database:h2")

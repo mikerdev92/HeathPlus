@@ -1,11 +1,11 @@
 package com.healthplus.auth.domain
 
-import jakarta.persistence.Column
-import jakarta.persistence.Entity
-import jakarta.persistence.GeneratedValue
-import jakarta.persistence.GenerationType
-import jakarta.persistence.Id
-import jakarta.persistence.Table
+import javax.persistence.Column
+import javax.persistence.Entity
+import javax.persistence.GeneratedValue
+import javax.persistence.GenerationType
+import javax.persistence.Id
+import javax.persistence.Table
 import org.springframework.data.jpa.repository.JpaRepository
 import java.time.Instant
 
@@ -15,8 +15,17 @@ class Credential(
     @Column(name = "user_id", nullable = false, unique = true)
     val userId: Long,
 
-    @Column(nullable = false, unique = true, length = 320)
-    val email: String,
+    /** Staff accounts sign in with email; app users have none. */
+    @Column(unique = true, length = 320)
+    val email: String? = null,
+
+    /** Issued CID (app users). Stored upper-case. */
+    @Column(unique = true, length = 32)
+    val cid: String? = null,
+
+    /** Net ID chosen at registration (app users). Stored lower-case. */
+    @Column(name = "net_id", unique = true, length = 32)
+    val netId: String? = null,
 
     @Column(name = "password_hash", nullable = false, length = 100)
     var passwordHash: String,
@@ -43,4 +52,7 @@ enum class Role { USER, OPERATOR, ADMIN }
 interface CredentialRepository : JpaRepository<Credential, Long> {
     fun findByEmailIgnoreCase(email: String): Credential?
     fun findByUserId(userId: Long): Credential?
+    fun findByCid(cid: String): Credential?
+    fun existsByCid(cid: String): Boolean
+    fun existsByNetIdIgnoreCase(netId: String): Boolean
 }

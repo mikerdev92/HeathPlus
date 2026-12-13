@@ -3,6 +3,7 @@ package com.healthplus.app.di
 import android.content.Context
 import androidx.room.Room
 import com.healthplus.app.data.local.AppDatabase
+import com.healthplus.app.data.local.NoticeDao
 import com.healthplus.app.data.local.TranslationDao
 import dagger.Module
 import dagger.Provides
@@ -22,4 +23,7 @@ object DatabaseModule {
 
     @Provides
     fun translationDao(db: AppDatabase): TranslationDao = db.translationDao()
+
+    @Provides
+    fun noticeDao(db: AppDatabase): NoticeDao = db.noticeDao()
 }

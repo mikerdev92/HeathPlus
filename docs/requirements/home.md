@@ -1,0 +1,108 @@
+# Mobile app: Home, white header and sidebar
+
+Product requirements given on 2026-12-13. See also [notice.md](notice.md) for the shared bottom area.
+
+## Header
+
+- **Notice pages** keep the blue header (see notice.md).
+- **Every other page** (Home, Orders, Suggestions, Products, Feedback, My Page, Settings) uses a **white header**: sidebar (menu) icon button on the left, then the page name.
+- **Home** shows the **shop name** instead of the page name, and the **shop balance** on the right.
+
+## Sidebar (left drawer, opened with the menu icon)
+
+- Width: **two thirds of the screen**, square corners (no border radius). Menu items are compact full-width rows (44 dp, 16 dp side padding) with a **>** chevron at the right.
+- **Top**: user info (avatar initial, name, CID · Net ID), a **My page** button (User page) and a **logout** icon button (asks for confirmation).
+- **List**: Home, Products, Notices, Settings.
+- **Products** opens a **bottom sheet** on top of the sidebar, which stays open behind it (at most two thirds of the screen height) with: Duplicate products, Approved listings, Under review, Photography, Lowest-price management, each with a count and >. The sheet has no drag handle or title. **Duplicate products** opens the Product duplication page; the other rows open the Products page for now (not specified yet).
+- Back closes the sidebar when it is open. Sidebar pages open above Home, so Back returns to Home.
+
+## Home page sections
+
+Each chart section has a small **date range selector** at the far right of its title (Today, Last 7 days, This week, This month, Last 30 days). Today is plotted by hour, the others by day. Charts use smooth lines with a soft gradient fill and dashed grid lines.
+
+Total rows show the title, a **"!" info icon** (tap → tooltip explaining the figure) and the total at the far right.
+
+1. **Order status**
+   - Checkboxes **Submit / Complete / Cancel** choose which lines the chart shows; **line chart** of orders.
+   - **Submitted orders**, **Completed orders**, **Canceled orders**: total = **orders + products** at the right; below it, smaller and right-aligned, the Orders and Products counts.
+   - **Delivery fees** (money), **Unpaid delivery** (a count of orders, not money), **Free delivery** (count of orders).
+2. **Sales status**: **line chart** of sales; **Date period** (smaller text, one line); **Turnover** (流水, total sales) with the order count below, right-aligned.
+3. **Shop info**: owner, phone, address, hours, rating; **Products** (current / permitted quantity and an in-use icon); **Stock status** (low stock, out of stock); **Visitors today** (wired network, mobile network).
+4. **Product questions** ("Products ask"): users' messages. Each shows a **status** chip at the top left (Pending, Accepted, Discussing, Resolved), the **user's name, age and date/time**, then a two-line **summary**. Tapping one opens a **modal**: the dimmed backdrop covers the **whole screen** (header and bottom bar included); the card is **full width** and as tall as the main area. It shows the whole message. Tap the backdrop, X or Back to close.
+
+## Product duplication page (Products sheet → Duplicate products)
+
+The header has a **back arrow** instead of the sidebar button. It works like the Back key: it closes the header search, leaves the selected-products step, or leaves the page.
+
+1. A notice in a very light blue box with a light blue border: once approved, the duplicated products can be put on sale soon.
+2. **Confirm**: "Please confirm the following:"
+   - The products are the same as the product being duplicated.
+   - The price cannot be higher than the original product's price; it is set to the same price automatically.
+   - If the inventory is not set, it is set to 1 automatically.
+3. A checkbox: "I agree to the above."
+4. Ticking it shows a **search box**, with example search words below it.
+5. Once a search word is typed, the notice, confirmation and checkbox are hidden and the **product list** appears. A **search icon** appears at the right of the header.
+6. After the first submitted search (keyboard Search key), the page's own search box goes away. The header search icon turns the header into a search field (back arrow closes it).
+7. Each product row: **picture** on the left with a **small checkbox at its top-left**; on the right the **name** and a two-line **description summary**, then the **product number**, then the **price** in colour (red).
+8. When at least one product is ticked, a **Done (n)** button appears at the bottom of the screen. Bottom buttons are **black and compact** (40 dp, little padding).
+   - Done opens the **selected products** step: the search icon and search bar are gone. Each product shows its picture, name, number, price range, number of options and total inventory, with two small buttons below it: **Price & Inventory** and **Delete**.
+   - **Price & Inventory** opens the shared main-area modal (the same one as the Home message view). At the top: "Price & Inventory setting", the product name and the rules (price can't be higher than the original; remove the options you don't sell). It lists the product's **options** (same product in other colours, sizes, etc.): the picture on the left with the option (e.g. "Blue · M") below it; the **price** field and the **inventory** field below it; a **remove** icon button at the right, centred. Each price can't exceed that option's original price (empty means the original); empty inventory means 1. **Cancel** and **Confirm** at the bottom; Confirm is disabled while a price is invalid or no option is left.
+   - **Delete** first asks in a centred confirmation pop-up (a trash icon in a red circle, "Delete this product from the list?" with the product name, then Cancel and Delete). Confirming removes the product; with none left, the page goes back to the search. Back also returns to the search.
+   - **Duplicate items (n)** sits at the bottom. For now it shows a confirmation message and returns to the search (submitting to a server is not built yet).
+9. **Pagination**: lists of products are split into pages of 10 with a numbered page bar (‹ 1 2 3 ›) below the list. Every page that lists products should use it (`ui/common/Pagination.kt`).
+
+Search runs over an example catalogue (with "× 2/3/5" pack variants so lists run to several pages). Products without a photo show a coloured placeholder icon for their kind.
+
+## Approved listings page (Products tab; also Products sheet → Approved listings)
+
+- It is the **Products** bottom tab; the sheet's Approved listings row opens that tab.
+- Header: sidebar button, title, and at the right a **reload** icon (spinner while reloading) and a **search** icon (turns the header into a search field).
+- **Status tabs**: All (everything except Trash), Selling, Banned (sales banned), Trash — each with its count.
+- **Product type tabs** below (scroll sideways): All types, Vitamins, Devices, Masks, Personal care, Medicine.
+- **Sort** button at the left: opens a bottom sheet with Latest, Sales, Price, Inventory. Picking Price or Inventory again flips high→low / low→high. The button shows the current order.
+- **Filter** button at the right: opens a **right sidebar** with checkboxes Only out of stock, No inventory, No price, and **Reset** / **Filter** at the bottom. A listing shows when it matches any ticked box. The button turns blue with a dot while a filter is on.
+- Each product: picture on the left with its **status** below; on the right the name, a description summary, then **No.**, **Inventory ID**, **Inventory** (count, "Out of stock" or "No inventory") and **Price** (or "No price"). Below, one row of equal low buttons: **Price**, **Inventory**, **Trash** icon, **History** icon.
+  - Tapping the listing (outside its buttons) opens **Product Edit** (below).
+  - **Banned** listings show a red "!" after the product number; tapping it shows the ban reason in a tooltip.
+  - Trash asks in the confirmation pop-up, then moves the product to Trash.
+  - In the **Trash** tab the trash icon is replaced by two text buttons: **Delete** (removes the listing for good) and **Restore** (back to Selling). Each asks in a confirmation pop-up first.
+  - When the product has several options (colour, size…), the Price and Inventory modals list every option with its picture (colour dot) and name, each with its own Price / Inventory input. The Inventory modal also shows the total and takes one Reason. The listing then shows the lowest option price and the total inventory.
+  - **Price** and **Inventory** open the dimmed modal. At the top, centred: the **product number**, with the **name** and a short **description summary** below. 
+    - Price modal: only the **Price** input below that, then **Cancel** / **OK**.
+    - Inventory modal: the picture (status below it) with Inventory ID beside it, **Inventory** (count) and **Reason** inputs; OK stays disabled until a reason is entered.
+  - **History** opens a bottom sheet with two buttons, **Inventory history** and **Price change history**. Each opens a full **history page** (no bottom navigation bar):
+    - Header: back arrow, the **product number**, search icon at the right (searches notes and amounts).
+    - Two buttons: **period** at the left (All time, Today, This week, This month, Last 30 days) and **reason** at the right (All reasons, Request, Product add, Cancel, Inventory upgrade, Summation, Error). Each opens a bottom sheet to pick from.
+    - The list, newest first: reason chip, date/time and note; at the right the change and "before → after".
+    - Footer with three figures, each label with its count below. Inventory: **Inbound/Return** (units in from Product add and Cancel), **Sale** (units out by Request), **Current inventory**. Price: **Price rises**, **Price drops**, **Current price**. The footer covers the chosen period whatever the reason filter.
+    - Changes made in the Price / Inventory modals are added to the history (as Request / Inventory upgrade).
+- Pagination below the list (10 per page). All data is example data; price, inventory and Trash changes (and their history) last only until the app restarts.
+- Open question: the user's sort list said "Self-contradiction"; it is shown as **Sales** until confirmed.
+
+## Product Edit page (tap an approved listing)
+
+- No bottom navigation bar. Header: back arrow, **Product Edit**, **Preview** (eye) icon at the right. Preview shows the listing as buyers would see it with the unsaved values.
+- 1. **Price approval**: Currency (USD / RMB), Price No., Approval No., Approval date (date picker, clearable).
+- 2. **Product**: Product No. and Inventory ID (read-only), Price (positive number, currency symbol shown), Inventory (empty → set to 1, with that note below).
+- 3. **Additional product info**: free text, up to 500 characters with a counter.
+- 4. **Sales settings**: Recommend product (switch), Don't allow duplication (switch), Collateral date (date picker), Min. purchase (whole number ≥ 1, empty → 1), Search words.
+- **Cancel** / **Save** at the bottom. Save is disabled while a field is invalid; leaving with unsaved changes asks first. Price / inventory changes go into their histories. Example data, kept until the app restarts.
+- Open question: what "Collateral date" means for the shop (shown as an optional date).
+
+## Search headers
+
+The search field in a header has no box or padding of its own; it takes the header's colour (blue on Notice, white elsewhere).
+
+## Other pages
+
+- **My Page**: the user's registration details from `GET /api/users/me` (user-service).
+- **Settings**: app language; app version.
+
+## Icons
+
+- All app icons come from **Tabler Icons** (thin line style, MIT licence), converted from the `@tabler/icons` SVGs to vector drawables (`res/drawable/ic_tb_*.xml`), matching the line-icon look the user showed from IconScout. IconScout itself blocks automated access.
+
+## Status
+
+- **Shop name, balance, order and sales charts, shop info and product questions are EXAMPLE DATA** generated in `android/.../data/shop/ShopRepository.kt` (no on-screen label, at the user's request). No shop, order, sales or product-question backend exists yet.
+- Orders, Suggestions and Feedback are still placeholder pages.

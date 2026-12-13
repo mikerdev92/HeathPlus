@@ -5,9 +5,14 @@ import org.slf4j.LoggerFactory
 import org.springframework.boot.context.properties.ConfigurationProperties
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
+import org.springframework.boot.context.properties.ConstructorBinding
+import org.springframework.core.ParameterizedTypeReference
+import org.springframework.http.HttpEntity
+import org.springframework.http.HttpHeaders
+import org.springframework.http.HttpMethod
 import org.springframework.http.MediaType
-import org.springframework.web.client.RestClient
-import org.springframework.web.client.body
+import org.springframework.web.client.RestTemplate
+import org.springframework.web.util.UriComponentsBuilder
 
 /** Supported languages: English and Simplified Chinese. */
 enum class Language(val code: String) {
@@ -26,6 +31,7 @@ interface Translator {
     fun translate(texts: List<String>, from: Language?, to: Language): List<String>
 }
 
+@ConstructorBinding
 @ConfigurationProperties(prefix = "healthplus.translator")
 data class TranslatorProperties(
     val endpoint: String = "https://api.cognitive.microsofttranslator.com",
@@ -35,25 +41,26 @@ data class TranslatorProperties(
 
 /** Azure AI Translator (REST v3). */
 class AzureTranslator(private val props: TranslatorProperties) : Translator {
-    private val client = RestClient.builder().baseUrl(props.endpoint).build()
+    private val client = RestTemplate()
 
     private data class Item(val text: String)
-    private data class Result(val translations: List<Translation>)
-    private data class Translation(val text: String, val to: String)
+    private data class Result(val translations: List<Translation> = emptyList())
+    private data class Translation(val text: String = "", val to: String = "")
 
     override fun translate(texts: List<String>, from: Language?, to: Language): List<String> {
-        val results = client.post()
-            .uri { b ->
-                b.path("/translate").queryParam("api-version", "3.0").queryParam("to", to.code)
-                    .apply { from?.let { queryParam("from", it.code) } }.build()
-            }
-            .header("Ocp-Apim-Subscription-Key", props.key)
-            .header("Ocp-Apim-Subscription-Region", props.region)
-            .contentType(MediaType.APPLICATION_JSON)
-            .body(texts.map { Item(it) })
-            .retrieve()
-            .body<List<Result>>()
-            .orEmpty()
+        val uri = UriComponentsBuilder.fromHttpUrl(props.endpoint).path("/translate")
+            .queryParam("api-version", "3.0").queryParam("to", to.code)
+            .apply { from?.let { queryParam("from", it.code) } }
+            .build().toUri()
+        val headers = HttpHeaders().apply {
+            contentType = MediaType.APPLICATION_JSON
+            set("Ocp-Apim-Subscription-Key", props.key)
+            set("Ocp-Apim-Subscription-Region", props.region)
+        }
+        val results = client.exchange(
+            uri, HttpMethod.POST, HttpEntity(texts.map { Item(it) }, headers),
+            object : ParameterizedTypeReference<List<Result>>() {},
+        ).body.orEmpty()
         return results.map { it.translations.firstOrNull()?.text.orEmpty() }
     }
 }

@@ -5,8 +5,12 @@ import com.healthplus.app.core.map
 import com.healthplus.app.data.remote.AuthApi
 import com.healthplus.app.data.remote.LoginRequest
 import com.healthplus.app.data.remote.RefreshRequest
+import com.healthplus.app.data.remote.RegisterRequest
+import com.healthplus.app.data.remote.TokenPair
 import com.healthplus.app.data.remote.safeApiCall
 import com.healthplus.app.data.session.SessionStore
+import com.healthplus.app.domain.AppLanguage
+import com.healthplus.app.domain.RegistrationForm
 import kotlinx.coroutines.flow.Flow
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -15,17 +19,40 @@ import javax.inject.Singleton
 class AuthRepository @Inject constructor(
     private val api: AuthApi,
     private val session: SessionStore,
+    private val users: UserRepository,
 ) {
     val isLoggedIn: Flow<Boolean> = session.isLoggedIn
 
-    suspend fun login(email: String, password: String): ApiResult<Unit> {
-        val result = safeApiCall { api.login(LoginRequest(email.trim(), password)) }
-        if (result is ApiResult.Success) session.save(result.data)
-        return result.map { }
-    }
+    /** Signs in with the issued CID, the Net ID chosen at registration and the password. */
+    suspend fun login(cid: String, netId: String, password: String): ApiResult<Unit> =
+        safeApiCall { api.login(LoginRequest(cid.trim().uppercase(), netId.trim(), password)) }.saveSession()
+
+    /** Registers with an issued CID; signs the user in on success. Call only with a validated form. */
+    suspend fun register(form: RegistrationForm): ApiResult<Unit> = safeApiCall {
+        api.register(
+            RegisterRequest(
+                cid = form.cid.trim().uppercase(),
+                mobile = form.mobile,
+                name = form.name.trim(),
+                gender = requireNotNull(form.gender).name,
+                birthday = requireNotNull(form.birthday).toIso(),
+                job = form.job.trim(),
+                netId = form.netId.trim(),
+                password = form.password,
+                passwordConfirm = form.passwordConfirm,
+                locale = AppLanguage.current().tag,
+            ),
+        )
+    }.saveSession()
 
     suspend fun logout() {
         session.refreshToken()?.let { safeApiCall { api.logout(RefreshRequest(it)) } }
         session.clear()
+        users.clear()
+    }
+
+    private suspend fun ApiResult<TokenPair>.saveSession(): ApiResult<Unit> {
+        if (this is ApiResult.Success) session.save(data)
+        return map { }
     }
 }

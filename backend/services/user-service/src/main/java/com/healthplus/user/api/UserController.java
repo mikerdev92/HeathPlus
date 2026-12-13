@@ -5,12 +5,17 @@ import com.healthplus.common.api.PageResult;
 import com.healthplus.common.error.ApiException;
 import com.healthplus.common.web.Headers;
 import com.healthplus.user.api.UserDtos.CreateUserRequest;
+import com.healthplus.user.api.UserDtos.IssueCidsRequest;
+import com.healthplus.user.api.UserDtos.IssueCidsResult;
+import com.healthplus.user.api.UserDtos.IssuedCidView;
 import com.healthplus.user.api.UserDtos.UpdateStatusRequest;
 import com.healthplus.user.api.UserDtos.UpdateUserRequest;
 import com.healthplus.user.api.UserDtos.UserView;
+import com.healthplus.user.domain.IssuedCid;
 import com.healthplus.user.domain.UserProfile;
+import com.healthplus.user.service.IssuedCidService;
 import com.healthplus.user.service.UserService;
-import jakarta.validation.Valid;
+import javax.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
@@ -28,9 +33,11 @@ import java.util.Arrays;
 public class UserController {
 
     private final UserService users;
+    private final IssuedCidService cids;
 
-    public UserController(UserService users) {
+    public UserController(UserService users, IssuedCidService cids) {
         this.users = users;
+        this.cids = cids;
     }
 
     // ---- Internal (service-to-service via OpenFeign; not routed by the gateway) ----
@@ -83,6 +90,23 @@ public class UserController {
                                            @Valid @RequestBody UpdateStatusRequest request) {
         requireRole(roles, "ADMIN");
         return ApiResponse.ok(users.updateStatus(id, UserProfile.Status.valueOf(request.status())));
+    }
+
+    @PostMapping("/api/admin/cids")
+    public ApiResponse<IssueCidsResult> issueCids(@RequestHeader(value = Headers.USER_ROLES, defaultValue = "") String roles,
+                                                  @Valid @RequestBody IssueCidsRequest request) {
+        requireRole(roles, "ADMIN");
+        return ApiResponse.ok(cids.issue(request.cids()));
+    }
+
+    @GetMapping("/api/admin/cids")
+    public ApiResponse<PageResult<IssuedCidView>> listCids(@RequestHeader(value = Headers.USER_ROLES, defaultValue = "") String roles,
+                                                           @RequestParam(required = false) String q,
+                                                           @RequestParam(required = false) IssuedCid.Status status,
+                                                           @RequestParam(defaultValue = "1") int page,
+                                                           @RequestParam(defaultValue = "20") int size) {
+        requireRole(roles, "ADMIN", "OPERATOR");
+        return ApiResponse.ok(cids.search(q, status, page, size));
     }
 
     private static void requireRole(String rolesHeader, String... allowed) {

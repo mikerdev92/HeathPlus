@@ -13,6 +13,7 @@ images:
   - { name: healthplus/auth-service, newName: ACR_NAME.azurecr.io/healthplus/auth-service, newTag: latest }
   - { name: healthplus/user-service, newName: ACR_NAME.azurecr.io/healthplus/user-service, newTag: latest }
   - { name: healthplus/translation-service, newName: ACR_NAME.azurecr.io/healthplus/translation-service, newTag: latest }
+  - { name: healthplus/notice-service, newName: ACR_NAME.azurecr.io/healthplus/notice-service, newTag: latest }
 patches:
   - target: { kind: HorizontalPodAutoscaler }
     patch: |-

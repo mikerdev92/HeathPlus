@@ -31,6 +31,8 @@ class TokenService(
             .issuer(props.issuer)
             .subject(credential.userId.toString())
             .claim("email", credential.email)
+            .claim("cid", credential.cid)
+            .claim("netId", credential.netId)
             .claim("roles", credential.roleList())
             .issuedAt(Date.from(now))
             .expiration(Date.from(now.plus(props.accessTtl)))

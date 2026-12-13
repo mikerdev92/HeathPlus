@@ -12,7 +12,7 @@ class AuthInterceptor @Inject constructor(private val session: SessionStore) : I
         val token = runBlocking { session.accessToken() }
         val request = chain.request().newBuilder().apply {
             token?.let { header("Authorization", "Bearer $it") }
-            header("Accept-Language", java.util.Locale.getDefault().toLanguageTag())
+            header("Accept-Language", androidx.core.os.LocaleListCompat.getDefault().toLanguageTags().substringBefore(','))
         }.build()
         return chain.proceed(request)
     }

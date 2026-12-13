@@ -1,0 +1,32 @@
+package com.healthplus.app.ui.navigation
+
+import androidx.fragment.app.Fragment
+import com.healthplus.app.domain.ProductMenuItem
+import com.healthplus.app.ui.main.DrawerItem
+import com.healthplus.app.ui.main.MainTab
+
+/** Navigation used by the pages. [com.healthplus.app.MainActivity] implements it with the fragment back stack. */
+interface AppNav {
+    fun openTab(tab: MainTab)
+    fun openNotice(id: Long)
+    fun openNoticeList()
+    fun openDrawerItem(item: DrawerItem)
+    fun openUserPage()
+    fun openProductMenu(item: ProductMenuItem)
+    fun openRegister()
+    /** Full-page inventory or price history of a listing (from its History button). */
+    /** Product Edit page of an approved listing (tap the listing). */
+    fun openProductEdit(productId: Long)
+    /** Trash management (Trash tab). */
+    fun openTrashManagement()
+    /** Create draft page ([draftId] null), or Edit draft for a draft made there. */
+    fun openDraft(draftId: Long?)
+    fun openHistory(productId: Long, kind: HistoryKind)
+    /** Same as the system Back key. */
+    fun back()
+}
+
+val Fragment.nav: AppNav get() = requireActivity() as AppNav
+
+/** Which history the History page shows. */
+enum class HistoryKind { INVENTORY, PRICE }

@@ -1,10 +1,10 @@
 [versions]
-springBoot = "3.5.4"
+springBoot = "2.6.7"
 springDependencyManagement = "1.1.7"
-springCloud = "2025.0.0"
+springCloud = "2021.0.2"
 kotlin = "2.2.0"
 jjwt = "0.12.6"
-springdoc = "2.8.9"
+springdoc = "1.6.8"
 azureMonitor = "1.2.0"
 
 [libraries]
@@ -12,8 +12,8 @@ spring-cloud-bom = { module = "org.springframework.cloud:spring-cloud-dependenci
 jjwt-api = { module = "io.jsonwebtoken:jjwt-api", version.ref = "jjwt" }
 jjwt-impl = { module = "io.jsonwebtoken:jjwt-impl", version.ref = "jjwt" }
 jjwt-jackson = { module = "io.jsonwebtoken:jjwt-jackson", version.ref = "jjwt" }
-springdoc-webmvc = { module = "org.springdoc:springdoc-openapi-starter-webmvc-ui", version.ref = "springdoc" }
-springdoc-webflux = { module = "org.springdoc:springdoc-openapi-starter-webflux-ui", version.ref = "springdoc" }
+springdoc-webmvc = { module = "org.springdoc:springdoc-openapi-ui", version.ref = "springdoc" }
+springdoc-webflux = { module = "org.springdoc:springdoc-openapi-webflux-ui", version.ref = "springdoc" }
 
 [plugins]
 spring-boot = { id = "org.springframework.boot", version.ref = "springBoot" }

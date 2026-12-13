@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Fragment container (a fixed id so the back stack is restored after a language switch). -->
+    <item name="page_container" type="id" />
+</resources>

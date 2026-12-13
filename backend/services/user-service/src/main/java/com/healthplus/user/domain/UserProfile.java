@@ -1,16 +1,17 @@
 package com.healthplus.user.domain;
 
-import jakarta.persistence.Column;
-import jakarta.persistence.Entity;
-import jakarta.persistence.EnumType;
-import jakarta.persistence.Enumerated;
-import jakarta.persistence.GeneratedValue;
-import jakarta.persistence.GenerationType;
-import jakarta.persistence.Id;
-import jakarta.persistence.Table;
-import jakarta.persistence.Version;
+import javax.persistence.Column;
+import javax.persistence.Entity;
+import javax.persistence.EnumType;
+import javax.persistence.Enumerated;
+import javax.persistence.GeneratedValue;
+import javax.persistence.GenerationType;
+import javax.persistence.Id;
+import javax.persistence.Table;
+import javax.persistence.Version;
 
 import java.time.Instant;
+import java.time.LocalDate;
 
 @Entity
 @Table(name = "user_profiles")
@@ -18,12 +19,34 @@ public class UserProfile {
 
     public enum Status { ACTIVE, DISABLED }
 
+    public enum Gender { MALE, FEMALE }
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(nullable = false, unique = true, length = 320)
+    /** Staff accounts only; app users have none. */
+    @Column(unique = true, length = 320)
     private String email;
+
+    /** Issued citizen/customer ID the app user registered with. */
+    @Column(unique = true, length = 32)
+    private String cid;
+
+    @Column(name = "net_id", unique = true, length = 32)
+    private String netId;
+
+    @Column(length = 11)
+    private String mobile;
+
+    @Enumerated(EnumType.STRING)
+    @Column(length = 10)
+    private Gender gender;
+
+    private LocalDate birthday;
+
+    @Column(length = 100)
+    private String job;
 
     @Column(name = "display_name", nullable = false, length = 100)
     private String displayName;
@@ -53,7 +76,28 @@ public class UserProfile {
         }
     }
 
+    /** App user registered with an issued CID. */
+    public static UserProfile appUser(String cid, String netId, String displayName, String mobile, Gender gender,
+                                      LocalDate birthday, String job, String locale) {
+        var u = new UserProfile(null, displayName, locale);
+        u.cid = cid;
+        u.netId = netId;
+        u.mobile = mobile;
+        u.gender = gender;
+        u.birthday = birthday;
+        u.job = job;
+        return u;
+    }
+
     public Long getId() { return id; }
+    public String getCid() { return cid; }
+    public String getNetId() { return netId; }
+    public String getMobile() { return mobile; }
+    public void setMobile(String mobile) { this.mobile = mobile; }
+    public Gender getGender() { return gender; }
+    public LocalDate getBirthday() { return birthday; }
+    public String getJob() { return job; }
+    public void setJob(String job) { this.job = job; }
     public String getEmail() { return email; }
     public String getDisplayName() { return displayName; }
     public void setDisplayName(String displayName) { this.displayName = displayName; }
