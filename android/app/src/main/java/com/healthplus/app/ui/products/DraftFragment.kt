@@ -250,11 +250,6 @@ class DraftFragment : PageFragment() {
     companion object {
         private const val NAME_MAX = 60
         private const val DESC_MAX = 300
-
-        /** [draftId] null = a new draft. */
-        fun of(draftId: Long?) = DraftFragment().apply {
-            arguments = Bundle().apply { if (draftId != null) putLong(DraftViewModel.ARG_DRAFT, draftId) }
-        }
     }
 }
 

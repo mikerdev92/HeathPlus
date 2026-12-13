@@ -327,8 +327,8 @@ class DeliveryFragment : MainPageFragment() {
     }
 
     companion object {
-        private const val ARG_ITEM = "item"
-        fun of(item: DeliveryMenuItem) = DeliveryFragment().apply { arguments = Bundle().apply { putString(ARG_ITEM, item.name) } }
+        /** Navigation argument: the [DeliveryMenuItem] name. */
+        const val ARG_ITEM = "item"
     }
 }
 
@@ -344,7 +344,7 @@ class TabFragment : MainPageFragment() {
     }
 
     companion object {
-        private const val ARG_TAB = "tab"
-        fun of(tab: MainTab) = TabFragment().apply { arguments = Bundle().apply { putString(ARG_TAB, tab.name) } }
+        /** Navigation argument: the [MainTab] name. */
+        const val ARG_TAB = "tab"
     }
 }

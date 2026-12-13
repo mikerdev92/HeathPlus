@@ -76,9 +76,5 @@ class NoticeDetailFragment : PageFragment() {
             }
         }
     }
-
-    companion object {
-        fun of(id: Long) = NoticeDetailFragment().apply { arguments = Bundle().apply { putLong(ARG_NOTICE_ID, id) } }
-    }
 }
 

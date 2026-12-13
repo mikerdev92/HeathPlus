@@ -5,7 +5,7 @@ import com.healthplus.app.domain.ProductMenuItem
 import com.healthplus.app.ui.main.DrawerItem
 import com.healthplus.app.ui.main.MainTab
 
-/** Navigation used by the pages. [com.healthplus.app.MainActivity] implements it with the fragment back stack. */
+/** Navigation used by the pages. [com.healthplus.app.MainActivity] implements it with Jetpack Navigation ([Routes]). */
 interface AppNav {
     fun openTab(tab: MainTab)
     fun openNotice(id: Long)

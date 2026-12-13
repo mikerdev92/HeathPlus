@@ -532,8 +532,8 @@ class OrderDetailFragment : PageFragment() {
     }
 
     companion object {
-        private const val ARG_ID = "id"
-        private const val ARG_QUERY = "query"
+        const val ARG_ID = "id"
+        const val ARG_QUERY = "query"
         private const val KEY_HISTORY_OPEN = "history_open"
         private const val HISTORY_SHOWN = 3
         /** How far ahead a delivery time can be picked. */
@@ -543,9 +543,6 @@ class OrderDetailFragment : PageFragment() {
         private const val ADDRESS_MAX = 120
         /** Mainland mobile number: 11 digits starting with 1. */
         private val PHONE = Regex("^1\\d{10}$")
-        fun of(id: Long, query: String) = OrderDetailFragment().apply {
-            arguments = Bundle().apply { putLong(ARG_ID, id); putString(ARG_QUERY, query) }
-        }
     }
 }
 

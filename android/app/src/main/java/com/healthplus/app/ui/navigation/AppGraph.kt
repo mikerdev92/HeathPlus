@@ -1,0 +1,172 @@
+package com.healthplus.app.ui.navigation
+
+import android.net.Uri
+import android.os.Bundle
+import androidx.fragment.app.Fragment
+import androidx.navigation.NavController
+import androidx.navigation.NavGraph
+import androidx.navigation.NavType
+import androidx.navigation.createGraph
+import androidx.navigation.fragment.NavHostFragment
+import androidx.navigation.fragment.fragment
+import com.healthplus.app.ui.delivery.DeliveryMethodFragment
+import com.healthplus.app.ui.delivery.RegionEditFragment
+import com.healthplus.app.ui.delivery.RegionServiceFragment
+import com.healthplus.app.ui.home.HomeFragment
+import com.healthplus.app.ui.login.LoginFragment
+import com.healthplus.app.ui.main.DeliveryFragment
+import com.healthplus.app.ui.main.DeliveryMenuItem
+import com.healthplus.app.ui.main.MainTab
+import com.healthplus.app.ui.main.TabFragment
+import com.healthplus.app.ui.notice.ARG_NOTICE_ID
+import com.healthplus.app.ui.notice.NoticeDetailFragment
+import com.healthplus.app.ui.notice.NoticeListFragment
+import com.healthplus.app.ui.orders.OrderDetailFragment
+import com.healthplus.app.ui.orders.OrderEditFragment
+import com.healthplus.app.ui.orders.OrderRulesFragment
+import com.healthplus.app.ui.orders.OrdersFragment
+import com.healthplus.app.ui.products.ApprovedProductsFragment
+import com.healthplus.app.ui.products.DraftFragment
+import com.healthplus.app.ui.products.DraftViewModel
+import com.healthplus.app.ui.products.DuplicateProductsFragment
+import com.healthplus.app.ui.products.HistoryFragment
+import com.healthplus.app.ui.products.HistoryViewModel
+import com.healthplus.app.ui.products.LowestPriceFragment
+import com.healthplus.app.ui.products.PhotographyFragment
+import com.healthplus.app.ui.products.ProductEditFragment
+import com.healthplus.app.ui.products.ProductEditViewModel
+import com.healthplus.app.ui.products.ReviewProductsFragment
+import com.healthplus.app.ui.products.TrashManagementFragment
+import com.healthplus.app.ui.register.RegisterFragment
+import com.healthplus.app.ui.settings.SettingsFragment
+import com.healthplus.app.ui.user.UserFragment
+
+/**
+ * Routes of the Navigation graph. A route with `{…}` is the destination's pattern (what
+ * [NavController.currentDestination]'s route reports); the functions build the route to navigate to.
+ * Argument names are the keys the fragments and their view models read.
+ */
+object Routes {
+    const val ROOT = "root"
+    /** Empty start page under the splash, until the session state is known. */
+    const val LAUNCH = "launch"
+    const val LOGIN = "login"
+    const val REGISTER = "register"
+    const val HOME = "home"
+
+    const val PRODUCTS = "tab_products"
+    const val ORDERS = "tab_orders"
+    fun tab(tab: MainTab): String = "tab_${tab.name.lowercase()}"
+
+    const val NOTICE_LIST = "notice_list"
+    const val NOTICE_DETAIL = "notice_detail/{$ARG_NOTICE_ID}"
+    fun noticeDetail(id: Long): String = "notice_detail/$id"
+
+    const val SETTINGS = "settings"
+    const val USER = "user"
+    const val DUPLICATES = "duplicates"
+    const val UNDER_REVIEW = "under_review"
+    const val PHOTOGRAPHY = "photography"
+    const val LOWEST_PRICE = "lowest_price"
+    fun delivery(item: DeliveryMenuItem): String = "delivery_${item.name.lowercase()}"
+
+    const val HISTORY = "history/{${HistoryViewModel.ARG_PRODUCT}}/{${HistoryViewModel.ARG_KIND}}"
+    fun history(productId: Long, kind: HistoryKind): String = "history/$productId/${kind.name}"
+
+    const val PRODUCT_EDIT = "product_edit/{${ProductEditViewModel.ARG_PRODUCT}}"
+    fun productEdit(productId: Long): String = "product_edit/$productId"
+
+    const val TRASH = "trash_management"
+
+    const val DRAFT = "draft?${DraftViewModel.ARG_DRAFT}={${DraftViewModel.ARG_DRAFT}}"
+    fun draft(draftId: Long?): String = if (draftId == null) "draft" else "draft?${DraftViewModel.ARG_DRAFT}=$draftId"
+
+    const val ORDER_DETAIL = "order_detail/{${OrderDetailFragment.ARG_ID}}?${OrderDetailFragment.ARG_QUERY}={${OrderDetailFragment.ARG_QUERY}}"
+    fun orderDetail(id: Long, query: String): String = "order_detail/$id?${OrderDetailFragment.ARG_QUERY}=${Uri.encode(query)}"
+
+    const val ORDER_EDIT = "order_edit/{${OrderEditFragment.ARG_ID}}"
+    fun orderEdit(id: Long): String = "order_edit/$id"
+
+    const val ORDER_RULES = "order_rules"
+
+    const val REGION_EDIT = "region_edit?${RegionEditFragment.ARG_ID}={${RegionEditFragment.ARG_ID}}"
+    fun regionEdit(id: Long?): String = if (id == null) "region_edit" else "region_edit?${RegionEditFragment.ARG_ID}=$id"
+}
+
+/** The app's navigation graph (built in code: the app has no XML layouts or resources for pages). */
+fun NavController.buildAppGraph(): NavGraph = createGraph(startDestination = Routes.LAUNCH, route = Routes.ROOT) {
+    fragment<LaunchFragment>(Routes.LAUNCH)
+    fragment<LoginFragment>(Routes.LOGIN)
+    fragment<RegisterFragment>(Routes.REGISTER)
+    fragment<HomeFragment>(Routes.HOME)
+
+    // Bottom tabs. Products is the Approved listings page; Orders is also Delivery → Order list.
+    fragment<ApprovedProductsFragment>(Routes.PRODUCTS)
+    fragment<OrdersFragment>(Routes.ORDERS)
+    MainTab.entries.filter { it != MainTab.HOME && it != MainTab.PRODUCTS && it != MainTab.ORDERS }.forEach { tab ->
+        fragment<TabFragment>(Routes.tab(tab)) {
+            argument(TabFragment.ARG_TAB) { type = NavType.StringType; defaultValue = tab.name }
+        }
+    }
+
+    fragment<NoticeListFragment>(Routes.NOTICE_LIST)
+    fragment<NoticeDetailFragment>(Routes.NOTICE_DETAIL) {
+        argument(ARG_NOTICE_ID) { type = NavType.LongType }
+    }
+
+    fragment<SettingsFragment>(Routes.SETTINGS)
+    fragment<UserFragment>(Routes.USER)
+
+    fragment<DuplicateProductsFragment>(Routes.DUPLICATES)
+    fragment<ReviewProductsFragment>(Routes.UNDER_REVIEW)
+    fragment<PhotographyFragment>(Routes.PHOTOGRAPHY)
+    fragment<LowestPriceFragment>(Routes.LOWEST_PRICE)
+
+    fragment<DeliveryMethodFragment>(Routes.delivery(DeliveryMenuItem.METHOD))
+    fragment<RegionServiceFragment>(Routes.delivery(DeliveryMenuItem.REGION))
+    DeliveryMenuItem.entries.filter { it == DeliveryMenuItem.ORDER_SERVICE }.forEach { item ->
+        fragment<DeliveryFragment>(Routes.delivery(item)) {
+            argument(DeliveryFragment.ARG_ITEM) { type = NavType.StringType; defaultValue = item.name }
+        }
+    }
+
+    fragment<HistoryFragment>(Routes.HISTORY) {
+        argument(HistoryViewModel.ARG_PRODUCT) { type = NavType.LongType }
+        argument(HistoryViewModel.ARG_KIND) { type = NavType.StringType }
+    }
+    fragment<ProductEditFragment>(Routes.PRODUCT_EDIT) {
+        argument(ProductEditViewModel.ARG_PRODUCT) { type = NavType.LongType }
+    }
+    fragment<TrashManagementFragment>(Routes.TRASH)
+    // 0 = a new draft.
+    fragment<DraftFragment>(Routes.DRAFT) {
+        argument(DraftViewModel.ARG_DRAFT) { type = NavType.LongType; defaultValue = 0L }
+    }
+
+    fragment<OrderDetailFragment>(Routes.ORDER_DETAIL) {
+        argument(OrderDetailFragment.ARG_ID) { type = NavType.LongType }
+        argument(OrderDetailFragment.ARG_QUERY) { type = NavType.StringType; defaultValue = "" }
+    }
+    fragment<OrderEditFragment>(Routes.ORDER_EDIT) {
+        argument(OrderEditFragment.ARG_ID) { type = NavType.LongType }
+    }
+    fragment<OrderRulesFragment>(Routes.ORDER_RULES)
+    // 0 = add a region.
+    fragment<RegionEditFragment>(Routes.REGION_EDIT) {
+        argument(RegionEditFragment.ARG_ID) { type = NavType.LongType; defaultValue = 0L }
+    }
+}
+
+/**
+ * The page container: a [NavHostFragment] that sets the graph itself, after its saved back stack is restored,
+ * so a recreation (e.g. a language switch) comes back on the same pages.
+ */
+class AppNavHostFragment : NavHostFragment() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        navController.graph = navController.buildAppGraph()
+    }
+}
+
+/** Blank start destination: covered by the splash until MainActivity routes to Login or Home. */
+class LaunchFragment : Fragment()

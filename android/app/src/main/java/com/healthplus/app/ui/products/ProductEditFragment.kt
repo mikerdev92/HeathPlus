@@ -359,10 +359,6 @@ class ProductEditFragment : PageFragment() {
 
     companion object {
         private const val INFO_MAX = 500
-
-        fun of(productId: Long) = ProductEditFragment().apply {
-            arguments = Bundle().apply { putLong(ProductEditViewModel.ARG_PRODUCT, productId) }
-        }
     }
 }
 

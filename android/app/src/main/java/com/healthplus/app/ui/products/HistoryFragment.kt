@@ -302,15 +302,6 @@ class HistoryFragment : PageFragment() {
         }
         sheet = track(ctx.bottomSheet(content))
     }
-
-    companion object {
-        fun of(productId: Long, kind: HistoryKind) = HistoryFragment().apply {
-            arguments = Bundle().apply {
-                putLong(HistoryViewModel.ARG_PRODUCT, productId)
-                putString(HistoryViewModel.ARG_KIND, kind.name)
-            }
-        }
-    }
 }
 
 @StringRes

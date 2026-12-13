@@ -380,7 +380,6 @@ class OrderEditFragment : PageFragment() {
         private const val REASON_MAX = 200
         /** Delivery fees to choose from (the order's own fee is added when it is not one of them). */
         private val FEES = listOf(0.0, 5.0, 8.0, 10.0, 15.0, 20.0)
-        fun of(id: Long) = OrderEditFragment().apply { arguments = Bundle().apply { putLong(ARG_ID, id) } }
     }
 }
 

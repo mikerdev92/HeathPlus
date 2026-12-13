@@ -407,6 +407,5 @@ class RegionEditFragment : PageFragment() {
     companion object {
         const val ARG_ID = "id"
         private const val NAME_MAX = 30
-        fun of(id: Long?) = RegionEditFragment().apply { arguments = Bundle().apply { putLong(ARG_ID, id ?: 0L) } }
     }
 }
