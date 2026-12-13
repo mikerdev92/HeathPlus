@@ -38,6 +38,8 @@ import com.healthplus.app.ui.notice.NoticeListFragment
 import com.healthplus.app.ui.products.ApprovedProductsFragment
 import com.healthplus.app.ui.products.ReviewProductsFragment
 import com.healthplus.app.ui.products.DraftFragment
+import com.healthplus.app.ui.products.PhotographyFragment
+import com.healthplus.app.ui.products.LowestPriceFragment
 import com.healthplus.app.ui.products.DuplicateProductsFragment
 import com.healthplus.app.ui.register.RegisterFragment
 import com.healthplus.app.ui.settings.SettingsFragment
@@ -128,14 +130,21 @@ class MainActivity : AppCompatActivity(), AppNav {
         fm.beginTransaction().replace(R.id.page_container, fragment).commitNow()
     }
 
+    /**
+     * Reordering is allowed so a pop followed by a push runs as one step: the page in between (e.g. Home) is not
+     * shown on the way.
+     */
     private fun push(fragment: Fragment, name: String) {
-        fm.beginTransaction().replace(R.id.page_container, fragment).addToBackStack(name).commit()
+        fm.beginTransaction().setReorderingAllowed(true).replace(R.id.page_container, fragment).addToBackStack(name).commit()
     }
 
-    /** Opens a page directly above Home, replacing whatever tab / sidebar page was there. */
+    /**
+     * Opens a page directly above Home, replacing whatever tab / sidebar page was there. The pop is not run on its
+     * own first, so Home does not flash up before the new page.
+     */
     private fun openAboveHome(name: String, create: () -> Fragment) {
         if (topName == name) return
-        fm.popBackStackImmediate(null, FragmentManager.POP_BACK_STACK_INCLUSIVE)
+        fm.popBackStack(null, FragmentManager.POP_BACK_STACK_INCLUSIVE)
         push(create(), name)
     }
 
@@ -150,7 +159,7 @@ class MainActivity : AppCompatActivity(), AppNav {
 
     /** Opens a notice. From another notice (Previous/Next) it replaces it, so Back returns to the list. */
     override fun openNotice(id: Long) {
-        if (topName == NOTICE_DETAIL) fm.popBackStackImmediate()
+        if (topName == NOTICE_DETAIL) fm.popBackStack()
         push(NoticeDetailFragment.of(id), NOTICE_DETAIL)
     }
 
@@ -174,8 +183,10 @@ class MainActivity : AppCompatActivity(), AppNav {
         when (item) {
             ProductMenuItem.DUPLICATES -> openAboveHome("duplicates") { DuplicateProductsFragment() }
             ProductMenuItem.UNDER_REVIEW -> openAboveHome("under_review") { ReviewProductsFragment() }
-            // Approved listings is the Products tab; the other product pages are not specified yet.
-            else -> openTab(MainTab.PRODUCTS)
+            ProductMenuItem.PHOTOGRAPHY -> openAboveHome("photography") { PhotographyFragment() }
+            ProductMenuItem.LOWEST_PRICE -> openAboveHome("lowest_price") { LowestPriceFragment() }
+            // Approved listings is the Products tab.
+            ProductMenuItem.APPROVED -> openTab(MainTab.PRODUCTS)
         }
     }
 

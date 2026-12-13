@@ -117,8 +117,8 @@ class DraftFragment : PageFragment() {
         save = ok
         frame.setBody(ctx.vertical {
             addView(ctx.vScroll(page).apply { setBackgroundColor(UiColors.PageGrey) }, lp(MATCH, 0, 1f))
-            addView(ctx.divider())
-            addView(footer.apply { setBackgroundColor(UiColors.White); padDp(16, 12, 16, 16) })
+            // No strip behind the buttons: they sit on the page's own background.
+            addView(footer.apply { setBackgroundColor(UiColors.PageGrey); padDp(16, 12, 16, 16) })
         })
 
         onBack({ vm.changed && !leaving }) { confirmDiscard() }

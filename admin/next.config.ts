@@ -1,7 +1,7 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  output: "standalone", // small Docker image for AKS / App Service
+  output: "standalone", // self-contained server ("node server.js") deployed to Azure App Service
   reactStrictMode: true,
   poweredByHeader: false,
   async headers() {

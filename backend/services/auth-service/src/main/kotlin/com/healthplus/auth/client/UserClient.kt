@@ -8,8 +8,8 @@ import org.springframework.web.bind.annotation.RequestBody
 import java.time.LocalDate
 
 /**
- * OpenFeign client for user-service. In AKS the URL is the cluster DNS name
- * (http://user-service:8082); locally it defaults to localhost.
+ * OpenFeign client for user-service. On Azure App Service the URL is the app's address
+ * (USER_SERVICE_URL, set by infra/bicep); locally it defaults to localhost.
  */
 @FeignClient(name = "user-service", url = "\${healthplus.services.user-service}")
 interface UserClient {

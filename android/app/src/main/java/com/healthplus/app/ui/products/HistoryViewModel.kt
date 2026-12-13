@@ -11,6 +11,7 @@ import com.healthplus.app.domain.Listing
 import com.healthplus.app.domain.PriceHistory
 import com.healthplus.app.ui.navigation.HistoryKind
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -38,14 +39,19 @@ class HistoryViewModel @Inject constructor(
         else shop.inventoryHistory(productId, HistoryPeriod.valueOf(p), r.toReason(), q)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
-    val prices: StateFlow<PriceHistory?> = combine(period, reason, query) { p, r, q ->
-        if (kind != HistoryKind.PRICE) null
+    private val reloads = MutableStateFlow(0)
+
+    val prices: StateFlow<PriceHistory?> = combine(period, reason, query, reloads) { p, r, q, _ ->
+        if (kind == HistoryKind.INVENTORY) null
         else shop.priceHistory(productId, HistoryPeriod.valueOf(p), r.toReason(), q)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     fun setPeriod(p: HistoryPeriod) { saved[KEY_PERIOD] = p.name }
     fun setReason(r: HistoryReason?) { saved[KEY_REASON] = r?.name ?: "" }
     fun setQuery(q: String) { saved[KEY_QUERY] = q }
+
+    /** Fetch the history again (example data reloads at once). */
+    fun reload() { reloads.value++ }
     fun setSearching(on: Boolean) {
         saved[KEY_SEARCHING] = on
         if (!on) saved[KEY_QUERY] = ""

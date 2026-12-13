@@ -27,6 +27,7 @@ import com.healthplus.app.ui.common.confirmPopup
 import com.healthplus.app.ui.common.endSheet
 import com.healthplus.app.ui.common.pagination
 import com.healthplus.app.ui.common.showTooltip
+import com.healthplus.app.ui.kit.LazyList
 import com.healthplus.app.ui.kit.MATCH
 import com.healthplus.app.ui.kit.UiColors
 import com.healthplus.app.ui.kit.WRAP
@@ -78,9 +79,7 @@ class ApprovedProductsFragment : MainPageFragment() {
     override val selectedItem get() = DrawerItem.PRODUCTS
 
     private lateinit var topBar: LinearLayout
-    private lateinit var list: LinearLayout
-    private lateinit var scroll: ScrollView
-    private lateinit var pagerBar: LinearLayout
+    private lateinit var lazy: LazyList
     private var lastPageKey: Any? = null
     private var shownHeader: Pair<Boolean, Boolean>? = null
     /** Listing whose Price / Inventory modal is open (kept across rotation). */
@@ -92,16 +91,12 @@ class ApprovedProductsFragment : MainPageFragment() {
         pricing = savedInstanceState?.getLong(KEY_PRICING, -1)?.takeIf { it >= 0 }
         stocking = savedInstanceState?.getLong(KEY_STOCKING, -1)?.takeIf { it >= 0 }
         topBar = ctx.vertical()
-        list = ctx.vertical { padDp(16, 0) }
-        scroll = ctx.vScroll(list)
-        pagerBar = ctx.vertical { setBackgroundColor(UiColors.White) }
-        frame.hideNavWhileScrolling(scroll)
+        lazy = LazyList(ctx).apply { view.padDp(16, 0) }
+        frame.hideNavWhileScrolling(lazy.view)
         frame.setBody(ctx.vertical {
             addView(topBar)
             addView(ctx.divider())
-            addView(scroll, lp(MATCH, 0, 1f))
-            // Pagination stays fixed above the navigation bar.
-            addView(pagerBar)
+            addView(lazy.view, lp(MATCH, 0, 1f))
         })
         onBack({ vm.headerSearch.value }) { vm.setHeaderSearch(false) }
 
@@ -152,29 +147,23 @@ class ApprovedProductsFragment : MainPageFragment() {
         topBar.addView(kindTabs(vm.kind.value))
         topBar.addView(sortFilterBar(sort, vm.ascending.value, filter.active, inTrash = status == ListingStatus.TRASH.name))
 
-        list.removeAllViews()
-        pagerBar.removeAllViews()
-        if (result.page.items.isEmpty()) {
-            list.addView(ctx.text(getString(R.string.approved_empty), 14, UiColors.Grey) { padDp(0, 24) })
-        } else {
-            list.addView(ctx.text(resources.getQuantityString(R.plurals.products_found, result.page.total, result.page.total), 12, UiColors.Grey) {
-                padDp(0, 10, 0, 4)
-            })
-            result.page.items.forEachIndexed { i, l ->
-                if (i > 0) list.addView(ctx.divider())
-                list.addView(listingRow(l))
-            }
-            list.addView(ctx.divider())
-            ctx.pagination(result.page.page, result.page.totalPages, vm::setPage)?.let {
-                pagerBar.addView(ctx.divider())
-                pagerBar.addView(it)
-            }
-        }
         // A new page, tab or order starts at the top of the list.
         val key = listOf(result.page.page, status, vm.kind.value, sort, vm.ascending.value, filter, vm.query.value)
-        if (key != lastPageKey) {
-            lastPageKey = key
-            scroll.post { scroll.scrollTo(0, 0) }
+        // Only the rows on screen are built; more load as the list scrolls (see LazyList).
+        val same = key == lastPageKey
+        lastPageKey = key
+        if (result.page.items.isEmpty()) {
+            lazy.submit(listOf { ctx.text(getString(R.string.approved_empty), 14, UiColors.Grey) { padDp(0, 24) } }, emptyList(), emptyList(), same)
+        } else {
+            val total = result.page.total
+            val head = listOf<() -> View>({
+                ctx.text(resources.getQuantityString(R.plurals.products_found, total, total), 12, UiColors.Grey) { padDp(0, 10, 0, 4) }
+            })
+            val items: List<() -> View> = result.page.items.map { x -> { listingRow(x) } }
+            val tail = mutableListOf<() -> View>()
+            tail += { ctx.divider() }
+            if (result.page.totalPages > 1) tail += { ctx.pagination(result.page.page, result.page.totalPages, vm::setPage)!! }
+            lazy.submit(head, items, tail, same)
         }
         // Reopen a modal after rotation.
         pricing?.let { id -> result.page.items.firstOrNull { it.product.id == id }?.let { if (!modalOpen) openPrice(it) } }

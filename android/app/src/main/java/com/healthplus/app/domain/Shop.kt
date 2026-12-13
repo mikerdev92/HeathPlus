@@ -252,3 +252,63 @@ data class DraftInput(
     val stock: Int?,
     val approvalNumber: String,
 )
+
+/** Where a photography request stands (the Photography page's tabs). */
+enum class PhotoStatus { SUBMITTED, ACCEPTED, PROGRESSING }
+
+/**
+ * A request for a shoot at the shop. [requestedAt] and [expectedDate] are yyyy-MM-dd ([expectedDate] null = any
+ * day). [productCount] is how many different products, [quantity] how many items in all. [address] is
+ * "province / city / district"; [building] and [way] say where exactly and how to get there.
+ */
+data class PhotoRequest(
+    val id: Long,
+    val number: String,
+    val status: PhotoStatus,
+    val kind: ProductKind,
+    val requestedAt: String,
+    val expectedDate: String?,
+    val contact: String,
+    val note: String,
+    val productCount: Int = 1,
+    val quantity: Int = 1,
+    val address: String = "",
+    val building: String = "",
+    val way: String = "",
+)
+
+/** A province, city or district for the shoot address; [children] are the next level down. */
+data class Region(val en: String, val zh: String, val children: List<Region> = emptyList())
+
+/** Where a request to change a product's minimum price stands. */
+enum class PriceRequestStatus { SUBMITTED, REJECTED }
+
+/**
+ * A minimum price change request: the requested [price] in yuan, sent on [requestedAt] (yyyy-MM-dd), with the
+ * shop's [reason] for it (blank = none given) and, when rejected, why.
+ */
+data class PriceRequest(
+    val price: Double,
+    val status: PriceRequestStatus,
+    val requestedAt: String,
+    val rejectReason: String? = null,
+    val reason: String = "",
+)
+
+/**
+ * A product on the Lowest-price management page: its selling [price], the [minPrice] it may not be sold below
+ * (yuan, null = not set), its inventory and the latest change [request], if any.
+ */
+data class LowestPriceItem(
+    val product: ShopProduct,
+    val price: Double,
+    val minPrice: Double?,
+    val stock: Int?,
+    val request: PriceRequest?,
+)
+
+/** Sort orders of the Lowest-price management page. */
+enum class LowestPriceSort { LATEST, PRICE, MIN_PRICE }
+
+/** One page of a Lowest-price management tab plus how many products each tab holds. */
+data class LowestPricePage(val page: Page<LowestPriceItem>, val productCount: Int, val requestCount: Int)

@@ -11,7 +11,7 @@
                                                                     └─► Azure AI Translator  Blob Storage (media)
 ```
 
-All services run in **AKS** with Horizontal Pod Autoscalers. Identity for staff/admins comes from **Microsoft Entra ID**; end-user accounts are issued by `auth-service` (JWT, refresh tokens in Redis).
+All services run on **Azure App Service** (Linux, no containers): each backend service is a JAR on Java SE 17 and the admin panel is the Next.js standalone server on Node 22. The App Service plan scales out on CPU. This project does not use Docker. Identity for staff/admins comes from **Microsoft Entra ID**; end-user accounts are issued by `auth-service` (JWT, refresh tokens in Redis).
 
 ## Backend services
 
@@ -24,13 +24,13 @@ All services run in **AKS** with Horizontal Pod Autoscalers. Identity for staff/
 | `notice-service` | Kotlin | 8084 | App notices (public list, admin create/update/delete, drafts and scheduling) with Redis cache |
 | `libs/common` | Java | – | Shared API envelope, error model, exceptions, Feign error decoding |
 
-Service-to-service calls use **OpenFeign** with **Resilience4j** (circuit breaker, retry, timeout). In Kubernetes, services find each other through cluster DNS (`http://user-service:8082`), so no Eureka server is needed. URLs live in config (`healthplus.services.*`) and can change per environment.
+Service-to-service calls use **OpenFeign** with **Resilience4j** (circuit breaker, retry, timeout). On App Service, each service has its own address (`https://app-hplus-<env>-user-service.azurewebsites.net`), set as app settings by Bicep, so no Eureka server is needed. The apps share a VNet subnet; the internal services accept traffic only from that subnet, so only the gateway (and auth-service's call to user-service) can reach them. URLs live in config (`healthplus.services.*`) and can change per environment.
 
 Asynchronous work (notifications, audit logs, analytics) goes through **Azure Service Bus** topics. High-volume telemetry can go through **Event Hubs**.
 
 ## High concurrency
 
-- Stateless services, so you can scale them out with an HPA on CPU and RPS.
+- Stateless services, so the App Service plan can scale them out (autoscale on CPU).
 - Redis for caching (Spring Cache), sessions/refresh tokens and gateway rate limiting.
 - HikariCP connection pooling. Oracle Database (Oracle Database@Azure, or an Oracle VM) with one schema per service; Active Data Guard standbys can serve read-heavy queries.
 - Async processing over Service Bus. Idempotent consumers.
@@ -72,7 +72,7 @@ Every library is pinned to the last version that still supports API 19 — upgra
 - **Spring Boot 2.6.7** with Spring Cloud **2021.0.2**, Java 17 toolchain, Kotlin 2.2 (the Spring Boot BOM's Kotlin version is overridden to match), `javax.*` APIs, springdoc 1.6.
 - Spring Boot 2.6 has been out of open-source support since November 2022 and its dependencies carry known CVEs; moving to a supported line should be planned.
 - **Oracle** via `ojdbc8`: `jdbc:oracle:thin:@//DB_HOST:DB_PORT/DB_SERVICE`, each service connecting as its own schema (`healthplus_auth`, `healthplus_users`, `healthplus_notices`). Flyway migrations are Oracle SQL; tests run them on H2 in Oracle mode.
-- Local: `gvenzl/oracle-free` in `infra/docker/docker-compose.yml` (`init-db.sh` creates the schemas). Azure: the database is not created by `infra/bicep`; pass `oracleHost` / `oracleService`.
+- Local: Oracle Database Free installed on Windows; `infra/oracle/create-schemas.sql` creates the schemas. Azure: the database is not created by `infra/bicep`; pass `oracleHost` / `oracleService`.
 
 ## Admin panel
 
@@ -83,8 +83,9 @@ Next.js App Router with Ant Design 5, TypeScript and a small built-in i18n layer
 | | dev | staging | prod |
 |---|---|---|---|
 | Backend profile | `dev` | `staging` | `prod` |
-| AKS namespace | `healthplus-dev` | `healthplus-staging` | `healthplus-prod` |
-| Replicas (min/max) | 1/2 | 2/4 | 3/20 |
+| Resource group | `rg-healthplus-dev` | `rg-healthplus-staging` | `rg-healthplus-prod` |
+| App Service plan | P0v3 | P1v3 | P1v3, zone redundant |
+| Instances (min/max) | 1/2 | 2/4 | 3/20 |
 | Secrets | `.env` / user secrets | Key Vault | Key Vault |
 
-The CI pipeline runs on every PR: backend tests, Android lint + unit tests + assemble, admin lint + typecheck + build. The CD workflow builds images, pushes them to ACR and deploys the Kustomize overlay for the target environment.
+The CI pipeline runs on every PR: backend tests, Android lint + unit tests + assemble, admin lint + typecheck + build. The CD workflow builds the service JARs and the admin standalone build, deploys them to the environment's App Service apps with `az webapp deploy`, then checks the gateway's readiness endpoint.

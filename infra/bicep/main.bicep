@@ -35,56 +35,171 @@ resource appInsights 'Microsoft.Insights/components@2020-02-02' = {
   properties: { Application_Type: 'web', WorkspaceResourceId: logs.id }
 }
 
-// ---------- Containers ----------
-resource acr 'Microsoft.ContainerRegistry/registries@2023-07-01' = {
-  name: 'acr${compactName}'
+// ---------- Network ----------
+// The apps join this subnet (VNet integration). The internal services accept traffic only from it, so only the
+// gateway (and auth-service's call to user-service) can reach them; the gateway and the admin panel are public.
+resource vnet 'Microsoft.Network/virtualNetworks@2024-01-01' = {
+  name: 'vnet-${name}'
   location: location
   tags: tags
-  sku: { name: isProd ? 'Premium' : 'Standard' }
-  properties: { adminUserEnabled: false }
-}
-
-resource aks 'Microsoft.ContainerService/managedClusters@2024-05-01' = {
-  name: 'aks-${name}'
-  location: location
-  tags: tags
-  identity: { type: 'SystemAssigned' }
-  sku: { name: 'Base', tier: isProd ? 'Standard' : 'Free' }
   properties: {
-    dnsPrefix: 'aks-${name}'
-    enableRBAC: true
-    aadProfile: { managed: true, enableAzureRBAC: true }
-    agentPoolProfiles: [
+    addressSpace: { addressPrefixes: ['10.40.0.0/16'] }
+    subnets: [
       {
-        name: 'system'
-        mode: 'System'
-        vmSize: isProd ? 'Standard_D4ds_v5' : 'Standard_D2ds_v5'
-        count: isProd ? 3 : 1
-        enableAutoScaling: true
-        minCount: isProd ? 3 : 1
-        maxCount: isProd ? 20 : 3
-        availabilityZones: isProd ? ['1', '2', '3'] : []
-        osType: 'Linux'
+        name: 'apps'
+        properties: {
+          addressPrefix: '10.40.1.0/24'
+          delegations: [{ name: 'web', properties: { serviceName: 'Microsoft.Web/serverFarms' } }]
+          serviceEndpoints: [{ service: 'Microsoft.Web' }]
+        }
       }
     ]
-    networkProfile: { networkPlugin: 'azure', networkPolicy: 'azure', loadBalancerSku: 'standard' }
-    addonProfiles: {
-      azureKeyvaultSecretsProvider: { enabled: true, config: { enableSecretRotation: 'true' } }
-      omsagent: { enabled: true, config: { logAnalyticsWorkspaceResourceID: logs.id } }
-    }
-    oidcIssuerProfile: { enabled: true }
-    securityProfile: { workloadIdentity: { enabled: true } }
+  }
+}
+var appsSubnetId = '${vnet.id}/subnets/apps'
+
+// ---------- App Service (no containers: JARs on Java SE, the admin panel on Node) ----------
+resource plan 'Microsoft.Web/serverfarms@2023-12-01' = {
+  name: 'asp-${name}'
+  location: location
+  tags: tags
+  kind: 'linux'
+  sku: { name: env == 'dev' ? 'P0v3' : 'P1v3', capacity: minInstances }
+  properties: { reserved: true, zoneRedundant: isProd }
+}
+
+var minInstances = isProd ? 3 : (env == 'staging' ? 2 : 1)
+var maxInstances = isProd ? 20 : (env == 'staging' ? 4 : 2)
+
+// Scale the plan out and in on CPU (all apps on the plan scale together).
+resource autoscale 'Microsoft.Insights/autoscalesettings@2022-10-01' = {
+  name: 'autoscale-${name}'
+  location: location
+  tags: tags
+  properties: {
+    enabled: true
+    targetResourceUri: plan.id
+    profiles: [
+      {
+        name: 'cpu'
+        capacity: { minimum: string(minInstances), maximum: string(maxInstances), default: string(minInstances) }
+        rules: [
+          {
+            metricTrigger: {
+              metricName: 'CpuPercentage', metricResourceUri: plan.id, timeGrain: 'PT1M', statistic: 'Average'
+              timeWindow: 'PT5M', timeAggregation: 'Average', operator: 'GreaterThan', threshold: 65
+            }
+            scaleAction: { direction: 'Increase', type: 'ChangeCount', value: '1', cooldown: 'PT5M' }
+          }
+          {
+            metricTrigger: {
+              metricName: 'CpuPercentage', metricResourceUri: plan.id, timeGrain: 'PT1M', statistic: 'Average'
+              timeWindow: 'PT10M', timeAggregation: 'Average', operator: 'LessThan', threshold: 30
+            }
+            scaleAction: { direction: 'Decrease', type: 'ChangeCount', value: '1', cooldown: 'PT10M' }
+          }
+        ]
+      }
+    ]
   }
 }
 
-// AKS kubelet can pull from ACR
-resource acrPull 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
-  name: guid(acr.id, aks.id, 'acrpull')
-  scope: acr
+// Each backend service: its app name suffix, Oracle schema ('' = no database) and whether only the VNet may call it.
+var services = [
+  { name: 'gateway', dbUser: '', internal: false }
+  { name: 'auth-service', dbUser: 'healthplus_auth', internal: true }
+  { name: 'user-service', dbUser: 'healthplus_users', internal: true }
+  { name: 'translation-service', dbUser: '', internal: true }
+  { name: 'notice-service', dbUser: 'healthplus_notices', internal: true }
+]
+var appHost = {
+  gateway: 'app-${name}-gateway.azurewebsites.net'
+  auth: 'app-${name}-auth-service.azurewebsites.net'
+  user: 'app-${name}-user-service.azurewebsites.net'
+  translation: 'app-${name}-translation-service.azurewebsites.net'
+  notice: 'app-${name}-notice-service.azurewebsites.net'
+}
+var kvRef = '@Microsoft.KeyVault(VaultName=kv-${name};SecretName='
+
+// Settings every backend service gets; per-service ones are added below.
+var commonSettings = [
+  { name: 'SPRING_PROFILES_ACTIVE', value: env }
+  // App Service sends traffic to port 80 of a Java SE app.
+  { name: 'SERVER_PORT', value: '80' }
+  { name: 'JAVA_OPTS', value: '-XX:MaxRAMPercentage=75 -XX:+UseG1GC -XX:+ExitOnOutOfMemoryError' }
+  { name: 'APPLICATIONINSIGHTS_CONNECTION_STRING', value: appInsights.properties.ConnectionString }
+  { name: 'REDIS_HOST', value: redis.properties.hostName }
+  { name: 'REDIS_PORT', value: '6380' }
+  { name: 'REDIS_SSL', value: 'true' }
+  { name: 'REDIS_PASSWORD', value: '${kvRef}REDIS-PASSWORD)' }
+  { name: 'JWT_SECRET', value: '${kvRef}JWT-SECRET)' }
+  { name: 'AUTH_SERVICE_URL', value: 'https://${appHost.auth}' }
+  { name: 'USER_SERVICE_URL', value: 'https://${appHost.user}' }
+  { name: 'TRANSLATION_SERVICE_URL', value: 'https://${appHost.translation}' }
+  { name: 'NOTICE_SERVICE_URL', value: 'https://${appHost.notice}' }
+  { name: 'AZURE_TRANSLATOR_KEY', value: '${kvRef}TRANSLATOR-KEY)' }
+  { name: 'AZURE_TRANSLATOR_REGION', value: location }
+  { name: 'AZURE_TRANSLATOR_ENDPOINT', value: 'https://api.cognitive.microsofttranslator.com' }
+]
+var dbSettings = [
+  { name: 'DB_HOST', value: oracleHost }
+  { name: 'DB_PORT', value: string(oraclePort) }
+  { name: 'DB_SERVICE', value: oracleService }
+  { name: 'DB_PASSWORD', value: '${kvRef}DB-PASSWORD)' }
+]
+
+resource apps 'Microsoft.Web/sites@2023-12-01' = [for svc in services: {
+  name: 'app-${name}-${svc.name}'
+  location: location
+  tags: union(tags, { service: svc.name })
+  kind: 'app,linux'
+  identity: { type: 'SystemAssigned' }
   properties: {
-    principalId: aks.properties.identityProfile.kubeletidentity.objectId
-    principalType: 'ServicePrincipal'
-    roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', '7f951dda-4ed3-4680-a7ca-43fe172d538d')
+    serverFarmId: plan.id
+    httpsOnly: true
+    virtualNetworkSubnetId: appsSubnetId
+    vnetRouteAllEnabled: true
+    siteConfig: {
+      linuxFxVersion: 'JAVA|17-java17'
+      alwaysOn: true
+      http20Enabled: true
+      minTlsVersion: '1.2'
+      ftpsState: 'Disabled'
+      healthCheckPath: '/actuator/health/readiness'
+      appSettings: concat(commonSettings, empty(svc.dbUser) ? [] : concat(dbSettings, [{ name: 'DB_USER', value: svc.dbUser }]))
+      ipSecurityRestrictionsDefaultAction: svc.internal ? 'Deny' : 'Allow'
+      ipSecurityRestrictions: svc.internal ? [
+        { name: 'from-apps-subnet', action: 'Allow', priority: 100, vnetSubnetResourceId: appsSubnetId }
+      ] : []
+      scmIpSecurityRestrictionsUseMain: false
+    }
+  }
+}]
+
+// Admin panel: the Next.js standalone build ("node server.js"), deployed as a zip by the Deploy workflow.
+resource admin 'Microsoft.Web/sites@2023-12-01' = {
+  name: 'app-${name}-admin'
+  location: location
+  tags: union(tags, { service: 'admin' })
+  kind: 'app,linux'
+  properties: {
+    serverFarmId: plan.id
+    httpsOnly: true
+    siteConfig: {
+      linuxFxVersion: 'NODE|22-lts'
+      appCommandLine: 'node server.js'
+      alwaysOn: true
+      http20Enabled: true
+      minTlsVersion: '1.2'
+      ftpsState: 'Disabled'
+      appSettings: [
+        { name: 'NODE_ENV', value: 'production' }
+        { name: 'HOSTNAME', value: '0.0.0.0' }
+        // The zip is already built; App Service must not run npm install / build on it.
+        { name: 'SCM_DO_BUILD_DURING_DEPLOYMENT', value: 'false' }
+        { name: 'APPLICATIONINSIGHTS_CONNECTION_STRING', value: appInsights.properties.ConnectionString }
+      ]
+    }
   }
 }
 
@@ -101,6 +216,30 @@ resource kv 'Microsoft.KeyVault/vaults@2023-07-01' = {
     enablePurgeProtection: isProd ? true : null
   }
 }
+
+// Secrets Azure creates itself. DB-PASSWORD and JWT-SECRET are added by hand (az keyvault secret set).
+resource redisSecret 'Microsoft.KeyVault/vaults/secrets@2023-07-01' = {
+  parent: kv
+  name: 'REDIS-PASSWORD'
+  properties: { value: redis.listKeys().primaryKey }
+}
+
+resource translatorSecret 'Microsoft.KeyVault/vaults/secrets@2023-07-01' = {
+  parent: kv
+  name: 'TRANSLATOR-KEY'
+  properties: { value: translator.listKeys().key1 }
+}
+
+// Each backend app reads its Key Vault references with its own identity (Key Vault Secrets User).
+resource kvRead 'Microsoft.Authorization/roleAssignments@2022-04-01' = [for (svc, i) in services: {
+  name: guid(kv.id, svc.name, 'kv-secrets-user')
+  scope: kv
+  properties: {
+    principalId: apps[i].identity.principalId
+    principalType: 'ServicePrincipal'
+    roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', '4633458b-17de-408a-b874-0445c86b69e6')
+  }
+}]
 
 // ---------- Data ----------
 // The database is Oracle (see docs/architecture.md). It is not created here: use Oracle Database@Azure
@@ -169,8 +308,9 @@ resource frontDoor 'Microsoft.Cdn/profiles@2024-02-01' = {
   sku: { name: isProd ? 'Premium_AzureFrontDoor' : 'Standard_AzureFrontDoor' }
 }
 
-output aksName string = aks.name
-output acrLoginServer string = acr.properties.loginServer
+output appNames array = [for (svc, i) in services: apps[i].name]
+output gatewayUrl string = 'https://${appHost.gateway}'
+output adminUrl string = 'https://${admin.properties.defaultHostName}'
 output keyVaultUri string = kv.properties.vaultUri
 output oracleJdbcUrl string = 'jdbc:oracle:thin:@//${oracleHost}:${oraclePort}/${oracleService}'
 output redisHost string = redis.properties.hostName

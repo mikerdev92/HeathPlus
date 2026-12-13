@@ -21,6 +21,9 @@ captures/
 *.apk
 *.aab
 
+# Local Azurite storage (Blob emulator)
+.azurite/
+
 # Node / Next.js
 node_modules/
 .next/

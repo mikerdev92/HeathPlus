@@ -28,5 +28,8 @@ interface AppNav {
 
 val Fragment.nav: AppNav get() = requireActivity() as AppNav
 
-/** Which history the History page shows. */
-enum class HistoryKind { INVENTORY, PRICE }
+/**
+ * Which history the History page shows. MIN_PRICE is the price change history opened from Lowest-price
+ * management: a table, with the navigation bar and no footer.
+ */
+enum class HistoryKind { INVENTORY, PRICE, MIN_PRICE }

@@ -2,6 +2,8 @@ name: Deploy
 
 # develop -> dev automatically; staging and prod are manual and gated by GitHub Environments
 # (add required reviewers on the "staging" and "prod" environments).
+# No Docker: the services are deployed as JARs and the admin panel as a zip to Azure App Service
+# (the apps are created by infra/bicep/main.bicep).
 on:
   push:
     branches: [develop]
@@ -16,15 +18,45 @@ permissions:
   id-token: write # OIDC federated login to Azure (no stored credentials)
   contents: read
 
+concurrency:
+  group: deploy-${{ inputs.environment || 'dev' }}
+  cancel-in-progress: false
+
 jobs:
   deploy:
     runs-on: ubuntu-latest
     environment: ${{ inputs.environment || 'dev' }}
     env:
       ENV: ${{ inputs.environment || 'dev' }}
-      TAG: ${{ github.sha }}
+      RG: rg-healthplus-${{ inputs.environment || 'dev' }}
+      APP: app-${{ vars.APP_PREFIX || 'hplus' }}-${{ inputs.environment || 'dev' }}
+      SERVICES: gateway auth-service user-service translation-service notice-service
     steps:
       - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "17" }
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Build service JARs
+        working-directory: backend
+        run: |
+          for svc in $SERVICES; do
+            ./gradlew :services:$svc:bootJar --no-daemon -x test
+          done
+
+      - uses: actions/setup-node@v4
+        with: { node-version: "22", cache: npm, cache-dependency-path: admin/package-lock.json }
+
+      - name: Build admin panel
+        working-directory: admin
+        run: |
+          npm ci
+          if [ "$ENV" = prod ]; then npm run build; else node scripts/build-env.mjs "$ENV"; fi
+          # The standalone server needs the static files (and public/, if any) next to it.
+          cp -r .next/static .next/standalone/.next/static
+          if [ -d public ]; then cp -r public .next/standalone/public; fi
+          (cd .next/standalone && zip -qr ../../admin.zip .)
 
       - uses: azure/login@v2
         with:
@@ -32,28 +64,22 @@ jobs:
           tenant-id: ${{ vars.AZURE_TENANT_ID }}
           subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
 
-      - name: Build and push images
+      - name: Deploy services
         run: |
-          az acr login --name "${{ vars.ACR_NAME }}"
-          REG="${{ vars.ACR_NAME }}.azurecr.io/healthplus"
-          for svc in gateway auth-service user-service translation-service notice-service; do
-            docker build --build-arg SERVICE=$svc -t $REG/$svc:$TAG backend
-            docker push $REG/$svc:$TAG
+          for svc in $SERVICES; do
+            jar=$(ls backend/services/$svc/build/libs/*.jar | grep -v -- '-plain.jar' | head -1)
+            echo "Deploying $jar to $APP-$svc"
+            az webapp deploy -g "$RG" -n "$APP-$svc" --src-path "$jar" --type jar --restart true
           done
-          # Admin panel image: runs on Azure App Service (Web App for Containers) behind Front Door.
-          docker build --build-arg APP_ENV=$([ "$ENV" = prod ] && echo production || echo $ENV) -t $REG/admin:$TAG admin
-          docker push $REG/admin:$TAG
 
-      - uses: azure/aks-set-context@v4
-        with:
-          resource-group: rg-healthplus-${{ env.ENV }}
-          cluster-name: aks-hplus-${{ env.ENV }}
+      - name: Deploy admin panel
+        run: az webapp deploy -g "$RG" -n "$APP-admin" --src-path admin/admin.zip --type zip --restart true
 
-      - name: Deploy with Kustomize
-        working-directory: infra/k8s/overlays/${{ env.ENV }}
+      - name: Check the gateway is healthy
         run: |
-          sed -i "s/ACR_NAME/${{ vars.ACR_NAME }}/g; s/newTag: latest/newTag: $TAG/g" kustomization.yaml
-          kubectl apply -k .
-          for d in gateway auth-service user-service translation-service notice-service; do
-            kubectl -n healthplus-$ENV rollout status deploy/$d --timeout=5m
+          url="https://$APP-gateway.azurewebsites.net/actuator/health/readiness"
+          for i in $(seq 1 30); do
+            if curl -fsS "$url" >/dev/null; then echo "Healthy: $url"; exit 0; fi
+            sleep 10
           done
+          echo "Gateway did not become healthy: $url"; exit 1

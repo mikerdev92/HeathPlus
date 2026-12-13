@@ -19,6 +19,7 @@ import com.healthplus.app.domain.ProductVariant
 import com.healthplus.app.domain.ShopProduct
 import com.healthplus.app.ui.common.confirmPopup
 import com.healthplus.app.ui.common.pagination
+import com.healthplus.app.ui.kit.LazyList
 import com.healthplus.app.ui.kit.MATCH
 import com.healthplus.app.ui.kit.UiColors
 import com.healthplus.app.ui.kit.WRAP
@@ -68,13 +69,17 @@ class DuplicateProductsFragment : MainPageFragment() {
     private val vm: DuplicateProductsViewModel by viewModels()
     override val withDrawer get() = false
 
+    /** Intro and confirmation (before searching): a plain scrolling page. */
     private lateinit var page: LinearLayout
     private lateinit var scroll: ScrollView
+    /** While searching / reviewing: the search box stays above the list. */
+    private lateinit var fixedTop: LinearLayout
+    /** Search results and selected products: only the rows on screen are built (see LazyList). */
+    private lateinit var lazy: LazyList
+    private var lastListKey: Any? = null
     private lateinit var bottomBar: FrameLayout
-    private lateinit var pagerBar: LinearLayout
     private var searchField: EditText? = null
     private var headerState: Pair<Boolean, Boolean>? = null
-    private var lastPage: Any? = null
     /** Product whose Price & Inventory modal is open. */
     private var editing: Long? = null
 
@@ -83,13 +88,17 @@ class DuplicateProductsFragment : MainPageFragment() {
         editing = savedInstanceState?.getLong(KEY_EDITING, -1)?.takeIf { it >= 0 }
         page = ctx.vertical { padDp(16) }
         scroll = ctx.vScroll(page)
+        fixedTop = ctx.vertical { padDp(16, 16, 16, 0) }
+        lazy = LazyList(ctx).apply { view.padDp(16, 12, 16, 16) }
         bottomBar = ctx.frame()
-        pagerBar = ctx.vertical { setBackgroundColor(UiColors.White) }
         frame.hideNavWhileScrolling(scroll)
+        frame.hideNavWhileScrolling(lazy.view)
         frame.setBody(ctx.vertical {
-            addView(scroll, lp(MATCH, 0, 1f))
-            // Pagination stays fixed above the bottom button / navigation bar.
-            addView(pagerBar)
+            addView(fixedTop)
+            addView(ctx.frame {
+                addView(scroll, flp())
+                addView(lazy.view, flp())
+            }, lp(MATCH, 0, 1f))
             addView(bottomBar)
         })
         onBack({ vm.reviewing.value }) { vm.backToSearch() }
@@ -109,7 +118,7 @@ class DuplicateProductsFragment : MainPageFragment() {
     override fun onDestroyView() {
         super.onDestroyView()
         headerState = null
-        lastPage = null
+        lastListKey = null
         searchField = null
     }
 
@@ -129,7 +138,6 @@ class DuplicateProductsFragment : MainPageFragment() {
     }
 
     private fun render() {
-        pagerBar.removeAllViews()
         if (vm.reviewing.value) renderReview() else renderSearch()
     }
 
@@ -146,6 +154,7 @@ class DuplicateProductsFragment : MainPageFragment() {
         val box = if (showBox) searchBox() else null
         (box?.parent as? LinearLayout)?.removeView(box)
         page.removeAllViews()
+        fixedTop.removeAllViews()
         fun gap() = lp().apply { topMargin = ctx.dp(16) }
 
         if (!searching) {
@@ -169,31 +178,30 @@ class DuplicateProductsFragment : MainPageFragment() {
                 onClick { vm.setAgreed(!vm.agreed.value) }
             }, gap())
         }
-        if (box != null) page.addView(box, if (searching) lp() else gap())
-        if (agreed) {
-            when {
-                !searching -> page.addView(ctx.text(getString(R.string.dup_search_examples), 13, UiColors.Grey), gap())
-                results.items.isEmpty() -> page.addView(ctx.text(getString(R.string.dup_no_results), 14, UiColors.Grey), gap())
-                else -> {
-                    page.addView(ctx.text(resources.getQuantityString(R.plurals.products_found, results.total, results.total), 13, UiColors.Grey) {
+        if (searching) {
+            // Results: the box above, the products in the lazy list.
+            if (box != null) fixedTop.addView(box)
+            val key = listOf("search", query, results.page)
+            val same = key == lastListKey
+            lastListKey = key
+            if (results.items.isEmpty()) {
+                lazy.submit(listOf { ctx.text(getString(R.string.dup_no_results), 14, UiColors.Grey) }, emptyList(), emptyList(), same)
+            } else {
+                val head = listOf<() -> View>({
+                    ctx.text(resources.getQuantityString(R.plurals.products_found, results.total, results.total), 13, UiColors.Grey) {
                         padDp(0, 0, 0, 8)
-                    }, if (box != null) gap() else lp())
-                    results.items.forEach { p ->
-                        page.addView(ctx.divider())
-                        page.addView(resultRow(p, p.id in selected))
                     }
-                    page.addView(ctx.divider())
-                    ctx.pagination(results.page, results.totalPages, vm::setPage)?.let {
-                        pagerBar.addView(ctx.divider())
-                        pagerBar.addView(it)
-                    }
-                }
+                })
+                val items: List<() -> View> = results.items.map { p -> { resultRow(p, p.id in vm.selected.value) } }
+                val tail = mutableListOf<() -> View>({ ctx.divider() })
+                if (results.totalPages > 1) tail += { ctx.pagination(results.page, results.totalPages, vm::setPage)!! }
+                lazy.submit(head, items, tail, same)
             }
+        } else {
+            if (box != null) page.addView(box, gap())
+            if (agreed) page.addView(ctx.text(getString(R.string.dup_search_examples), 13, UiColors.Grey), gap())
         }
-        if (results.page != lastPage) {
-            lastPage = results.page
-            scroll.post { scroll.scrollTo(0, 0) }
-        }
+        showList(searching)
 
         // Done appears once at least one product is ticked; it opens the selected products.
         bottomBar.removeAllViews()
@@ -206,6 +214,13 @@ class DuplicateProductsFragment : MainPageFragment() {
     }
 
     /** The page's search box (search icon + field); Search on the keyboard submits. */
+    /** The lazy list (searching, reviewing) or the plain page (intro). */
+    private fun showList(on: Boolean) {
+        lazy.view.visibility = if (on) View.VISIBLE else View.GONE
+        scroll.visibility = if (on) View.GONE else View.VISIBLE
+        fixedTop.visibility = if (fixedTop.childCount > 0) View.VISIBLE else View.GONE
+    }
+
     private fun searchBox(): View {
         val ctx = requireContext()
         val field = searchField ?: ctx.plainField(getString(R.string.dup_search_hint), 15) { vm.setQuery(it) }.apply {
@@ -261,12 +276,36 @@ class DuplicateProductsFragment : MainPageFragment() {
 
     private fun bottomButton(label: String, onClick: () -> Unit): View {
         val ctx = requireContext()
+        // No strip behind the button: it sits on the page's own background.
         return ctx.vertical {
-            setBackgroundColor(UiColors.White)
-            addView(ctx.divider())
             addView(ctx.blackButton(label, onClick), lp(MATCH, ctx.dp(40)).apply {
                 leftMargin = ctx.dp(16); rightMargin = ctx.dp(16); topMargin = ctx.dp(12); bottomMargin = ctx.dp(16)
             })
+        }
+    }
+
+    /** One selected product: picture, name, number, price range, options and inventory; Price & Inventory and Delete. */
+    private fun reviewRow(p: ShopProduct, settings: List<VariantSetting>): View {
+        val ctx = requireContext()
+        return ctx.vertical {
+            padDp(0, 12)
+            addView(ctx.horizontal {
+                gravity = Gravity.TOP
+                addView(ctx.productImage(p, 72), lp(dp(72), dp(72)))
+                addView(ctx.vertical {
+                    addView(ctx.text(p.name, 15, UiColors.Title, bold = true, maxLines = 1))
+                    addView(ctx.text(getString(R.string.dup_product_number, p.number), 12, UiColors.Grey), lp().apply { topMargin = dp(2) })
+                    addView(ctx.text(priceRange(settings, p), 15, PriceColor, bold = true), lp().apply { topMargin = dp(4) })
+                    addView(ctx.text(resources.getQuantityString(R.plurals.dup_options_n, settings.size, settings.size) + " · " +
+                        getString(R.string.dup_inventory_n, settings.sumOf { it.stock }), 12), lp().apply { topMargin = dp(2) })
+                }, lp(0, WRAP, 1f).apply { leftMargin = dp(12) })
+            })
+            addView(ctx.horizontal {
+                addView(ctx.outlineButton(getString(R.string.dup_price_stock), heightDp = 32, sizeSp = 13) { openPriceInventory(p) },
+                    lp(0, dp(32), 1f))
+                addView(ctx.outlineButton(getString(R.string.delete), PriceColor, heightDp = 32, sizeSp = 13) { confirmDelete(p) },
+                    lp(0, dp(32), 1f).apply { leftMargin = dp(8) })
+            }, lp().apply { topMargin = dp(10) })
         }
     }
 
@@ -278,34 +317,18 @@ class DuplicateProductsFragment : MainPageFragment() {
         val ctx = requireContext()
         val products = vm.selectedProducts.value
         val edits = vm.edits.value
-        page.removeAllViews()
-        page.addView(ctx.text(resources.getQuantityString(R.plurals.dup_selected_n, products.size, products.size), 13, UiColors.Grey) {
-            padDp(0, 0, 0, 12)
+        fixedTop.removeAllViews()
+        showList(true)
+        val key = "review"
+        val same = key == lastListKey
+        lastListKey = key
+        val head = listOf<() -> View>({
+            ctx.text(resources.getQuantityString(R.plurals.dup_selected_n, products.size, products.size), 13, UiColors.Grey) {
+                padDp(0, 0, 0, 12)
+            }
         })
-        products.forEach { p ->
-            val settings = edits[p.id] ?: defaultSettings(p)
-            page.addView(ctx.divider())
-            page.addView(ctx.vertical {
-                padDp(0, 12)
-                addView(ctx.horizontal {
-                    gravity = Gravity.TOP
-                    addView(ctx.productImage(p, 72), lp(dp(72), dp(72)))
-                    addView(ctx.vertical {
-                        addView(ctx.text(p.name, 15, UiColors.Title, bold = true, maxLines = 1))
-                        addView(ctx.text(getString(R.string.dup_product_number, p.number), 12, UiColors.Grey), lp().apply { topMargin = dp(2) })
-                        addView(ctx.text(priceRange(settings, p), 15, PriceColor, bold = true), lp().apply { topMargin = dp(4) })
-                        addView(ctx.text(resources.getQuantityString(R.plurals.dup_options_n, settings.size, settings.size) + " · " +
-                            getString(R.string.dup_inventory_n, settings.sumOf { it.stock }), 12), lp().apply { topMargin = dp(2) })
-                    }, lp(0, WRAP, 1f).apply { leftMargin = dp(12) })
-                })
-                addView(ctx.horizontal {
-                    addView(ctx.outlineButton(getString(R.string.dup_price_stock), heightDp = 32, sizeSp = 13) { openPriceInventory(p) },
-                        lp(0, dp(32), 1f))
-                    addView(ctx.outlineButton(getString(R.string.delete), PriceColor, heightDp = 32, sizeSp = 13) { confirmDelete(p) },
-                        lp(0, dp(32), 1f).apply { leftMargin = dp(8) })
-                }, lp().apply { topMargin = dp(10) })
-            })
-        }
+        val items: List<() -> View> = products.map { p -> { reviewRow(p, edits[p.id] ?: defaultSettings(p)) } }
+        lazy.submit(head, items, listOf { ctx.divider() }, same)
         bottomBar.removeAllViews()
         bottomBar.addView(bottomButton(getString(R.string.dup_duplicate_items, products.size)) {
             val n = vm.duplicate()

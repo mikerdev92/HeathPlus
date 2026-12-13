@@ -5,6 +5,14 @@ import com.healthplus.app.domain.ListingSort
 import com.healthplus.app.domain.ListingPage
 import com.healthplus.app.domain.ListingFilter
 import com.healthplus.app.domain.Currency
+import com.healthplus.app.domain.LowestPriceItem
+import com.healthplus.app.domain.LowestPricePage
+import com.healthplus.app.domain.LowestPriceSort
+import com.healthplus.app.domain.PriceRequest
+import com.healthplus.app.domain.PriceRequestStatus
+import com.healthplus.app.domain.PhotoRequest
+import com.healthplus.app.domain.PhotoStatus
+import com.healthplus.app.domain.Region
 import com.healthplus.app.domain.DraftInput
 import com.healthplus.app.domain.HistoryPeriod
 import com.healthplus.app.domain.ListingDetails
@@ -440,6 +448,135 @@ class ShopRepository @Inject constructor() {
         return String.format(Locale.US, "%04d-%02d-%02d", c.get(Calendar.YEAR), c.get(Calendar.MONTH) + 1, c.get(Calendar.DAY_OF_MONTH))
     }
 
+    /** The shop's phone number (the default contact for a photography request). */
+    fun shopPhone(): String = EXAMPLE.info.phone
+
+    /** Photography requests made or cancelled in this session. */
+    private val newPhotoRequests = java.util.Collections.synchronizedList(mutableListOf<PhotoRequest>())
+    private val cancelledPhotoRequests = java.util.Collections.synchronizedSet(mutableSetOf<Long>())
+
+    /** Photography requests edited in this session, by id. */
+    private val editedPhotoRequests = java.util.Collections.synchronizedMap(mutableMapOf<Long, PhotoRequest>())
+
+    private fun allPhotoRequests(): List<PhotoRequest> =
+        (synchronized(newPhotoRequests) { newPhotoRequests.toList() }.asReversed() + PHOTO_REQUESTS)
+            .filter { it.id !in cancelledPhotoRequests }
+            .map { editedPhotoRequests[it.id] ?: it }
+
+    /**
+     * Photography requests for a tab ([status] null = All), newest first, and how many each tab holds
+     * (null key = All). Example data.
+     */
+    fun photoRequests(status: PhotoStatus?): Pair<List<PhotoRequest>, Map<PhotoStatus?, Int>> {
+        val all = allPhotoRequests()
+        val counts: Map<PhotoStatus?, Int> = mapOf<PhotoStatus?, Int>(null to all.size) +
+            PhotoStatus.entries.associateWith { st -> all.count { it.status == st } }
+        return all.filter { status == null || it.status == status }.sortedByDescending { it.requestedAt } to counts
+    }
+
+    /** Send a shoot request; it starts as Submitted, with the shop's phone as the contact. */
+    fun createPhotoRequest(
+        kind: ProductKind,
+        productCount: Int,
+        quantity: Int,
+        address: String,
+        building: String,
+        way: String,
+        description: String,
+    ) {
+        synchronized(newPhotoRequests) {
+            val id = 800_001L + newPhotoRequests.size
+            newPhotoRequests += PhotoRequest(
+                id = id, number = "PH-$id", status = PhotoStatus.SUBMITTED, kind = kind, requestedAt = todayIso(),
+                expectedDate = null, contact = shopPhone(), note = description, productCount = productCount,
+                quantity = quantity, address = address, building = building, way = way,
+            )
+        }
+    }
+
+    /** Change a request that is still Submitted (accepted ones can no longer be edited). */
+    fun updatePhotoRequest(
+        id: Long,
+        kind: ProductKind,
+        productCount: Int,
+        quantity: Int,
+        address: String,
+        building: String,
+        way: String,
+        description: String,
+    ) {
+        val current = allPhotoRequests().firstOrNull { it.id == id && it.status == PhotoStatus.SUBMITTED } ?: return
+        editedPhotoRequests[id] = current.copy(
+            kind = kind, productCount = productCount, quantity = quantity, address = address,
+            building = building, way = way, note = description,
+        )
+    }
+
+    /** Provinces with their cities and districts, for the shoot address. Example data. */
+    fun regions(): List<Region> = REGIONS
+
+    /** Withdraw a request that has not been accepted yet. */
+    fun cancelPhotoRequest(id: Long) {
+        cancelledPhotoRequests += id
+    }
+
+    /** Minimum price change requests sent in this session, by product id. */
+    private val priceRequests = java.util.Collections.synchronizedMap(mutableMapOf<Long, PriceRequest>())
+
+    private fun allLowestPriceItems(): List<LowestPriceItem> =
+        LOWEST_PRICE_ITEMS.map { item -> priceRequests[item.product.id]?.let { item.copy(request = it) } ?: item }
+
+    /** One product of Lowest-price management, as it stands now. */
+    fun lowestPriceItem(productId: Long): LowestPriceItem? = allLowestPriceItems().firstOrNull { it.product.id == productId }
+
+    /**
+     * Lowest-price management: the Product list tab ([requestsOnly] false, every priced product) or the Request
+     * change tab (products with a change request). Narrowed by product type, request status and a name/number
+     * search; Latest sorts by request date. Example data.
+     */
+    fun lowestPriceItems(
+        requestsOnly: Boolean,
+        kind: ProductKind?,
+        requestStatus: PriceRequestStatus?,
+        query: String,
+        sort: LowestPriceSort,
+        ascending: Boolean,
+        page: Int,
+        pageSize: Int = PAGE_SIZE,
+    ): LowestPricePage {
+        val q = query.trim()
+        val matching = allLowestPriceItems().filter { i ->
+            (kind == null || i.product.kind == kind) &&
+                (requestStatus == null || i.request?.status == requestStatus) &&
+                (q.isEmpty() || i.product.name.contains(q, ignoreCase = true) || i.product.number.contains(q, ignoreCase = true))
+        }
+        val shown = if (requestsOnly) matching.filter { it.request != null } else matching
+        val sorted = when (sort) {
+            LowestPriceSort.LATEST -> shown.sortedWith(compareBy<LowestPriceItem> { it.request?.requestedAt ?: "" }.thenBy { -it.product.id })
+            LowestPriceSort.PRICE -> shown.sortedBy { it.price }
+            LowestPriceSort.MIN_PRICE -> shown.sortedBy { it.minPrice ?: -1.0 }
+        }.let { if (ascending) it else it.asReversed() }
+        val totalPages = maxOf(1, (sorted.size + pageSize - 1) / pageSize)
+        val p = page.coerceIn(1, totalPages)
+        return LowestPricePage(Page(sorted.drop((p - 1) * pageSize).take(pageSize), p, totalPages, sorted.size),
+            matching.size, matching.count { it.request != null })
+    }
+
+    /** Set the shop's reason on a product's change request (nothing happens when it has no request). */
+    fun setRequestReason(productId: Long, reason: String) {
+        val request = lowestPriceItem(productId)?.request ?: return
+        priceRequests[productId] = request.copy(reason = reason.trim())
+    }
+
+    /**
+     * Ask the platform to change these products' minimum prices (yuan), all for the same [reason]; each request
+     * starts as Submitted.
+     */
+    fun requestPriceChanges(prices: Map<Long, Double>, reason: String) {
+        val today = todayIso()
+        prices.forEach { (id, price) -> priceRequests[id] = PriceRequest(price, PriceRequestStatus.SUBMITTED, today, reason = reason.trim()) }
+    }
+
     /** Status changes made in this session on the Under review page. */
     private val reviewOverrides = java.util.Collections.synchronizedMap(mutableMapOf<Long, ReviewStatus>())
 
@@ -509,8 +646,8 @@ class ShopRepository @Inject constructor() {
         ProductMenuItem.DUPLICATES to 3,
         ProductMenuItem.APPROVED to 78,
         ProductMenuItem.UNDER_REVIEW to allSubmissions().count { it.status != ReviewStatus.TRASH },
-        ProductMenuItem.PHOTOGRAPHY to 4,
-        ProductMenuItem.LOWEST_PRICE to 12,
+        ProductMenuItem.PHOTOGRAPHY to allPhotoRequests().size,
+        ProductMenuItem.LOWEST_PRICE to LOWEST_PRICE_ITEMS.size,
     )
 
     /** Order chart and totals for [range]. Example numbers, stable per range and day. */
@@ -603,7 +740,7 @@ class ShopRepository @Inject constructor() {
     private fun money(v: Double) = "¥" + "%,.2f".format(Locale.ROOT, v)
 
     private companion object {
-        const val PAGE_SIZE = 10
+        const val PAGE_SIZE = 50
 
         private val BASE = listOf(
             ShopProduct(1, "P-100231", "Vitamin C 1000mg (60 tablets)", "Effervescent vitamin C for daily immune support. One tablet a day dissolved in water.", "¥39.00", 120, ProductKind.VITAMIN),
@@ -618,8 +755,11 @@ class ShopRepository @Inject constructor() {
             ShopProduct(10, "P-100260", "Calcium + Vitamin D (100 tablets)", "Calcium with vitamin D3 for bone health. Two tablets a day.", "¥49.00", 40, ProductKind.VITAMIN),
         )
 
-        /** The base products plus "pack of 2/3/5" variants, so lists run to several pages. */
-        val CATALOGUE: List<ShopProduct> = (BASE + listOf(2, 3, 5).flatMapIndexed { i, n ->
+        /** Pack sizes for the example catalogue: 10 base products × 13 = 130 products, so lists run to several pages. */
+        private val PACKS = listOf(2, 3, 4, 5, 6, 8, 10, 12, 15, 20, 24, 30)
+
+        /** The base products plus "pack of n" variants (see [PACKS]). */
+        val CATALOGUE: List<ShopProduct> = (BASE + PACKS.flatMapIndexed { i, n ->
             BASE.map { p ->
                 val unit = p.price.removePrefix("¥").toDouble()
                 p.copy(
@@ -675,6 +815,79 @@ class ShopRepository @Inject constructor() {
                 inventoryId = "INV" + (8_100_000_000L + p.id * 7_919L + i).toString(),
             )
         }
+
+        /** Example provinces, cities and districts. */
+        private val REGIONS: List<Region> = listOf(
+            Region("Beijing", "北京市", listOf(
+                Region("Beijing", "北京市", listOf(
+                    Region("Dongcheng", "东城区"), Region("Xicheng", "西城区"), Region("Chaoyang", "朝阳区"), Region("Haidian", "海淀区"),
+                )),
+            )),
+            Region("Shanghai", "上海市", listOf(
+                Region("Shanghai", "上海市", listOf(
+                    Region("Huangpu", "黄浦区"), Region("Xuhui", "徐汇区"), Region("Jing'an", "静安区"), Region("Pudong", "浦东新区"),
+                )),
+            )),
+            Region("Guangdong", "广东省", listOf(
+                Region("Guangzhou", "广州市", listOf(Region("Tianhe", "天河区"), Region("Yuexiu", "越秀区"), Region("Haizhu", "海珠区"))),
+                Region("Shenzhen", "深圳市", listOf(Region("Futian", "福田区"), Region("Nanshan", "南山区"), Region("Luohu", "罗湖区"))),
+                Region("Dongguan", "东莞市", listOf(Region("Nancheng", "南城街道"), Region("Dongcheng", "东城街道"))),
+            )),
+            Region("Zhejiang", "浙江省", listOf(
+                Region("Hangzhou", "杭州市", listOf(Region("Shangcheng", "上城区"), Region("Xihu", "西湖区"), Region("Binjiang", "滨江区"))),
+                Region("Ningbo", "宁波市", listOf(Region("Haishu", "海曙区"), Region("Yinzhou", "鄞州区"))),
+            )),
+            Region("Jiangsu", "江苏省", listOf(
+                Region("Nanjing", "南京市", listOf(Region("Xuanwu", "玄武区"), Region("Gulou", "鼓楼区"), Region("Jianye", "建邺区"))),
+                Region("Suzhou", "苏州市", listOf(Region("Gusu", "姑苏区"), Region("Wuzhong", "吴中区"), Region("Industrial Park", "工业园区"))),
+            )),
+            Region("Sichuan", "四川省", listOf(
+                Region("Chengdu", "成都市", listOf(Region("Jinjiang", "锦江区"), Region("Wuhou", "武侯区"), Region("Qingyang", "青羊区"))),
+            )),
+        )
+
+        /** Example photography requests. */
+        val PHOTO_REQUESTS: List<PhotoRequest> = listOf(
+            PhotoStatus.SUBMITTED to ProductKind.VITAMIN,
+            PhotoStatus.SUBMITTED to ProductKind.MEDICINE,
+            PhotoStatus.ACCEPTED to ProductKind.DEVICE,
+            PhotoStatus.ACCEPTED to ProductKind.CARE,
+            PhotoStatus.PROGRESSING to ProductKind.MASK,
+            PhotoStatus.PROGRESSING to ProductKind.VITAMIN,
+        ).mapIndexed { i, (status, kind) ->
+            PhotoRequest(
+                id = 700_001L + i,
+                number = "PH-${700_001 + i}",
+                status = status,
+                kind = kind,
+                requestedAt = approvedDate(2 + i * 3),
+                expectedDate = if (i % 3 == 1) null else approvedDate(-(3 + i)),
+                contact = "1990000" + (1001 + i * 37),
+                note = if (i % 3 == 0) "Please show the label on the front clearly." else "",
+                productCount = 3 + i * 2,
+                quantity = 10 + i * 6,
+                address = listOf("Guangdong / Shenzhen / Nanshan", "Zhejiang / Hangzhou / Xihu", "Beijing / Beijing / Haidian")[i % 3],
+            )
+        }
+
+        /**
+         * Example Lowest-price management products: every priced listing outside Trash, most with a minimum price;
+         * some have a change request.
+         */
+        val LOWEST_PRICE_ITEMS: List<LowestPriceItem> = LISTINGS.filter { it.price != null && it.status != ListingStatus.TRASH }
+            .mapIndexed { i, l ->
+                val price = l.price!!.removePrefix("¥").toDouble()
+                val factor = listOf(0.82, 0.9, 0.95, 0.88, 0.93, 0.85, 0.97, 0.91, 0.8, 0.94)[i % 10]
+                val min = if (i % 7 == 3) null else kotlin.math.round(price * factor * 10) / 10
+                val request = when (i % 6) {
+                    1 -> PriceRequest(kotlin.math.round(price * 0.86 * 10) / 10, PriceRequestStatus.SUBMITTED, approvedDate(i % 20),
+                        reason = if (i % 12 == 1) "Other shops sell this product for less. We want to stay competitive." else "")
+                    4 -> PriceRequest(kotlin.math.round(price * 0.6 * 10) / 10, PriceRequestStatus.REJECTED, approvedDate(3 + i % 15),
+                        "The minimum price is too far below the selling price. Set it at 70% of the price or more.")
+                    else -> null
+                }
+                LowestPriceItem(l.product, price, min, l.stock, request)
+            }
 
         /** Example reasons a product was rejected in review. */
         private val REJECT_REASONS = listOf(

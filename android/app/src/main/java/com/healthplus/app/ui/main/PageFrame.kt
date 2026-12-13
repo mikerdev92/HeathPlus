@@ -200,6 +200,35 @@ class PageFrame(context: Context, val withDrawer: Boolean) : DrawerLayout(contex
         postDelayed(showNav, 350)
     }
 
+    /** Finger on the screen, or when it last left it (uptime ms): scrolling then is the user's doing. */
+    private var touching = false
+    private var lastTouchUp = 0L
+
+    /**
+     * On every page: anything the user scrolls (by dragging, or the fling after it) hides the navigation bar; it
+     * comes back shortly after the scrolling stops. Scrolls the app makes by itself (e.g. back to the top) are
+     * ignored.
+     */
+    private val anyScroll = android.view.ViewTreeObserver.OnScrollChangedListener {
+        if (touching || SystemClock.uptimeMillis() - lastTouchUp < FLING_MS) onScrolled()
+    }
+
+    override fun dispatchTouchEvent(ev: android.view.MotionEvent): Boolean {
+        when (ev.actionMasked) {
+            android.view.MotionEvent.ACTION_DOWN -> touching = true
+            android.view.MotionEvent.ACTION_UP, android.view.MotionEvent.ACTION_CANCEL -> {
+                touching = false
+                lastTouchUp = SystemClock.uptimeMillis()
+            }
+        }
+        return super.dispatchTouchEvent(ev)
+    }
+
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        viewTreeObserver.addOnScrollChangedListener(anyScroll)
+    }
+
     /** The navigation bar hides while [view] scrolls and returns shortly after it stops. */
     fun hideNavWhileScrolling(view: ScrollView) {
         var lastY = view.scrollY
@@ -220,6 +249,7 @@ class PageFrame(context: Context, val withDrawer: Boolean) : DrawerLayout(contex
     }
 
     override fun onDetachedFromWindow() {
+        viewTreeObserver.removeOnScrollChangedListener(anyScroll)
         removeCallbacks(showNav)
         navAnimator?.cancel()
         super.onDetachedFromWindow()
@@ -227,3 +257,5 @@ class PageFrame(context: Context, val withDrawer: Boolean) : DrawerLayout(contex
 }
 
 private const val NAV_ANIM_MS = 220L
+/** How long after the finger leaves the screen a scroll still counts as the user's (a fling). */
+private const val FLING_MS = 2_000L

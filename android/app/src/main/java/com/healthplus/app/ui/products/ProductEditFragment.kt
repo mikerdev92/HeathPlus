@@ -152,9 +152,9 @@ class ProductEditFragment : PageFragment() {
         save = ok
         frame.setBody(ctx.vertical {
             addView(ctx.vScroll(page).apply { setBackgroundColor(UiColors.PageGrey) }, lp(MATCH, 0, 1f))
-            addView(ctx.divider())
-            // Page footer: room on every side so the buttons don't touch the screen edges.
-            addView(footer.apply { setBackgroundColor(UiColors.White); padDp(16, 12, 16, 16) })
+            // Page footer: room on every side so the buttons don't touch the screen edges; no strip behind them,
+            // they sit on the page's own background.
+            addView(footer.apply { setBackgroundColor(UiColors.PageGrey); padDp(16, 12, 16, 16) })
         })
 
         // Leaving with unsaved changes asks first.

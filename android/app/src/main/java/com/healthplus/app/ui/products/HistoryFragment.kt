@@ -14,6 +14,7 @@ import com.healthplus.app.domain.HistoryReason
 import com.healthplus.app.domain.InventoryChange
 import com.healthplus.app.domain.PriceChange
 import com.healthplus.app.ui.common.bottomSheet
+import com.healthplus.app.ui.kit.LazyList
 import com.healthplus.app.ui.kit.MATCH
 import com.healthplus.app.ui.kit.UiColors
 import com.healthplus.app.ui.kit.WRAP
@@ -33,6 +34,7 @@ import com.healthplus.app.ui.kit.selectable
 import com.healthplus.app.ui.kit.text
 import com.healthplus.app.ui.kit.vScroll
 import com.healthplus.app.ui.kit.vertical
+import com.healthplus.app.ui.main.MainTab
 import com.healthplus.app.ui.main.PageFragment
 import com.healthplus.app.ui.main.PageFrame
 import com.healthplus.app.ui.main.whiteHeader
@@ -50,16 +52,25 @@ import java.util.Locale
  * Header: back, product number, search. Below: Period (left) and Reason (right) buttons, each opening a bottom
  * sheet; then the history list; at the bottom a footer with three figures (label above, count below):
  * Inbound/Return, Sale, Current inventory — or, for prices, Price rises, Price drops, Current price.
+ *
+ * From Lowest-price management ([HistoryKind.MIN_PRICE]) the page differs: reload instead of search, no
+ * filters, the navigation bar instead of the footer, and the changes as a table: Product number, Reduction, Comment, Request
+ * time.
  */
 @AndroidEntryPoint
 class HistoryFragment : PageFragment() {
     private val vm: HistoryViewModel by viewModels()
     override val withDrawer get() = false
-    override val showBottomArea get() = false
+    override val showBottomArea get() = isMinPrice
+    override val selectedTab get() = if (isMinPrice) MainTab.PRODUCTS else null
+
+    /** Opened from Lowest-price management (read from the arguments: needed before the view model exists). */
+    private val isMinPrice get() = arguments?.getString(HistoryViewModel.ARG_KIND) == HistoryKind.MIN_PRICE.name
 
     private lateinit var filters: LinearLayout
-    private lateinit var list: LinearLayout
-    private lateinit var scroll: ScrollView
+    private lateinit var lazy: LazyList
+    /** Min price table: its column titles, fixed above the rows. */
+    private lateinit var tableHead: LinearLayout
     private lateinit var footer: LinearLayout
     private var headerSearching: Boolean? = null
     private var lastKey: Any? = null
@@ -68,15 +79,21 @@ class HistoryFragment : PageFragment() {
     override fun build(frame: PageFrame, savedInstanceState: Bundle?) {
         val ctx = requireContext()
         filters = ctx.horizontal { padDp(12, 8) }
-        list = ctx.vertical { padDp(16, 0) }
-        scroll = ctx.vScroll(list)
+        lazy = LazyList(ctx).apply { view.padDp(16, 0) }
+        tableHead = ctx.vertical { padDp(16, 0) }
         footer = ctx.horizontal { setBackgroundColor(UiColors.White) }
         frame.setBody(ctx.vertical {
-            addView(filters)
-            addView(ctx.divider())
-            addView(scroll, lp(MATCH, 0, 1f))
-            addView(ctx.divider())
-            addView(footer)
+            // The min price table has no period or reason filters.
+            if (!isMinPrice) {
+                addView(filters)
+                addView(ctx.divider())
+            }
+            addView(tableHead)
+            addView(lazy.view, lp(MATCH, 0, 1f))
+            if (!isMinPrice) {
+                addView(ctx.divider())
+                addView(footer)
+            }
         })
         onBack({ vm.searching.value }) { vm.setSearching(false) }
         collect(vm.searching) { renderHeader(it) }
@@ -97,7 +114,10 @@ class HistoryFragment : PageFragment() {
         frame.setHeader(
             if (searching) ctx.whiteSearchHeader(vm.query.value, vm::setQuery, { vm.setSearching(false) }, getString(R.string.history_search_hint)).view
             else ctx.whiteHeader(number, onMenu = {}, onBack = { nav.back() },
-                actions = listOf(ctx.iconButton(R.drawable.ic_tb_search, UiColors.Title, getString(R.string.search)) { vm.setSearching(true) })).view
+                actions = listOf(
+                    if (isMinPrice) ctx.iconButton(R.drawable.ic_tb_refresh, UiColors.Title, getString(R.string.reload)) { vm.reload() }
+                    else ctx.iconButton(R.drawable.ic_tb_search, UiColors.Title, getString(R.string.search)) { vm.setSearching(true) },
+                )).view
         )
     }
 
@@ -111,43 +131,36 @@ class HistoryFragment : PageFragment() {
         filters.addView(filterButton(getString(reason?.label() ?: R.string.reason_all)) { showReasonSheet(reason) },
             lp(0, ctx.dp(36), 1f).apply { leftMargin = ctx.dp(8) })
 
-        list.removeAllViews()
         footer.removeAllViews()
+        // Only the rows on screen are built; more load as the list scrolls (see LazyList).
+        val key = period to reason
+        val same = key == lastKey
+        lastKey = key
+        val empty = listOf<() -> View>({
+            ctx.text(getString(R.string.history_empty), 14, UiColors.Grey) { gravity = Gravity.CENTER; padDp(0, 32) }
+        })
         when (vm.kind) {
             HistoryKind.INVENTORY -> vm.inventory.value?.let { h ->
                 footerFigure(R.string.history_inbound_return, "+${h.inboundReturn}", 0xFF2E9E5B.toInt())
                 footerFigure(R.string.history_sale, h.sale.toString(), PriceColor)
                 footerFigure(R.string.history_current_inventory, h.current?.toString() ?: "—", UiColors.Title)
-                if (h.entries.isEmpty()) empty()
-                h.entries.forEachIndexed { i, c ->
-                    if (i > 0) list.addView(ctx.divider())
-                    list.addView(inventoryRow(c))
-                }
+                lazy.submit(if (h.entries.isEmpty()) empty else emptyList(), h.entries.map { c -> { inventoryRow(c) } }, emptyList(), same)
             }
             HistoryKind.PRICE -> vm.prices.value?.let { h ->
                 footerFigure(R.string.history_raised, h.raised.toString(), PriceColor)
                 footerFigure(R.string.history_lowered, h.lowered.toString(), 0xFF2E9E5B.toInt())
                 footerFigure(R.string.history_current_price, h.current ?: "—", UiColors.Title)
-                if (h.entries.isEmpty()) empty()
-                h.entries.forEachIndexed { i, c ->
-                    if (i > 0) list.addView(ctx.divider())
-                    list.addView(priceRow(c))
-                }
+                lazy.submit(if (h.entries.isEmpty()) empty else emptyList(), h.entries.map { c -> { priceRow(c) } }, emptyList(), same)
+            }
+            HistoryKind.MIN_PRICE -> vm.prices.value?.let { h ->
+                // The table header stays above the rows.
+                tableHead.removeAllViews()
+                tableHead.addView(tableRow(header = true, getString(R.string.min_history_number), getString(R.string.min_history_reduction),
+                    getString(R.string.min_history_comment), getString(R.string.min_history_time)))
+                tableHead.addView(ctx.divider())
+                lazy.submit(if (h.entries.isEmpty()) empty else emptyList(), h.entries.map { c -> { minPriceRow(c) } }, emptyList(), same)
             }
         }
-        // New filters start at the top of the list.
-        val key = period to reason
-        if (key != lastKey) {
-            lastKey = key
-            scroll.post { scroll.scrollTo(0, 0) }
-        }
-    }
-
-    private fun empty() {
-        list.addView(requireContext().text(getString(R.string.history_empty), 14, UiColors.Grey) {
-            gravity = Gravity.CENTER
-            padDp(0, 32)
-        }, lp())
     }
 
     /** Bordered button showing the current choice, with a ▾. */
@@ -193,6 +206,41 @@ class HistoryFragment : PageFragment() {
             change = formatYuan(c.after),
             changeColor = if (c.before == null) UiColors.Title else if (up) PriceColor else 0xFF2E9E5B.toInt(),
             detail = (c.before?.let(::formatYuan) ?: "—") + " → " + formatYuan(c.after))
+    }
+
+    /**
+     * One table row: product number, reduction (how much the price went down; a rise shows as "+"), comment (the
+     * note, else the reason) and request time (date over time).
+     */
+    private fun minPriceRow(c: PriceChange): View {
+        val number = vm.listing?.product?.number.orEmpty()
+        val (reduction, color) = when {
+            c.before == null -> "—" to UiColors.Grey
+            c.after <= c.before -> ("−" + formatYuan(c.before - c.after)) to 0xFF2E9E5B.toInt()
+            else -> ("+" + formatYuan(c.after - c.before)) to PriceColor
+        }
+        val comment = c.note?.takeIf { it.isNotBlank() } ?: getString(c.reason.label())
+        val at = time.format(Date(c.at)).replace(' ', '\n')
+        return tableRow(header = false, number, reduction, comment, at, reductionColor = color)
+    }
+
+    private fun tableRow(header: Boolean, number: String, reduction: String, comment: String, at: String,
+                         reductionColor: Int = UiColors.Title): View {
+        val ctx = requireContext()
+        val size = 12
+        fun cell(text: String, weight: Float, color: Int, gravity: Int = Gravity.START) =
+            ctx.text(text, size, if (header) UiColors.Grey else color, bold = header) { this.gravity = gravity }.also {
+                it.layoutParams = lp(0, WRAP, weight).apply { rightMargin = ctx.dp(6) }
+            }
+        return ctx.horizontal {
+            gravity = Gravity.CENTER_VERTICAL
+            padDp(0, if (header) 10 else 12)
+            if (header) setBackgroundColor(UiColors.White)
+            addView(cell(number, 1.15f, UiColors.Title))
+            addView(cell(reduction, 0.95f, reductionColor))
+            addView(cell(comment, 1.4f, UiColors.Title))
+            addView(cell(at, 1f, UiColors.Grey, Gravity.END).apply { layoutParams = lp(0, WRAP, 1f) })
+        }
     }
 
     private fun historyRow(reason: HistoryReason, at: Long, note: String?, change: String, changeColor: Int, detail: String): View {
