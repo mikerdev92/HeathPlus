@@ -1,0 +1,59 @@
+name: Deploy
+
+# develop -> dev automatically; staging and prod are manual and gated by GitHub Environments
+# (add required reviewers on the "staging" and "prod" environments).
+on:
+  push:
+    branches: [develop]
+  workflow_dispatch:
+    inputs:
+      environment:
+        type: choice
+        options: [dev, staging, prod]
+        required: true
+
+permissions:
+  id-token: write # OIDC federated login to Azure (no stored credentials)
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.environment || 'dev' }}
+    env:
+      ENV: ${{ inputs.environment || 'dev' }}
+      TAG: ${{ github.sha }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: azure/login@v2
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Build and push images
+        run: |
+          az acr login --name "${{ vars.ACR_NAME }}"
+          REG="${{ vars.ACR_NAME }}.azurecr.io/healthplus"
+          for svc in gateway auth-service user-service translation-service; do
+            docker build --build-arg SERVICE=$svc -t $REG/$svc:$TAG backend
+            docker push $REG/$svc:$TAG
+          done
+          # Admin panel image: runs on Azure App Service (Web App for Containers) behind Front Door.
+          docker build --build-arg APP_ENV=$([ "$ENV" = prod ] && echo production || echo $ENV) -t $REG/admin:$TAG admin
+          docker push $REG/admin:$TAG
+
+      - uses: azure/aks-set-context@v4
+        with:
+          resource-group: rg-healthplus-${{ env.ENV }}
+          cluster-name: aks-hplus-${{ env.ENV }}
+
+      - name: Deploy with Kustomize
+        working-directory: infra/k8s/overlays/${{ env.ENV }}
+        run: |
+          sed -i "s/ACR_NAME/${{ vars.ACR_NAME }}/g; s/newTag: latest/newTag: $TAG/g" kustomization.yaml
+          kubectl apply -k .
+          for d in gateway auth-service user-service translation-service; do
+            kubectl -n healthplus-$ENV rollout status deploy/$d --timeout=5m
+          done

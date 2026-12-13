@@ -1,0 +1,9 @@
+spring:
+  datasource:
+    url: jdbc:h2:mem:auth;MODE=MSSQLServer;DB_CLOSE_DELAY=-1
+    username: sa
+    password:
+management:
+  health:
+    redis:
+      enabled: false

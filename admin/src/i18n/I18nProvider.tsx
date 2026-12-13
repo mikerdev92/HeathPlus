@@ -1,0 +1,56 @@
+"use client";
+
+import { App as AntApp, ConfigProvider } from "antd";
+import enUS from "antd/locale/en_US";
+import zhCN from "antd/locale/zh_CN";
+import dayjs from "dayjs";
+import "dayjs/locale/zh-cn";
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { messages, type Locale, type MessageKey } from "./messages";
+
+type I18n = { locale: Locale; setLocale: (l: Locale) => void; t: (key: MessageKey) => string };
+
+const I18nContext = createContext<I18n | null>(null);
+const STORAGE_KEY = "hp.locale";
+
+export function I18nProvider({ children }: { children: React.ReactNode }) {
+  const [locale, setLocaleState] = useState<Locale>("en");
+
+  useEffect(() => {
+    const saved = localStorage.getItem(STORAGE_KEY) as Locale | null;
+    const initial = saved ?? (navigator.language.startsWith("zh") ? "zh-CN" : "en");
+    setLocaleState(initial);
+  }, []);
+
+  useEffect(() => {
+    dayjs.locale(locale === "zh-CN" ? "zh-cn" : "en");
+    document.documentElement.lang = locale;
+  }, [locale]);
+
+  const setLocale = useCallback((l: Locale) => {
+    localStorage.setItem(STORAGE_KEY, l);
+    setLocaleState(l);
+  }, []);
+
+  const value = useMemo<I18n>(
+    () => ({ locale, setLocale, t: (key) => messages[locale][key] ?? key }),
+    [locale, setLocale],
+  );
+
+  return (
+    <I18nContext.Provider value={value}>
+      <ConfigProvider
+        locale={locale === "zh-CN" ? zhCN : enUS}
+        theme={{ token: { colorPrimary: "#0b7a75", borderRadius: 6 } }}
+      >
+        <AntApp>{children}</AntApp>
+      </ConfigProvider>
+    </I18nContext.Provider>
+  );
+}
+
+export function useI18n(): I18n {
+  const ctx = useContext(I18nContext);
+  if (!ctx) throw new Error("useI18n must be used inside I18nProvider");
+  return ctx;
+}

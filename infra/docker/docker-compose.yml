@@ -1,0 +1,91 @@
+# Local stand-ins for Azure services.
+#   docker compose -f infra/docker/docker-compose.yml --env-file .env up -d            # infra only
+#   docker compose -f infra/docker/docker-compose.yml --env-file .env --profile apps up -d --build   # + all services
+name: healthplus
+
+services:
+  sqlserver: # Azure SQL Database
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_SA_PASSWORD: ${MSSQL_SA_PASSWORD}
+      MSSQL_PID: Developer
+    ports: ["1433:1433"]
+    volumes: [sqldata:/var/opt/mssql]
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P \"$$MSSQL_SA_PASSWORD\" -C -Q 'SELECT 1' || exit 1"]
+      interval: 10s
+      retries: 10
+
+  sql-init: # creates one database per service (data ownership per microservice)
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    depends_on:
+      sqlserver: { condition: service_healthy }
+    environment:
+      MSSQL_SA_PASSWORD: ${MSSQL_SA_PASSWORD}
+    volumes: [./init-db.sql:/init-db.sql:ro]
+    entrypoint: ["/bin/bash", "-c", "/opt/mssql-tools18/bin/sqlcmd -S sqlserver -U sa -P \"$$MSSQL_SA_PASSWORD\" -C -i /init-db.sql"]
+    restart: "no"
+
+  redis: # Azure Cache for Redis
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory-policy", "allkeys-lru"]
+    ports: ["6379:6379"]
+    volumes: [redisdata:/data]
+
+  azurite: # Azure Blob / Queue / Table Storage
+    image: mcr.microsoft.com/azure-storage/azurite
+    ports: ["10000:10000", "10001:10001", "10002:10002"]
+    volumes: [azurite:/data]
+
+  # ---------- application services (profile: apps) ----------
+  auth-service:
+    profiles: [apps]
+    build: { context: ../../backend, args: { SERVICE: auth-service } }
+    env_file: ../../.env
+    environment: &svc-env
+      DB_HOST: sqlserver
+      REDIS_HOST: redis
+      USER_SERVICE_URL: http://user-service:8082
+      DB_NAME: healthplus_auth
+    depends_on: [sql-init, redis]
+
+  user-service:
+    profiles: [apps]
+    build: { context: ../../backend, args: { SERVICE: user-service } }
+    env_file: ../../.env
+    environment:
+      <<: *svc-env
+      DB_NAME: healthplus_users
+    depends_on: [sql-init, redis]
+
+  translation-service:
+    profiles: [apps]
+    build: { context: ../../backend, args: { SERVICE: translation-service } }
+    env_file: ../../.env
+    environment:
+      REDIS_HOST: redis
+    depends_on: [redis]
+
+  gateway:
+    profiles: [apps]
+    build: { context: ../../backend, args: { SERVICE: gateway } }
+    env_file: ../../.env
+    environment:
+      REDIS_HOST: redis
+      AUTH_SERVICE_URL: http://auth-service:8081
+      USER_SERVICE_URL: http://user-service:8082
+      TRANSLATION_SERVICE_URL: http://translation-service:8083
+    ports: ["8080:8080"]
+    depends_on: [auth-service, user-service, translation-service]
+
+  admin:
+    profiles: [apps]
+    build: { context: ../../admin }
+    ports: ["3000:3000"]
+    depends_on: [gateway]
+
+volumes:
+  sqldata:
+  redisdata:
+  azurite:

@@ -1,0 +1,24 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: healthplus-staging
+resources:
+  - ../../base
+configMapGenerator:
+  - name: healthplus-config
+    behavior: merge
+    literals:
+      - SPRING_PROFILES_ACTIVE=staging
+images:
+  - { name: healthplus/gateway, newName: ACR_NAME.azurecr.io/healthplus/gateway, newTag: latest }
+  - { name: healthplus/auth-service, newName: ACR_NAME.azurecr.io/healthplus/auth-service, newTag: latest }
+  - { name: healthplus/user-service, newName: ACR_NAME.azurecr.io/healthplus/user-service, newTag: latest }
+  - { name: healthplus/translation-service, newName: ACR_NAME.azurecr.io/healthplus/translation-service, newTag: latest }
+patches:
+  - target: { kind: HorizontalPodAutoscaler }
+    patch: |-
+      - op: replace
+        path: /spec/minReplicas
+        value: 2
+      - op: replace
+        path: /spec/maxReplicas
+        value: 4

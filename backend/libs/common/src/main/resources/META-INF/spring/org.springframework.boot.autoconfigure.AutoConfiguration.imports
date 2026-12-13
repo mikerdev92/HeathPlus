@@ -1,0 +1,2 @@
+com.healthplus.common.web.CommonWebAutoConfiguration
+com.healthplus.common.feign.CommonFeignAutoConfiguration

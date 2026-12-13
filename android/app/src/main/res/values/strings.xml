@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">HealthPLUS</string>
+    <string name="login_title">Sign in</string>
+    <string name="email">Email</string>
+    <string name="password">Password</string>
+    <string name="sign_in">Sign in</string>
+    <string name="sign_out">Sign out</string>
+    <string name="home_title">Home</string>
+    <string name="welcome">Welcome to HealthPLUS</string>
+    <string name="language">Language</string>
+    <string name="language_en">English</string>
+    <string name="language_zh">简体中文</string>
+    <string name="translate_hint">Text to translate</string>
+    <string name="translate">Translate</string>
+    <string name="environment">Environment: %1$s</string>
+    <string name="error_network">Network error. Check your connection and try again.</string>
+    <string name="error_unauthorized">Your session has expired. Please sign in again.</string>
+    <string name="error_unknown">Something went wrong.</string>
+</resources>

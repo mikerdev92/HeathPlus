@@ -1,0 +1,79 @@
+server:
+  port: 8080
+  shutdown: graceful
+
+spring:
+  application:
+    name: gateway
+  lifecycle:
+    timeout-per-shutdown-phase: 20s
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD:}
+      ssl:
+        enabled: ${REDIS_SSL:false}
+  cloud:
+    gateway:
+      server:
+        webflux:
+          globalcors:
+            cors-configurations:
+              '[/**]':
+                allowed-origin-patterns: ${CORS_ALLOWED_ORIGINS:http://localhost:3000}
+                allowed-methods: [GET, POST, PUT, PATCH, DELETE, OPTIONS]
+                allowed-headers: ["*"]
+                allow-credentials: true
+          default-filters:
+            - name: RequestRateLimiter
+              args:
+                key-resolver: "#{@userOrIpKeyResolver}"
+                redis-rate-limiter.replenishRate: ${RATE_LIMIT_PER_SECOND:50}
+                redis-rate-limiter.burstCapacity: ${RATE_LIMIT_BURST:100}
+          routes:
+            - id: auth
+              uri: ${AUTH_SERVICE_URL:http://localhost:8081}
+              predicates: [Path=/api/auth/**]
+              filters:
+                - name: CircuitBreaker
+                  args: { name: auth, fallbackUri: "forward:/fallback" }
+            - id: users
+              uri: ${USER_SERVICE_URL:http://localhost:8082}
+              predicates: ["Path=/api/users/**,/api/admin/users/**"]
+              filters:
+                - name: CircuitBreaker
+                  args: { name: users, fallbackUri: "forward:/fallback" }
+            - id: translation
+              uri: ${TRANSLATION_SERVICE_URL:http://localhost:8083}
+              predicates: [Path=/api/translate/**]
+              filters:
+                - name: CircuitBreaker
+                  args: { name: translation, fallbackUri: "forward:/fallback" }
+
+resilience4j:
+  circuitbreaker:
+    configs:
+      default:
+        sliding-window-size: 50
+        failure-rate-threshold: 50
+        wait-duration-in-open-state: 10s
+        permitted-number-of-calls-in-half-open-state: 5
+  timelimiter:
+    configs:
+      default:
+        timeout-duration: 5s
+
+healthplus:
+  jwt:
+    secret: ${JWT_SECRET:dev-only-secret-change-me-at-least-32-characters!}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus
+  endpoint:
+    health:
+      probes:
+        enabled: true
