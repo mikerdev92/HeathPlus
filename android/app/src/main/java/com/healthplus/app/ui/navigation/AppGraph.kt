@@ -10,11 +10,11 @@ import androidx.navigation.createGraph
 import androidx.navigation.fragment.NavHostFragment
 import androidx.navigation.fragment.fragment
 import com.healthplus.app.ui.delivery.DeliveryMethodFragment
+import com.healthplus.app.ui.delivery.OrderServiceFragment
 import com.healthplus.app.ui.delivery.RegionEditFragment
 import com.healthplus.app.ui.delivery.RegionServiceFragment
 import com.healthplus.app.ui.home.HomeFragment
 import com.healthplus.app.ui.login.LoginFragment
-import com.healthplus.app.ui.main.DeliveryFragment
 import com.healthplus.app.ui.main.DeliveryMenuItem
 import com.healthplus.app.ui.main.MainTab
 import com.healthplus.app.ui.main.TabFragment
@@ -124,11 +124,7 @@ fun NavController.buildAppGraph(): NavGraph = createGraph(startDestination = Rou
 
     fragment<DeliveryMethodFragment>(Routes.delivery(DeliveryMenuItem.METHOD))
     fragment<RegionServiceFragment>(Routes.delivery(DeliveryMenuItem.REGION))
-    DeliveryMenuItem.entries.filter { it == DeliveryMenuItem.ORDER_SERVICE }.forEach { item ->
-        fragment<DeliveryFragment>(Routes.delivery(item)) {
-            argument(DeliveryFragment.ARG_ITEM) { type = NavType.StringType; defaultValue = item.name }
-        }
-    }
+    fragment<OrderServiceFragment>(Routes.delivery(DeliveryMenuItem.ORDER_SERVICE))
 
     fragment<HistoryFragment>(Routes.HISTORY) {
         argument(HistoryViewModel.ARG_PRODUCT) { type = NavType.LongType }

@@ -315,23 +315,6 @@ fun ProductMenuItem.label(): Int = when (this) {
     ProductMenuItem.LOWEST_PRICE -> R.string.products_lowest_price
 }
 
-/** Delivery pages (from the Delivery sheet): placeholders until their content is specified. */
-@dagger.hilt.android.AndroidEntryPoint
-class DeliveryFragment : MainPageFragment() {
-    private val item get() = DeliveryMenuItem.valueOf(requireArguments().getString(ARG_ITEM)!!)
-    override val selectedItem get() = DrawerItem.DELIVERY
-
-    override fun build(frame: PageFrame, savedInstanceState: Bundle?) {
-        frame.setHeader(whiteHeader(getString(item.label)).view)
-        frame.setBody(comingSoon())
-    }
-
-    companion object {
-        /** Navigation argument: the [DeliveryMenuItem] name. */
-        const val ARG_ITEM = "item"
-    }
-}
-
 /** Orders / Suggestions / Feedback: placeholder pages until those features are specified. */
 @dagger.hilt.android.AndroidEntryPoint
 class TabFragment : MainPageFragment() {

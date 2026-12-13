@@ -316,6 +316,22 @@
     <string name="delivery_method">配送方式</string>
     <string name="delivery_region">地区服务</string>
     <string name="delivery_order_service">订单服务</string>
+    <string name="order_service_waiting">待配送</string>
+    <string name="order_service_progressing">配送中</string>
+    <string name="order_service_completed">已完成</string>
+    <string name="order_service_selected">已选 %1$d 项</string>
+    <string name="order_service_only_paid">仅付费配送</string>
+    <string name="order_service_select_all">全选</string>
+    <string name="order_service_counts">商品数量</string>
+    <string name="order_service_fee_edit">修改配送费</string>
+    <string name="order_service_fee_now">当前配送费：%s</string>
+    <string name="order_service_fee_invalid">请输入 0 到 9999.99 之间的金额。</string>
+    <string name="order_service_fee_saved">配送费已保存。</string>
+    <string name="order_service_fee_all">应用到所有已选订单（%1$d）</string>
+    <string name="order_service_fee_all_hint">在列表中勾选订单，即可一起修改配送费。</string>
+    <plurals name="order_service_fee_saved_n">
+        <item quantity="other">已保存 %1$d 个订单的配送费。</item>
+    </plurals>
     <string name="menu_settings">设置</string>
     <string name="user_page">我的主页</string>
     <string name="user_page_title">我的主页</string>

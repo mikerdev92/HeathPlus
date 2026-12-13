@@ -107,6 +107,17 @@ data class OrderFilter(
     val active: Boolean get() = period != OrderPeriod.ALL || product.isNotBlank() || preferentialOnly || bundledOnly
 }
 
+/** Delivery stages on Service of an Order: accepted, on the way, arrived. Other orders have none. */
+enum class DeliveryStage { WAITING, PROGRESSING, COMPLETED }
+
+val Order.deliveryStage: DeliveryStage?
+    get() = when {
+        status == OrderStatus.ACCEPTED -> DeliveryStage.WAITING
+        status == OrderStatus.PROGRESSING && arrivedAt == null -> DeliveryStage.PROGRESSING
+        status == OrderStatus.PROGRESSING -> DeliveryStage.COMPLETED
+        else -> null
+    }
+
 /** Sort orders on the Orders page. */
 enum class OrderSort { CREATED, UPDATED, ARRIVAL }
 

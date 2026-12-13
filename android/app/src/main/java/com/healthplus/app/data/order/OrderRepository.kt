@@ -4,6 +4,8 @@ import com.healthplus.app.domain.Order
 import com.healthplus.app.data.shop.ShopRepository
 import com.healthplus.app.domain.DeliveryInfo
 import com.healthplus.app.domain.DeliveryMethod
+import com.healthplus.app.domain.DeliveryStage
+import com.healthplus.app.domain.deliveryStage
 import com.healthplus.app.domain.ListingStatus
 import com.healthplus.app.domain.deliveryFee
 import com.healthplus.app.domain.OrderBadge
@@ -59,13 +61,7 @@ class OrderRepository @Inject constructor() {
                 (!filter.preferentialOnly || o.items.any { it.preferential }) &&
                 (!filter.bundledOnly || o.items.any { it.bundled })
         }
-        // Times are "yyyy-MM-dd HH:mm", so text order is time order.
-        val sorted = when (sort) {
-            OrderSort.CREATED -> filtered.sortedBy { it.createdAt }
-            // Updated: the latest step in the order's history.
-            OrderSort.UPDATED -> filtered.sortedBy { o -> o.history.maxOfOrNull { it.at } ?: o.createdAt }
-            OrderSort.ARRIVAL -> filtered.sortedBy { it.arrivedAt ?: it.deliveryRequestAt }
-        }.let { if (ascending) it else it.asReversed() }
+        val sorted = sortOrders(filtered, sort, ascending)
         val totalPages = max(1, ceil(sorted.size / pageSize.toDouble()).toInt())
         val p = page.coerceIn(1, totalPages)
         val items = sorted.drop((p - 1) * pageSize).take(pageSize)
@@ -73,6 +69,34 @@ class OrderRepository @Inject constructor() {
     }
 
     fun order(id: Long): Order? = orders.firstOrNull { it.id == id }
+
+    /**
+     * Service of an Order: the orders in delivery [stage] whose number contains [query], sorted by [sort]
+     * ([ascending] or not); [onlyPaid] keeps those with a delivery fee.
+     */
+    fun deliveries(stage: DeliveryStage, query: String, sort: OrderSort, ascending: Boolean, onlyPaid: Boolean): List<Order> {
+        val q = query.trim()
+        return sortOrders(orders.filter { o ->
+            o.deliveryStage == stage && (q.isEmpty() || o.number.contains(q, ignoreCase = true)) && (!onlyPaid || o.deliveryFee > 0.0)
+        }, sort, ascending)
+    }
+
+    /** Edit delivery fee (from Service of an Order): the total follows. */
+    fun editDeliveryFee(id: Long, fee: Double) = editDeliveryFees(listOf(id), fee)
+
+    /** The same delivery fee for several orders at once (each total follows; each history gets the edit). */
+    fun editDeliveryFees(ids: Collection<Long>, fee: Double) {
+        val now = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).format(Date())
+        var changed = false
+        ids.forEach { id ->
+            val i = orders.indexOfFirst { it.id == id }
+            if (i < 0) return@forEach
+            val o = orders[i]
+            orders[i] = o.copy(deliveryFee = fee, price = o.salesPrice + fee, history = o.history + OrderEvent(OrderEventType.ORDER_EDITED, now))
+            changed = true
+        }
+        if (changed) _changes.value++
+    }
 
     /** The orders before and after [id] in its tab's list (same [query]), for Previous / Next. */
     fun neighbours(id: Long, query: String): Pair<Long?, Long?> {
@@ -156,6 +180,14 @@ class OrderRepository @Inject constructor() {
         orders[i] = o.copy(deliveryRequestAt = at, history = o.history + OrderEvent(OrderEventType.DELIVERY_CHANGED, now, at))
         _changes.value++
     }
+
+    /** Times are "yyyy-MM-dd HH:mm", so text order is time order. */
+    private fun sortOrders(list: List<Order>, sort: OrderSort, ascending: Boolean): List<Order> = when (sort) {
+        OrderSort.CREATED -> list.sortedBy { it.createdAt }
+        // Updated: the latest step in the order's history.
+        OrderSort.UPDATED -> list.sortedBy { o -> o.history.maxOfOrNull { it.at } ?: o.createdAt }
+        OrderSort.ARRIVAL -> list.sortedBy { it.arrivedAt ?: it.deliveryRequestAt }
+    }.let { if (ascending) it else it.asReversed() }
 
     private fun update(id: Long, event: OrderEventType, change: (Order) -> Order) {
         val i = orders.indexOfFirst { it.id == id }
@@ -274,7 +306,12 @@ class OrderRepository @Inject constructor() {
                 payment = OrderPayment(payMethod, paid = !cod && status != OrderStatus.NOT_PROCESSED),
                 deliveryMethod = method,
                 // Requests (return, exchange …) come after the delivery arrived.
-                arrivedAt = if (status == OrderStatus.REQUEST) time(minutesAgo - 150) else null,
+                // Returned requests arrived; so did older progressing orders (Service of an Order → Completed).
+                arrivedAt = when {
+                    status == OrderStatus.REQUEST -> time(minutesAgo - 150)
+                    status == OrderStatus.PROGRESSING && i % 9 == 6 && minutesAgo > 60 * 30 -> time(minutesAgo - 60 * 24)
+                    else -> null
+                },
                 deliveryFee = fee,
             )
         }

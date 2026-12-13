@@ -319,6 +319,23 @@
     <string name="delivery_method">Method</string>
     <string name="delivery_region">Service of Region</string>
     <string name="delivery_order_service">Service of an Order</string>
+    <string name="order_service_waiting">Waiting Delivery</string>
+    <string name="order_service_progressing">Progressing</string>
+    <string name="order_service_completed">Completed</string>
+    <string name="order_service_selected">%1$d selected</string>
+    <string name="order_service_only_paid">Only Paid Delivery</string>
+    <string name="order_service_select_all">Select all</string>
+    <string name="order_service_counts">Order counts</string>
+    <string name="order_service_fee_edit">Edit delivery fee</string>
+    <string name="order_service_fee_now">Current fee: %s</string>
+    <string name="order_service_fee_invalid">Enter a fee from 0 to 9999.99.</string>
+    <string name="order_service_fee_saved">Delivery fee saved.</string>
+    <string name="order_service_fee_all">Apply to all selected orders (%1$d)</string>
+    <string name="order_service_fee_all_hint">Tick orders in the list to change their fees together.</string>
+    <plurals name="order_service_fee_saved_n">
+        <item quantity="one">Delivery fee saved for %1$d order.</item>
+        <item quantity="other">Delivery fee saved for %1$d orders.</item>
+    </plurals>
     <string name="menu_settings">Settings</string>
     <string name="user_page">My page</string>
     <string name="user_page_title">My Page</string>
