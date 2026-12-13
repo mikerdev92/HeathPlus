@@ -148,7 +148,6 @@ class LowestPriceFragment : MainPageFragment() {
         topBar.addView(ctx.divider())
         topBar.addView(selectBar())
         topBar.addView(ctx.divider())
-        saveBar.visibility = if (requestTab) View.GONE else View.VISIBLE
 
         val key = listOf(page.page, vm.tab.value, vm.kind.value, vm.requestStatus.value, vm.sort.value, vm.ascending.value, vm.query.value)
         // Only the rows on screen are built; more load as the list scrolls (see LazyList).
@@ -251,6 +250,7 @@ class LowestPriceFragment : MainPageFragment() {
                     // Rows on screen are rebuilt with their new tick; the others get it when they come into view.
                     lazy.refreshVisible()
                     updateSelection()
+                    updateSave()
                 }
                 addView(selectAll)
                 addView(ctx.text(getString(R.string.lowest_select_all), 14))
@@ -283,6 +283,7 @@ class LowestPriceFragment : MainPageFragment() {
                     box.isChecked = !box.isChecked
                     vm.setSelected(listOf(id), box.isChecked)
                     updateSelection()
+                    updateSave()
                 }
                 addView(box, flp(WRAP, WRAP, Gravity.TOP or Gravity.START))
             }, lp(WRAP, WRAP).apply { leftMargin = -dp(8); topMargin = -dp(10) })
@@ -298,7 +299,14 @@ class LowestPriceFragment : MainPageFragment() {
                     addView(ctx.text(item.product.number, 11, UiColors.Grey, maxLines = 1), lp(WRAP, WRAP).apply { leftMargin = dp(6) })
                 })
                 addView(infoLine(R.string.lowest_price_label, formatYuan(item.price), PriceColor, bold = true), lp().apply { topMargin = dp(6) })
-                val (minRow, label, arrow) = minPriceRow(item) {
+                // Typing a new min price ticks the product, so Save appears for it.
+                val (minRow, label, arrow) = minPriceRow(item, onTyped = {
+                    if (!box.isChecked) {
+                        box.isChecked = true
+                        vm.setSelected(listOf(id), true)
+                        updateSelection()
+                    }
+                }) {
                     vm.toggleExpanded(id)
                     val open = vm.isExpanded(id)
                     details.visibility = if (open) View.VISIBLE else View.GONE
@@ -433,7 +441,7 @@ class LowestPriceFragment : MainPageFragment() {
      * "Min price" with a ¥ box (the current minimum price until changed) and More. Red with a note when the
      * typed price is not valid. Returns the row, More's label and its arrow.
      */
-    private fun minPriceRow(item: LowestPriceItem, onMore: () -> Unit): Triple<View, TextView, View> {
+    private fun minPriceRow(item: LowestPriceItem, onTyped: () -> Unit, onMore: () -> Unit): Triple<View, TextView, View> {
         val ctx = requireContext()
         val note = ctx.text(getString(R.string.lowest_invalid), 11, PriceColor) { padDp(0, 3, 0, 0); visibility = View.GONE }
         lateinit var box: LinearLayout
@@ -457,6 +465,7 @@ class LowestPriceFragment : MainPageFragment() {
             override fun afterTextChanged(s: android.text.Editable?) {
                 val t = s?.toString().orEmpty()
                 vm.setEdit(item, t)
+                if (vm.changes().containsKey(item.product.id)) onTyped()
                 check(t)
                 updateSave()
             }
@@ -502,6 +511,8 @@ class LowestPriceFragment : MainPageFragment() {
 
     /** Save is on when there is at least one new price to send and none is invalid; it shows how many. */
     private fun updateSave() {
+        // Save is hidden until a product is ticked (and never on Request change).
+        saveBar.visibility = if (!requestTab && vm.hasSelection()) View.VISIBLE else View.GONE
         val n = vm.changes().size
         saveButton.isEnabled = n > 0 && !vm.hasInvalid()
         saveButton.text = if (n > 0) getString(R.string.lowest_save_count, n) else getString(R.string.save)

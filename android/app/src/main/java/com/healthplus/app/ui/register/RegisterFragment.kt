@@ -12,6 +12,7 @@ import androidx.fragment.app.Fragment
 import androidx.fragment.app.viewModels
 import com.google.android.material.chip.Chip
 import com.healthplus.app.R
+import com.healthplus.app.ui.main.circleArrowButton
 import com.healthplus.app.domain.Field
 import com.healthplus.app.domain.Gender
 import com.healthplus.app.domain.SimpleDate
@@ -105,7 +106,7 @@ class RegisterFragment : Fragment() {
             // Transparent top bar: back arrow and title.
             addView(ctx.horizontal {
                 padDp(4, 0, 16, 0)
-                addView(ctx.iconButton(R.drawable.ic_tb_arrow_left, UiColors.Title, getString(R.string.back)) { nav.back() })
+                addView(ctx.circleArrowButton(left = true, getString(R.string.back), UiColors.Title) { nav.back() })
                 addView(ctx.text(getString(R.string.register_title), 22, UiColors.Title), lp(0, WRAP, 1f).apply { leftMargin = ctx.dp(8) })
             }, lp(MATCH, ctx.dp(64)))
             addView(ctx.vScroll(form), lp(MATCH, 0, 1f))

@@ -154,6 +154,7 @@ abstract class MainPageFragment : PageFragment() {
     private val drawerVm: DrawerViewModel by viewModels()
     protected open val selectedItem: DrawerItem? get() = null
     private var productsOpen = false
+    private var deliveryOpen = false
 
     /** The page's normal white header. */
     protected fun whiteHeader(title: String, actions: List<View> = emptyList(), onBack: (() -> Unit)? = null): Header =
@@ -164,11 +165,13 @@ abstract class MainPageFragment : PageFragment() {
         onBack({ frame.isDrawerOpen() }) { frame.closeDrawer() }
         collect(drawerVm.profile) { buildDrawer(it) }
         if (savedInstanceState?.getBoolean(KEY_PRODUCTS) == true) showProductsSheet()
+        if (savedInstanceState?.getBoolean(KEY_DELIVERY) == true) showDeliverySheet()
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         outState.putBoolean(KEY_PRODUCTS, productsOpen)
+        outState.putBoolean(KEY_DELIVERY, deliveryOpen)
     }
 
     private fun buildDrawer(profile: UserDto?) {
@@ -178,9 +181,11 @@ abstract class MainPageFragment : PageFragment() {
         frame.drawer.addView(ctx.divider())
         DrawerItem.entries.forEach { item ->
             frame.drawer.addView(drawerRow(item, selected = item == selectedItem) {
+                // Products and Delivery: the sidebar stays open; their sheet shows above it.
                 if (item == DrawerItem.PRODUCTS) {
-                    // The sidebar stays open; the sheet shows above it.
                     showProductsSheet()
+                } else if (item == DrawerItem.DELIVERY) {
+                    showDeliverySheet()
                 } else {
                     frame.closeDrawer(animate = false)
                     nav.openDrawerItem(item)
@@ -252,6 +257,25 @@ abstract class MainPageFragment : PageFragment() {
         sheet = track(ctx.bottomSheet(content) { productsOpen = false })
     }
 
+    /** Bottom sheet from the sidebar's Delivery item: order list, method, service of region, service of an order. */
+    private fun showDeliverySheet() {
+        val ctx = requireContext()
+        deliveryOpen = true
+        lateinit var sheet: Dialog
+        val content = ctx.vertical {
+            padDp(0, 8, 0, 16)
+            DeliveryMenuItem.entries.forEachIndexed { i, item ->
+                if (i > 0) addView(ctx.divider())
+                addView(ctx.sheetRow(item.icon, getString(item.label)) {
+                    sheet.dismiss()
+                    frame.closeDrawer(animate = false)
+                    nav.openDeliveryMenu(item)
+                })
+            }
+        }
+        sheet = track(ctx.bottomSheet(content) { deliveryOpen = false })
+    }
+
     private fun confirmLogout() {
         track(
             AlertDialog.Builder(requireContext())
@@ -264,6 +288,7 @@ abstract class MainPageFragment : PageFragment() {
 
     private companion object {
         const val KEY_PRODUCTS = "products_sheet"
+        const val KEY_DELIVERY = "delivery_sheet"
     }
 }
 
@@ -288,6 +313,23 @@ fun ProductMenuItem.label(): Int = when (this) {
     ProductMenuItem.UNDER_REVIEW -> R.string.products_under_review
     ProductMenuItem.PHOTOGRAPHY -> R.string.products_photography
     ProductMenuItem.LOWEST_PRICE -> R.string.products_lowest_price
+}
+
+/** Delivery pages (from the Delivery sheet): placeholders until their content is specified. */
+@dagger.hilt.android.AndroidEntryPoint
+class DeliveryFragment : MainPageFragment() {
+    private val item get() = DeliveryMenuItem.valueOf(requireArguments().getString(ARG_ITEM)!!)
+    override val selectedItem get() = DrawerItem.DELIVERY
+
+    override fun build(frame: PageFrame, savedInstanceState: Bundle?) {
+        frame.setHeader(whiteHeader(getString(item.label)).view)
+        frame.setBody(comingSoon())
+    }
+
+    companion object {
+        private const val ARG_ITEM = "item"
+        fun of(item: DeliveryMenuItem) = DeliveryFragment().apply { arguments = Bundle().apply { putString(ARG_ITEM, item.name) } }
+    }
 }
 
 /** Orders / Suggestions / Feedback: placeholder pages until those features are specified. */

@@ -739,7 +739,7 @@ class ShopRepository @Inject constructor() {
 
     private fun money(v: Double) = "¥" + "%,.2f".format(Locale.ROOT, v)
 
-    private companion object {
+    internal companion object {
         const val PAGE_SIZE = 50
 
         private val BASE = listOf(

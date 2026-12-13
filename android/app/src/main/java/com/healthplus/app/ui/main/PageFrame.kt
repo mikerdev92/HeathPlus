@@ -232,20 +232,39 @@ class PageFrame(context: Context, val withDrawer: Boolean) : DrawerLayout(contex
     /** The navigation bar hides while [view] scrolls and returns shortly after it stops. */
     fun hideNavWhileScrolling(view: ScrollView) {
         var lastY = view.scrollY
+        var atEnd = false
         view.viewTreeObserver.addOnScrollChangedListener {
             if (view.scrollY != lastY) {
                 lastY = view.scrollY
+                atEnd = !view.canScrollVertically(1)
                 onScrolled()
             }
         }
+        keepEndInView(view) { atEnd }
     }
 
     fun hideNavWhileScrolling(list: RecyclerView) {
+        var atEnd = false
         list.addOnScrollListener(object : RecyclerView.OnScrollListener() {
             override fun onScrolled(recyclerView: RecyclerView, dx: Int, dy: Int) {
-                if (dy != 0) this@PageFrame.onScrolled()
+                if (dy != 0) {
+                    atEnd = !list.canScrollVertically(1)
+                    this@PageFrame.onScrolled()
+                }
             }
         })
+        keepEndInView(list) { atEnd }
+    }
+
+    /**
+     * When the navigation bar comes back the page gets shorter. If it was scrolled to the end (where the page
+     * numbers are), it follows, so the end stays in view above the bar.
+     */
+    private fun keepEndInView(view: View, atEnd: () -> Boolean) {
+        view.addOnLayoutChangeListener { v, _, top, _, bottom, _, oldTop, _, oldBottom ->
+            val shrunk = (oldBottom - oldTop) - (bottom - top)
+            if (shrunk > 0 && oldBottom != oldTop && atEnd()) v.post { v.scrollBy(0, shrunk) }
+        }
     }
 
     override fun onDetachedFromWindow() {

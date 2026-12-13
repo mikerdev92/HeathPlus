@@ -45,7 +45,7 @@ fun Context.whiteHeader(title: String, onMenu: () -> Unit, actions: List<View> =
         addView(horizontal {
             padDp(4, 0, 12, 0)
             if (onBack != null) {
-                addView(iconButton(R.drawable.ic_tb_arrow_left, UiColors.Title, getString(R.string.back), onClick = onBack))
+                addView(circleArrowButton(left = true, getString(R.string.back), UiColors.Title, onClick = onBack))
             } else {
                 addView(iconButton(R.drawable.ic_tb_menu_2, UiColors.Title, getString(R.string.open_menu), onClick = onMenu))
             }
@@ -72,7 +72,7 @@ fun Context.whiteSearchHeader(
         setBackgroundColor(UiColors.White)
         addView(horizontal {
             padDp(4, 0, 12, 0)
-            addView(iconButton(R.drawable.ic_tb_arrow_left, UiColors.Title, getString(R.string.close_search), onClick = onClose))
+            addView(circleArrowButton(left = true, getString(R.string.close_search), UiColors.Title, onClick = onClose))
             addView(icon(R.drawable.ic_tb_search, UiColors.Grey, 18))
             addView(field, lp(0, WRAP, 1f).apply { leftMargin = dp(8) })
         }, lp(MATCH, dp(56)))
@@ -133,17 +133,17 @@ private fun Context.searchField(
     }
 }
 
-/** "<" or ">" inside a white circle: the blue header's back button. */
-fun Context.circleArrowButton(left: Boolean, description: String, onClick: () -> Unit): View = frame {
+/** "<" or ">" inside a circle: every back button (white on the blue header, dark on white headers). */
+fun Context.circleArrowButton(left: Boolean, description: String, color: Int = UiColors.White, onClick: () -> Unit): View = frame {
     layoutParams = LinearLayout.LayoutParams(dp(48), dp(48))
     background = selectableBorderless(context)
     isClickable = true
     contentDescription = description
     setOnClickListener { onClick() }
     addView(frame {
-        background = circle(0, UiColors.White, dp(1.5f))
+        background = circle(0, color, dp(1.5f))
         addView(
-            icon(if (left) R.drawable.ic_tb_chevron_left else R.drawable.ic_tb_chevron_right, UiColors.White, 24),
+            icon(if (left) R.drawable.ic_tb_chevron_left else R.drawable.ic_tb_chevron_right, color, 24),
             flp(dp(24), dp(24), Gravity.CENTER),
         )
     }, FrameLayout.LayoutParams(dp(32), dp(32), Gravity.CENTER))

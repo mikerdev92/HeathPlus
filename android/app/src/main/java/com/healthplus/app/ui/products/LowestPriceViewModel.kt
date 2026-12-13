@@ -114,6 +114,8 @@ class LowestPriceViewModel @Inject constructor(
         saved[KEY_SELECTED] = selected.toLongArray()
     }
 
+    fun hasSelection(): Boolean = selected.isNotEmpty()
+
     fun selectedIn(shown: List<LowestPriceItem>): List<LowestPriceItem> = shown.filter { it.product.id in selected }
 
     /** Fill the Min price of the [targets]: one [price] for all, or [percent] of each product's price. */
@@ -124,15 +126,15 @@ class LowestPriceViewModel @Inject constructor(
         }
     }
 
-    /** Minimum prices ready to send: valid ones that differ from the current minimum price. */
-    fun changes(): Map<Long, Double> = edits.mapNotNull { (id, text) ->
+    /** Minimum prices ready to send: on ticked products, valid, and different from the current minimum price. */
+    fun changes(): Map<Long, Double> = edits.filterKeys { it in selected }.mapNotNull { (id, text) ->
         val item = shop.lowestPriceItem(id) ?: return@mapNotNull null
         val v = parse(text) ?: return@mapNotNull null
         if (v.isNaN() || (item.minPrice != null && abs(v - item.minPrice) < 0.005)) null else id to v
     }.toMap()
 
     /** Some typed price is not valid (Save waits until it is fixed). */
-    fun hasInvalid(): Boolean = edits.values.any { parse(it)?.isNaN() == true }
+    fun hasInvalid(): Boolean = edits.any { (id, t) -> id in selected && parse(t)?.isNaN() == true }
 
     /** Send the change requests with their [reason] (required); typed prices and ticks are cleared. Returns how many were sent. */
     fun save(reason: String): Int {

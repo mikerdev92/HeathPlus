@@ -24,6 +24,8 @@ import com.healthplus.app.ui.kit.frame
 import com.healthplus.app.ui.kit.text
 import com.healthplus.app.ui.kit.vertical
 import com.healthplus.app.ui.login.LoginFragment
+import com.healthplus.app.ui.main.DeliveryFragment
+import com.healthplus.app.ui.main.DeliveryMenuItem
 import com.healthplus.app.ui.main.DrawerItem
 import com.healthplus.app.ui.main.MainTab
 import com.healthplus.app.ui.main.TabFragment
@@ -153,6 +155,8 @@ class MainActivity : AppCompatActivity(), AppNav {
             MainTab.HOME -> fm.popBackStackImmediate(null, FragmentManager.POP_BACK_STACK_INCLUSIVE)
             // The Products tab is the Approved listings page.
             MainTab.PRODUCTS -> openAboveHome(TAB_PREFIX + tab.name) { ApprovedProductsFragment() }
+            // The Orders tab is also Delivery → Order list.
+            MainTab.ORDERS -> openAboveHome(TAB_PREFIX + tab.name) { com.healthplus.app.ui.orders.OrdersFragment() }
             else -> openAboveHome(TAB_PREFIX + tab.name) { TabFragment.of(tab) }
         }
     }
@@ -172,6 +176,8 @@ class MainActivity : AppCompatActivity(), AppNav {
         when (item) {
             DrawerItem.HOME -> openTab(MainTab.HOME)
             DrawerItem.PRODUCTS -> openTab(MainTab.PRODUCTS)
+            // Delivery opens its bottom sheet from the sidebar; its Order list (the Orders tab) otherwise.
+            DrawerItem.DELIVERY -> openTab(MainTab.ORDERS)
             DrawerItem.NOTICES -> openNoticeList()
             DrawerItem.SETTINGS -> openAboveHome("settings") { SettingsFragment() }
         }
@@ -190,6 +196,18 @@ class MainActivity : AppCompatActivity(), AppNav {
         }
     }
 
+    override fun openDeliveryMenu(item: DeliveryMenuItem) {
+        // Order list is the Orders tab of the bottom navigation.
+        if (item == DeliveryMenuItem.ORDERS) return openTab(MainTab.ORDERS)
+        openAboveHome("delivery_${item.name.lowercase()}") {
+            when (item) {
+                DeliveryMenuItem.METHOD -> com.healthplus.app.ui.delivery.DeliveryMethodFragment()
+                DeliveryMenuItem.REGION -> com.healthplus.app.ui.delivery.RegionServiceFragment()
+                else -> DeliveryFragment.of(item)
+            }
+        }
+    }
+
     override fun openRegister() {
         if (current is RegisterFragment) return
         push(RegisterFragment(), "register")
@@ -199,6 +217,18 @@ class MainActivity : AppCompatActivity(), AppNav {
     override fun openHistory(productId: Long, kind: HistoryKind): Unit = push(HistoryFragment.of(productId, kind), "history")
 
     override fun openProductEdit(productId: Long): Unit = push(ProductEditFragment.of(productId), "product_edit")
+
+    /** From another order (Previous / Next) it replaces it, so Back returns to the list. */
+    override fun openOrder(id: Long, query: String) {
+        if (topName == ORDER_DETAIL) fm.popBackStack()
+        push(com.healthplus.app.ui.orders.OrderDetailFragment.of(id, query), ORDER_DETAIL)
+    }
+
+    override fun openOrderEdit(id: Long): Unit = push(com.healthplus.app.ui.orders.OrderEditFragment.of(id), "order_edit")
+
+    override fun openRegionEdit(id: Long?): Unit = push(com.healthplus.app.ui.delivery.RegionEditFragment.of(id), "region_edit")
+
+    override fun openOrderRules(): Unit = push(com.healthplus.app.ui.orders.OrderRulesFragment(), "order_rules")
 
     override fun openDraft(draftId: Long?): Unit = push(DraftFragment.of(draftId), "draft")
 
@@ -214,6 +244,7 @@ class MainActivity : AppCompatActivity(), AppNav {
         const val TAB_PREFIX = "tab_"
         const val NOTICE_LIST = "notice_list"
         const val NOTICE_DETAIL = "notice_detail"
+        const val ORDER_DETAIL = "order_detail"
     }
 }
 

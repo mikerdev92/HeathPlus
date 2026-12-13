@@ -13,6 +13,7 @@ interface AppNav {
     fun openDrawerItem(item: DrawerItem)
     fun openUserPage()
     fun openProductMenu(item: ProductMenuItem)
+    fun openDeliveryMenu(item: com.healthplus.app.ui.main.DeliveryMenuItem)
     fun openRegister()
     /** Full-page inventory or price history of a listing (from its History button). */
     /** Product Edit page of an approved listing (tap the listing). */
@@ -22,6 +23,14 @@ interface AppNav {
     /** Create draft page ([draftId] null), or Edit draft for a draft made there. */
     fun openDraft(draftId: Long?)
     fun openHistory(productId: Long, kind: HistoryKind)
+    /** Orders → See specifically: the order processing rules page. */
+    fun openOrderRules()
+    /** Service of Region: add ([id] null) or edit a delivery region. */
+    fun openRegionEdit(id: Long?)
+    /** Order edit: the Edit Order Product page. */
+    fun openOrderEdit(id: Long)
+    /** Order details; Previous / Next move through the same tab's orders matching [query]. */
+    fun openOrder(id: Long, query: String)
     /** Same as the system Back key. */
     fun back()
 }
