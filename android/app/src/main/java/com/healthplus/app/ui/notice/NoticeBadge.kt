@@ -4,7 +4,6 @@ import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Path
-import android.graphics.Typeface
 import android.util.TypedValue
 import android.view.View
 import com.healthplus.app.R
@@ -19,7 +18,7 @@ class NoticeCornerBadge(context: Context) : View(context) {
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
     private val mark = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = UiColors.White
-        typeface = Typeface.DEFAULT_BOLD
+        typeface = com.healthplus.app.ui.kit.AppFonts.bold(context)
         textSize = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 12f, resources.displayMetrics)
         textAlign = Paint.Align.RIGHT
     }

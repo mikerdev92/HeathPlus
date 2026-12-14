@@ -27,6 +27,7 @@ import com.healthplus.app.ui.main.MainTab
 import com.healthplus.app.ui.main.AdMenuItem
 import com.healthplus.app.ui.main.CensorMenuItem
 import com.healthplus.app.ui.main.StatsMenuItem
+import com.healthplus.app.ui.main.FinanceMenuItem
 import com.healthplus.app.ui.main.ReduceMenuItem
 import com.healthplus.app.ui.navigation.AppNav
 import com.healthplus.app.ui.navigation.AppNavHostFragment
@@ -178,6 +179,8 @@ class MainActivity : AppCompatActivity(), AppNav {
             DrawerItem.CENSOR -> openCensorMenu(CensorMenuItem.NOTICE_NEWS)
             // Analytical statistics opens its bottom sheet from the sidebar; Analyze summary otherwise.
             DrawerItem.STATS -> openStatsMenu(StatsMenuItem.SUMMARY)
+            // Financial opens its bottom sheet from the sidebar; Shop wallet otherwise.
+            DrawerItem.FINANCE -> openFinanceMenu(FinanceMenuItem.WALLET)
             DrawerItem.NOTICES -> openNoticeList()
             DrawerItem.SETTINGS -> openAboveHome(Routes.SETTINGS)
         }
@@ -209,6 +212,13 @@ class MainActivity : AppCompatActivity(), AppNav {
     override fun openCensorMenu(item: CensorMenuItem): Unit = openAboveHome(Routes.censor(item))
 
     override fun openStatsMenu(item: StatsMenuItem): Unit = openAboveHome(Routes.stats(item))
+
+    override fun openFinanceMenu(item: FinanceMenuItem): Unit = openAboveHome(Routes.finance(item))
+
+    override fun openDepositHistory(): Unit = push(Routes.DEPOSIT_HISTORY)
+
+    override fun openSalesProduct(productId: Long, range: com.healthplus.app.domain.SummaryRange): Unit =
+        push(Routes.salesProduct(productId, range))
 
     override fun openProductHistory(productId: Long, range: com.healthplus.app.domain.SummaryRange): Unit =
         push(Routes.productHistory(productId, range))

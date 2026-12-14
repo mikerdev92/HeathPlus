@@ -3,7 +3,6 @@ package com.healthplus.app.ui.kit
 import android.content.Context
 import android.content.res.ColorStateList
 import android.graphics.Color
-import android.graphics.Typeface
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.StateListDrawable
@@ -84,7 +83,7 @@ fun Context.text(
     text = value
     setTextSize(TypedValue.COMPLEX_UNIT_SP, sizeSp.toFloat())
     setTextColor(color)
-    if (bold) setTypeface(typeface, Typeface.BOLD)
+    typeface = AppFonts.of(context, bold)
     if (maxLines != Int.MAX_VALUE) {
         this.maxLines = maxLines
         ellipsize = TextUtils.TruncateAt.END
@@ -93,7 +92,7 @@ fun Context.text(
     block()
 }
 
-fun TextView.bold(on: Boolean) = setTypeface(Typeface.create(typeface, if (on) Typeface.BOLD else Typeface.NORMAL))
+fun TextView.bold(on: Boolean) { typeface = AppFonts.of(context, on) }
 
 /** A Tabler line icon (vector drawable), tinted. */
 fun Context.icon(@DrawableRes res: Int, tint: Int, sizeDp: Number = 24, description: String? = null): ImageView =
@@ -260,6 +259,7 @@ fun Context.plainField(
     this.hint = hint
     setHintTextColor(UiColors.Placeholder)
     setTextColor(UiColors.Title)
+    typeface = AppFonts.regular(context)
     setTextSize(TypedValue.COMPLEX_UNIT_SP, sizeSp.toFloat())
     this.inputType = inputType
     if (singleLine) setSingleLine(true) else { minLines = 2; gravity = Gravity.TOP or Gravity.START }

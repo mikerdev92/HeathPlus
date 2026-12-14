@@ -59,6 +59,8 @@ class SearchCountFragment : MainPageFragment() {
     private var lastPage = -1
 
     override fun build(frame: PageFrame, savedInstanceState: Bundle?) {
+        // A new view (e.g. back from a details page) needs its header set again.
+        searchShown = null
         val ctx = requireContext()
         content = ctx.vertical { padDp(12, 12, 12, 24) }
         scroll = ctx.vScroll(content).apply { setBackgroundColor(UiColors.PageGrey) }

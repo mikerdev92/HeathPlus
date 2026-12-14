@@ -27,6 +27,7 @@ class LineChartView(context: Context) : View(context) {
     private val d = resources.displayMetrics.density
     private val axis = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = 0xFF9AA0A8.toInt()
+        typeface = com.healthplus.app.ui.kit.AppFonts.regular(context)
         textSize = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 10f, resources.displayMetrics)
     }
     private val grid = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFE6E8EC.toInt(); strokeWidth = d; style = Paint.Style.STROKE }

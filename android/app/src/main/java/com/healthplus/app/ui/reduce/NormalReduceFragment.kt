@@ -1,6 +1,5 @@
 package com.healthplus.app.ui.reduce
 
-import android.graphics.Typeface
 import android.os.Bundle
 import android.text.InputFilter
 import android.text.InputType
@@ -278,7 +277,7 @@ class NormalReduceFragment : MainPageFragment() {
             filters = arrayOf(InputFilter.LengthFilter(8))
             setText(old)
             setTextColor(UiColors.Price)
-            setTypeface(typeface, Typeface.BOLD)
+            typeface = com.healthplus.app.ui.kit.AppFonts.bold(context)
             imeOptions = EditorInfo.IME_ACTION_DONE
             contentDescription = getString(R.string.reduce_reduced_price)
         }

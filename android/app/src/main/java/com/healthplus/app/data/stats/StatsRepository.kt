@@ -18,6 +18,7 @@ import com.healthplus.app.domain.Listing
 import com.healthplus.app.domain.ListingStatus
 import com.healthplus.app.domain.ProductKind
 import com.healthplus.app.domain.ProductHistoryPoint
+import com.healthplus.app.domain.ProductSaleOrder
 import com.healthplus.app.domain.ProductStat
 import com.healthplus.app.domain.SaleCurrency
 import com.healthplus.app.domain.SaleOrderKind
@@ -463,6 +464,43 @@ class StatsRepository @Inject constructor() {
     /** [productId]'s history in [range], newest first: one row per day, or per hour for Today / Yesterday. */
     fun productHistory(productId: Long, range: SummaryRange): List<ProductHistoryPoint> =
         listing(productId)?.let { history(it, range).asReversed() } ?: emptyList()
+
+    /**
+     * Sales report → product details: [productId]'s orders in [range], newest first. Their quantities and amounts
+     * add up to the product's sale count and sale price on the Sales report.
+     */
+    fun productOrders(productId: Long, range: SummaryRange): List<ProductSaleOrder> {
+        val l = listing(productId) ?: return emptyList()
+        val id = l.product.id.toInt()
+        val price = l.price?.filter { it.isDigit() || it == '.' }?.toDoubleOrNull() ?: return emptyList()
+        val cost = round2(price * (0.55 + id % 20 / 100.0))
+        val (cur, _) = rounds(range)
+        val hourly = cur.first == cur.second
+        val stamp = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US)
+        val now = Calendar.getInstance()
+        fun abs(v: Int) = if (v < 0) -v else v
+        val out = mutableListOf<ProductSaleOrder>()
+        history(l, range).forEachIndexed { slot, p ->
+            if (p.orders == 0) return@forEachIndexed
+            val day = Calendar.getInstance().apply { add(Calendar.DAY_OF_YEAR, if (hourly) cur.first else cur.first + slot) }
+            repeat(p.orders) { n ->
+                val k = abs(id * 31 + slot * 17 + n * 7)
+                val qty = p.salesCount / p.orders + if (n < p.salesCount % p.orders) 1 else 0
+                val created = (day.clone() as Calendar).apply {
+                    set(Calendar.HOUR_OF_DAY, if (hourly) slot else 8 + k % 14)
+                    set(Calendar.MINUTE, (k * 13 + n * 5) % 60)
+                    if (after(now)) time = now.time
+                }
+                // Completed one to three days later; not yet when that is still ahead.
+                val done = (created.clone() as Calendar).apply { add(Calendar.DAY_OF_YEAR, 1 + k % 3); add(Calendar.HOUR_OF_DAY, k % 6) }
+                val refund = if (k % 12 == 0 && qty > 0) 1 else 0
+                out += ProductSaleOrder("SO" + SimpleDateFormat("yyyyMMdd", Locale.US).format(created.time) + "%04d".format((id * 97 + slot * 31 + n) % 10000),
+                    l.inventoryId, l.product.name, stamp.format(created.time), if (done.after(now)) null else stamp.format(done.time),
+                    cost, price, qty, refund, round2(refund * price))
+            }
+        }
+        return out.sortedByDescending { it.createdAt }
+    }
 
     /** Oldest first. */
     private fun history(l: Listing, range: SummaryRange): List<ProductHistoryPoint> {

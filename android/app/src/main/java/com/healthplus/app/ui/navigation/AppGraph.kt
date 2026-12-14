@@ -20,6 +20,12 @@ import com.healthplus.app.ui.main.MainTab
 import com.healthplus.app.ui.main.AdMenuItem
 import com.healthplus.app.ui.main.CensorMenuItem
 import com.healthplus.app.ui.main.StatsMenuItem
+import com.healthplus.app.ui.main.FinanceMenuItem
+import com.healthplus.app.ui.finance.BillListFragment
+import com.healthplus.app.ui.finance.ShopWalletFragment
+import com.healthplus.app.ui.finance.DepositHistoryFragment
+import com.healthplus.app.ui.finance.SalesReportFragment
+import com.healthplus.app.ui.finance.SalesProductFragment
 import com.healthplus.app.domain.SummaryRange
 import com.healthplus.app.ui.stats.AnalyzeSummaryFragment
 import com.healthplus.app.ui.stats.DelivererStatsFragment
@@ -102,6 +108,10 @@ object Routes {
     fun ad(item: AdMenuItem): String = "ad_${item.name.lowercase()}"
     fun censor(item: CensorMenuItem): String = "censor_${item.name.lowercase()}"
     fun stats(item: StatsMenuItem): String = "stats_${item.name.lowercase()}"
+    fun finance(item: FinanceMenuItem): String = "finance_${item.name.lowercase()}"
+    const val DEPOSIT_HISTORY = "finance_deposit_history"
+    const val SALES_PRODUCT = "finance_sales_product/{${SalesProductFragment.ARG_ID}}?range={${SalesProductFragment.ARG_RANGE}}"
+    fun salesProduct(id: Long, range: SummaryRange): String = "finance_sales_product/$id?range=${range.name}"
     const val PRODUCT_HISTORY = "stats_product/{${ProductHistoryFragment.ARG_ID}}?range={${ProductHistoryFragment.ARG_RANGE}}"
     fun productHistory(id: Long, range: SummaryRange): String = "stats_product/$id?range=${range.name}"
     const val CLS_THEME = "cls_theme/{${ClassificationListFragment.ARG_THEME}}"
@@ -233,6 +243,14 @@ fun NavController.buildAppGraph(): NavGraph = createGraph(startDestination = Rou
             argument(StatsPlaceholderFragment.ARG_ITEM) { type = NavType.StringType; defaultValue = item.name }
         }
     }
+    fragment<ShopWalletFragment>(Routes.finance(FinanceMenuItem.WALLET))
+    fragment<DepositHistoryFragment>(Routes.DEPOSIT_HISTORY)
+    fragment<SalesReportFragment>(Routes.finance(FinanceMenuItem.SALES_REPORT))
+    fragment<SalesProductFragment>(Routes.SALES_PRODUCT) {
+        argument(SalesProductFragment.ARG_ID) { type = NavType.LongType }
+        argument(SalesProductFragment.ARG_RANGE) { type = NavType.StringType; defaultValue = SummaryRange.TODAY.name }
+    }
+    fragment<BillListFragment>(Routes.finance(FinanceMenuItem.BILLS))
     AdMenuItem.entries.filter { it == AdMenuItem.RECOMMEND }.forEach { item ->
         fragment<AdPlaceholderFragment>(Routes.ad(item)) {
             argument(AdPlaceholderFragment.ARG_ITEM) { type = NavType.StringType; defaultValue = item.name }

@@ -160,6 +160,7 @@ abstract class MainPageFragment : PageFragment() {
     private var adOpen = false
     private var censorOpen = false
     private var statsOpen = false
+    private var financeOpen = false
 
     /** The page's normal white header. */
     protected fun whiteHeader(title: String, actions: List<View> = emptyList(), onBack: (() -> Unit)? = null): Header =
@@ -175,6 +176,7 @@ abstract class MainPageFragment : PageFragment() {
         if (savedInstanceState?.getBoolean(KEY_AD) == true) showAdSheet()
         if (savedInstanceState?.getBoolean(KEY_CENSOR) == true) showCensorSheet()
         if (savedInstanceState?.getBoolean(KEY_STATS) == true) showStatsSheet()
+        if (savedInstanceState?.getBoolean(KEY_FINANCE) == true) showFinanceSheet()
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -185,6 +187,7 @@ abstract class MainPageFragment : PageFragment() {
         outState.putBoolean(KEY_AD, adOpen)
         outState.putBoolean(KEY_CENSOR, censorOpen)
         outState.putBoolean(KEY_STATS, statsOpen)
+        outState.putBoolean(KEY_FINANCE, financeOpen)
     }
 
     private fun buildDrawer(profile: UserDto?) {
@@ -207,6 +210,8 @@ abstract class MainPageFragment : PageFragment() {
                     showCensorSheet()
                 } else if (item == DrawerItem.STATS) {
                     showStatsSheet()
+                } else if (item == DrawerItem.FINANCE) {
+                    showFinanceSheet()
                 } else {
                     frame.closeDrawer(animate = false)
                     nav.openDrawerItem(item)
@@ -371,6 +376,25 @@ abstract class MainPageFragment : PageFragment() {
         sheet = track(ctx.bottomSheet(content) { statsOpen = false })
     }
 
+    /** Financial: Shop wallet, Sales report, Bill list. */
+    private fun showFinanceSheet() {
+        val ctx = requireContext()
+        financeOpen = true
+        lateinit var sheet: Dialog
+        val content = ctx.vertical {
+            padDp(0, 8, 0, 16)
+            FinanceMenuItem.entries.forEachIndexed { i, item ->
+                if (i > 0) addView(ctx.divider())
+                addView(ctx.sheetRow(item.icon, getString(item.label)) {
+                    sheet.dismiss()
+                    frame.closeDrawer(animate = false)
+                    nav.openFinanceMenu(item)
+                })
+            }
+        }
+        sheet = track(ctx.bottomSheet(content) { financeOpen = false })
+    }
+
     private fun confirmLogout() {
         track(
             AlertDialog.Builder(requireContext())
@@ -388,6 +412,7 @@ abstract class MainPageFragment : PageFragment() {
         const val KEY_AD = "ad_sheet"
         const val KEY_CENSOR = "censor_sheet"
         const val KEY_STATS = "stats_sheet"
+        const val KEY_FINANCE = "finance_sheet"
     }
 }
 

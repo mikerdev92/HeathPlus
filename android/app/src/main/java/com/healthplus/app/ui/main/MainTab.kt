@@ -68,6 +68,14 @@ enum class DrawerItem(@StringRes val label: Int, @DrawableRes val icon: Int) {
     AD(R.string.menu_ad, R.drawable.ic_tb_ad),
     CENSOR(R.string.menu_censor, R.drawable.ic_tb_shield_check),
     STATS(R.string.menu_stats, R.drawable.ic_tb_chart_bar),
+    FINANCE(R.string.menu_finance, R.drawable.ic_tb_coin),
     NOTICES(R.string.menu_notices, R.drawable.ic_tb_bell),
     SETTINGS(R.string.menu_settings, R.drawable.ic_tb_settings),
+}
+
+/** Financial (sidebar bottom sheet). */
+enum class FinanceMenuItem(@StringRes val label: Int, @DrawableRes val icon: Int) {
+    WALLET(R.string.fin_wallet, R.drawable.ic_tb_wallet),
+    SALES_REPORT(R.string.fin_sales_report, R.drawable.ic_tb_report_money),
+    BILLS(R.string.fin_bills, R.drawable.ic_tb_file_invoice),
 }

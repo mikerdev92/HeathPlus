@@ -12,6 +12,73 @@
         <item name="android:windowBackground">@color/splash_background</item>
         <item name="android:textColorPrimary">@color/hp_title</item>
         <item name="bottomSheetDialogTheme">@style/ThemeOverlay.HealthPlus.BottomSheet</item>
+        <!-- Poppins everywhere: views built in code take it from these default styles (works on API 19). -->
+        <item name="android:fontFamily">@font/poppins</item>
+        <item name="fontFamily">@font/poppins</item>
+        <item name="android:textViewStyle">@style/HealthPlus.TextView</item>
+        <item name="editTextStyle">@style/HealthPlus.EditText</item>
+        <item name="android:editTextStyle">@style/HealthPlus.EditText</item>
+        <item name="checkboxStyle">@style/HealthPlus.CheckBox</item>
+        <item name="radioButtonStyle">@style/HealthPlus.RadioButton</item>
+        <item name="materialButtonStyle">@style/HealthPlus.Button</item>
+        <item name="chipStyle">@style/HealthPlus.Chip</item>
+        <item name="alertDialogTheme">@style/HealthPlus.AlertDialog</item>
+        <item name="textAppearanceBody1">@style/HealthPlus.Text.Body1</item>
+        <item name="textAppearanceBody2">@style/HealthPlus.Text.Body2</item>
+        <item name="textAppearanceSubtitle1">@style/HealthPlus.Text.Subtitle1</item>
+        <item name="textAppearanceCaption">@style/HealthPlus.Text.Caption</item>
+        <item name="textAppearanceButton">@style/HealthPlus.Text.Button</item>
+    </style>
+
+    <style name="HealthPlus.TextView" parent="android:Widget.TextView">
+        <item name="android:fontFamily">@font/poppins</item>
+        <item name="fontFamily">@font/poppins</item>
+    </style>
+    <style name="HealthPlus.EditText" parent="Widget.AppCompat.EditText">
+        <item name="android:fontFamily">@font/poppins</item>
+        <item name="fontFamily">@font/poppins</item>
+    </style>
+    <style name="HealthPlus.CheckBox" parent="Widget.MaterialComponents.CompoundButton.CheckBox">
+        <item name="android:fontFamily">@font/poppins</item>
+        <item name="fontFamily">@font/poppins</item>
+    </style>
+    <style name="HealthPlus.RadioButton" parent="Widget.MaterialComponents.CompoundButton.RadioButton">
+        <item name="android:fontFamily">@font/poppins</item>
+        <item name="fontFamily">@font/poppins</item>
+    </style>
+    <style name="HealthPlus.Button" parent="Widget.MaterialComponents.Button">
+        <item name="android:fontFamily">@font/poppins</item>
+        <item name="fontFamily">@font/poppins</item>
+    </style>
+    <style name="HealthPlus.Chip" parent="Widget.MaterialComponents.Chip.Action">
+        <item name="android:fontFamily">@font/poppins</item>
+        <item name="fontFamily">@font/poppins</item>
+    </style>
+    <style name="HealthPlus.AlertDialog" parent="ThemeOverlay.MaterialComponents.Dialog.Alert">
+        <item name="android:fontFamily">@font/poppins</item>
+        <item name="fontFamily">@font/poppins</item>
+        <item name="android:textViewStyle">@style/HealthPlus.TextView</item>
+        <item name="materialButtonStyle">@style/HealthPlus.Button</item>
+    </style>
+    <style name="HealthPlus.Text.Body1" parent="TextAppearance.MaterialComponents.Body1">
+        <item name="android:fontFamily">@font/poppins</item>
+        <item name="fontFamily">@font/poppins</item>
+    </style>
+    <style name="HealthPlus.Text.Body2" parent="TextAppearance.MaterialComponents.Body2">
+        <item name="android:fontFamily">@font/poppins</item>
+        <item name="fontFamily">@font/poppins</item>
+    </style>
+    <style name="HealthPlus.Text.Subtitle1" parent="TextAppearance.MaterialComponents.Subtitle1">
+        <item name="android:fontFamily">@font/poppins</item>
+        <item name="fontFamily">@font/poppins</item>
+    </style>
+    <style name="HealthPlus.Text.Caption" parent="TextAppearance.MaterialComponents.Caption">
+        <item name="android:fontFamily">@font/poppins</item>
+        <item name="fontFamily">@font/poppins</item>
+    </style>
+    <style name="HealthPlus.Text.Button" parent="TextAppearance.MaterialComponents.Button">
+        <item name="android:fontFamily">@font/poppins</item>
+        <item name="fontFamily">@font/poppins</item>
     </style>
     <style name="Theme.HealthPlus" parent="Base.Theme.HealthPlus" />
 
@@ -33,6 +100,9 @@
 
     <!-- Full-screen transparent dialog for the right sidebar (Filter). -->
     <style name="HealthPlus.EndSheetDialog" parent="Theme.AppCompat.Light.Dialog">
+        <item name="android:fontFamily">@font/poppins</item>
+        <item name="fontFamily">@font/poppins</item>
+        <item name="android:textViewStyle">@style/HealthPlus.TextView</item>
         <item name="android:windowBackground">@android:color/transparent</item>
         <item name="android:windowNoTitle">true</item>
         <item name="windowNoTitle">true</item>
@@ -47,6 +117,9 @@
 
     <!-- Centred pop-up (confirmations). -->
     <style name="HealthPlus.PopupDialog" parent="Theme.AppCompat.Light.Dialog">
+        <item name="android:fontFamily">@font/poppins</item>
+        <item name="fontFamily">@font/poppins</item>
+        <item name="android:textViewStyle">@style/HealthPlus.TextView</item>
         <item name="android:windowBackground">@android:color/transparent</item>
         <item name="android:windowNoTitle">true</item>
         <item name="windowNoTitle">true</item>

@@ -1,13 +1,11 @@
 package com.healthplus.app.ui.stats
 
 import android.app.Dialog
-import android.graphics.Typeface
 import android.os.Bundle
 import android.text.SpannableStringBuilder
 import android.text.Spanned
 import android.text.style.AbsoluteSizeSpan
 import android.text.style.ForegroundColorSpan
-import android.text.style.StyleSpan
 import android.view.Gravity
 import android.view.View
 import android.widget.LinearLayout
@@ -100,7 +98,7 @@ class ProductHistoryFragment : PageFragment() {
     private fun titleOf(l: Listing): CharSequence {
         val ctx = requireContext()
         return SpannableStringBuilder().apply {
-            append(l.product.name, StyleSpan(Typeface.BOLD), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            append(l.product.name, com.healthplus.app.ui.kit.BoldSpan(requireContext()), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
             append("\n")
             val start = length
             append(l.product.number)

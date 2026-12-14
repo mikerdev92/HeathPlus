@@ -172,7 +172,7 @@ private class NoticeAdapter(private val onOpen: (Long) -> Unit) : RecyclerView.A
         fun bind(n: Notice, onOpen: (Long) -> Unit) {
             title.text = n.title
             title.setTextColor(if (n.read) READ else UiColors.Title)
-            title.setTypeface(null, if (n.read) android.graphics.Typeface.NORMAL else android.graphics.Typeface.BOLD)
+            title.typeface = com.healthplus.app.ui.kit.AppFonts.of(title.context, !n.read)
             date.text = n.publishedLabel
             date.setTextColor(if (n.read) READ else 0xFF5F6670.toInt())
             badge.bind(n)
