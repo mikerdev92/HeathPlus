@@ -71,6 +71,7 @@ enum class DrawerItem(@StringRes val label: Int, @DrawableRes val icon: Int) {
     FINANCE(R.string.menu_finance, R.drawable.ic_tb_coin),
     FEEDBACK(R.string.menu_feedback, R.drawable.ic_tb_message_dots),
     EMPLOYEES(R.string.menu_employees, R.drawable.ic_tb_id_badge),
+    SUGGESTION_BOX(R.string.menu_suggestion_box, R.drawable.ic_tb_mailbox),
     NOTICES(R.string.menu_notices, R.drawable.ic_tb_bell),
     SETTINGS(R.string.menu_settings, R.drawable.ic_tb_settings),
 }
@@ -83,6 +84,14 @@ enum class FinanceMenuItem(@StringRes val label: Int, @DrawableRes val icon: Int
 }
 
 /** Feedback (sidebar bottom sheet). */
+/** Sidebar → Suggestion Box sheet rows. */
+enum class SuggestionBoxItem(@StringRes val label: Int, @DrawableRes val icon: Int) {
+    USERS_COMPANY(R.string.sb_users_company, R.drawable.ic_tb_users),
+    COMPANY_ADMIN(R.string.sb_company_admin, R.drawable.ic_tb_building),
+    /** Petition / Proposal and the Special Opinion Box: one page, so one row. */
+    PETITION(R.string.sb_petition, R.drawable.ic_tb_file_text),
+}
+
 enum class FeedbackMenuItem(@StringRes val label: Int, @DrawableRes val icon: Int) {
     PRODUCT(R.string.fb_product, R.drawable.ic_tb_package),
     COMPANY(R.string.fb_company, R.drawable.ic_tb_building),

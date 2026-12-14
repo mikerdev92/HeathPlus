@@ -26,6 +26,9 @@ interface AppNav {
     fun openFinanceMenu(item: com.healthplus.app.ui.main.FinanceMenuItem)
     /** Feedback sheet (sidebar): Product feedback / Company feedback (the same view-only review page). */
     fun openFeedbackMenu(item: com.healthplus.app.ui.main.FeedbackMenuItem)
+
+    /** Sidebar → Suggestion Box sheet row. */
+    fun openSuggestionBox(item: com.healthplus.app.ui.main.SuggestionBoxItem)
     /** Shop wallet → History: all deposit requests. */
     fun openDepositHistory()
     /** Sales report → one product's details and orders, starting on [range]. */
@@ -64,6 +67,9 @@ interface AppNav {
     /** Same as the system Back key. */
     /** Employee management → Role set → Add role. */
     fun openAddRole()
+
+    /** Company ↔ Administration Department → a conversation's chat page. */
+    fun openThreadChat(id: Long)
 
     fun back()
 }

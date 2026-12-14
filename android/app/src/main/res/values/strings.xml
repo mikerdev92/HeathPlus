@@ -1659,4 +1659,40 @@
     <string name="mg_dlv_edit_title">Edit deliverer</string>
     <string name="mg_dlv_saved">Deliverer saved</string>
     <string name="mg_dlv_added">Deliverer added</string>
+    <string name="menu_suggestion_box">Suggestion Box</string>
+    <string name="sb_users_company">Users ↔ Company</string>
+    <string name="sb_company_admin">Company ↔ Administration Department</string>
+    <string name="sb_petition">Petition / Proposal / Special Opinion Box</string>
+    <string name="sb_search_hint">Title, content or sender</string>
+    <string name="sb_tab_all">All</string>
+    <string name="sb_status_discussing">Discussing</string>
+    <string name="sb_status_solved">Solved</string>
+    <string name="sb_status_completed">Completed</string>
+    <string name="sb_empty">No conversations</string>
+    <string name="sb_last_from">Last message: %s</string>
+    <string name="sb_sender">Last message from</string>
+    <string name="sb_sender_all">Anyone</string>
+    <string name="sb_sender_shop">Our shop</string>
+    <string name="sb_sender_admin">Administration Department</string>
+    <string name="sb_date">Last message date</string>
+    <plurals name="sb_threads"><item quantity="one">%d conversation</item><item quantity="other">%d conversations</item></plurals>
+    <plurals name="sb_messages"><item quantity="one">%d message</item><item quantity="other">%d messages</item></plurals>
+    <string name="sb_me">Me</string>
+    <string name="sb_message_hint">Write a message</string>
+    <string name="sb_send">Send</string>
+    <string name="sb_completed_note">This conversation is completed. You can no longer send messages.</string>
+    <string name="sb_new_chat">New conversation</string>
+    <string name="sb_purpose">Purpose</string>
+    <string name="sb_purpose_hint">What is it about?</string>
+    <string name="sb_content">Content</string>
+    <string name="sb_content_hint">Describe your question or request</string>
+    <string name="sb_purpose_empty">Enter the purpose.</string>
+    <string name="sb_content_empty">Enter the content.</string>
+    <string name="sb_submit">Submit</string>
+    <string name="sb_sender_user">User</string>
+    <string name="sb_status_waiting">Waiting</string>
+    <string name="sb_status_measures">Measures needed</string>
+    <string name="sb_review_note">Every message goes to the Administration Department first and is delivered once approved.</string>
+    <string name="sb_waiting_approval">Waiting for approval</string>
+    <string name="sb_sent_for_review">Sent to the Administration Department for approval</string>
 </resources>

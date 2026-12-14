@@ -162,6 +162,7 @@ abstract class MainPageFragment : PageFragment() {
     private var statsOpen = false
     private var financeOpen = false
     private var feedbackOpen = false
+    private var suggestionOpen = false
 
     /** The page's normal white header. */
     protected fun whiteHeader(title: String, actions: List<View> = emptyList(), onBack: (() -> Unit)? = null): Header =
@@ -179,6 +180,7 @@ abstract class MainPageFragment : PageFragment() {
         if (savedInstanceState?.getBoolean(KEY_STATS) == true) showStatsSheet()
         if (savedInstanceState?.getBoolean(KEY_FINANCE) == true) showFinanceSheet()
         if (savedInstanceState?.getBoolean(KEY_FEEDBACK) == true) showFeedbackSheet()
+        if (savedInstanceState?.getBoolean(KEY_SUGGESTION) == true) showSuggestionSheet()
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -191,6 +193,7 @@ abstract class MainPageFragment : PageFragment() {
         outState.putBoolean(KEY_STATS, statsOpen)
         outState.putBoolean(KEY_FINANCE, financeOpen)
         outState.putBoolean(KEY_FEEDBACK, feedbackOpen)
+        outState.putBoolean(KEY_SUGGESTION, suggestionOpen)
     }
 
     private fun buildDrawer(profile: UserDto?) {
@@ -217,6 +220,8 @@ abstract class MainPageFragment : PageFragment() {
                     showFinanceSheet()
                 } else if (item == DrawerItem.FEEDBACK) {
                     showFeedbackSheet()
+                } else if (item == DrawerItem.SUGGESTION_BOX) {
+                    showSuggestionSheet()
                 } else {
                     frame.closeDrawer(animate = false)
                     nav.openDrawerItem(item)
@@ -419,6 +424,25 @@ abstract class MainPageFragment : PageFragment() {
         sheet = track(ctx.bottomSheet(content) { feedbackOpen = false })
     }
 
+    /** Suggestion Box: Users ↔ Company, Company ↔ Administration Department, Petition / Proposal / Special Opinion Box (one row). */
+    private fun showSuggestionSheet() {
+        val ctx = requireContext()
+        suggestionOpen = true
+        lateinit var sheet: Dialog
+        val content = ctx.vertical {
+            padDp(0, 8, 0, 16)
+            SuggestionBoxItem.entries.forEachIndexed { i, item ->
+                if (i > 0) addView(ctx.divider())
+                addView(ctx.sheetRow(item.icon, getString(item.label)) {
+                    sheet.dismiss()
+                    frame.closeDrawer(animate = false)
+                    nav.openSuggestionBox(item)
+                })
+            }
+        }
+        sheet = track(ctx.bottomSheet(content) { suggestionOpen = false })
+    }
+
     private fun confirmLogout() {
         track(
             AlertDialog.Builder(requireContext())
@@ -438,6 +462,7 @@ abstract class MainPageFragment : PageFragment() {
         const val KEY_STATS = "stats_sheet"
         const val KEY_FINANCE = "finance_sheet"
         const val KEY_FEEDBACK = "feedback_sheet"
+        const val KEY_SUGGESTION = "suggestion_sheet"
     }
 }
 

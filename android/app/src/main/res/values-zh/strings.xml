@@ -1619,4 +1619,40 @@
     <string name="mg_dlv_edit_title">编辑配送员</string>
     <string name="mg_dlv_saved">配送员信息已保存</string>
     <string name="mg_dlv_added">配送员已添加</string>
+    <string name="menu_suggestion_box">意见箱</string>
+    <string name="sb_users_company">用户 ↔ 公司</string>
+    <string name="sb_company_admin">公司 ↔ 管理部门</string>
+    <string name="sb_petition">请愿 / 建议 / 特别意见箱</string>
+    <string name="sb_search_hint">标题、内容或发送人</string>
+    <string name="sb_tab_all">全部</string>
+    <string name="sb_status_discussing">讨论中</string>
+    <string name="sb_status_solved">已解决</string>
+    <string name="sb_status_completed">已完成</string>
+    <string name="sb_empty">暂无会话</string>
+    <string name="sb_last_from">最后消息：%s</string>
+    <string name="sb_sender">最后消息来自</string>
+    <string name="sb_sender_all">全部</string>
+    <string name="sb_sender_shop">本店</string>
+    <string name="sb_sender_admin">管理部门</string>
+    <string name="sb_date">最后消息日期</string>
+    <plurals name="sb_threads"><item quantity="other">%d 个会话</item></plurals>
+    <plurals name="sb_messages"><item quantity="other">%d 条消息</item></plurals>
+    <string name="sb_me">我</string>
+    <string name="sb_message_hint">输入消息</string>
+    <string name="sb_send">发送</string>
+    <string name="sb_completed_note">此会话已完成，无法再发送消息。</string>
+    <string name="sb_new_chat">新建会话</string>
+    <string name="sb_purpose">目的</string>
+    <string name="sb_purpose_hint">会话主题</string>
+    <string name="sb_content">内容</string>
+    <string name="sb_content_hint">请描述您的问题或请求</string>
+    <string name="sb_purpose_empty">请输入目的。</string>
+    <string name="sb_content_empty">请输入内容。</string>
+    <string name="sb_submit">提交</string>
+    <string name="sb_sender_user">用户</string>
+    <string name="sb_status_waiting">等待中</string>
+    <string name="sb_status_measures">需要措施</string>
+    <string name="sb_review_note">每条消息都会先发送给管理部门，审核通过后才会送达对方。</string>
+    <string name="sb_waiting_approval">等待审核</string>
+    <string name="sb_sent_for_review">已发送给管理部门审核</string>
 </resources>

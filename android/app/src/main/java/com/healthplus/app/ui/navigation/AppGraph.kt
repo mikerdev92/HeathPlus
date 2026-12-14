@@ -104,6 +104,8 @@ object Routes {
     const val SETTINGS = "settings"
     const val EMPLOYEES = "employees"
     const val ADD_ROLE = "add_role"
+    const val THREAD_CHAT = "thread_chat/{${com.healthplus.app.ui.suggestion.ThreadChatFragment.ARG_ID}}"
+    fun threadChat(id: Long): String = "thread_chat/$id"
     const val USER = "user"
     const val DUPLICATES = "duplicates"
     const val UNDER_REVIEW = "under_review"
@@ -116,6 +118,7 @@ object Routes {
     fun stats(item: StatsMenuItem): String = "stats_${item.name.lowercase()}"
     fun finance(item: FinanceMenuItem): String = "finance_${item.name.lowercase()}"
     fun feedback(item: FeedbackMenuItem): String = "feedback_${item.name.lowercase()}"
+    fun suggestion(item: com.healthplus.app.ui.main.SuggestionBoxItem): String = "suggestion_${item.name.lowercase()}"
     const val DEPOSIT_HISTORY = "finance_deposit_history"
     const val SALES_PRODUCT = "finance_sales_product/{${SalesProductFragment.ARG_ID}}?range={${SalesProductFragment.ARG_RANGE}}"
     fun salesProduct(id: Long, range: SummaryRange): String = "finance_sales_product/$id?range=${range.name}"
@@ -166,7 +169,8 @@ fun NavController.buildAppGraph(): NavGraph = createGraph(startDestination = Rou
     // Bottom tabs. Products is the Approved listings page; Orders is also Delivery → Order list.
     fragment<ApprovedProductsFragment>(Routes.PRODUCTS)
     fragment<OrdersFragment>(Routes.ORDERS)
-    MainTab.entries.filter { it != MainTab.HOME && it != MainTab.PRODUCTS && it != MainTab.ORDERS && it != MainTab.FEEDBACK }.forEach { tab ->
+    MainTab.entries.filter { it != MainTab.HOME && it != MainTab.PRODUCTS && it != MainTab.ORDERS && it != MainTab.FEEDBACK &&
+        it != MainTab.SUGGESTIONS }.forEach { tab ->
         fragment<TabFragment>(Routes.tab(tab)) {
             argument(TabFragment.ARG_TAB) { type = NavType.StringType; defaultValue = tab.name }
         }
@@ -179,6 +183,26 @@ fun NavController.buildAppGraph(): NavGraph = createGraph(startDestination = Rou
 
     fragment<SettingsFragment>(Routes.SETTINGS)
     fragment<EmployeeManagementFragment>(Routes.EMPLOYEES)
+    // Suggestion Box pages. Users ↔ Company is the Suggestions tab (bottom navigation), like Product feedback is the
+    // Feedback tab; Company ↔ Administration Department is the same list page with its own conversations.
+    fragment<com.healthplus.app.ui.suggestion.ThreadsFragment>(Routes.tab(MainTab.SUGGESTIONS)) {
+        argument(com.healthplus.app.ui.suggestion.ThreadsFragment.ARG_CHANNEL) {
+            type = NavType.StringType; defaultValue = com.healthplus.app.domain.ThreadChannel.USERS.name
+        }
+    }
+    fragment<com.healthplus.app.ui.suggestion.ThreadsFragment>(Routes.suggestion(com.healthplus.app.ui.main.SuggestionBoxItem.COMPANY_ADMIN)) {
+        argument(com.healthplus.app.ui.suggestion.ThreadsFragment.ARG_CHANNEL) {
+            type = NavType.StringType; defaultValue = com.healthplus.app.domain.ThreadChannel.ADMIN.name
+        }
+    }
+    fragment<com.healthplus.app.ui.suggestion.ThreadChatFragment>(Routes.THREAD_CHAT) {
+        argument(com.healthplus.app.ui.suggestion.ThreadChatFragment.ARG_ID) { type = NavType.LongType }
+    }
+    fragment<com.healthplus.app.ui.suggestion.ThreadsFragment>(Routes.suggestion(com.healthplus.app.ui.main.SuggestionBoxItem.PETITION)) {
+        argument(com.healthplus.app.ui.suggestion.ThreadsFragment.ARG_CHANNEL) {
+            type = NavType.StringType; defaultValue = com.healthplus.app.domain.ThreadChannel.PETITION.name
+        }
+    }
     fragment<AddRoleFragment>(Routes.ADD_ROLE)
     fragment<UserFragment>(Routes.USER)
 

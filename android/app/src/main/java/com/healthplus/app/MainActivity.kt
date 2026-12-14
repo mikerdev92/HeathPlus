@@ -185,6 +185,7 @@ class MainActivity : AppCompatActivity(), AppNav {
             // Feedback opens its bottom sheet from the sidebar; Product feedback otherwise.
             DrawerItem.FEEDBACK -> openFeedbackMenu(FeedbackMenuItem.PRODUCT)
             DrawerItem.EMPLOYEES -> openAboveHome(Routes.EMPLOYEES)
+            DrawerItem.SUGGESTION_BOX -> openSuggestionBox(com.healthplus.app.ui.main.SuggestionBoxItem.USERS_COMPANY)
             DrawerItem.NOTICES -> openNoticeList()
             DrawerItem.SETTINGS -> openAboveHome(Routes.SETTINGS)
         }
@@ -218,6 +219,12 @@ class MainActivity : AppCompatActivity(), AppNav {
     override fun openStatsMenu(item: StatsMenuItem): Unit = openAboveHome(Routes.stats(item))
 
     override fun openFinanceMenu(item: FinanceMenuItem): Unit = openAboveHome(Routes.finance(item))
+
+    /** Users ↔ Company is the Suggestions tab; the other boxes open the same page with their own content. */
+    override fun openSuggestionBox(item: com.healthplus.app.ui.main.SuggestionBoxItem) {
+        if (item == com.healthplus.app.ui.main.SuggestionBoxItem.USERS_COMPANY) openTab(MainTab.SUGGESTIONS)
+        else openAboveHome(Routes.suggestion(item))
+    }
 
     /** Product feedback is the Feedback tab; Company feedback its own page. */
     override fun openFeedbackMenu(item: FeedbackMenuItem) {
@@ -267,6 +274,8 @@ class MainActivity : AppCompatActivity(), AppNav {
     override fun openOrderRules(): Unit = push(Routes.ORDER_RULES)
 
     override fun openAddRole(): Unit = push(Routes.ADD_ROLE)
+
+    override fun openThreadChat(id: Long): Unit = push(Routes.threadChat(id))
 
     override fun openDraft(draftId: Long?): Unit = push(Routes.draft(draftId))
 
