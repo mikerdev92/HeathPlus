@@ -29,12 +29,22 @@ enum class ReduceMenuItem(@StringRes val label: Int, @DrawableRes val icon: Int)
     LOWEST(R.string.reduce_lowest, R.drawable.ic_tb_discount_2),
 }
 
+/** Bottom sheet from the sidebar's Ad manage item. */
+enum class AdMenuItem(@StringRes val label: Int, @DrawableRes val icon: Int) {
+    RECOMMEND(R.string.ad_recommend, R.drawable.ic_tb_thumb_up),
+    NOTICE_NEWS(R.string.ad_notice_news, R.drawable.ic_tb_news),
+    IMAGE(R.string.ad_image, R.drawable.ic_tb_photo),
+    CLASSIFICATION(R.string.ad_classification, R.drawable.ic_tb_category),
+    SALE_HELP(R.string.ad_sale_help, R.drawable.ic_tb_bulb),
+}
+
 /** Sidebar list, top to bottom. */
 enum class DrawerItem(@StringRes val label: Int, @DrawableRes val icon: Int) {
     HOME(R.string.menu_home, R.drawable.ic_tb_home),
     PRODUCTS(R.string.menu_products, R.drawable.ic_tb_package),
     DELIVERY(R.string.menu_delivery, R.drawable.ic_tb_truck_delivery),
     REDUCE(R.string.menu_reduce, R.drawable.ic_tb_trending_down),
+    AD(R.string.menu_ad, R.drawable.ic_tb_ad),
     NOTICES(R.string.menu_notices, R.drawable.ic_tb_bell),
     SETTINGS(R.string.menu_settings, R.drawable.ic_tb_settings),
 }

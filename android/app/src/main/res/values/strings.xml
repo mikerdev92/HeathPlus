@@ -330,6 +330,197 @@
     <string name="order_service_fee_now">Current fee: %s</string>
     <string name="order_service_fee_invalid">Enter a fee from 0 to 9999.99.</string>
     <string name="order_service_fee_saved">Delivery fee saved.</string>
+    <string name="menu_ad">Ad manage</string>
+    <string name="ad_recommend">Recommend products</string>
+    <string name="ad_notice_news">Notice news</string>
+    <string name="ad_image">Image ad</string>
+    <string name="ad_classification">Classification service</string>
+    <string name="ad_sale_help">Help for good sale</string>
+    <string name="news_search_hint">Search title or content</string>
+    <string name="news_requested">Request date</string>
+    <string name="news_display">Display date</string>
+    <string name="news_visitors">Visitors</string>
+    <string name="news_visitors_value">Today %1$d · Total %2$d</string>
+    <string name="news_paid">Paid price</string>
+    <string name="news_remove">Remove</string>
+    <string name="news_remove_confirm">Remove this notice news?</string>
+    <string name="news_removed">Notice news removed.</string>
+    <string name="news_empty">No notice news</string>
+    <string name="news_add">Add notice news</string>
+    <string name="news_detail">Notice news</string>
+    <string name="news_content">Content</string>
+    <string name="img_empty">No image ads</string>
+    <string name="img_remove_confirm">Remove this image ad?</string>
+    <string name="img_removed">Image ad removed.</string>
+    <string name="img_detail">Image ad</string>
+    <string name="img_request_title">Image ad service request</string>
+    <string name="img_notice">Image</string>
+    <string name="img_add">Add image ad</string>
+    <string name="cls_search_hint">Search classification</string>
+    <string name="cls_theme_search_hint">Search holiday, farmers, baby…</string>
+    <plurals name="cls_themes">
+        <item quantity="one">%1$d list</item>
+        <item quantity="other">%1$d lists</item>
+    </plurals>
+    <string name="cls_empty">No classification services</string>
+    <string name="cls_in_service">In service</string>
+    <string name="cls_not_in_service">Not in service</string>
+    <string name="cls_until">Until %1$s</string>
+    <string name="cls_status_approved">Approved</string>
+    <string name="cls_status_submitted">Submitted</string>
+    <string name="cls_status_rejected">Rejected</string>
+    <string name="cls_filter_in_stock">In stock</string>
+    <string name="cls_filter_out_of_stock">Out of stock</string>
+    <string name="cls_filter_no_price">No price</string>
+    <string name="cls_selected">%1$d selected</string>
+    <string name="cls_remove_confirm">Remove this product from the classification?</string>
+    <string name="cls_removed">Product removed from the classification.</string>
+    <string name="cls_add">Add products</string>
+    <string name="help_page_intro">Learn how each service helps you sell more.</string>
+    <string name="help_steps">How to use it</string>
+    <string name="help_tips">Tips</string>
+    <string name="help_search_label">Enable search</string>
+    <string name="help_search_title">Products buyers can find</string>
+    <string name="help_search_intro">Buyers find most products by searching. A product only shows in search results when it is approved, on sale, has a price and has stock. Clear names and numbers help it rank higher.</string>
+    <string-array name="help_search_steps">
+        <item>Open Products and check that the product is in the Approved list and on sale.</item>
+        <item>Give it a price and keep its inventory above 0: products with no price or no stock are hidden from search.</item>
+        <item>Use the plain name buyers type (for example "blood pressure monitor"), then the brand and size.</item>
+        <item>Fix rejected products quickly; they are not searchable until approved again.</item>
+    </string-array>
+    <string-array name="help_search_tips">
+        <item>Check the Out of stock and No price filters in Products once a week.</item>
+        <item>Products with good photos and recent sales appear higher in results.</item>
+    </string-array>
+    <string name="help_search_go">Go to Products</string>
+    <string name="help_reduce_label">Reduction service</string>
+    <string name="help_reduce_title">Price reductions for a period</string>
+    <string name="help_reduce_intro">A price reduction sells a product below its normal price for the days you choose. Reduced products get a sale label and attract more visits.</string>
+    <string-array name="help_reduce_steps">
+        <item>Open Reduce service → Normal reduce service and tap +.</item>
+        <item>Pick a product, enter the reduction price (below its normal price) and the start and end dates.</item>
+        <item>Save. You can change the reduction price in the list at any time.</item>
+        <item>Use Date to see the reductions of a period, and the type tabs to look at one product type.</item>
+    </string-array>
+    <string-array name="help_reduce_tips">
+        <item>A product can have only one reduction at a time.</item>
+        <item>Short reductions (3–7 days) around holidays work best.</item>
+    </string-array>
+    <string name="help_reduce_go">Go to Normal reduce service</string>
+    <string name="help_points_label">Service by preferential points</string>
+    <string name="help_points_title">Reductions by rate or points</string>
+    <string name="help_points_intro">Preferential products give buyers a rate off or preferential points. Each request is reviewed first, then shown for the period you set.</string>
+    <string-array name="help_points_steps">
+        <item>Open Reduce service → By preferential points and tap +.</item>
+        <item>Choose the product, the reduction type (rate or points) and the amount.</item>
+        <item>Pick the period: at most 15 days.</item>
+        <item>After the period ends, wait 15 days before adding the same product again.</item>
+    </string-array>
+    <string-array name="help_points_tips">
+        <item>Watch the Rejected tab: the reason tells you what to change.</item>
+        <item>Use Set together to give many products the same reduction at once.</item>
+    </string-array>
+    <string name="help_points_go">Go to By preferential points</string>
+    <string name="help_classification_label">Classification service</string>
+    <string name="help_classification_title">Show up in the right category lists</string>
+    <string name="help_classification_intro">Buyers often browse lists such as For baby or For seniors. The classification service puts your products in those lists.</string>
+    <string-array name="help_classification_steps">
+        <item>Open Ad manage → Classification service and pick a list (for example For holiday).</item>
+        <item>Find the classification and tap More to see your products in it.</item>
+        <item>Tap + to add products; they are reviewed before they show.</item>
+        <item>Use the trash button to take a product out.</item>
+    </string-array>
+    <string-array name="help_classification_tips">
+        <item>Put each product only in classifications that really fit it; unfitting products are rejected.</item>
+        <item>Check the Rejected tab after adding products.</item>
+    </string-array>
+    <string name="help_classification_go">Go to Classification service</string>
+    <string name="help_news_label">Notice news</string>
+    <string name="help_news_title">Tell buyers about your shop</string>
+    <string name="help_news_intro">Notice news shows one of your shop notices to buyers as news for the days you pay for.</string>
+    <string-array name="help_news_steps">
+        <item>Open Ad manage → Notice news and tap +.</item>
+        <item>Select the notice, the display dates and the ad classification (its price).</item>
+        <item>Pay. The news waits for payment confirmation, then for its display date.</item>
+        <item>Follow today\'s and total visitors on each card.</item>
+    </string-array>
+    <string-array name="help_news_tips">
+        <item>Short, clear titles get more visitors.</item>
+        <item>Remove news that is out of date.</item>
+    </string-array>
+    <string name="help_news_go">Go to Notice news</string>
+    <string name="help_recommend_label">Recommended products</string>
+    <string name="help_recommend_title">Get on the recommended list</string>
+    <string name="help_recommend_intro">Recommended products are shown to buyers on the home page and below similar products.</string>
+    <string-array name="help_recommend_steps">
+        <item>Open Ad manage → Recommend products.</item>
+        <item>Choose the products you want recommended.</item>
+        <item>Keep them in stock and priced while they are recommended.</item>
+    </string-array>
+    <string-array name="help_recommend_tips">
+        <item>Recommend products that already sell well; they convert best.</item>
+        <item>Change the recommended products every few weeks.</item>
+    </string-array>
+    <string name="help_recommend_go">Go to Recommend products</string>
+    <string name="help_image_label">Each image ads</string>
+    <string name="help_image_title">Banners in the places buyers look</string>
+    <string name="help_image_intro">Image ads show your picture in an ad position: home banner, category banner, search banner or pop-up.</string>
+    <string-array name="help_image_steps">
+        <item>Open Ad manage → Image ad and tap +.</item>
+        <item>Select the image and the ad position.</item>
+        <item>Choose the start date and the number of days (at least 1), and the ad classification (its price).</item>
+        <item>Tick Request by preferential points to pay with points, then Pay.</item>
+    </string-array>
+    <string-array name="help_image_tips">
+        <item>Use bright pictures with little text.</item>
+        <item>Tap a card to see its image; More shows the position, the image and the bill.</item>
+    </string-array>
+    <string name="help_image_go">Go to Image ad</string>
+    <plurals name="cls_added_n">
+        <item quantity="one">Added %1$d product; waiting for review.</item>
+        <item quantity="other">Added %1$d products; waiting for review.</item>
+    </plurals>
+    <plurals name="cls_found">
+        <item quantity="one">%1$d classification service</item>
+        <item quantity="other">%1$d classification services</item>
+    </plurals>
+    <plurals name="cls_products">
+        <item quantity="one">%1$d of your products</item>
+        <item quantity="other">%1$d of your products</item>
+    </plurals>
+    <string name="img_points_request">Request by preferential points</string>
+    <string name="img_by_points">Paid with preferential points</string>
+    <string name="img_days">Display days</string>
+    <string name="img_days_hint">You have to set at least 1 day.</string>
+    <string name="img_err_position">Select the ad position.</string>
+    <string name="img_bill_payment">Payment</string>
+    <string name="img_position">Ad position</string>
+    <string name="img_bill">Bill</string>
+    <string name="img_bill_days">Display days</string>
+    <string name="img_bill_requested">Paid at</string>
+    <string name="img_bill_total">Total paid</string>
+    <string name="img_err_notice">Select an image.</string>
+    <string name="news_request_title">News service request</string>
+    <string name="news_notice">Notice</string>
+    <string name="news_classification">Ad classification</string>
+    <string name="news_amount_hint">Choose the ad classification.</string>
+    <string name="news_amount_detail">%1$s · %2$d days</string>
+    <string name="news_class_choice">Choice %1$d (%2$s)</string>
+    <string name="news_requested_ok">Paid. Waiting for the payment to be confirmed.</string>
+    <string name="news_err_notice">Select a notice.</string>
+    <string name="news_err_classification">Select the ad classification.</string>
+    <string name="news_status_pay">Paid confirm waiting</string>
+    <string name="news_status_waiting">Waiting display</string>
+    <string name="news_status_displaying">Displaying</string>
+    <string name="news_status_rejected">Rejected</string>
+    <string name="news_sort_request">Request date</string>
+    <string name="news_sort_display">Display date</string>
+    <string name="news_sort_visitors">Visitors</string>
+    <string name="news_sort_paid">Paid price</string>
+    <plurals name="news_found">
+        <item quantity="one">%1$d notice news</item>
+        <item quantity="other">%1$d notice news</item>
+    </plurals>
     <string name="menu_reduce">Reduce service</string>
     <string name="reduce_normal">Normal reduce service</string>
     <string name="reduce_points">By preferential points</string>

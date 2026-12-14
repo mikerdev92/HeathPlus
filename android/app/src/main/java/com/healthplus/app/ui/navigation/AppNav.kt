@@ -16,6 +16,14 @@ interface AppNav {
     fun openDeliveryMenu(item: com.healthplus.app.ui.main.DeliveryMenuItem)
     /** Reduce service sheet: Normal reduce service, or a placeholder page for the others. */
     fun openReduceMenu(item: com.healthplus.app.ui.main.ReduceMenuItem)
+    /** Ad manage sheet: one page per item (placeholders until specified). */
+    fun openAdMenu(item: com.healthplus.app.ui.main.AdMenuItem)
+    /** Classification service → a theme: its classification list. */
+    fun openClassificationTheme(id: Long)
+    /** Classification list → More: the classification's products. */
+    fun openClassificationProducts(id: Long)
+    /** Help for good sale → a topic's help page. */
+    fun openSaleHelp(topic: com.healthplus.app.ui.ad.HelpTopic)
     /** Normal reduce service → +: Add price reduction (above the list; Back returns to it). */
     fun openAddReduction()
     /** Bundle → tap a bundle: its edit page. */

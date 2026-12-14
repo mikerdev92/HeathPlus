@@ -156,6 +156,7 @@ abstract class MainPageFragment : PageFragment() {
     private var productsOpen = false
     private var deliveryOpen = false
     private var reduceOpen = false
+    private var adOpen = false
 
     /** The page's normal white header. */
     protected fun whiteHeader(title: String, actions: List<View> = emptyList(), onBack: (() -> Unit)? = null): Header =
@@ -168,6 +169,7 @@ abstract class MainPageFragment : PageFragment() {
         if (savedInstanceState?.getBoolean(KEY_PRODUCTS) == true) showProductsSheet()
         if (savedInstanceState?.getBoolean(KEY_DELIVERY) == true) showDeliverySheet()
         if (savedInstanceState?.getBoolean(KEY_REDUCE) == true) showReduceSheet()
+        if (savedInstanceState?.getBoolean(KEY_AD) == true) showAdSheet()
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -175,6 +177,7 @@ abstract class MainPageFragment : PageFragment() {
         outState.putBoolean(KEY_PRODUCTS, productsOpen)
         outState.putBoolean(KEY_DELIVERY, deliveryOpen)
         outState.putBoolean(KEY_REDUCE, reduceOpen)
+        outState.putBoolean(KEY_AD, adOpen)
     }
 
     private fun buildDrawer(profile: UserDto?) {
@@ -184,13 +187,15 @@ abstract class MainPageFragment : PageFragment() {
         frame.drawer.addView(ctx.divider())
         DrawerItem.entries.forEach { item ->
             frame.drawer.addView(drawerRow(item, selected = item == selectedItem) {
-                // Products, Delivery and Reduce service: the sidebar stays open; their sheet shows above it.
+                // Products, Delivery, Reduce service and Ad manage: the sidebar stays open; their sheet shows above it.
                 if (item == DrawerItem.PRODUCTS) {
                     showProductsSheet()
                 } else if (item == DrawerItem.DELIVERY) {
                     showDeliverySheet()
                 } else if (item == DrawerItem.REDUCE) {
                     showReduceSheet()
+                } else if (item == DrawerItem.AD) {
+                    showAdSheet()
                 } else {
                     frame.closeDrawer(animate = false)
                     nav.openDrawerItem(item)
@@ -300,6 +305,24 @@ abstract class MainPageFragment : PageFragment() {
         sheet = track(ctx.bottomSheet(content) { reduceOpen = false })
     }
 
+    private fun showAdSheet() {
+        val ctx = requireContext()
+        adOpen = true
+        lateinit var sheet: Dialog
+        val content = ctx.vertical {
+            padDp(0, 8, 0, 16)
+            AdMenuItem.entries.forEachIndexed { i, item ->
+                if (i > 0) addView(ctx.divider())
+                addView(ctx.sheetRow(item.icon, getString(item.label)) {
+                    sheet.dismiss()
+                    frame.closeDrawer(animate = false)
+                    nav.openAdMenu(item)
+                })
+            }
+        }
+        sheet = track(ctx.bottomSheet(content) { adOpen = false })
+    }
+
     private fun confirmLogout() {
         track(
             AlertDialog.Builder(requireContext())
@@ -314,6 +337,7 @@ abstract class MainPageFragment : PageFragment() {
         const val KEY_PRODUCTS = "products_sheet"
         const val KEY_DELIVERY = "delivery_sheet"
         const val KEY_REDUCE = "reduce_sheet"
+        const val KEY_AD = "ad_sheet"
     }
 }
 

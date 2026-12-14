@@ -17,7 +17,17 @@ import com.healthplus.app.ui.home.HomeFragment
 import com.healthplus.app.ui.login.LoginFragment
 import com.healthplus.app.ui.main.DeliveryMenuItem
 import com.healthplus.app.ui.main.MainTab
+import com.healthplus.app.ui.main.AdMenuItem
 import com.healthplus.app.ui.main.ReduceMenuItem
+import com.healthplus.app.ui.ad.AdPlaceholderFragment
+import com.healthplus.app.ui.ad.NoticeNewsFragment
+import com.healthplus.app.ui.ad.ClassificationListFragment
+import com.healthplus.app.ui.ad.ClassificationProductsFragment
+import com.healthplus.app.ui.ad.ClassificationServiceFragment
+import com.healthplus.app.ui.ad.HelpTopic
+import com.healthplus.app.ui.ad.SaleHelpFragment
+import com.healthplus.app.ui.ad.SaleHelpTopicFragment
+import com.healthplus.app.domain.AdKind
 import com.healthplus.app.ui.reduce.AddReductionFragment
 import com.healthplus.app.ui.reduce.BundleEditFragment
 import com.healthplus.app.ui.reduce.BundleFragment
@@ -78,6 +88,13 @@ object Routes {
     const val LOWEST_PRICE = "lowest_price"
     fun delivery(item: DeliveryMenuItem): String = "delivery_${item.name.lowercase()}"
     fun reduce(item: ReduceMenuItem): String = "reduce_${item.name.lowercase()}"
+    fun ad(item: AdMenuItem): String = "ad_${item.name.lowercase()}"
+    const val CLS_THEME = "cls_theme/{${ClassificationListFragment.ARG_THEME}}"
+    fun clsTheme(id: Long): String = "cls_theme/$id"
+    const val CLS_PRODUCTS = "cls_products/{${ClassificationProductsFragment.ARG_ID}}"
+    fun clsProducts(id: Long): String = "cls_products/$id"
+    const val SALE_HELP_TOPIC = "sale_help/{${SaleHelpTopicFragment.ARG_TOPIC}}"
+    fun saleHelp(topic: HelpTopic): String = "sale_help/${topic.name}"
     const val ADD_REDUCTION = "add_reduction"
     const val BUNDLE_EDIT = "bundle_edit/{${BundleEditFragment.ARG_ID}}"
     fun bundleEdit(id: Long): String = "bundle_edit/$id"
@@ -151,6 +168,28 @@ fun NavController.buildAppGraph(): NavGraph = createGraph(startDestination = Rou
     fragment<PreferentialFragment>(Routes.reduce(ReduceMenuItem.POINTS))
     fragment<BundleFragment>(Routes.reduce(ReduceMenuItem.BUNDLE))
     fragment<LowestServiceFragment>(Routes.reduce(ReduceMenuItem.LOWEST))
+    // Notice news and Image ad: the same page, each with its own list.
+    listOf(AdMenuItem.NOTICE_NEWS to AdKind.NEWS, AdMenuItem.IMAGE to AdKind.IMAGE).forEach { (item, kind) ->
+        fragment<NoticeNewsFragment>(Routes.ad(item)) {
+            argument(NoticeNewsFragment.ARG_KIND) { type = NavType.StringType; defaultValue = kind.name }
+        }
+    }
+    fragment<ClassificationServiceFragment>(Routes.ad(AdMenuItem.CLASSIFICATION))
+    fragment<ClassificationListFragment>(Routes.CLS_THEME) {
+        argument(ClassificationListFragment.ARG_THEME) { type = NavType.LongType }
+    }
+    fragment<ClassificationProductsFragment>(Routes.CLS_PRODUCTS) {
+        argument(ClassificationProductsFragment.ARG_ID) { type = NavType.LongType }
+    }
+    fragment<SaleHelpFragment>(Routes.ad(AdMenuItem.SALE_HELP))
+    fragment<SaleHelpTopicFragment>(Routes.SALE_HELP_TOPIC) {
+        argument(SaleHelpTopicFragment.ARG_TOPIC) { type = NavType.StringType }
+    }
+    AdMenuItem.entries.filter { it == AdMenuItem.RECOMMEND }.forEach { item ->
+        fragment<AdPlaceholderFragment>(Routes.ad(item)) {
+            argument(AdPlaceholderFragment.ARG_ITEM) { type = NavType.StringType; defaultValue = item.name }
+        }
+    }
 
     fragment<HistoryFragment>(Routes.HISTORY) {
         argument(HistoryViewModel.ARG_PRODUCT) { type = NavType.LongType }

@@ -327,6 +327,192 @@
     <string name="order_service_fee_now">当前配送费：%s</string>
     <string name="order_service_fee_invalid">请输入 0 到 9999.99 之间的金额。</string>
     <string name="order_service_fee_saved">配送费已保存。</string>
+    <string name="menu_ad">广告管理</string>
+    <string name="ad_recommend">推荐商品</string>
+    <string name="ad_notice_news">公告新闻</string>
+    <string name="ad_image">图片广告</string>
+    <string name="ad_classification">分类服务</string>
+    <string name="ad_sale_help">销售助力</string>
+    <string name="news_search_hint">搜索标题或内容</string>
+    <string name="news_requested">申请日期</string>
+    <string name="news_display">展示日期</string>
+    <string name="news_visitors">访客</string>
+    <string name="news_visitors_value">今日 %1$d · 累计 %2$d</string>
+    <string name="news_paid">已付金额</string>
+    <string name="news_remove">删除</string>
+    <string name="news_remove_confirm">删除这条公告新闻？</string>
+    <string name="news_removed">公告新闻已删除。</string>
+    <string name="news_empty">暂无公告新闻</string>
+    <string name="news_add">添加公告新闻</string>
+    <string name="news_detail">公告新闻</string>
+    <string name="news_content">内容</string>
+    <string name="img_empty">暂无图片广告</string>
+    <string name="img_remove_confirm">删除这条图片广告？</string>
+    <string name="img_removed">图片广告已删除。</string>
+    <string name="img_detail">图片广告</string>
+    <string name="img_request_title">图片广告服务申请</string>
+    <string name="img_notice">图片</string>
+    <string name="img_add">添加图片广告</string>
+    <string name="cls_search_hint">搜索分类</string>
+    <string name="cls_theme_search_hint">搜索节日、农民、婴儿…</string>
+    <plurals name="cls_themes">
+        <item quantity="other">%1$d 个列表</item>
+    </plurals>
+    <string name="cls_empty">暂无分类服务</string>
+    <string name="cls_in_service">服务中</string>
+    <string name="cls_not_in_service">未开通</string>
+    <string name="cls_until">至 %1$s</string>
+    <string name="cls_status_approved">已通过</string>
+    <string name="cls_status_submitted">已提交</string>
+    <string name="cls_status_rejected">已驳回</string>
+    <string name="cls_filter_in_stock">有库存</string>
+    <string name="cls_filter_out_of_stock">无库存</string>
+    <string name="cls_filter_no_price">未定价</string>
+    <string name="cls_selected">已选 %1$d 个</string>
+    <string name="cls_remove_confirm">从该分类中移除此商品？</string>
+    <string name="cls_removed">已从分类中移除商品。</string>
+    <string name="cls_add">添加商品</string>
+    <string name="help_page_intro">了解每项服务如何帮助您卖得更好。</string>
+    <string name="help_steps">使用方法</string>
+    <string name="help_tips">小贴士</string>
+    <string name="help_search_label">开启搜索</string>
+    <string name="help_search_title">让买家搜得到商品</string>
+    <string name="help_search_intro">大多数买家通过搜索找到商品。商品只有在已通过审核、在售、已定价且有库存时，才会出现在搜索结果中。清晰的名称和编号有助于排名靠前。</string>
+    <string-array name="help_search_steps">
+        <item>打开“商品”，确认商品在“已通过”列表中且在售。</item>
+        <item>为商品定价并保持库存大于 0：无价格或无库存的商品不会被搜索到。</item>
+        <item>使用买家常搜的通俗名称（例如“血压计”），再加上品牌和规格。</item>
+        <item>尽快修改被驳回的商品；重新通过审核前无法被搜索到。</item>
+    </string-array>
+    <string-array name="help_search_tips">
+        <item>每周查看一次“商品”中的无库存、未定价筛选。</item>
+        <item>图片清晰、近期有销量的商品排名更靠前。</item>
+    </string-array>
+    <string name="help_search_go">前往商品</string>
+    <string name="help_reduce_label">降价服务</string>
+    <string name="help_reduce_title">指定期间降价</string>
+    <string name="help_reduce_intro">降价可让商品在您选择的期间内以低于原价的价格出售。降价商品会显示促销标签，吸引更多访问。</string>
+    <string-array name="help_reduce_steps">
+        <item>打开“降价服务”→“普通降价服务”，点击 +。</item>
+        <item>选择商品，输入降价价格（低于原价）以及开始和结束日期。</item>
+        <item>保存。之后可随时在列表中修改降价价格。</item>
+        <item>使用“日期”查看某一期间的降价，使用类型标签查看某类商品。</item>
+    </string-array>
+    <string-array name="help_reduce_tips">
+        <item>同一商品同一时间只能有一个降价。</item>
+        <item>节假日前后的短期降价（3–7 天）效果最好。</item>
+    </string-array>
+    <string name="help_reduce_go">前往普通降价服务</string>
+    <string name="help_points_label">优惠积分服务</string>
+    <string name="help_points_title">按比例或积分优惠</string>
+    <string name="help_points_intro">优惠商品可为买家提供折扣比例或优惠积分。每个申请需先审核，通过后在您设定的期间展示。</string>
+    <string-array name="help_points_steps">
+        <item>打开“降价服务”→“优惠积分”，点击 +。</item>
+        <item>选择商品、优惠方式（比例或积分）和数值。</item>
+        <item>选择期间：最多 15 天。</item>
+        <item>期间结束后，需等待 15 天才能再次添加同一商品。</item>
+    </string-array>
+    <string-array name="help_points_tips">
+        <item>留意“已驳回”标签：驳回原因会告诉您需要修改什么。</item>
+        <item>使用“批量设置”可一次为多个商品设置相同优惠。</item>
+    </string-array>
+    <string name="help_points_go">前往优惠积分</string>
+    <string name="help_classification_label">分类服务</string>
+    <string name="help_classification_title">出现在合适的分类列表中</string>
+    <string name="help_classification_intro">买家经常浏览“婴儿”“老年人”等列表。分类服务可将您的商品放入这些列表。</string>
+    <string-array name="help_classification_steps">
+        <item>打开“广告管理”→“分类服务”，选择一个列表（例如“节日”）。</item>
+        <item>找到分类，点击“更多”查看其中的商品。</item>
+        <item>点击 + 添加商品；审核通过后才会展示。</item>
+        <item>使用删除按钮可将商品移出分类。</item>
+    </string-array>
+    <string-array name="help_classification_tips">
+        <item>只将商品放入真正适合的分类，不合适的商品会被驳回。</item>
+        <item>添加商品后留意“已驳回”标签。</item>
+    </string-array>
+    <string name="help_classification_go">前往分类服务</string>
+    <string name="help_news_label">公告新闻</string>
+    <string name="help_news_title">向买家介绍您的店铺</string>
+    <string name="help_news_intro">公告新闻会在您付费的天数内，将店铺公告作为新闻展示给买家。</string>
+    <string-array name="help_news_steps">
+        <item>打开“广告管理”→“公告新闻”，点击 +。</item>
+        <item>选择公告、展示日期和广告分类（对应价格）。</item>
+        <item>支付。新闻先等待确认付款，再等待展示日期。</item>
+        <item>在每张卡片上查看今日和累计访客。</item>
+    </string-array>
+    <string-array name="help_news_tips">
+        <item>简短清晰的标题能获得更多访客。</item>
+        <item>及时删除过期的新闻。</item>
+    </string-array>
+    <string name="help_news_go">前往公告新闻</string>
+    <string name="help_recommend_label">推荐商品</string>
+    <string name="help_recommend_title">进入推荐列表</string>
+    <string name="help_recommend_intro">推荐商品会展示在首页以及相似商品下方。</string>
+    <string-array name="help_recommend_steps">
+        <item>打开“广告管理”→“推荐商品”。</item>
+        <item>选择要推荐的商品。</item>
+        <item>推荐期间保持商品有库存且已定价。</item>
+    </string-array>
+    <string-array name="help_recommend_tips">
+        <item>推荐已有销量的商品，转化效果最好。</item>
+        <item>每隔几周更换推荐商品。</item>
+    </string-array>
+    <string name="help_recommend_go">前往推荐商品</string>
+    <string name="help_image_label">图片广告</string>
+    <string name="help_image_title">在买家关注的位置展示横幅</string>
+    <string name="help_image_intro">图片广告会在广告位置展示您的图片：首页横幅、分类横幅、搜索横幅或弹窗。</string>
+    <string-array name="help_image_steps">
+        <item>打开“广告管理”→“图片广告”，点击 +。</item>
+        <item>选择图片和广告位置。</item>
+        <item>选择开始日期和天数（至少 1 天）以及广告分类（对应价格）。</item>
+        <item>勾选“使用优惠积分申请”可用积分支付，然后点击支付。</item>
+    </string-array>
+    <string-array name="help_image_tips">
+        <item>使用明亮、文字少的图片。</item>
+        <item>点击卡片查看图片；“更多”显示位置、图片和账单。</item>
+    </string-array>
+    <string name="help_image_go">前往图片广告</string>
+    <plurals name="cls_added_n">
+        <item quantity="other">已添加 %1$d 个商品，等待审核。</item>
+    </plurals>
+    <plurals name="cls_found">
+        <item quantity="other">%1$d 个分类服务</item>
+    </plurals>
+    <plurals name="cls_products">
+        <item quantity="other">本店 %1$d 个商品</item>
+    </plurals>
+    <string name="img_points_request">使用优惠积分申请</string>
+    <string name="img_by_points">使用优惠积分支付</string>
+    <string name="img_days">展示天数</string>
+    <string name="img_days_hint">展示天数至少为 1 天。</string>
+    <string name="img_err_position">请选择广告位置。</string>
+    <string name="img_bill_payment">支付方式</string>
+    <string name="img_position">广告位置</string>
+    <string name="img_bill">账单</string>
+    <string name="img_bill_days">展示天数</string>
+    <string name="img_bill_requested">支付时间</string>
+    <string name="img_bill_total">实付金额</string>
+    <string name="img_err_notice">请选择图片。</string>
+    <string name="news_request_title">新闻服务申请</string>
+    <string name="news_notice">公告</string>
+    <string name="news_classification">广告分类</string>
+    <string name="news_amount_hint">请选择广告分类。</string>
+    <string name="news_amount_detail">%1$s · %2$d 天</string>
+    <string name="news_class_choice">选项 %1$d（%2$s）</string>
+    <string name="news_requested_ok">已支付，等待确认付款。</string>
+    <string name="news_err_notice">请选择公告。</string>
+    <string name="news_err_classification">请选择广告分类。</string>
+    <string name="news_status_pay">待确认付款</string>
+    <string name="news_status_waiting">待展示</string>
+    <string name="news_status_displaying">展示中</string>
+    <string name="news_status_rejected">已驳回</string>
+    <string name="news_sort_request">申请日期</string>
+    <string name="news_sort_display">展示日期</string>
+    <string name="news_sort_visitors">访客数</string>
+    <string name="news_sort_paid">已付金额</string>
+    <plurals name="news_found">
+        <item quantity="other">%1$d 条公告新闻</item>
+    </plurals>
     <string name="menu_reduce">降价服务</string>
     <string name="reduce_normal">普通降价服务</string>
     <string name="reduce_points">按优惠积分</string>
