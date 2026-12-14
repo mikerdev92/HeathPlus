@@ -18,6 +18,8 @@ interface AppNav {
     fun openReduceMenu(item: com.healthplus.app.ui.main.ReduceMenuItem)
     /** Ad manage sheet: one page per item (placeholders until specified). */
     fun openAdMenu(item: com.healthplus.app.ui.main.AdMenuItem)
+    /** Publication censorship sheet: Notice news / Image ads. */
+    fun openCensorMenu(item: com.healthplus.app.ui.main.CensorMenuItem)
     /** Classification service → a theme: its classification list. */
     fun openClassificationTheme(id: Long)
     /** Classification list → More: the classification's products. */

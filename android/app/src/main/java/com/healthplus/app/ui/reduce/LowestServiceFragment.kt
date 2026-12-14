@@ -175,8 +175,8 @@ class LowestServiceFragment : MainPageFragment() {
             })
             addView(ctx.text(getString(R.string.lowest_same_note), 12, UiColors.Grey) { padDp(0, 6, 0, 0) })
             addView(label(R.string.lowest_days))
-            addView(ctx.inputBox(daysField, 44) {
-                gravity = Gravity.CENTER_VERTICAL
+            // The unit goes after the number ("10 days").
+            addView(ctx.inputBox(daysField, 44) { gravity = Gravity.CENTER_VERTICAL }.apply {
                 addView(ctx.text(getString(R.string.lowest_days_unit), 14, UiColors.Grey), lp().apply { width = -2; leftMargin = dp(6) })
             })
             addView(ctx.text(getString(R.string.lowest_days_min), 12, UiColors.Grey) { padDp(0, 6, 0, 0) })

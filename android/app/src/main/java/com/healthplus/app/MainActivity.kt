@@ -25,6 +25,7 @@ import com.healthplus.app.ui.main.DeliveryMenuItem
 import com.healthplus.app.ui.main.DrawerItem
 import com.healthplus.app.ui.main.MainTab
 import com.healthplus.app.ui.main.AdMenuItem
+import com.healthplus.app.ui.main.CensorMenuItem
 import com.healthplus.app.ui.main.ReduceMenuItem
 import com.healthplus.app.ui.navigation.AppNav
 import com.healthplus.app.ui.navigation.AppNavHostFragment
@@ -172,6 +173,8 @@ class MainActivity : AppCompatActivity(), AppNav {
             DrawerItem.REDUCE -> openReduceMenu(ReduceMenuItem.NORMAL)
             // Ad manage opens its bottom sheet from the sidebar; Recommend products otherwise.
             DrawerItem.AD -> openAdMenu(AdMenuItem.RECOMMEND)
+            // Publication censorship opens its bottom sheet from the sidebar; Notice news otherwise.
+            DrawerItem.CENSOR -> openCensorMenu(CensorMenuItem.NOTICE_NEWS)
             DrawerItem.NOTICES -> openNoticeList()
             DrawerItem.SETTINGS -> openAboveHome(Routes.SETTINGS)
         }
@@ -199,6 +202,8 @@ class MainActivity : AppCompatActivity(), AppNav {
     override fun openReduceMenu(item: ReduceMenuItem): Unit = openAboveHome(Routes.reduce(item))
 
     override fun openAdMenu(item: AdMenuItem): Unit = openAboveHome(Routes.ad(item))
+
+    override fun openCensorMenu(item: CensorMenuItem): Unit = openAboveHome(Routes.censor(item))
 
     override fun openClassificationTheme(id: Long): Unit = push(Routes.clsTheme(id))
 

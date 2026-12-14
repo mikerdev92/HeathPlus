@@ -48,11 +48,34 @@ class NoticeNewsRepository @Inject constructor() {
     /** The shop's notices (or images) that can be requested. */
     fun shopNotices(kind: AdKind): List<ShopNotice> = titles(kind).mapIndexed { i, t ->
         // Image ads: the picture's caption only (the ad position is chosen separately).
-        val name = if (kind == AdKind.IMAGE) t.substringAfter(":").trim() else t
+        val name = if (kind.isImage) t.substringAfter(":").trim() else t
         ShopNotice(i + 1L, name, BODY.format(name))
     }
 
     /** News service request: a new ad waiting for its payment to be confirmed; it pays the classification's price. */
+    /** Publication censorship news request: waits for the admin's approval (no payment). */
+    fun requestNews(kind: AdKind, title: String, content: String, description: String, withContact: Boolean, withImages: Boolean) {
+        val items = lists.getValue(kind)
+        val stamp = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).format(Date())
+        val today = today()
+        items += NoticeNews((items.maxOfOrNull { it.id } ?: 0L) + 1, title.trim(), content.trim(), stamp, today, today, 0, 0, 0.0,
+            NoticeNewsStatus.SUBMITTED, description = description.trim().ifEmpty { null }, withContact = withContact,
+            withImages = withImages)
+        _changes.value++
+    }
+
+    /** Publication censorship image ad creating request: waits for the admin's review (no payment). */
+    fun requestImage(kind: AdKind, positionName: String, additional: String, contact: String, description: String) {
+        val items = lists.getValue(kind)
+        val stamp = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).format(Date())
+        val today = today()
+        items += NoticeNews((items.maxOfOrNull { it.id } ?: 0L) + 1, "$positionName: ${description.trim().ifEmpty { additional.trim() }.take(40)}",
+            additional.trim(), stamp, today, today, 0, 0, 0.0, NoticeNewsStatus.SUBMITTED,
+            description = description.trim().ifEmpty { null }, additionalInfo = additional.trim().ifEmpty { null },
+            contactInfo = contact.trim().ifEmpty { null })
+        _changes.value++
+    }
+
     fun request(kind: AdKind, noticeId: Long, from: String, to: String, classification: AdClassification,
                 position: String? = null, byPoints: Boolean = false) {
         val items = lists.getValue(kind)
@@ -60,11 +83,13 @@ class NoticeNewsRepository @Inject constructor() {
         val stamp = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).format(Date())
         val title = if (position != null) "$position: ${n.title}" else n.title
         items += NoticeNews((items.maxOfOrNull { it.id } ?: 0L) + 1, title, n.content, stamp, from, to, 0, 0,
-            classification.price, NoticeNewsStatus.PAY_CONFIRM, classification = classification, byPoints = byPoints)
+            classification.price, if (kind.censorship) NoticeNewsStatus.SUBMITTED else NoticeNewsStatus.PAY_CONFIRM, classification = classification, byPoints = byPoints)
         _changes.value++
     }
 
     companion object {
+        /** Admin account the approved image is sent to (example). */
+        const val ADMIN_USERNAME = "healthplus_admin"
         /** Where an image ad can be shown. */
         val IMAGE_POSITIONS = listOf("Home banner", "Category banner", "Search banner", "Pop-up")
         private val DAY_FMT = SimpleDateFormat("yyyy-MM-dd", Locale.US)
@@ -100,23 +125,31 @@ class NoticeNewsRepository @Inject constructor() {
             "Home banner: member points", "Pop-up: senior health check",
         )
 
-        private fun titles(kind: AdKind) = if (kind == AdKind.IMAGE) IMAGE_TITLES else TITLES
+        private fun titles(kind: AdKind) = if (kind.isImage) IMAGE_TITLES else TITLES
 
-        private fun build(kind: AdKind): List<NoticeNews> = (0 until (if (kind == AdKind.IMAGE) 22 else 34)).map { i ->
-            val status = when (i % 7) {
+        private fun build(kind: AdKind): List<NoticeNews> = (0 until (if (kind.isImage) 22 else 34) - (if (kind.censorship) 6 else 0)).map { n ->
+            // Censorship lists start elsewhere so they differ from the Ad manage ones.
+            val i = if (kind.censorship) n + 5 else n
+            val status = if (kind.censorship) when (i % 7) {
+                0, 1, 2 -> NoticeNewsStatus.APPROVED
+                3 -> NoticeNewsStatus.SUBMITTED
+                4, 5 -> NoticeNewsStatus.UNDER_REVIEW
+                else -> NoticeNewsStatus.REJECTED
+            } else when (i % 7) {
                 0, 1, 2 -> NoticeNewsStatus.DISPLAYING
                 3 -> NoticeNewsStatus.PAY_CONFIRM
                 4, 5 -> NoticeNewsStatus.WAITING_DISPLAY
                 else -> NoticeNewsStatus.REJECTED
             }
+            val showing = status == NoticeNewsStatus.DISPLAYING || status == NoticeNewsStatus.APPROVED
             val requested = -(i + 3)
             val from = when (status) {
-                NoticeNewsStatus.DISPLAYING -> -(i % 6)
+                NoticeNewsStatus.DISPLAYING, NoticeNewsStatus.APPROVED -> -(i % 6)
                 NoticeNewsStatus.REJECTED -> requested + 2
                 else -> 1 + i % 9
             }
             val days = 7 + (i % 4) * 7
-            val total = if (status == NoticeNewsStatus.DISPLAYING) 120 + (i * 397) % 4800 else 0
+            val total = if (showing) 120 + (i * 397) % 4800 else 0
             val title = titles(kind)[i % titles(kind).size]
             NoticeNews(
                 id = i + 1L,
@@ -125,7 +158,7 @@ class NoticeNewsRepository @Inject constructor() {
                 requestedAt = "${day(requested)} ${"%02d".format(9 + i % 10)}:${"%02d".format((i * 17) % 60)}",
                 displayFrom = day(from),
                 displayTo = day(from + days - 1),
-                todayVisitors = if (status == NoticeNewsStatus.DISPLAYING) 3 + (i * 31) % 180 else 0,
+                todayVisitors = if (showing) 3 + (i * 31) % 180 else 0,
                 totalVisitors = total,
                 paid = AdClassification.entries[i % AdClassification.entries.size].price,
                 status = status,

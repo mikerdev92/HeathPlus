@@ -18,6 +18,7 @@ import com.healthplus.app.ui.login.LoginFragment
 import com.healthplus.app.ui.main.DeliveryMenuItem
 import com.healthplus.app.ui.main.MainTab
 import com.healthplus.app.ui.main.AdMenuItem
+import com.healthplus.app.ui.main.CensorMenuItem
 import com.healthplus.app.ui.main.ReduceMenuItem
 import com.healthplus.app.ui.ad.AdPlaceholderFragment
 import com.healthplus.app.ui.ad.NoticeNewsFragment
@@ -89,6 +90,7 @@ object Routes {
     fun delivery(item: DeliveryMenuItem): String = "delivery_${item.name.lowercase()}"
     fun reduce(item: ReduceMenuItem): String = "reduce_${item.name.lowercase()}"
     fun ad(item: AdMenuItem): String = "ad_${item.name.lowercase()}"
+    fun censor(item: CensorMenuItem): String = "censor_${item.name.lowercase()}"
     const val CLS_THEME = "cls_theme/{${ClassificationListFragment.ARG_THEME}}"
     fun clsTheme(id: Long): String = "cls_theme/$id"
     const val CLS_PRODUCTS = "cls_products/{${ClassificationProductsFragment.ARG_ID}}"
@@ -169,8 +171,11 @@ fun NavController.buildAppGraph(): NavGraph = createGraph(startDestination = Rou
     fragment<BundleFragment>(Routes.reduce(ReduceMenuItem.BUNDLE))
     fragment<LowestServiceFragment>(Routes.reduce(ReduceMenuItem.LOWEST))
     // Notice news and Image ad: the same page, each with its own list.
-    listOf(AdMenuItem.NOTICE_NEWS to AdKind.NEWS, AdMenuItem.IMAGE to AdKind.IMAGE).forEach { (item, kind) ->
-        fragment<NoticeNewsFragment>(Routes.ad(item)) {
+    listOf(
+        Routes.ad(AdMenuItem.NOTICE_NEWS) to AdKind.NEWS, Routes.ad(AdMenuItem.IMAGE) to AdKind.IMAGE,
+        Routes.censor(CensorMenuItem.NOTICE_NEWS) to AdKind.CENSOR_NEWS, Routes.censor(CensorMenuItem.IMAGE) to AdKind.CENSOR_IMAGE,
+    ).forEach { (route, kind) ->
+        fragment<NoticeNewsFragment>(route) {
             argument(NoticeNewsFragment.ARG_KIND) { type = NavType.StringType; defaultValue = kind.name }
         }
     }

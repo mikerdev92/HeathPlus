@@ -38,6 +38,12 @@ enum class AdMenuItem(@StringRes val label: Int, @DrawableRes val icon: Int) {
     SALE_HELP(R.string.ad_sale_help, R.drawable.ic_tb_bulb),
 }
 
+/** Bottom sheet from the sidebar's Publication censorship item. */
+enum class CensorMenuItem(@StringRes val label: Int, @DrawableRes val icon: Int) {
+    NOTICE_NEWS(R.string.censor_news, R.drawable.ic_tb_news),
+    IMAGE(R.string.censor_image, R.drawable.ic_tb_photo),
+}
+
 /** Sidebar list, top to bottom. */
 enum class DrawerItem(@StringRes val label: Int, @DrawableRes val icon: Int) {
     HOME(R.string.menu_home, R.drawable.ic_tb_home),
@@ -45,6 +51,7 @@ enum class DrawerItem(@StringRes val label: Int, @DrawableRes val icon: Int) {
     DELIVERY(R.string.menu_delivery, R.drawable.ic_tb_truck_delivery),
     REDUCE(R.string.menu_reduce, R.drawable.ic_tb_trending_down),
     AD(R.string.menu_ad, R.drawable.ic_tb_ad),
+    CENSOR(R.string.menu_censor, R.drawable.ic_tb_shield_check),
     NOTICES(R.string.menu_notices, R.drawable.ic_tb_bell),
     SETTINGS(R.string.menu_settings, R.drawable.ic_tb_settings),
 }

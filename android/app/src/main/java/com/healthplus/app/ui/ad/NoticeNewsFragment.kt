@@ -27,6 +27,7 @@ import com.healthplus.app.domain.NoticeNewsStatus
 import com.healthplus.app.domain.Page
 import com.healthplus.app.domain.AdClassification
 import com.healthplus.app.domain.AdKind
+import com.healthplus.app.domain.CensorImagePosition
 import com.healthplus.app.domain.ShopNotice
 import com.healthplus.app.ui.common.bottomSheet
 import com.healthplus.app.ui.common.confirmPopup
@@ -59,6 +60,7 @@ import com.healthplus.app.ui.kit.text
 import com.healthplus.app.ui.kit.vScroll
 import com.healthplus.app.ui.kit.vertical
 import com.healthplus.app.ui.main.AdMenuItem
+import com.healthplus.app.ui.main.CensorMenuItem
 import com.healthplus.app.ui.main.DrawerItem
 import com.healthplus.app.ui.main.MainPageFragment
 import com.healthplus.app.ui.main.PageFrame
@@ -84,7 +86,7 @@ class NoticeNewsFragment : MainPageFragment() {
     private val vm: NoticeNewsViewModel by viewModels()
     private val kind: AdKind get() = AdKind.valueOf(requireArguments().getString(ARG_KIND) ?: AdKind.NEWS.name)
     private val texts: AdTexts get() = AdTexts.of(kind)
-    override val selectedItem get() = DrawerItem.AD
+    override val selectedItem get() = if (kind.censorship) DrawerItem.CENSOR else DrawerItem.AD
     private var searchShown = false
     private lateinit var bar: LinearLayout
     private lateinit var lazy: LazyList
@@ -108,7 +110,7 @@ class NoticeNewsFragment : MainPageFragment() {
         collect(combine(vm.sort, vm.status) { s, f -> s to f }) { renderBar() }
         collect(combine(vm.page, vm.expanded) { p, e -> p to e }) { (p, e) -> renderList(p, e) }
         vm.detail.takeIf { it != 0L }?.let(vm::item)?.let(::openItem)
-        if (vm.requestOpen) openRequest()
+        if (vm.requestOpen) openAnyRequest()
     }
 
     override fun onDestroyView() {
@@ -127,7 +129,12 @@ class NoticeNewsFragment : MainPageFragment() {
             return
         }
         val search = ctx.iconButton(R.drawable.ic_tb_search, UiColors.Title, getString(R.string.search)) { vm.setHeaderSearch(true) }
-        frame.setHeader(whiteHeader(getString(if (kind == AdKind.IMAGE) AdMenuItem.IMAGE.label else AdMenuItem.NOTICE_NEWS.label), actions = listOf(search)).view)
+        frame.setHeader(whiteHeader(getString(when (kind) {
+            AdKind.NEWS -> AdMenuItem.NOTICE_NEWS.label
+            AdKind.IMAGE -> AdMenuItem.IMAGE.label
+            AdKind.CENSOR_NEWS -> CensorMenuItem.NOTICE_NEWS.label
+            AdKind.CENSOR_IMAGE -> CensorMenuItem.IMAGE.label
+        }), actions = listOf(search)).view)
     }
 
     /** Sort (left) and Filter (right); Filter is blue with a dot while a status is chosen. */
@@ -196,7 +203,7 @@ class NoticeNewsFragment : MainPageFragment() {
             })
             addView(info(R.string.news_display, "${n.displayFrom} ~ ${n.displayTo}"))
             // Image ad cards have no visitors or title line.
-            if (kind != AdKind.IMAGE) {
+            if (!kind.isImage) {
                 addView(info(R.string.news_visitors, getString(R.string.news_visitors_value, n.todayVisitors, n.totalVisitors)))
                 addView(ctx.text(n.title, 15, UiColors.Title, bold = true, maxLines = 2), lp().apply { topMargin = dp(6) })
             }
@@ -214,7 +221,7 @@ class NoticeNewsFragment : MainPageFragment() {
                         lp(dp(14), dp(14)).apply { leftMargin = dp(2) })
                 })
             })
-            if (open && kind == AdKind.IMAGE) {
+            if (open && kind.isImage) {
                 // Image ad: Ad position, the image, the bill, then Delete.
                 addView(info(R.string.img_position, imagePosition(n)), lp().apply { topMargin = dp(4) })
                 addView(ctx.text(getString(R.string.img_notice), 13, UiColors.Grey) { padDp(0, 8, 0, 4) })
@@ -234,7 +241,7 @@ class NoticeNewsFragment : MainPageFragment() {
                         gravity = Gravity.CENTER_VERTICAL
                         background = selectableBorderless(ctx)
                         padDp(6, 8, 0, 6)
-                        val label = getString(if (kind == AdKind.IMAGE) R.string.delete else R.string.news_remove)
+                        val label = getString(if (kind.isImage) R.string.delete else R.string.news_remove)
                         contentDescription = label
                         onClick { confirmRemove(n) }
                         addView(ctx.icon(R.drawable.ic_tb_trash, UiColors.Price, 16), lp(dp(16), dp(16)))
@@ -246,7 +253,7 @@ class NoticeNewsFragment : MainPageFragment() {
     }
 
     /** Tapping a card: Notice news opens its details; Image ad shows its image. */
-    private fun openItem(n: NoticeNews) = if (kind == AdKind.IMAGE) showImage(n) else openDetail(n)
+    private fun openItem(n: NoticeNews) = if (kind.isImage) showImage(n) else openDetail(n)
 
     /** The image ad's picture over a dark full-screen backdrop; tapping anywhere (or Back) closes it. */
     private fun showImage(n: NoticeNews) {
@@ -321,6 +328,9 @@ class NoticeNewsFragment : MainPageFragment() {
             NoticeNewsStatus.WAITING_DISPLAY -> UiColors.Blue to UiColors.SoftBlue
             NoticeNewsStatus.DISPLAYING -> 0xFF15803D.toInt() to 0xFFE7F6EC.toInt()
             NoticeNewsStatus.REJECTED -> UiColors.Price to 0xFFFDECEC.toInt()
+            NoticeNewsStatus.SUBMITTED -> UiColors.Blue to UiColors.SoftBlue
+            NoticeNewsStatus.UNDER_REVIEW -> 0xFFB26A00.toInt() to 0xFFFFF4E0.toInt()
+            NoticeNewsStatus.APPROVED -> 0xFF15803D.toInt() to 0xFFE7F6EC.toInt()
         }
         val ctx = requireContext()
         return ctx.text(getString(s.label()), 11, fg, bold = true, maxLines = 1) {
@@ -360,6 +370,9 @@ class NoticeNewsFragment : MainPageFragment() {
                 addView(info(R.string.news_visitors, getString(R.string.news_visitors_value, n.todayVisitors, n.totalVisitors)))
                 addView(info(R.string.news_paid, money(n.paid), UiColors.Price))
                 n.classification?.let { addView(info(R.string.news_classification, classText(it))) }
+                n.description?.let { addView(info(R.string.cn_description, it)) }
+                if (n.withContact) addView(info(R.string.cn_contact_short, getString(R.string.cn_included)))
+                if (n.withImages) addView(info(R.string.cn_images_short, getString(R.string.cn_included)))
                 n.rejectReason?.let {
                     addView(ctx.text(getString(R.string.pref_reason) + ": " + it, 13, UiColors.Price) {
                         background = ctx.roundedDp(0xFFFDECEC.toInt(), 6)
@@ -380,13 +393,223 @@ class NoticeNewsFragment : MainPageFragment() {
      * date pickers from today), Ad classification (a priced choice, from a bottom sheet), the amount to pay, then
      * Cancel / Pay. Pay adds the ad as "Paid confirm waiting".
      */
+    /** Publication censorship → Notice news has its own request modal; the other lists share [openRequest]. */
+    private fun openAnyRequest() = when (kind) {
+        AdKind.CENSOR_NEWS -> openNewsRequest()
+        AdKind.CENSOR_IMAGE -> openImageRequest()
+        else -> openRequest()
+    }
+
+    /**
+     * Publication censorship image ad creating request: title with "? Image size based on position" (a tooltip),
+     * Ad position (bottom sheet), "I've got the approval from admin", the send-to-admin note, the admin username
+     * (tap to copy), Additional info, Contact info, Description, Cancel / OK.
+     */
+    private fun openImageRequest() {
+        val ctx = requireContext()
+        val error = ctx.text("", 13, UiColors.Price) { visibility = View.GONE; padDp(0, 10, 0, 0) }
+        val position = ctx.text("", 15, UiColors.Title, maxLines = 1)
+        fun refresh() {
+            val p = vm.ciPosition
+            position.text = p?.let { getString(it.label()) } ?: getString(R.string.lowest_select)
+            position.setTextColor(if (p == null) UiColors.Placeholder else UiColors.Title)
+            error.visibility = View.GONE
+        }
+        fun field(hint: String, value: String, max: Int, lines: Int, onChange: (String) -> Unit) =
+            ctx.plainField(hint, 15, onChange = { onChange(it); error.visibility = View.GONE }).apply {
+                filters = arrayOf(InputFilter.LengthFilter(max))
+                if (lines > 1) {
+                    isSingleLine = false
+                    minLines = lines
+                    maxLines = lines + 4
+                    gravity = Gravity.TOP or Gravity.START
+                    inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+                }
+                setText(value)
+            }
+        refresh()
+        val approvedBox = AppCompatCheckBox(ctx).apply { isChecked = vm.ciApproved; isClickable = false }
+        val (buttons, _) = ctx.footerButtons(getString(R.string.cancel), getString(R.string.ok), onCancel = { closeModals() }) {
+            val problem = vm.imageProblem()
+            if (problem != null) {
+                error.text = getString(problem)
+                error.visibility = View.VISIBLE
+                return@footerButtons
+            }
+            vm.submitImage(getString(vm.ciPosition!!.label()))
+            closeModals()
+            Toast.makeText(ctx, R.string.cn_sent, Toast.LENGTH_SHORT).show()
+        }
+        val content = ctx.vScroll(ctx.vertical {
+            padDp(16, 18, 16, 8)
+            // Title, with "? Image size based on position" at the right.
+            addView(ctx.horizontal {
+                gravity = Gravity.CENTER_VERTICAL
+                addView(ctx.text(getString(R.string.ci_title), 18, UiColors.Title, bold = true, maxLines = 2), lp(0, WRAP, 1f))
+                lateinit var help: View
+                help = ctx.horizontal {
+                    gravity = Gravity.CENTER_VERTICAL
+                    background = selectableBorderless(ctx)
+                    padDp(6, 6, 0, 6)
+                    contentDescription = getString(R.string.ci_size_help)
+                    onClick { showSizeTooltip(help) }
+                    addView(ctx.icon(R.drawable.ic_tb_help_circle, UiColors.Blue, 16), lp(dp(16), dp(16)))
+                    addView(ctx.text(getString(R.string.ci_size_help), 12, UiColors.Blue, maxLines = 2) { maxWidth = dp(110) },
+                        lp(WRAP, WRAP).apply { leftMargin = dp(4) })
+                }
+                addView(help, lp(WRAP, WRAP).apply { leftMargin = dp(8) })
+            })
+            addView(fieldLabel(R.string.img_position))
+            addView(selectBox(position, R.drawable.ic_tb_chevron_down) {
+                val list = CensorImagePosition.entries
+                choiceSheet(getString(R.string.img_position), list.map { getString(it.label()) }, list.indexOf(vm.ciPosition)) {
+                    vm.ciPosition = list[it]; refresh()
+                }
+            })
+            addView(ctx.horizontal {
+                gravity = Gravity.CENTER_VERTICAL
+                background = selectable(ctx)
+                padDp(0, 4)
+                onClick { vm.ciApproved = !vm.ciApproved; approvedBox.isChecked = vm.ciApproved; error.visibility = View.GONE }
+                addView(approvedBox)
+                addView(ctx.text(getString(R.string.ci_approved), 14, UiColors.Title), lp(0, WRAP, 1f).apply { leftMargin = dp(2) })
+            }, lp().apply { topMargin = dp(8) })
+            addView(ctx.text(getString(R.string.ci_note), 13, 0xFF9A6100.toInt()) {
+                background = ctx.roundedDp(0xFFFFF7E6.toInt(), 8, 0xFFF5C26B.toInt())
+                padDp(12, 10)
+            }, lp().apply { topMargin = dp(8) })
+            // Admin username: tap to copy.
+            addView(fieldLabel(R.string.ci_admin))
+            addView(ctx.horizontal {
+                gravity = Gravity.CENTER_VERTICAL
+                minimumHeight = dp(44)
+                padDp(12, 0, 4, 0)
+                background = ctx.roundedDp(UiColors.PageGrey, 6)
+                isClickable = true
+                onClick { copyAdmin() }
+                addView(ctx.text(NoticeNewsRepository.ADMIN_USERNAME, 15, UiColors.Title, bold = true, maxLines = 1), lp(0, WRAP, 1f))
+                addView(ctx.iconButton(R.drawable.ic_tb_copy, UiColors.Blue, getString(R.string.ci_copy)) { copyAdmin() })
+            })
+            addView(fieldLabel(R.string.ci_additional))
+            addView(ctx.inputBox(field(getString(R.string.ci_additional_hint), vm.ciAdditional, 500, 3) { vm.ciAdditional = it }, 80))
+            addView(fieldLabel(R.string.ci_contact))
+            addView(ctx.inputBox(field(getString(R.string.ci_contact_hint), vm.ciContact, 100, 1) { vm.ciContact = it }, 44))
+            addView(fieldLabel(R.string.cn_description))
+            addView(ctx.inputBox(field(getString(R.string.cn_description_hint), vm.ciDescription, 300, 2) { vm.ciDescription = it }, 64))
+            addView(error)
+            addView(buttons, lp().apply { topMargin = dp(12); leftMargin = -dp(12); rightMargin = -dp(12) })
+        })
+        showModal(content, dismissOnBackdrop = false) { vm.requestOpen = false }
+    }
+
+    private fun copyAdmin() {
+        val ctx = requireContext()
+        val cm = ctx.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+        cm.setPrimaryClip(android.content.ClipData.newPlainText(getString(R.string.ci_admin), NoticeNewsRepository.ADMIN_USERNAME))
+        Toast.makeText(ctx, getString(R.string.ci_copied, NoticeNewsRepository.ADMIN_USERNAME), Toast.LENGTH_SHORT).show()
+    }
+
+    /** Dark tooltip under [anchor]: the image size each position needs. Tapping outside closes it. */
+    private fun showSizeTooltip(anchor: View) {
+        val ctx = requireContext()
+        val body = ctx.vertical {
+            background = ctx.roundedDp(0xF0222A35.toInt(), 8)
+            padDp(12, 10)
+            addView(ctx.text(getString(R.string.ci_size_title), 13, UiColors.White, bold = true))
+            CensorImagePosition.entries.forEach { p ->
+                addView(ctx.text(getString(p.label()) + "  ·  " + getString(R.string.ci_size_value, p.width, p.height), 12,
+                    0xE6FFFFFF.toInt()) { padDp(0, 4, 0, 0) })
+            }
+            addView(ctx.text(getString(R.string.ci_size_note), 11, 0xB3FFFFFF.toInt()) { padDp(0, 6, 0, 0) })
+        }
+        val popup = android.widget.PopupWindow(body, ctx.dp(260), android.view.ViewGroup.LayoutParams.WRAP_CONTENT, true).apply {
+            setBackgroundDrawable(android.graphics.drawable.ColorDrawable(0))
+            isOutsideTouchable = true
+            androidx.core.widget.PopupWindowCompat.setOverlapAnchor(this, false)
+        }
+        popup.showAsDropDown(anchor, anchor.width - ctx.dp(260), ctx.dp(4))
+        body.onClick { popup.dismiss() }
+    }
+
+    @StringRes
+    private fun CensorImagePosition.label(): Int = when (this) {
+        CensorImagePosition.TOP -> R.string.ci_pos_top
+        CensorImagePosition.FULL_SCREEN -> R.string.ci_pos_full
+        CensorImagePosition.NEWS_LIST -> R.string.ci_pos_news
+        CensorImagePosition.RECOMMENDED_PRODUCT -> R.string.ci_pos_recommended
+        CensorImagePosition.COMPANY_INTRO -> R.string.ci_pos_company
+    }
+
+    /**
+     * Publication censorship news request: Title, "Include the contact info (region, phone number) in the
+     * content", Content, Description, "Include the images in the news content", the approval note, Cancel / OK.
+     */
+    private fun openNewsRequest() {
+        val ctx = requireContext()
+        val error = ctx.text("", 13, UiColors.Price) { visibility = View.GONE; padDp(0, 10, 0, 0) }
+        fun field(hint: String, value: String, max: Int, lines: Int, onChange: (String) -> Unit) =
+            ctx.plainField(hint, 15, onChange = { onChange(it); error.visibility = View.GONE }).apply {
+                filters = arrayOf(InputFilter.LengthFilter(max))
+                if (lines > 1) {
+                    isSingleLine = false
+                    minLines = lines
+                    maxLines = lines + 4
+                    gravity = Gravity.TOP or Gravity.START
+                    inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+                }
+                setText(value)
+            }
+        fun check(@StringRes label: Int, get: () -> Boolean, set: (Boolean) -> Unit): View {
+            val box = AppCompatCheckBox(ctx).apply { isChecked = get(); isClickable = false }
+            return ctx.horizontal {
+                gravity = Gravity.CENTER_VERTICAL
+                background = selectable(ctx)
+                padDp(0, 4)
+                onClick { set(!get()); box.isChecked = get() }
+                addView(box)
+                addView(ctx.text(getString(label), 14, UiColors.Title), lp(0, WRAP, 1f).apply { leftMargin = dp(2) })
+            }
+        }
+        val (buttons, _) = ctx.footerButtons(getString(R.string.cancel), getString(R.string.ok), onCancel = { closeModals() }) {
+            val problem = vm.newsProblem()
+            if (problem != null) {
+                error.text = getString(problem)
+                error.visibility = View.VISIBLE
+                return@footerButtons
+            }
+            vm.submitNews()
+            closeModals()
+            Toast.makeText(ctx, R.string.cn_sent, Toast.LENGTH_SHORT).show()
+        }
+        val content = ctx.vScroll(ctx.vertical {
+            padDp(16, 18, 16, 8)
+            addView(ctx.text(getString(R.string.news_request_title), 18, UiColors.Title, bold = true) { gravity = Gravity.CENTER })
+            addView(fieldLabel(R.string.cn_title))
+            addView(ctx.inputBox(field(getString(R.string.cn_title_hint), vm.cTitle, 60, 1) { vm.cTitle = it }, 44))
+            addView(check(R.string.cn_with_contact, { vm.cContact }, { vm.cContact = it }), lp().apply { topMargin = dp(8) })
+            addView(fieldLabel(R.string.news_content))
+            addView(ctx.inputBox(field(getString(R.string.cn_content_hint), vm.cContent, 2000, 4) { vm.cContent = it }, 100))
+            addView(fieldLabel(R.string.cn_description))
+            addView(ctx.inputBox(field(getString(R.string.cn_description_hint), vm.cDescription, 300, 2) { vm.cDescription = it }, 64))
+            addView(check(R.string.cn_with_images, { vm.cImages }, { vm.cImages = it }), lp().apply { topMargin = dp(8) })
+            addView(ctx.text(getString(R.string.cn_note), 13, 0xFF9A6100.toInt()) {
+                background = ctx.roundedDp(0xFFFFF7E6.toInt(), 8, 0xFFF5C26B.toInt())
+                padDp(12, 10)
+                setLineSpacing(0f, 1.2f)
+            }, lp().apply { topMargin = dp(12) })
+            addView(error)
+            addView(buttons, lp().apply { topMargin = dp(12); leftMargin = -dp(12); rightMargin = -dp(12) })
+        })
+        showModal(content, dismissOnBackdrop = false) { vm.requestOpen = false }
+    }
+
     private fun openRequest() {
         val ctx = requireContext()
         val notice = ctx.text("", 15, UiColors.Title, maxLines = 2)
         val from = ctx.text("", 15, UiColors.Title, maxLines = 1)
         val to = ctx.text("", 15, UiColors.Title, maxLines = 1)
         val kind = ctx.text("", 15, UiColors.Title, maxLines = 1)
-        val image = this@NoticeNewsFragment.kind == AdKind.IMAGE
+        val image = this@NoticeNewsFragment.kind.isImage
         val position = ctx.text("", 15, UiColors.Title, maxLines = 1)
         val pointsBox = AppCompatCheckBox(ctx).apply { isClickable = false }
         val daysField = ctx.plainField("1", 15, InputType.TYPE_CLASS_NUMBER, onChange = { vm.rDays = it }).apply {
@@ -461,8 +684,8 @@ class NoticeNewsFragment : MainPageFragment() {
                 addView(fieldLabel(R.string.ra_start))
                 addView(selectBox(from, R.drawable.ic_tb_calendar) { pickDate(vm.rFrom) { d -> vm.rFrom = d; refresh() } })
                 addView(fieldLabel(R.string.img_days))
-                addView(ctx.inputBox(daysField, 44) {
-                    gravity = Gravity.CENTER_VERTICAL
+                // The unit goes after the number ("7 days").
+                addView(ctx.inputBox(daysField, 44) { gravity = Gravity.CENTER_VERTICAL }.apply {
                     addView(ctx.text(getString(R.string.lowest_days_unit), 14, UiColors.Grey), lp(WRAP, WRAP).apply { leftMargin = dp(6) })
                 })
                 addView(ctx.text(getString(R.string.img_days_hint), 12, UiColors.Grey) { padDp(0, 6, 0, 0) })
@@ -536,7 +759,7 @@ class NoticeNewsFragment : MainPageFragment() {
         NoticeNewsSort.entries.map { getString(it.label()) }, NoticeNewsSort.entries.indexOf(vm.sortValue)) { vm.setSort(NoticeNewsSort.entries[it]) }
 
     private fun showFilterSheet() {
-        val options = listOf<NoticeNewsStatus?>(null) + NoticeNewsStatus.entries
+        val options = listOf<NoticeNewsStatus?>(null) + NoticeNewsStatus.of(kind)
         choiceSheet(getString(R.string.filter), options.map { getString(it?.label() ?: R.string.pref_all) },
             options.indexOf(vm.statusValue)) { vm.setStatus(options[it]) }
     }
@@ -572,7 +795,7 @@ class NoticeNewsFragment : MainPageFragment() {
             contentDescription = getString(texts.add)
             ViewCompat.setElevation(this, dp(6).toFloat())
             isClickable = true
-            onClick { vm.startRequest(); openRequest() }
+            onClick { vm.startRequest(); openAnyRequest() }
             addView(ctx.text("+", 30, UiColors.White) { gravity = Gravity.CENTER; includeFontPadding = false },
                 FrameLayout.LayoutParams(MATCH, MATCH))
         }
@@ -592,7 +815,7 @@ private class AdTexts(
     @StringRes val requestTitle: Int, @StringRes val notice: Int, @StringRes val add: Int,
 ) {
     companion object {
-        fun of(kind: AdKind) = if (kind == AdKind.IMAGE) AdTexts(R.string.img_empty, R.string.img_remove_confirm,
+        fun of(kind: AdKind) = if (kind.isImage) AdTexts(R.string.img_empty, R.string.img_remove_confirm,
             R.string.img_removed, R.string.img_detail, R.string.img_request_title, R.string.img_notice, R.string.img_add)
         else AdTexts(R.string.news_empty, R.string.news_remove_confirm, R.string.news_removed, R.string.news_detail,
             R.string.news_request_title, R.string.news_notice, R.string.news_add)
@@ -605,6 +828,9 @@ private fun NoticeNewsStatus.label(): Int = when (this) {
     NoticeNewsStatus.WAITING_DISPLAY -> R.string.news_status_waiting
     NoticeNewsStatus.DISPLAYING -> R.string.news_status_displaying
     NoticeNewsStatus.REJECTED -> R.string.news_status_rejected
+    NoticeNewsStatus.SUBMITTED -> R.string.news_status_submitted
+    NoticeNewsStatus.UNDER_REVIEW -> R.string.news_status_under_review
+    NoticeNewsStatus.APPROVED -> R.string.news_status_approved
 }
 
 @StringRes
@@ -700,24 +926,97 @@ class NoticeNewsViewModel @Inject constructor(
         rPosition = null
         rPoints = false
         rDays = "7"
+        cTitle = ""
+        cContact = false
+        cContent = ""
+        cDescription = ""
+        cImages = false
+        ciPosition = null
+        ciApproved = false
+        ciAdditional = ""
+        ciContact = ""
+        ciDescription = ""
     }
 
-    fun requestDays(): Int? = if (kind == AdKind.IMAGE) rDays.toIntOrNull()?.takeIf { it >= 1 }
+    fun requestDays(): Int? = if (kind.isImage) rDays.toIntOrNull()?.takeIf { it >= 1 }
         else if (rTo >= rFrom) NoticeNewsRepository.days(rFrom, rTo) else null
 
     @StringRes
     fun requestProblem(): Int? = when {
-        rNotice == 0L -> if (kind == AdKind.IMAGE) R.string.img_err_notice else R.string.news_err_notice
-        kind == AdKind.IMAGE && rPosition == null -> R.string.img_err_position
+        rNotice == 0L -> if (kind.isImage) R.string.img_err_notice else R.string.news_err_notice
+        kind.isImage && rPosition == null -> R.string.img_err_position
         rFrom < NoticeNewsRepository.today() -> R.string.pref_err_past
-        kind == AdKind.IMAGE && requestDays() == null -> R.string.img_days_hint
-        kind != AdKind.IMAGE && rTo < rFrom -> R.string.pref_err_order
+        kind.isImage && requestDays() == null -> R.string.img_days_hint
+        !kind.isImage && rTo < rFrom -> R.string.pref_err_order
         rKind == null -> R.string.news_err_classification
         else -> null
     }
 
+    // Publication censorship news request.
+    var cTitle: String
+        get() = saved[KEY_C_TITLE] ?: ""
+        set(v) { saved[KEY_C_TITLE] = v }
+    var cContact: Boolean
+        get() = saved[KEY_C_CONTACT] ?: false
+        set(v) { saved[KEY_C_CONTACT] = v }
+    var cContent: String
+        get() = saved[KEY_C_CONTENT] ?: ""
+        set(v) { saved[KEY_C_CONTENT] = v }
+    var cDescription: String
+        get() = saved[KEY_C_DESC] ?: ""
+        set(v) { saved[KEY_C_DESC] = v }
+    var cImages: Boolean
+        get() = saved[KEY_C_IMAGES] ?: false
+        set(v) { saved[KEY_C_IMAGES] = v }
+
+    // Publication censorship image ad creating request.
+    var ciPosition: CensorImagePosition?
+        get() = saved.get<String>(KEY_CI_POSITION)?.let { runCatching { CensorImagePosition.valueOf(it) }.getOrNull() }
+        set(v) { saved[KEY_CI_POSITION] = v?.name }
+    var ciApproved: Boolean
+        get() = saved[KEY_CI_APPROVED] ?: false
+        set(v) { saved[KEY_CI_APPROVED] = v }
+    var ciAdditional: String
+        get() = saved[KEY_CI_ADDITIONAL] ?: ""
+        set(v) { saved[KEY_CI_ADDITIONAL] = v }
+    var ciContact: String
+        get() = saved[KEY_CI_CONTACT] ?: ""
+        set(v) { saved[KEY_CI_CONTACT] = v }
+    var ciDescription: String
+        get() = saved[KEY_CI_DESC] ?: ""
+        set(v) { saved[KEY_CI_DESC] = v }
+
+    @StringRes
+    fun imageProblem(): Int? = when {
+        ciPosition == null -> R.string.img_err_position
+        !ciApproved -> R.string.ci_err_approved
+        ciContact.isBlank() -> R.string.ci_err_contact
+        else -> null
+    }
+
+    fun submitImage(positionName: String) {
+        repo.requestImage(kind, positionName, ciAdditional, ciContact, ciDescription)
+        requestOpen = false
+        setSort(NoticeNewsSort.REQUEST)
+        setStatus(null)
+    }
+
+    @StringRes
+    fun newsProblem(): Int? = when {
+        cTitle.isBlank() -> R.string.cn_err_title
+        cContent.isBlank() -> R.string.cn_err_content
+        else -> null
+    }
+
+    fun submitNews() {
+        repo.requestNews(kind, cTitle, cContent, cDescription, cContact, cImages)
+        requestOpen = false
+        setSort(NoticeNewsSort.REQUEST)
+        setStatus(null)
+    }
+
     fun submitRequest() {
-        if (kind == AdKind.IMAGE) {
+        if (kind.isImage) {
             val to = NoticeNewsRepository.shift(rFrom, requestDays()!! - 1)
             repo.request(kind, rNotice, rFrom, to, rKind!!, rPosition, rPoints)
         } else repo.request(kind, rNotice, rFrom, rTo, rKind!!)
@@ -748,5 +1047,15 @@ class NoticeNewsViewModel @Inject constructor(
         const val KEY_R_POSITION = "r_position"
         const val KEY_R_POINTS = "r_points"
         const val KEY_R_DAYS = "r_days"
+        const val KEY_C_TITLE = "c_title"
+        const val KEY_C_CONTACT = "c_contact"
+        const val KEY_C_CONTENT = "c_content"
+        const val KEY_C_DESC = "c_desc"
+        const val KEY_C_IMAGES = "c_images"
+        const val KEY_CI_POSITION = "ci_position"
+        const val KEY_CI_APPROVED = "ci_approved"
+        const val KEY_CI_ADDITIONAL = "ci_additional"
+        const val KEY_CI_CONTACT = "ci_contact"
+        const val KEY_CI_DESC = "ci_desc"
     }
 }

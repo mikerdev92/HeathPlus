@@ -157,6 +157,7 @@ abstract class MainPageFragment : PageFragment() {
     private var deliveryOpen = false
     private var reduceOpen = false
     private var adOpen = false
+    private var censorOpen = false
 
     /** The page's normal white header. */
     protected fun whiteHeader(title: String, actions: List<View> = emptyList(), onBack: (() -> Unit)? = null): Header =
@@ -170,6 +171,7 @@ abstract class MainPageFragment : PageFragment() {
         if (savedInstanceState?.getBoolean(KEY_DELIVERY) == true) showDeliverySheet()
         if (savedInstanceState?.getBoolean(KEY_REDUCE) == true) showReduceSheet()
         if (savedInstanceState?.getBoolean(KEY_AD) == true) showAdSheet()
+        if (savedInstanceState?.getBoolean(KEY_CENSOR) == true) showCensorSheet()
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -178,6 +180,7 @@ abstract class MainPageFragment : PageFragment() {
         outState.putBoolean(KEY_DELIVERY, deliveryOpen)
         outState.putBoolean(KEY_REDUCE, reduceOpen)
         outState.putBoolean(KEY_AD, adOpen)
+        outState.putBoolean(KEY_CENSOR, censorOpen)
     }
 
     private fun buildDrawer(profile: UserDto?) {
@@ -196,6 +199,8 @@ abstract class MainPageFragment : PageFragment() {
                     showReduceSheet()
                 } else if (item == DrawerItem.AD) {
                     showAdSheet()
+                } else if (item == DrawerItem.CENSOR) {
+                    showCensorSheet()
                 } else {
                     frame.closeDrawer(animate = false)
                     nav.openDrawerItem(item)
@@ -323,6 +328,24 @@ abstract class MainPageFragment : PageFragment() {
         sheet = track(ctx.bottomSheet(content) { adOpen = false })
     }
 
+    private fun showCensorSheet() {
+        val ctx = requireContext()
+        censorOpen = true
+        lateinit var sheet: Dialog
+        val content = ctx.vertical {
+            padDp(0, 8, 0, 16)
+            CensorMenuItem.entries.forEachIndexed { i, item ->
+                if (i > 0) addView(ctx.divider())
+                addView(ctx.sheetRow(item.icon, getString(item.label)) {
+                    sheet.dismiss()
+                    frame.closeDrawer(animate = false)
+                    nav.openCensorMenu(item)
+                })
+            }
+        }
+        sheet = track(ctx.bottomSheet(content) { censorOpen = false })
+    }
+
     private fun confirmLogout() {
         track(
             AlertDialog.Builder(requireContext())
@@ -338,6 +361,7 @@ abstract class MainPageFragment : PageFragment() {
         const val KEY_DELIVERY = "delivery_sheet"
         const val KEY_REDUCE = "reduce_sheet"
         const val KEY_AD = "ad_sheet"
+        const val KEY_CENSOR = "censor_sheet"
     }
 }
 
