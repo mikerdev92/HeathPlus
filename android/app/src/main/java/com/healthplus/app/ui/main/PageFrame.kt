@@ -67,7 +67,13 @@ class PageFrame(context: Context, val withDrawer: Boolean) : DrawerLayout(contex
         }
         addView(content, LayoutParams(MATCH, MATCH))
         if (withDrawer) {
-            addView(drawer, LayoutParams(context.screenWidth() * 2 / 3, MATCH, Gravity.START))
+            // The sidebar scrolls when its items do not fit (small screens, larger fonts).
+            addView(ScrollView(context).apply {
+                setBackgroundColor(UiColors.White)
+                isFillViewport = true
+                isClickable = true
+                addView(drawer, android.widget.FrameLayout.LayoutParams(MATCH, WRAP))
+            }, LayoutParams(context.screenWidth() * 2 / 3, MATCH, Gravity.START))
         } else {
             setDrawerLockMode(LOCK_MODE_LOCKED_CLOSED)
         }

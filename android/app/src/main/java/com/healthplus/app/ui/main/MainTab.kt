@@ -70,6 +70,7 @@ enum class DrawerItem(@StringRes val label: Int, @DrawableRes val icon: Int) {
     STATS(R.string.menu_stats, R.drawable.ic_tb_chart_bar),
     FINANCE(R.string.menu_finance, R.drawable.ic_tb_coin),
     FEEDBACK(R.string.menu_feedback, R.drawable.ic_tb_message_dots),
+    EMPLOYEES(R.string.menu_employees, R.drawable.ic_tb_id_badge),
     NOTICES(R.string.menu_notices, R.drawable.ic_tb_bell),
     SETTINGS(R.string.menu_settings, R.drawable.ic_tb_settings),
 }

@@ -184,6 +184,7 @@ class MainActivity : AppCompatActivity(), AppNav {
             DrawerItem.FINANCE -> openFinanceMenu(FinanceMenuItem.WALLET)
             // Feedback opens its bottom sheet from the sidebar; Product feedback otherwise.
             DrawerItem.FEEDBACK -> openFeedbackMenu(FeedbackMenuItem.PRODUCT)
+            DrawerItem.EMPLOYEES -> openAboveHome(Routes.EMPLOYEES)
             DrawerItem.NOTICES -> openNoticeList()
             DrawerItem.SETTINGS -> openAboveHome(Routes.SETTINGS)
         }
@@ -218,7 +219,10 @@ class MainActivity : AppCompatActivity(), AppNav {
 
     override fun openFinanceMenu(item: FinanceMenuItem): Unit = openAboveHome(Routes.finance(item))
 
-    override fun openFeedbackMenu(item: FeedbackMenuItem): Unit = openAboveHome(Routes.feedback(item))
+    /** Product feedback is the Feedback tab; Company feedback its own page. */
+    override fun openFeedbackMenu(item: FeedbackMenuItem) {
+        if (item == FeedbackMenuItem.PRODUCT) openTab(MainTab.FEEDBACK) else openAboveHome(Routes.feedback(item))
+    }
 
     override fun openDepositHistory(): Unit = push(Routes.DEPOSIT_HISTORY)
 
@@ -261,6 +265,8 @@ class MainActivity : AppCompatActivity(), AppNav {
     override fun openRegionEdit(id: Long?): Unit = push(Routes.regionEdit(id))
 
     override fun openOrderRules(): Unit = push(Routes.ORDER_RULES)
+
+    override fun openAddRole(): Unit = push(Routes.ADD_ROLE)
 
     override fun openDraft(draftId: Long?): Unit = push(Routes.draft(draftId))
 

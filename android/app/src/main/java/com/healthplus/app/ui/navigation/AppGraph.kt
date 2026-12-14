@@ -23,6 +23,8 @@ import com.healthplus.app.ui.main.StatsMenuItem
 import com.healthplus.app.ui.main.FinanceMenuItem
 import com.healthplus.app.ui.main.FeedbackMenuItem
 import com.healthplus.app.ui.feedback.FeedbackFragment
+import com.healthplus.app.ui.employee.AddRoleFragment
+import com.healthplus.app.ui.employee.EmployeeManagementFragment
 import com.healthplus.app.ui.finance.BillListFragment
 import com.healthplus.app.ui.finance.ShopWalletFragment
 import com.healthplus.app.ui.finance.DepositHistoryFragment
@@ -100,6 +102,8 @@ object Routes {
     fun noticeDetail(id: Long): String = "notice_detail/$id"
 
     const val SETTINGS = "settings"
+    const val EMPLOYEES = "employees"
+    const val ADD_ROLE = "add_role"
     const val USER = "user"
     const val DUPLICATES = "duplicates"
     const val UNDER_REVIEW = "under_review"
@@ -162,7 +166,7 @@ fun NavController.buildAppGraph(): NavGraph = createGraph(startDestination = Rou
     // Bottom tabs. Products is the Approved listings page; Orders is also Delivery → Order list.
     fragment<ApprovedProductsFragment>(Routes.PRODUCTS)
     fragment<OrdersFragment>(Routes.ORDERS)
-    MainTab.entries.filter { it != MainTab.HOME && it != MainTab.PRODUCTS && it != MainTab.ORDERS }.forEach { tab ->
+    MainTab.entries.filter { it != MainTab.HOME && it != MainTab.PRODUCTS && it != MainTab.ORDERS && it != MainTab.FEEDBACK }.forEach { tab ->
         fragment<TabFragment>(Routes.tab(tab)) {
             argument(TabFragment.ARG_TAB) { type = NavType.StringType; defaultValue = tab.name }
         }
@@ -174,6 +178,8 @@ fun NavController.buildAppGraph(): NavGraph = createGraph(startDestination = Rou
     }
 
     fragment<SettingsFragment>(Routes.SETTINGS)
+    fragment<EmployeeManagementFragment>(Routes.EMPLOYEES)
+    fragment<AddRoleFragment>(Routes.ADD_ROLE)
     fragment<UserFragment>(Routes.USER)
 
     fragment<DuplicateProductsFragment>(Routes.DUPLICATES)
@@ -254,8 +260,12 @@ fun NavController.buildAppGraph(): NavGraph = createGraph(startDestination = Rou
         argument(SalesProductFragment.ARG_RANGE) { type = NavType.StringType; defaultValue = SummaryRange.TODAY.name }
     }
     fragment<BillListFragment>(Routes.finance(FinanceMenuItem.BILLS))
-    // Product and Company feedback: the same page, each with its own reviews.
-    FeedbackMenuItem.entries.forEach { item ->
+    // Product and Company feedback: the same page, each with its own reviews. Product feedback is the Feedback tab
+    // (bottom navigation), like the Order list is the Orders tab.
+    fragment<FeedbackFragment>(Routes.tab(MainTab.FEEDBACK)) {
+        argument(FeedbackFragment.ARG_ITEM) { type = NavType.StringType; defaultValue = FeedbackMenuItem.PRODUCT.name }
+    }
+    FeedbackMenuItem.entries.filter { it != FeedbackMenuItem.PRODUCT }.forEach { item ->
         fragment<FeedbackFragment>(Routes.feedback(item)) {
             argument(FeedbackFragment.ARG_ITEM) { type = NavType.StringType; defaultValue = item.name }
         }

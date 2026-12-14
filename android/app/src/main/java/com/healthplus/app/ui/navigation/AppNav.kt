@@ -62,6 +62,9 @@ interface AppNav {
     /** Order details; Previous / Next move through the same tab's orders matching [query]. */
     fun openOrder(id: Long, query: String)
     /** Same as the system Back key. */
+    /** Employee management → Role set → Add role. */
+    fun openAddRole()
+
     fun back()
 }
 

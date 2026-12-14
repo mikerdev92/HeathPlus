@@ -58,6 +58,7 @@ import com.healthplus.app.ui.kit.vertical
 import com.healthplus.app.ui.main.DrawerItem
 import com.healthplus.app.ui.main.FeedbackMenuItem
 import com.healthplus.app.ui.main.MainPageFragment
+import com.healthplus.app.ui.main.MainTab
 import com.healthplus.app.ui.main.PageFrame
 import com.healthplus.app.ui.products.label
 import dagger.hilt.android.AndroidEntryPoint
@@ -94,6 +95,9 @@ import javax.inject.Inject
 class FeedbackFragment : MainPageFragment() {
     private val vm: FeedbackViewModel by viewModels()
     override val selectedItem get() = DrawerItem.FEEDBACK
+    /** Product feedback is the bottom navigation's Feedback tab. */
+    override val selectedTab: MainTab?
+        get() = if (arguments?.getString(ARG_ITEM) == FeedbackMenuItem.COMPANY.name) null else MainTab.FEEDBACK
     private lateinit var tabsBox: LinearLayout
     /** Under the nav bar: the average feedback score, and the Filter button at the right. */
     private lateinit var toolBox: LinearLayout
