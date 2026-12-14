@@ -65,6 +65,13 @@ import dagger.hilt.android.AndroidEntryPoint
 @AndroidEntryPoint
 class DeliveryMethodFragment : MainPageFragment() {
     private val vm: DeliveryMethodViewModel by viewModels()
+    /** Set when the page is closing on purpose (saved or discarded): Back then skips the discard question. */
+    private var leaving = false
+
+    private fun exit() {
+        leaving = true
+        nav.back()
+    }
     override val selectedItem get() = DrawerItem.DELIVERY
 
     private lateinit var currencyValue: TextView
@@ -85,7 +92,7 @@ class DeliveryMethodFragment : MainPageFragment() {
         symbols.clear()
         boxes.clear()
         radios.clear()
-        onBack({ vm.changed() }) { confirmLeave() }
+        onBack({ vm.changed() && !leaving }) { confirmLeave() }
         error = ctx.text("", 13, UiColors.Price) { visibility = View.GONE; padDp(0, 0, 0, 8) }
         saveButton = ctx.blackButton(getString(R.string.save)) { save() }
         frame.setBody(ctx.vScroll(ctx.vertical {
@@ -449,7 +456,7 @@ class DeliveryMethodFragment : MainPageFragment() {
             message = getString(R.string.order_edit_discard),
             confirmLabel = getString(R.string.order_edit_discard_ok),
             cancelLabel = getString(R.string.order_edit_keep),
-            onConfirm = { vm.discard(); nav.back() },
+            onConfirm = { vm.discard(); exit() },
         ))
     }
 }

@@ -17,6 +17,14 @@ import com.healthplus.app.ui.home.HomeFragment
 import com.healthplus.app.ui.login.LoginFragment
 import com.healthplus.app.ui.main.DeliveryMenuItem
 import com.healthplus.app.ui.main.MainTab
+import com.healthplus.app.ui.main.ReduceMenuItem
+import com.healthplus.app.ui.reduce.AddReductionFragment
+import com.healthplus.app.ui.reduce.BundleEditFragment
+import com.healthplus.app.ui.reduce.BundleFragment
+import com.healthplus.app.ui.reduce.BundleSelectFragment
+import com.healthplus.app.ui.reduce.LowestServiceFragment
+import com.healthplus.app.ui.reduce.NormalReduceFragment
+import com.healthplus.app.ui.reduce.PreferentialFragment
 import com.healthplus.app.ui.main.TabFragment
 import com.healthplus.app.ui.notice.ARG_NOTICE_ID
 import com.healthplus.app.ui.notice.NoticeDetailFragment
@@ -69,6 +77,12 @@ object Routes {
     const val PHOTOGRAPHY = "photography"
     const val LOWEST_PRICE = "lowest_price"
     fun delivery(item: DeliveryMenuItem): String = "delivery_${item.name.lowercase()}"
+    fun reduce(item: ReduceMenuItem): String = "reduce_${item.name.lowercase()}"
+    const val ADD_REDUCTION = "add_reduction"
+    const val BUNDLE_EDIT = "bundle_edit/{${BundleEditFragment.ARG_ID}}"
+    fun bundleEdit(id: Long): String = "bundle_edit/$id"
+    const val BUNDLE_SELECT = "bundle_select?${BundleSelectFragment.ARG_IDS}={${BundleSelectFragment.ARG_IDS}}"
+    fun bundleSelect(ids: List<Long>): String = "bundle_select?${BundleSelectFragment.ARG_IDS}=${ids.joinToString(",")}"
 
     const val HISTORY = "history/{${HistoryViewModel.ARG_PRODUCT}}/{${HistoryViewModel.ARG_KIND}}"
     fun history(productId: Long, kind: HistoryKind): String = "history/$productId/${kind.name}"
@@ -125,6 +139,18 @@ fun NavController.buildAppGraph(): NavGraph = createGraph(startDestination = Rou
     fragment<DeliveryMethodFragment>(Routes.delivery(DeliveryMenuItem.METHOD))
     fragment<RegionServiceFragment>(Routes.delivery(DeliveryMenuItem.REGION))
     fragment<OrderServiceFragment>(Routes.delivery(DeliveryMenuItem.ORDER_SERVICE))
+
+    fragment<NormalReduceFragment>(Routes.reduce(ReduceMenuItem.NORMAL))
+    fragment<AddReductionFragment>(Routes.ADD_REDUCTION)
+    fragment<BundleEditFragment>(Routes.BUNDLE_EDIT) {
+        argument(BundleEditFragment.ARG_ID) { type = NavType.LongType }
+    }
+    fragment<BundleSelectFragment>(Routes.BUNDLE_SELECT) {
+        argument(BundleSelectFragment.ARG_IDS) { type = NavType.StringType; defaultValue = "" }
+    }
+    fragment<PreferentialFragment>(Routes.reduce(ReduceMenuItem.POINTS))
+    fragment<BundleFragment>(Routes.reduce(ReduceMenuItem.BUNDLE))
+    fragment<LowestServiceFragment>(Routes.reduce(ReduceMenuItem.LOWEST))
 
     fragment<HistoryFragment>(Routes.HISTORY) {
         argument(HistoryViewModel.ARG_PRODUCT) { type = NavType.LongType }

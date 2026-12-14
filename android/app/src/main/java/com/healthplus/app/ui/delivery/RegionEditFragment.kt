@@ -63,6 +63,13 @@ import dagger.hilt.android.AndroidEntryPoint
 @AndroidEntryPoint
 class RegionEditFragment : PageFragment() {
     private val vm: RegionEditViewModel by viewModels()
+    /** Set when the page is closing on purpose (saved or discarded): Back then skips the discard question. */
+    private var leaving = false
+
+    private fun exit() {
+        leaving = true
+        nav.back()
+    }
     override val withDrawer get() = false
     override val showBottomArea get() = false
 
@@ -84,7 +91,7 @@ class RegionEditFragment : PageFragment() {
             frame.setBody(ctx.text(getString(R.string.re_gone), 14, UiColors.Grey) { gravity = Gravity.CENTER })
             return
         }
-        onBack({ vm.changed() }) { leave() }
+        onBack({ vm.changed() && !leaving }) { leave() }
         error = ctx.text("", 13, UiColors.Price) { visibility = View.GONE; padDp(16, 0, 16, 4) }
         val (footer, _) = ctx.footerButtons(getString(R.string.cancel), getString(R.string.save), onCancel = { leave() }, onOk = { save() })
         frame.setBody(ctx.vertical {
@@ -289,18 +296,18 @@ class RegionEditFragment : PageFragment() {
         view?.hideKeyboard()
         vm.save()
         Toast.makeText(requireContext(), R.string.rs_saved, Toast.LENGTH_SHORT).show()
-        nav.back()
+        exit()
     }
 
     private fun leave() {
         view?.hideKeyboard()
-        if (!vm.changed()) { nav.back(); return }
+        if (!vm.changed()) { exit(); return }
         track(requireContext().confirmPopup(
             icon = R.drawable.ic_tb_alert_circle,
             message = getString(R.string.order_edit_discard),
             confirmLabel = getString(R.string.order_edit_discard_ok),
             cancelLabel = getString(R.string.order_edit_keep),
-            onConfirm = { nav.back() },
+            onConfirm = { exit() },
         ))
     }
 
@@ -315,7 +322,7 @@ class RegionEditFragment : PageFragment() {
             onConfirm = {
                 vm.delete()
                 Toast.makeText(requireContext(), R.string.rs_deleted, Toast.LENGTH_SHORT).show()
-                nav.back()
+                exit()
             },
         ))
     }

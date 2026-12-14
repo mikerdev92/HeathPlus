@@ -21,11 +21,20 @@ enum class DeliveryMenuItem(@StringRes val label: Int, @DrawableRes val icon: In
     ORDER_SERVICE(R.string.delivery_order_service, R.drawable.ic_tb_package),
 }
 
+/** Bottom sheet from the sidebar's Reduce service item. */
+enum class ReduceMenuItem(@StringRes val label: Int, @DrawableRes val icon: Int) {
+    NORMAL(R.string.reduce_normal, R.drawable.ic_tb_tag),
+    POINTS(R.string.reduce_points, R.drawable.ic_tb_coin),
+    BUNDLE(R.string.reduce_bundle, R.drawable.ic_tb_box_multiple),
+    LOWEST(R.string.reduce_lowest, R.drawable.ic_tb_discount_2),
+}
+
 /** Sidebar list, top to bottom. */
 enum class DrawerItem(@StringRes val label: Int, @DrawableRes val icon: Int) {
     HOME(R.string.menu_home, R.drawable.ic_tb_home),
     PRODUCTS(R.string.menu_products, R.drawable.ic_tb_package),
     DELIVERY(R.string.menu_delivery, R.drawable.ic_tb_truck_delivery),
+    REDUCE(R.string.menu_reduce, R.drawable.ic_tb_trending_down),
     NOTICES(R.string.menu_notices, R.drawable.ic_tb_bell),
     SETTINGS(R.string.menu_settings, R.drawable.ic_tb_settings),
 }

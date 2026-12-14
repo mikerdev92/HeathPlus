@@ -155,6 +155,7 @@ abstract class MainPageFragment : PageFragment() {
     protected open val selectedItem: DrawerItem? get() = null
     private var productsOpen = false
     private var deliveryOpen = false
+    private var reduceOpen = false
 
     /** The page's normal white header. */
     protected fun whiteHeader(title: String, actions: List<View> = emptyList(), onBack: (() -> Unit)? = null): Header =
@@ -166,12 +167,14 @@ abstract class MainPageFragment : PageFragment() {
         collect(drawerVm.profile) { buildDrawer(it) }
         if (savedInstanceState?.getBoolean(KEY_PRODUCTS) == true) showProductsSheet()
         if (savedInstanceState?.getBoolean(KEY_DELIVERY) == true) showDeliverySheet()
+        if (savedInstanceState?.getBoolean(KEY_REDUCE) == true) showReduceSheet()
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         outState.putBoolean(KEY_PRODUCTS, productsOpen)
         outState.putBoolean(KEY_DELIVERY, deliveryOpen)
+        outState.putBoolean(KEY_REDUCE, reduceOpen)
     }
 
     private fun buildDrawer(profile: UserDto?) {
@@ -181,11 +184,13 @@ abstract class MainPageFragment : PageFragment() {
         frame.drawer.addView(ctx.divider())
         DrawerItem.entries.forEach { item ->
             frame.drawer.addView(drawerRow(item, selected = item == selectedItem) {
-                // Products and Delivery: the sidebar stays open; their sheet shows above it.
+                // Products, Delivery and Reduce service: the sidebar stays open; their sheet shows above it.
                 if (item == DrawerItem.PRODUCTS) {
                     showProductsSheet()
                 } else if (item == DrawerItem.DELIVERY) {
                     showDeliverySheet()
+                } else if (item == DrawerItem.REDUCE) {
+                    showReduceSheet()
                 } else {
                     frame.closeDrawer(animate = false)
                     nav.openDrawerItem(item)
@@ -276,6 +281,25 @@ abstract class MainPageFragment : PageFragment() {
         sheet = track(ctx.bottomSheet(content) { deliveryOpen = false })
     }
 
+    /** Bottom sheet from the sidebar's Reduce service item: normal, by preferential points, bundle, lowest. */
+    private fun showReduceSheet() {
+        val ctx = requireContext()
+        reduceOpen = true
+        lateinit var sheet: Dialog
+        val content = ctx.vertical {
+            padDp(0, 8, 0, 16)
+            ReduceMenuItem.entries.forEachIndexed { i, item ->
+                if (i > 0) addView(ctx.divider())
+                addView(ctx.sheetRow(item.icon, getString(item.label)) {
+                    sheet.dismiss()
+                    frame.closeDrawer(animate = false)
+                    nav.openReduceMenu(item)
+                })
+            }
+        }
+        sheet = track(ctx.bottomSheet(content) { reduceOpen = false })
+    }
+
     private fun confirmLogout() {
         track(
             AlertDialog.Builder(requireContext())
@@ -289,6 +313,7 @@ abstract class MainPageFragment : PageFragment() {
     private companion object {
         const val KEY_PRODUCTS = "products_sheet"
         const val KEY_DELIVERY = "delivery_sheet"
+        const val KEY_REDUCE = "reduce_sheet"
     }
 }
 

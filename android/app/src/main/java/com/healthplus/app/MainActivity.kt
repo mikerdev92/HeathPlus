@@ -24,6 +24,7 @@ import com.healthplus.app.ui.kit.vertical
 import com.healthplus.app.ui.main.DeliveryMenuItem
 import com.healthplus.app.ui.main.DrawerItem
 import com.healthplus.app.ui.main.MainTab
+import com.healthplus.app.ui.main.ReduceMenuItem
 import com.healthplus.app.ui.navigation.AppNav
 import com.healthplus.app.ui.navigation.AppNavHostFragment
 import com.healthplus.app.ui.navigation.HistoryKind
@@ -166,6 +167,8 @@ class MainActivity : AppCompatActivity(), AppNav {
             DrawerItem.PRODUCTS -> openTab(MainTab.PRODUCTS)
             // Delivery opens its bottom sheet from the sidebar; its Order list (the Orders tab) otherwise.
             DrawerItem.DELIVERY -> openTab(MainTab.ORDERS)
+            // Reduce service opens its bottom sheet from the sidebar; Normal reduce service otherwise.
+            DrawerItem.REDUCE -> openReduceMenu(ReduceMenuItem.NORMAL)
             DrawerItem.NOTICES -> openNoticeList()
             DrawerItem.SETTINGS -> openAboveHome(Routes.SETTINGS)
         }
@@ -189,6 +192,14 @@ class MainActivity : AppCompatActivity(), AppNav {
         if (item == DeliveryMenuItem.ORDERS) return openTab(MainTab.ORDERS)
         openAboveHome(Routes.delivery(item))
     }
+
+    override fun openReduceMenu(item: ReduceMenuItem): Unit = openAboveHome(Routes.reduce(item))
+
+    override fun openAddReduction(): Unit = push(Routes.ADD_REDUCTION)
+
+    override fun openBundleEdit(id: Long): Unit = push(Routes.bundleEdit(id))
+
+    override fun openBundleSelect(productIds: List<Long>): Unit = push(Routes.bundleSelect(productIds))
 
     override fun openRegister() {
         if (topRoute == Routes.REGISTER) return

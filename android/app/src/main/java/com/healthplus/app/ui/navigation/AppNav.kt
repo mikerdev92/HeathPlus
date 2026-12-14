@@ -14,6 +14,14 @@ interface AppNav {
     fun openUserPage()
     fun openProductMenu(item: ProductMenuItem)
     fun openDeliveryMenu(item: com.healthplus.app.ui.main.DeliveryMenuItem)
+    /** Reduce service sheet: Normal reduce service, or a placeholder page for the others. */
+    fun openReduceMenu(item: com.healthplus.app.ui.main.ReduceMenuItem)
+    /** Normal reduce service → +: Add price reduction (above the list; Back returns to it). */
+    fun openAddReduction()
+    /** Bundle → tap a bundle: its edit page. */
+    fun openBundleEdit(id: Long)
+    /** Bundle edit → Select products, starting with [productIds] ticked. */
+    fun openBundleSelect(productIds: List<Long>)
     fun openRegister()
     /** Full-page inventory or price history of a listing (from its History button). */
     /** Product Edit page of an approved listing (tap the listing). */
