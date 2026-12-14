@@ -1,6 +1,9 @@
 package com.healthplus.app.ui.suggestion
 
 import android.os.Bundle
+import android.view.MotionEvent
+import android.view.ViewGroup
+import android.widget.ProgressBar
 import android.text.InputFilter
 import android.text.InputType
 import android.view.Gravity
@@ -46,7 +49,12 @@ import dagger.hilt.android.AndroidEntryPoint
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import androidx.swiperefreshlayout.widget.SwipeRefreshLayout
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.mapLatest
@@ -62,6 +70,8 @@ import javax.inject.Inject
  *   the right (blue). The date and time are under every message.
  * - Users ↔ Company and the Petition box: a note at the top says every message is checked by the Administration Department first. Our
  *   messages waiting for approval are pale with "Waiting for approval" under them; the user only gets them once approved.
+ * - No real-time updates: the latest [ThreadChatViewModel.PAGE] messages show first; **pull down at the top** loads
+ *   earlier ones, **pull up at the bottom** checks for new messages (a spinner while checking; "No new messages" if none).
  * - At the bottom the message box and Send; a **completed** conversation shows a note instead (no sending).
  */
 @AndroidEntryPoint
@@ -80,6 +90,13 @@ class ThreadChatFragment : PageFragment() {
     private lateinit var notice: View
     /** What the list shows, to rebuild it only when a message is added or approved. */
     private var shownKey: Any? = null
+    private lateinit var pull: SwipeRefreshLayout
+    /** First and last message shown, to keep the place when earlier messages are added above. */
+    private var firstShownId: Long? = null
+    private var lastShownId: Long? = null
+    /** One "check for new messages" per drag past the bottom. */
+    private var bottomPullFired = false
+    private var dragStartY = 0f
 
     override fun build(frame: PageFrame, savedInstanceState: Bundle?) {
         val ctx = requireContext()
@@ -88,6 +105,23 @@ class ThreadChatFragment : PageFragment() {
             isFillViewport = true
             setBackgroundColor(UiColors.PageGrey)
             addView(list, android.widget.FrameLayout.LayoutParams(MATCH, WRAP))
+            // Dragging up while already at the bottom: check for new messages.
+            setOnTouchListener { v, e ->
+                when (e.actionMasked) {
+                    MotionEvent.ACTION_DOWN -> { dragStartY = e.y; bottomPullFired = false }
+                    MotionEvent.ACTION_MOVE -> if (!bottomPullFired && !v.canScrollVertically(1) && dragStartY - e.y > ctx.dp(48)) {
+                        bottomPullFired = true
+                        checkNew()
+                    }
+                }
+                false
+            }
+        }
+        // Pulling down at the top: earlier messages.
+        pull = SwipeRefreshLayout(ctx).apply {
+            setColorSchemeColors(UiColors.Blue)
+            setOnRefreshListener { loadOlder() }
+            addView(scroll, ViewGroup.LayoutParams(MATCH, MATCH))
         }
         field = ctx.plainField(getString(R.string.sb_message_hint), 15, singleLine = false,
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES,
@@ -116,21 +150,25 @@ class ThreadChatFragment : PageFragment() {
         }
         frame.setBody(ctx.vertical {
             addView(notice, lp(MATCH, WRAP))
-            addView(scroll, lp(MATCH, 0, 1f))
+            addView(pull, lp(MATCH, 0, 1f))
             addView(bottomBar, lp(MATCH, WRAP))
         })
-        collect(vm.state) { s -> if (s != null) render(s.first, s.second) }
+        collect(combine(vm.state, vm.shown, vm.checking) { s, n, c -> Triple(s, n, c) }) { (s, n, c) ->
+            if (s != null) render(s.first, s.second, n, c)
+        }
     }
 
     override fun onDestroyView() {
         super.onDestroyView()
         shownCount = -1
         shownKey = null
+        firstShownId = null
+        lastShownId = null
         headerTitle = null
         bottomStatus = null
     }
 
-    private fun render(t: SuggestionThread?, messages: List<ChatMessage>) {
+    private fun render(t: SuggestionThread?, all: List<ChatMessage>, shown: Int, checking: Boolean) {
         val ctx = requireContext()
         if (t == null) { nav.back(); return }
         if (headerTitle != t.title) {
@@ -139,13 +177,53 @@ class ThreadChatFragment : PageFragment() {
         }
         notice.visibility = if (t.channel.reviewed) View.VISIBLE else View.GONE
         renderBottom(t.status)
-        val key = messages.map { it.id to it.approved }
+        val messages = all.takeLast(shown)
+        val more = all.size > messages.size
+        val key = listOf(messages.map { it.id to it.approved }, more, checking)
         if (key == shownKey) return
         shownKey = key
         shownCount = messages.size
+        // Where to land: earlier messages added above → keep the old first message where it was; a new message at
+        // the end (or the first load) → the bottom.
+        val oldFirst = firstShownId
+        val olderAdded = oldFirst != null && messages.firstOrNull()?.id != oldFirst && messages.any { it.id == oldFirst }
+        val newAtEnd = messages.lastOrNull()?.id != lastShownId
+        val anchorTop = if (olderAdded) list.findViewWithTag<View>(oldFirst)?.top else null
+        val scrollY = scroll.scrollY
+        firstShownId = messages.firstOrNull()?.id
+        lastShownId = messages.lastOrNull()?.id
         list.removeAllViews()
-        messages.forEach { list.addView(bubble(it)) }
-        scroll.post { scroll.fullScroll(View.FOCUS_DOWN) }
+        list.addView(ctx.text(getString(if (more) R.string.sb_pull_older else R.string.sb_chat_start), 12, UiColors.Grey) {
+            gravity = Gravity.CENTER
+            padDp(0, 4, 0, 8)
+        }, lp(MATCH, WRAP))
+        messages.forEach { m -> list.addView(bubble(m).apply { tag = m.id }) }
+        list.addView(if (checking) ctx.frame {
+            addView(ProgressBar(ctx), flp(ctx.dp(24), ctx.dp(24), Gravity.CENTER))
+        } else ctx.text(getString(R.string.sb_pull_newer), 12, UiColors.Grey) {
+            gravity = Gravity.CENTER
+            padDp(0, 8, 0, 4)
+        }, lp(MATCH, if (checking) ctx.dp(40) else WRAP))
+        scroll.post {
+            when {
+                olderAdded && anchorTop != null -> {
+                    val newTop = list.findViewWithTag<View>(oldFirst)?.top ?: anchorTop
+                    scroll.scrollTo(0, scrollY + newTop - anchorTop)
+                }
+                newAtEnd || checking -> scroll.fullScroll(View.FOCUS_DOWN)
+            }
+        }
+    }
+
+    private fun loadOlder() {
+        if (!vm.loadOlder()) Toast.makeText(requireContext(), R.string.sb_no_older, Toast.LENGTH_SHORT).show()
+        pull.isRefreshing = false
+    }
+
+    private fun checkNew() {
+        vm.checkNew { n ->
+            if (view != null && n == 0) Toast.makeText(requireContext(), R.string.sb_no_new, Toast.LENGTH_SHORT).show()
+        }
     }
 
     /** Message box and Send, or — for a completed conversation — a note that no more messages can be sent. */
@@ -247,7 +325,7 @@ class ThreadChatFragment : PageFragment() {
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class ThreadChatViewModel @Inject constructor(
-    saved: SavedStateHandle,
+    private val saved: SavedStateHandle,
     private val repo: ThreadRepository,
 ) : ViewModel() {
     private val id: Long = saved[ThreadChatFragment.ARG_ID] ?: 0L
@@ -260,6 +338,36 @@ class ThreadChatViewModel @Inject constructor(
 
     private var sending = false
 
+    /** How many of the latest messages are shown; pulling down at the top shows [PAGE] more. */
+    val shown: StateFlow<Int> = saved.getStateFlow(KEY_SHOWN, PAGE)
+    private val _checking = MutableStateFlow(false)
+    /** True while checking for new messages (spinner under the last message). */
+    val checking: StateFlow<Boolean> = _checking.asStateFlow()
+
+    /** Shows [PAGE] earlier messages; false when there were none left. */
+    fun loadOlder(): Boolean {
+        val total = state.value?.second?.size ?: return false
+        if (shown.value >= total) return false
+        saved[KEY_SHOWN] = shown.value + PAGE
+        return true
+    }
+
+    /** Loads messages that arrived since the page was loaded (worker thread); [done] gets how many. */
+    fun checkNew(done: (Int) -> Unit) {
+        if (_checking.value) return
+        viewModelScope.launch {
+            _checking.value = true
+            val n = withContext(Dispatchers.Default) {
+                delay(600)
+                repo.checkNew(id)
+            }
+            // New messages count on top of what was shown, so earlier ones stay on screen.
+            if (n > 0) saved[KEY_SHOWN] = shown.value + n
+            _checking.value = false
+            done(n)
+        }
+    }
+
     /** Users ↔ Company: our messages go to the Administration Department for approval first. */
     val reviewed: Boolean get() = state.value?.first?.channel?.reviewed == true
 
@@ -270,7 +378,14 @@ class ThreadChatViewModel @Inject constructor(
         viewModelScope.launch {
             val ok = withContext(Dispatchers.Default) { repo.send(id, text) }
             sending = false
+            if (ok) saved[KEY_SHOWN] = shown.value + 1
             done(ok)
         }
+    }
+
+    companion object {
+        /** Messages shown at first and added per pull at the top. */
+        const val PAGE = 15
+        private const val KEY_SHOWN = "shown"
     }
 }

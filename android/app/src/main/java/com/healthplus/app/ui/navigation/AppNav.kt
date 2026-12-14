@@ -71,6 +71,12 @@ interface AppNav {
     /** Company ↔ Administration Department → a conversation's chat page. */
     fun openThreadChat(id: Long)
 
+    /** FAQ type list → that type's FAQ page. */
+    fun openFaq(type: com.healthplus.app.domain.FaqType)
+
+    /** Opens [route] on top of the current page, so Back returns to it (e.g. an FAQ answer's "Go to" button). */
+    fun openOnTop(route: String)
+
     fun back()
 }
 

@@ -103,6 +103,11 @@ object Routes {
 
     const val SETTINGS = "settings"
     const val EMPLOYEES = "employees"
+    const val MANAGEMENT_INFO = "management_info"
+    const val SCORE_HISTORY = "score_history"
+    const val FAQ = "faq"
+    const val FAQ_TYPE = "faq/{${com.healthplus.app.ui.faq.FaqFragment.ARG_TYPE}}"
+    fun faq(type: com.healthplus.app.domain.FaqType): String = "faq/${type.name}"
     const val ADD_ROLE = "add_role"
     const val THREAD_CHAT = "thread_chat/{${com.healthplus.app.ui.suggestion.ThreadChatFragment.ARG_ID}}"
     fun threadChat(id: Long): String = "thread_chat/$id"
@@ -183,6 +188,12 @@ fun NavController.buildAppGraph(): NavGraph = createGraph(startDestination = Rou
 
     fragment<SettingsFragment>(Routes.SETTINGS)
     fragment<EmployeeManagementFragment>(Routes.EMPLOYEES)
+    fragment<com.healthplus.app.ui.management.ManagementInfoFragment>(Routes.MANAGEMENT_INFO)
+    fragment<com.healthplus.app.ui.score.ScoreHistoryFragment>(Routes.SCORE_HISTORY)
+    fragment<com.healthplus.app.ui.faq.FaqTypesFragment>(Routes.FAQ)
+    fragment<com.healthplus.app.ui.faq.FaqFragment>(Routes.FAQ_TYPE) {
+        argument(com.healthplus.app.ui.faq.FaqFragment.ARG_TYPE) { type = NavType.StringType }
+    }
     // Suggestion Box pages. Users ↔ Company is the Suggestions tab (bottom navigation), like Product feedback is the
     // Feedback tab; Company ↔ Administration Department is the same list page with its own conversations.
     fragment<com.healthplus.app.ui.suggestion.ThreadsFragment>(Routes.tab(MainTab.SUGGESTIONS)) {

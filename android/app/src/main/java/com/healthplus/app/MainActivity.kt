@@ -186,6 +186,9 @@ class MainActivity : AppCompatActivity(), AppNav {
             DrawerItem.FEEDBACK -> openFeedbackMenu(FeedbackMenuItem.PRODUCT)
             DrawerItem.EMPLOYEES -> openAboveHome(Routes.EMPLOYEES)
             DrawerItem.SUGGESTION_BOX -> openSuggestionBox(com.healthplus.app.ui.main.SuggestionBoxItem.USERS_COMPANY)
+            DrawerItem.MANAGEMENT_INFO -> openAboveHome(Routes.MANAGEMENT_INFO)
+            DrawerItem.SCORE_HISTORY -> openAboveHome(Routes.SCORE_HISTORY)
+            DrawerItem.FAQ -> openAboveHome(Routes.FAQ)
             DrawerItem.NOTICES -> openNoticeList()
             DrawerItem.SETTINGS -> openAboveHome(Routes.SETTINGS)
         }
@@ -276,6 +279,12 @@ class MainActivity : AppCompatActivity(), AppNav {
     override fun openAddRole(): Unit = push(Routes.ADD_ROLE)
 
     override fun openThreadChat(id: Long): Unit = push(Routes.threadChat(id))
+
+    override fun openFaq(type: com.healthplus.app.domain.FaqType): Unit = push(Routes.faq(type))
+
+    override fun openOnTop(route: String) {
+        if (topRoute != route) push(route)
+    }
 
     override fun openDraft(draftId: Long?): Unit = push(Routes.draft(draftId))
 

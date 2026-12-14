@@ -20,7 +20,10 @@ import javax.inject.Singleton
 
 /**
  * Suggestion Box conversations (Users ↔ Company and Company ↔ Administration Department) and their messages: in-memory
- * example data (works offline) until the suggestion API exists. Ids are unique across both boxes.
+ * example data (works offline) until the suggestion API exists. Ids are unique across the boxes.
+ *
+ * Nothing arrives in real time: messages the other side wrote after the page was loaded wait in [incoming] until the
+ * shop checks for new messages ([checkNew]), by pulling at the top / bottom of a list or chat.
  */
 @Singleton
 class ThreadRepository @Inject constructor() {
@@ -29,6 +32,11 @@ class ThreadRepository @Inject constructor() {
             build(ThreadChannel.PETITION, PETITION, 26, 2000)).toMutableList()
     /** Chat history per conversation, made on first open. */
     private val messages = mutableMapOf<Long, MutableList<ChatMessage>>()
+    /** Example replies from the other side that have "arrived" but are not loaded yet (delivered by [checkNew]). */
+    private val incoming: MutableMap<Long, MutableList<ChatMessage>> = threads
+        .filter { (it.status == ThreadStatus.DISCUSSING || it.status == ThreadStatus.MEASURES) && it.id % 3 == 0L }
+        .associate { it.id to mutableListOf(arrival(it)) }
+        .toMutableMap()
     private val _changes = MutableStateFlow(0)
     /** Bumped when a message is sent or a conversation started: list and chat reload. */
     val changes: StateFlow<Int> = _changes.asStateFlow()
@@ -59,6 +67,31 @@ class ThreadRepository @Inject constructor() {
     fun messages(id: Long): List<ChatMessage> = synchronized(this) {
         val t = threads.firstOrNull { it.id == id } ?: return emptyList()
         messages.getOrPut(id) { history(t).toMutableList() }.filter { it.approved || it.sender == MessageSender.SHOP }
+    }
+
+    /**
+     * Loads the messages that arrived for conversation [id] since it was last loaded; returns how many. Call off the
+     * main thread.
+     */
+    fun checkNew(id: Long): Int = synchronized(this) { deliver(id) }
+
+    /** Loads the messages that arrived in every conversation of [channel]; returns how many. Call off the main thread. */
+    fun checkNew(channel: ThreadChannel): Int = synchronized(this) {
+        threads.filter { it.channel == channel }.map { it.id }.sumOf { deliver(it) }
+    }
+
+    private fun deliver(id: Long): Int {
+        val arrived = incoming.remove(id) ?: return 0
+        val i = threads.indexOfFirst { it.id == id }
+        if (i < 0 || arrived.isEmpty()) return 0
+        val list = messages.getOrPut(id) { history(threads[i]).toMutableList() }
+        val now = now()
+        arrived.forEach { m -> list += m.copy(id = (list.maxOfOrNull { it.id } ?: 0) + 1, at = now) }
+        val last = list.last()
+        threads[i] = threads[i].copy(lastSender = last.sender, lastSenderName = last.senderName, lastAt = now,
+            summary = last.text, messages = list.size)
+        _changes.value++
+        return arrived.size
     }
 
     /**
@@ -216,6 +249,14 @@ class ThreadRepository @Inject constructor() {
             ),
         )
 
+        /** The example reply that "arrives" later in conversation [t] (from its user, or a department member). */
+        fun arrival(t: SuggestionThread): ChatMessage {
+            val s = script(t.channel)
+            val seed = t.id.toInt()
+            val name = if (t.channel == ThreadChannel.ADMIN) s.otherNames[(seed + 1) % s.otherNames.size] else s.otherNames[seed % s.otherNames.size]
+            return ChatMessage(0, MessageSender.OTHER, name, s.otherReplies[(seed + 2) % s.otherReplies.size], now())
+        }
+
         fun script(c: ThreadChannel) = when (c) {
             ThreadChannel.USERS -> USERS
             ThreadChannel.ADMIN -> ADMIN
@@ -288,7 +329,7 @@ class ThreadRepository @Inject constructor() {
                     else -> s.otherNames[k % s.otherNames.size]
                 }
                 SuggestionThread(id, channel, status, title, sender, name, fmt.format(at.time), summary,
-                    if (waiting) 2 + k % 5 else 2 + k % 9)
+                    if (waiting) 2 + k % 5 else 4 + k % 27)
             }
         }
     }

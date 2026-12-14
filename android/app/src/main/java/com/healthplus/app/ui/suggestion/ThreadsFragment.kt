@@ -3,6 +3,10 @@ package com.healthplus.app.ui.suggestion
 import android.app.DatePickerDialog
 import android.app.Dialog
 import android.os.Bundle
+import androidx.swiperefreshlayout.widget.SwipeRefreshLayout
+import androidx.recyclerview.widget.RecyclerView
+import android.widget.Toast
+import android.view.ViewGroup
 import android.text.InputFilter
 import android.text.InputType
 import android.view.Gravity
@@ -106,6 +110,7 @@ class ThreadsFragment : MainPageFragment() {
     private lateinit var tabsScroll: HorizontalScrollView
     private lateinit var toolBox: LinearLayout
     private lateinit var lazy: LazyList
+    private lateinit var pull: SwipeRefreshLayout
     private var lastKey: Any? = null
     /** Header shown: null = not built yet, else whether it is the search header. */
     private var headerSearch: Boolean? = null
@@ -137,7 +142,18 @@ class ThreadsFragment : MainPageFragment() {
             addView(toolBox, lp(MATCH, WRAP))
             addView(ctx.divider())
             addView(ctx.frame {
-                addView(lazy.view, flp(MATCH, MATCH))
+                // No real-time updates: pull down at the top, or keep dragging past the last card, to check for new messages.
+                lazy.view.addOnScrollListener(object : RecyclerView.OnScrollListener() {
+                    override fun onScrollStateChanged(rv: RecyclerView, newState: Int) {
+                        if (newState == RecyclerView.SCROLL_STATE_DRAGGING && !rv.canScrollVertically(1) && rv.canScrollVertically(-1)) reload()
+                    }
+                })
+                pull = SwipeRefreshLayout(ctx).apply {
+                    setColorSchemeColors(UiColors.Blue)
+                    setOnRefreshListener { isRefreshing = false; reload() }
+                    addView(lazy.view, ViewGroup.LayoutParams(MATCH, MATCH))
+                }
+                addView(pull, flp(MATCH, MATCH))
                 addView(ctx.frame {
                     background = ctx.pressable(UiColors.Blue, 28)
                     androidx.core.view.ViewCompat.setElevation(this, ctx.dp(6).toFloat())
@@ -161,6 +177,15 @@ class ThreadsFragment : MainPageFragment() {
         headerSearch = null
     }
 
+    /** Checks for new messages (header reload, pull at the top / bottom); says when there were none. */
+    private fun reload() {
+        vm.reload { n ->
+            if (view == null) return@reload
+            val msg = if (n == 0) getString(R.string.sb_no_new) else resources.getQuantityString(R.plurals.sb_new_messages, n, n)
+            Toast.makeText(requireContext(), msg, Toast.LENGTH_SHORT).show()
+        }
+    }
+
     /** Normal header: page name, search, reload (spinner while reloading). Search mode: the search field. */
     private fun renderHeader(searching: Boolean, refreshing: Boolean) {
         if (headerSearch == searching && (searching || headerRefreshing == refreshing)) return
@@ -177,7 +202,7 @@ class ThreadsFragment : MainPageFragment() {
             contentDescription = getString(R.string.reload)
             addView(ProgressBar(ctx), flp(ctx.dp(18), ctx.dp(18), Gravity.CENTER))
             layoutParams = lp(ctx.dp(48), ctx.dp(48))
-        } else ctx.iconButton(R.drawable.ic_tb_refresh, UiColors.Title, getString(R.string.reload)) { vm.reload() }
+        } else ctx.iconButton(R.drawable.ic_tb_refresh, UiColors.Title, getString(R.string.reload)) { reload() }
         frame.setHeader(whiteHeader(getString(when (channel) {
             ThreadChannel.USERS -> SuggestionBoxItem.USERS_COMPANY.label
             ThreadChannel.ADMIN -> SuggestionBoxItem.COMPANY_ADMIN.label
@@ -523,14 +548,18 @@ class ThreadsViewModel @Inject constructor(
         _filter.value = f
     }
 
-    /** Loads the list again; ignored while a reload is still running. */
-    fun reload() {
+    /** Checks for new messages in this box and loads the list again; ignored while a reload is still running. */
+    fun reload(done: (Int) -> Unit = {}) {
         if (_refreshing.value) return
         viewModelScope.launch {
             _refreshing.value = true
+            val n = withContext(Dispatchers.Default) {
+                delay(600)
+                repo.checkNew(channel)
+            }
             tick.value++
-            delay(600)
             _refreshing.value = false
+            done(n)
         }
     }
 
