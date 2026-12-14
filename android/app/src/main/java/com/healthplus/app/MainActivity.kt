@@ -28,6 +28,7 @@ import com.healthplus.app.ui.main.AdMenuItem
 import com.healthplus.app.ui.main.CensorMenuItem
 import com.healthplus.app.ui.main.StatsMenuItem
 import com.healthplus.app.ui.main.FinanceMenuItem
+import com.healthplus.app.ui.main.FeedbackMenuItem
 import com.healthplus.app.ui.main.ReduceMenuItem
 import com.healthplus.app.ui.navigation.AppNav
 import com.healthplus.app.ui.navigation.AppNavHostFragment
@@ -181,6 +182,8 @@ class MainActivity : AppCompatActivity(), AppNav {
             DrawerItem.STATS -> openStatsMenu(StatsMenuItem.SUMMARY)
             // Financial opens its bottom sheet from the sidebar; Shop wallet otherwise.
             DrawerItem.FINANCE -> openFinanceMenu(FinanceMenuItem.WALLET)
+            // Feedback opens its bottom sheet from the sidebar; Product feedback otherwise.
+            DrawerItem.FEEDBACK -> openFeedbackMenu(FeedbackMenuItem.PRODUCT)
             DrawerItem.NOTICES -> openNoticeList()
             DrawerItem.SETTINGS -> openAboveHome(Routes.SETTINGS)
         }
@@ -214,6 +217,8 @@ class MainActivity : AppCompatActivity(), AppNav {
     override fun openStatsMenu(item: StatsMenuItem): Unit = openAboveHome(Routes.stats(item))
 
     override fun openFinanceMenu(item: FinanceMenuItem): Unit = openAboveHome(Routes.finance(item))
+
+    override fun openFeedbackMenu(item: FeedbackMenuItem): Unit = openAboveHome(Routes.feedback(item))
 
     override fun openDepositHistory(): Unit = push(Routes.DEPOSIT_HISTORY)
 

@@ -69,6 +69,7 @@ enum class DrawerItem(@StringRes val label: Int, @DrawableRes val icon: Int) {
     CENSOR(R.string.menu_censor, R.drawable.ic_tb_shield_check),
     STATS(R.string.menu_stats, R.drawable.ic_tb_chart_bar),
     FINANCE(R.string.menu_finance, R.drawable.ic_tb_coin),
+    FEEDBACK(R.string.menu_feedback, R.drawable.ic_tb_message_dots),
     NOTICES(R.string.menu_notices, R.drawable.ic_tb_bell),
     SETTINGS(R.string.menu_settings, R.drawable.ic_tb_settings),
 }
@@ -78,4 +79,10 @@ enum class FinanceMenuItem(@StringRes val label: Int, @DrawableRes val icon: Int
     WALLET(R.string.fin_wallet, R.drawable.ic_tb_wallet),
     SALES_REPORT(R.string.fin_sales_report, R.drawable.ic_tb_report_money),
     BILLS(R.string.fin_bills, R.drawable.ic_tb_file_invoice),
+}
+
+/** Feedback (sidebar bottom sheet). */
+enum class FeedbackMenuItem(@StringRes val label: Int, @DrawableRes val icon: Int) {
+    PRODUCT(R.string.fb_product, R.drawable.ic_tb_package),
+    COMPANY(R.string.fb_company, R.drawable.ic_tb_building),
 }

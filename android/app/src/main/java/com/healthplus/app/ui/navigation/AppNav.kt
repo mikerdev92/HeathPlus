@@ -24,6 +24,8 @@ interface AppNav {
     fun openStatsMenu(item: com.healthplus.app.ui.main.StatsMenuItem)
     /** Financial sheet: Shop wallet / Sales report / Bill list (placeholders until specified). */
     fun openFinanceMenu(item: com.healthplus.app.ui.main.FinanceMenuItem)
+    /** Feedback sheet (sidebar): Product feedback / Company feedback (the same view-only review page). */
+    fun openFeedbackMenu(item: com.healthplus.app.ui.main.FeedbackMenuItem)
     /** Shop wallet → History: all deposit requests. */
     fun openDepositHistory()
     /** Sales report → one product's details and orders, starting on [range]. */

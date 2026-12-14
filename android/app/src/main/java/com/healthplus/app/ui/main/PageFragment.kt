@@ -161,6 +161,7 @@ abstract class MainPageFragment : PageFragment() {
     private var censorOpen = false
     private var statsOpen = false
     private var financeOpen = false
+    private var feedbackOpen = false
 
     /** The page's normal white header. */
     protected fun whiteHeader(title: String, actions: List<View> = emptyList(), onBack: (() -> Unit)? = null): Header =
@@ -177,6 +178,7 @@ abstract class MainPageFragment : PageFragment() {
         if (savedInstanceState?.getBoolean(KEY_CENSOR) == true) showCensorSheet()
         if (savedInstanceState?.getBoolean(KEY_STATS) == true) showStatsSheet()
         if (savedInstanceState?.getBoolean(KEY_FINANCE) == true) showFinanceSheet()
+        if (savedInstanceState?.getBoolean(KEY_FEEDBACK) == true) showFeedbackSheet()
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -188,6 +190,7 @@ abstract class MainPageFragment : PageFragment() {
         outState.putBoolean(KEY_CENSOR, censorOpen)
         outState.putBoolean(KEY_STATS, statsOpen)
         outState.putBoolean(KEY_FINANCE, financeOpen)
+        outState.putBoolean(KEY_FEEDBACK, feedbackOpen)
     }
 
     private fun buildDrawer(profile: UserDto?) {
@@ -212,6 +215,8 @@ abstract class MainPageFragment : PageFragment() {
                     showStatsSheet()
                 } else if (item == DrawerItem.FINANCE) {
                     showFinanceSheet()
+                } else if (item == DrawerItem.FEEDBACK) {
+                    showFeedbackSheet()
                 } else {
                     frame.closeDrawer(animate = false)
                     nav.openDrawerItem(item)
@@ -395,6 +400,25 @@ abstract class MainPageFragment : PageFragment() {
         sheet = track(ctx.bottomSheet(content) { financeOpen = false })
     }
 
+    /** Feedback: Product feedback, Company feedback. */
+    private fun showFeedbackSheet() {
+        val ctx = requireContext()
+        feedbackOpen = true
+        lateinit var sheet: Dialog
+        val content = ctx.vertical {
+            padDp(0, 8, 0, 16)
+            FeedbackMenuItem.entries.forEachIndexed { i, item ->
+                if (i > 0) addView(ctx.divider())
+                addView(ctx.sheetRow(item.icon, getString(item.label)) {
+                    sheet.dismiss()
+                    frame.closeDrawer(animate = false)
+                    nav.openFeedbackMenu(item)
+                })
+            }
+        }
+        sheet = track(ctx.bottomSheet(content) { feedbackOpen = false })
+    }
+
     private fun confirmLogout() {
         track(
             AlertDialog.Builder(requireContext())
@@ -413,6 +437,7 @@ abstract class MainPageFragment : PageFragment() {
         const val KEY_CENSOR = "censor_sheet"
         const val KEY_STATS = "stats_sheet"
         const val KEY_FINANCE = "finance_sheet"
+        const val KEY_FEEDBACK = "feedback_sheet"
     }
 }
 

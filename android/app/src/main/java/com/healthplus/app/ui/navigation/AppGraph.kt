@@ -21,6 +21,8 @@ import com.healthplus.app.ui.main.AdMenuItem
 import com.healthplus.app.ui.main.CensorMenuItem
 import com.healthplus.app.ui.main.StatsMenuItem
 import com.healthplus.app.ui.main.FinanceMenuItem
+import com.healthplus.app.ui.main.FeedbackMenuItem
+import com.healthplus.app.ui.feedback.FeedbackFragment
 import com.healthplus.app.ui.finance.BillListFragment
 import com.healthplus.app.ui.finance.ShopWalletFragment
 import com.healthplus.app.ui.finance.DepositHistoryFragment
@@ -109,6 +111,7 @@ object Routes {
     fun censor(item: CensorMenuItem): String = "censor_${item.name.lowercase()}"
     fun stats(item: StatsMenuItem): String = "stats_${item.name.lowercase()}"
     fun finance(item: FinanceMenuItem): String = "finance_${item.name.lowercase()}"
+    fun feedback(item: FeedbackMenuItem): String = "feedback_${item.name.lowercase()}"
     const val DEPOSIT_HISTORY = "finance_deposit_history"
     const val SALES_PRODUCT = "finance_sales_product/{${SalesProductFragment.ARG_ID}}?range={${SalesProductFragment.ARG_RANGE}}"
     fun salesProduct(id: Long, range: SummaryRange): String = "finance_sales_product/$id?range=${range.name}"
@@ -251,6 +254,12 @@ fun NavController.buildAppGraph(): NavGraph = createGraph(startDestination = Rou
         argument(SalesProductFragment.ARG_RANGE) { type = NavType.StringType; defaultValue = SummaryRange.TODAY.name }
     }
     fragment<BillListFragment>(Routes.finance(FinanceMenuItem.BILLS))
+    // Product and Company feedback: the same page, each with its own reviews.
+    FeedbackMenuItem.entries.forEach { item ->
+        fragment<FeedbackFragment>(Routes.feedback(item)) {
+            argument(FeedbackFragment.ARG_ITEM) { type = NavType.StringType; defaultValue = item.name }
+        }
+    }
     AdMenuItem.entries.filter { it == AdMenuItem.RECOMMEND }.forEach { item ->
         fragment<AdPlaceholderFragment>(Routes.ad(item)) {
             argument(AdPlaceholderFragment.ARG_ITEM) { type = NavType.StringType; defaultValue = item.name }

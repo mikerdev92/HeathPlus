@@ -106,3 +106,13 @@ The search field in a header has no box or padding of its own; it takes the head
 
 - **Shop name, balance, order and sales charts, shop info and product questions are EXAMPLE DATA** generated in `android/.../data/shop/ShopRepository.kt` (no on-screen label, at the user's request). No shop, order, sales or product-question backend exists yet.
 - Orders, Suggestions and Feedback are still placeholder pages.
+- **Product feedback** (sidebar → Feedback sheet → Product feedback): **view only** — users' reviews; nothing is created, edited or replied to here.
+  - Header: sidebar button, page name, **reload** at the far right (a spinner while it reloads).
+  - Nav bar: **All / Approved / Under review / Rejected**, each with its count below the name.
+  - Under the nav bar: **average feedback score** (number, stars, review count) of the tab and filter shown, and the **Filter** button at the right (blue with a dot while a filter is in use).
+  - Filter opens the **right side panel**: Search box (product name / number / message) → **Score** select (bottom sheet: All, 5–1) → **Product type** select (bottom sheet: all product types) → **Reviewer** search box → **Start / End date** → **Reset** and **Filter** buttons at the bottom. The filters in use show above the list with Clear.
+  - Each review card: **user avatar** (top left), **user name** and **date**; at the right the **score as stars** and the review status; then **Product No.**, **Product name**, **Paid price**, then the **feedback text** (three lines, Read more), photo count, and the reason for rejected reviews. Tapping a card shows the whole review (Close). 20 a page.
+  - Example data in `android/.../data/feedback/FeedbackRepository.kt`, loaded on a worker thread (works offline). **Company feedback** (sidebar → Feedback → Company feedback) is the same page with its own example reviews, except:
+    - Under the nav bar: on **one line**, numbers only with short labels: **Credit** (the shop's credit score, mean of the three, out of 5), **Explain** (product explanation), **Price**, **Delivery**; Filter at the right.
+    - Each card: **avatar** top left with the **date and time** at the right (status below it); then **Name**, **Order No.**, **Product explanation**, **Price** and **Delivery** scores as stars, then the feedback text.
+    - The filter panel has only Search (Order No. or message), Reviewer and Start / End date — **no Score or Product type**.
