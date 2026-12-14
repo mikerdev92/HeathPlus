@@ -40,6 +40,7 @@ import com.healthplus.app.ui.kit.outlineButton
 import com.healthplus.app.ui.kit.padDp
 import com.healthplus.app.ui.kit.statusBar
 import com.healthplus.app.ui.kit.text
+import com.healthplus.app.ui.kit.vScroll
 import com.healthplus.app.ui.kit.vertical
 import com.healthplus.app.ui.navigation.nav
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -158,6 +159,7 @@ abstract class MainPageFragment : PageFragment() {
     private var reduceOpen = false
     private var adOpen = false
     private var censorOpen = false
+    private var statsOpen = false
 
     /** The page's normal white header. */
     protected fun whiteHeader(title: String, actions: List<View> = emptyList(), onBack: (() -> Unit)? = null): Header =
@@ -172,6 +174,7 @@ abstract class MainPageFragment : PageFragment() {
         if (savedInstanceState?.getBoolean(KEY_REDUCE) == true) showReduceSheet()
         if (savedInstanceState?.getBoolean(KEY_AD) == true) showAdSheet()
         if (savedInstanceState?.getBoolean(KEY_CENSOR) == true) showCensorSheet()
+        if (savedInstanceState?.getBoolean(KEY_STATS) == true) showStatsSheet()
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -181,6 +184,7 @@ abstract class MainPageFragment : PageFragment() {
         outState.putBoolean(KEY_REDUCE, reduceOpen)
         outState.putBoolean(KEY_AD, adOpen)
         outState.putBoolean(KEY_CENSOR, censorOpen)
+        outState.putBoolean(KEY_STATS, statsOpen)
     }
 
     private fun buildDrawer(profile: UserDto?) {
@@ -201,6 +205,8 @@ abstract class MainPageFragment : PageFragment() {
                     showAdSheet()
                 } else if (item == DrawerItem.CENSOR) {
                     showCensorSheet()
+                } else if (item == DrawerItem.STATS) {
+                    showStatsSheet()
                 } else {
                     frame.closeDrawer(animate = false)
                     nav.openDrawerItem(item)
@@ -346,6 +352,25 @@ abstract class MainPageFragment : PageFragment() {
         sheet = track(ctx.bottomSheet(content) { censorOpen = false })
     }
 
+    /** Analytical statistics: 11 entries, so the sheet scrolls on short screens. */
+    private fun showStatsSheet() {
+        val ctx = requireContext()
+        statsOpen = true
+        lateinit var sheet: Dialog
+        val content = ctx.vScroll(ctx.vertical {
+            padDp(0, 8, 0, 16)
+            StatsMenuItem.entries.forEachIndexed { i, item ->
+                if (i > 0) addView(ctx.divider())
+                addView(ctx.sheetRow(item.icon, getString(item.label)) {
+                    sheet.dismiss()
+                    frame.closeDrawer(animate = false)
+                    nav.openStatsMenu(item)
+                })
+            }
+        })
+        sheet = track(ctx.bottomSheet(content) { statsOpen = false })
+    }
+
     private fun confirmLogout() {
         track(
             AlertDialog.Builder(requireContext())
@@ -362,6 +387,7 @@ abstract class MainPageFragment : PageFragment() {
         const val KEY_REDUCE = "reduce_sheet"
         const val KEY_AD = "ad_sheet"
         const val KEY_CENSOR = "censor_sheet"
+        const val KEY_STATS = "stats_sheet"
     }
 }
 

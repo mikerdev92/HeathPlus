@@ -20,6 +20,10 @@ interface AppNav {
     fun openAdMenu(item: com.healthplus.app.ui.main.AdMenuItem)
     /** Publication censorship sheet: Notice news / Image ads. */
     fun openCensorMenu(item: com.healthplus.app.ui.main.CensorMenuItem)
+    /** Analytical statistics sheet: one page per entry (placeholders until specified). */
+    fun openStatsMenu(item: com.healthplus.app.ui.main.StatsMenuItem)
+    /** Analyze / Products → one product's history page, starting on [range]. */
+    fun openProductHistory(productId: Long, range: com.healthplus.app.domain.SummaryRange)
     /** Classification service → a theme: its classification list. */
     fun openClassificationTheme(id: Long)
     /** Classification list → More: the classification's products. */

@@ -44,6 +44,21 @@ enum class CensorMenuItem(@StringRes val label: Int, @DrawableRes val icon: Int)
     IMAGE(R.string.censor_image, R.drawable.ic_tb_photo),
 }
 
+/** Bottom sheet from the sidebar's Analytical statistics item. */
+enum class StatsMenuItem(@StringRes val label: Int, @DrawableRes val icon: Int) {
+    SUMMARY(R.string.stats_summary, R.drawable.ic_tb_report_analytics),
+    PRODUCTS(R.string.stats_products, R.drawable.ic_tb_package),
+    EARNING(R.string.stats_earning, R.drawable.ic_tb_report_money),
+    ORDERS(R.string.stats_orders, R.drawable.ic_tb_receipt),
+    SEARCH_COUNT(R.string.stats_search, R.drawable.ic_tb_search),
+    PRODUCT_TYPES(R.string.stats_types, R.drawable.ic_tb_category),
+    CLIENTS(R.string.stats_clients, R.drawable.ic_tb_users),
+    VISITORS(R.string.stats_visitors, R.drawable.ic_tb_eye),
+    DELIVERERS(R.string.stats_deliverers, R.drawable.ic_tb_truck_delivery),
+    DELIVERY_REGIONS(R.string.stats_regions, R.drawable.ic_tb_map_pin),
+    EMPLOYEES(R.string.stats_employees, R.drawable.ic_tb_id_badge),
+}
+
 /** Sidebar list, top to bottom. */
 enum class DrawerItem(@StringRes val label: Int, @DrawableRes val icon: Int) {
     HOME(R.string.menu_home, R.drawable.ic_tb_home),
@@ -52,6 +67,7 @@ enum class DrawerItem(@StringRes val label: Int, @DrawableRes val icon: Int) {
     REDUCE(R.string.menu_reduce, R.drawable.ic_tb_trending_down),
     AD(R.string.menu_ad, R.drawable.ic_tb_ad),
     CENSOR(R.string.menu_censor, R.drawable.ic_tb_shield_check),
+    STATS(R.string.menu_stats, R.drawable.ic_tb_chart_bar),
     NOTICES(R.string.menu_notices, R.drawable.ic_tb_bell),
     SETTINGS(R.string.menu_settings, R.drawable.ic_tb_settings),
 }

@@ -19,6 +19,16 @@ import com.healthplus.app.ui.main.DeliveryMenuItem
 import com.healthplus.app.ui.main.MainTab
 import com.healthplus.app.ui.main.AdMenuItem
 import com.healthplus.app.ui.main.CensorMenuItem
+import com.healthplus.app.ui.main.StatsMenuItem
+import com.healthplus.app.domain.SummaryRange
+import com.healthplus.app.ui.stats.AnalyzeSummaryFragment
+import com.healthplus.app.ui.stats.DelivererStatsFragment
+import com.healthplus.app.ui.stats.EarningStatsFragment
+import com.healthplus.app.ui.stats.EmployeeStatsFragment
+import com.healthplus.app.ui.stats.ProductHistoryFragment
+import com.healthplus.app.ui.stats.ProductStatsFragment
+import com.healthplus.app.ui.stats.SearchCountFragment
+import com.healthplus.app.ui.stats.StatsPlaceholderFragment
 import com.healthplus.app.ui.main.ReduceMenuItem
 import com.healthplus.app.ui.ad.AdPlaceholderFragment
 import com.healthplus.app.ui.ad.NoticeNewsFragment
@@ -91,6 +101,9 @@ object Routes {
     fun reduce(item: ReduceMenuItem): String = "reduce_${item.name.lowercase()}"
     fun ad(item: AdMenuItem): String = "ad_${item.name.lowercase()}"
     fun censor(item: CensorMenuItem): String = "censor_${item.name.lowercase()}"
+    fun stats(item: StatsMenuItem): String = "stats_${item.name.lowercase()}"
+    const val PRODUCT_HISTORY = "stats_product/{${ProductHistoryFragment.ARG_ID}}?range={${ProductHistoryFragment.ARG_RANGE}}"
+    fun productHistory(id: Long, range: SummaryRange): String = "stats_product/$id?range=${range.name}"
     const val CLS_THEME = "cls_theme/{${ClassificationListFragment.ARG_THEME}}"
     fun clsTheme(id: Long): String = "cls_theme/$id"
     const val CLS_PRODUCTS = "cls_products/{${ClassificationProductsFragment.ARG_ID}}"
@@ -189,6 +202,36 @@ fun NavController.buildAppGraph(): NavGraph = createGraph(startDestination = Rou
     fragment<SaleHelpFragment>(Routes.ad(AdMenuItem.SALE_HELP))
     fragment<SaleHelpTopicFragment>(Routes.SALE_HELP_TOPIC) {
         argument(SaleHelpTopicFragment.ARG_TOPIC) { type = NavType.StringType }
+    }
+    fragment<AnalyzeSummaryFragment>(Routes.stats(StatsMenuItem.SUMMARY))
+    listOf(StatsMenuItem.PRODUCTS, StatsMenuItem.PRODUCT_TYPES, StatsMenuItem.VISITORS).forEach { item ->
+        fragment<ProductStatsFragment>(Routes.stats(item)) {
+            argument(ProductStatsFragment.ARG_ITEM) { type = NavType.StringType; defaultValue = item.name }
+        }
+    }
+    fragment<SearchCountFragment>(Routes.stats(StatsMenuItem.SEARCH_COUNT))
+    fragment<EmployeeStatsFragment>(Routes.stats(StatsMenuItem.EMPLOYEES))
+    listOf(StatsMenuItem.DELIVERERS, StatsMenuItem.DELIVERY_REGIONS).forEach { item ->
+        fragment<DelivererStatsFragment>(Routes.stats(item)) {
+            argument(DelivererStatsFragment.ARG_ITEM) { type = NavType.StringType; defaultValue = item.name }
+        }
+    }
+    listOf(StatsMenuItem.EARNING, StatsMenuItem.ORDERS, StatsMenuItem.CLIENTS).forEach { item ->
+        fragment<EarningStatsFragment>(Routes.stats(item)) {
+            argument(EarningStatsFragment.ARG_ITEM) { type = NavType.StringType; defaultValue = item.name }
+        }
+    }
+    fragment<ProductHistoryFragment>(Routes.PRODUCT_HISTORY) {
+        argument(ProductHistoryFragment.ARG_ID) { type = NavType.LongType }
+        argument(ProductHistoryFragment.ARG_RANGE) { type = NavType.StringType; defaultValue = SummaryRange.LAST_30_DAYS.name }
+    }
+    StatsMenuItem.entries.filter { it !in listOf(StatsMenuItem.SUMMARY, StatsMenuItem.PRODUCTS, StatsMenuItem.EARNING, StatsMenuItem.ORDERS,
+        StatsMenuItem.SEARCH_COUNT, StatsMenuItem.PRODUCT_TYPES, StatsMenuItem.CLIENTS,
+        StatsMenuItem.VISITORS, StatsMenuItem.DELIVERERS, StatsMenuItem.DELIVERY_REGIONS,
+        StatsMenuItem.EMPLOYEES) }.forEach { item ->
+        fragment<StatsPlaceholderFragment>(Routes.stats(item)) {
+            argument(StatsPlaceholderFragment.ARG_ITEM) { type = NavType.StringType; defaultValue = item.name }
+        }
     }
     AdMenuItem.entries.filter { it == AdMenuItem.RECOMMEND }.forEach { item ->
         fragment<AdPlaceholderFragment>(Routes.ad(item)) {
