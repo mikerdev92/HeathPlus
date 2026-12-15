@@ -30,10 +30,9 @@ enum class DepositStatus { PENDING, COMPLETED, FAILED }
 
 /** A deposit request; it waits for the payment to be confirmed before it reaches the wallet. */
 data class WalletDeposit(val id: Long, val amount: Double, val currency: SaleCurrency, val method: DepositMethod,
-                         val collateral: Boolean, val requestedAt: String, val status: DepositStatus = DepositStatus.PENDING) {
-    /** Shown on the History page, e.g. "DP20261215-0021". */
-    val number: String get() = "DP" + requestedAt.take(10).replace("-", "") + "-%04d".format(id)
-}
+                         val collateral: Boolean, val requestedAt: String, val status: DepositStatus = DepositStatus.PENDING,
+                         /** Shown on the History page, e.g. "DP20261215-0021". */
+                         val number: String = "")
 
 /** Bill list tabs: not paid yet, paid and waiting for the platform to confirm, confirmed. */
 enum class BillStatus { WAITING_PAYMENT, WAITING_CONFIRM, COMPLETED }

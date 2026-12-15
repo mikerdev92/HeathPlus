@@ -6,7 +6,6 @@ import android.view.Gravity
 import android.view.View
 import android.widget.FrameLayout
 import android.widget.LinearLayout
-import android.widget.Toast
 import androidx.annotation.StringRes
 import androidx.fragment.app.viewModels
 import androidx.lifecycle.SavedStateHandle
@@ -48,7 +47,14 @@ import dagger.hilt.android.AndroidEntryPoint
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import androidx.lifecycle.viewModelScope
+import com.healthplus.app.core.ApiResult
+import com.healthplus.app.ui.kit.syncStatusView
+import com.healthplus.app.ui.kit.toastResult
 import java.util.Locale
 import javax.inject.Inject
 
@@ -71,6 +77,7 @@ class BillListFragment : MainPageFragment() {
         lazy.view.setPadding(ctx.dp(12), 0, ctx.dp(12), ctx.dp(24))
         frame.setBody(ctx.vertical {
             setBackgroundColor(UiColors.PageGrey)
+            addView(syncStatusView(vm.sync) { vm.retry() })
             addView(tabsBox)
             addView(ctx.divider())
             addView(lazy.view, lp(MATCH, 0, 1f))
@@ -112,9 +119,8 @@ class BillListFragment : MainPageFragment() {
                 error.visibility = View.VISIBLE
                 return@footerButtons
             }
-            vm.pay(number, m)
+            vm.pay(number, m) { r -> context?.toastResult(r, R.string.pay_sent) }
             closeModals()
-            Toast.makeText(ctx, R.string.pay_sent, Toast.LENGTH_SHORT).show()
         }.first else ctx.horizontal {
             padDp(12, 8)
             addView(ctx.outlineButton(getString(R.string.close), onClick = { closeModals() }), lp(0, ctx.dp(40), 1f))
@@ -274,17 +280,23 @@ class BillListViewModel @Inject constructor(
 ) : ViewModel() {
     data class State(val tab: BillStatus, val bills: List<Bill>, val counts: Map<BillStatus, Int>)
 
-    private fun counts() = BillStatus.entries.associateWith { repo.bills(it).size }
-    private val _state = MutableStateFlow(load(
-        saved.get<String>(KEY_TAB)?.let { runCatching { BillStatus.valueOf(it) }.getOrNull() } ?: BillStatus.WAITING_PAYMENT))
-    val state: StateFlow<State> = _state.asStateFlow()
+    private val tab = MutableStateFlow(
+        saved.get<String>(KEY_TAB)?.let { runCatching { BillStatus.valueOf(it) }.getOrNull() } ?: BillStatus.WAITING_PAYMENT)
 
-    private fun load(tab: BillStatus): State {
-        saved[KEY_TAB] = tab.name
-        return State(tab, repo.bills(tab), counts())
+    val state: StateFlow<State> = combine(tab, repo.billSync.value) { t, all ->
+        State(t, all.filter { it.status == t }, BillStatus.entries.associateWith { st -> all.count { it.status == st } })
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, State(tab.value, emptyList(), emptyMap()))
+
+    val sync = repo.billSync.status
+
+    init { repo.billSync.ensure() }
+
+    fun retry() { repo.billSync.refresh() }
+
+    fun setTab(t: BillStatus) {
+        saved[KEY_TAB] = t.name
+        tab.value = t
     }
-
-    fun setTab(t: BillStatus) { if (_state.value.tab != t) _state.value = load(t) }
 
     fun bill(number: String): Bill? = repo.bill(number)
 
@@ -301,10 +313,9 @@ class BillListViewModel @Inject constructor(
         saved.remove<String>(KEY_METHOD)
     }
 
-    /** Pays the bill (it moves to Waiting confirm) and reloads the tab and the counts. */
-    fun pay(number: String, method: BillPayMethod) {
-        repo.payBill(number, method)
-        _state.value = load(_state.value.tab)
+    /** Pays the bill on the server (the list and counts reload); [done] gets the result on the main thread. */
+    fun pay(number: String, method: BillPayMethod, done: (ApiResult<*>) -> Unit) {
+        viewModelScope.launch { done(repo.payBill(number, method)) }
     }
 
     private companion object {

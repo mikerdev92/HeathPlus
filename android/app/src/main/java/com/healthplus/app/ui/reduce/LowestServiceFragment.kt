@@ -9,7 +9,6 @@ import android.view.Gravity
 import android.view.View
 import android.widget.FrameLayout
 import android.widget.TextView
-import android.widget.Toast
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.core.view.ViewCompat
@@ -17,6 +16,15 @@ import androidx.fragment.app.viewModels
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import com.healthplus.app.R
+import kotlinx.coroutines.launch
+import androidx.lifecycle.viewModelScope
+import com.healthplus.app.domain.LowestRequest
+import com.healthplus.app.core.ApiResult
+import com.healthplus.app.ui.messageRes
+import com.healthplus.app.ui.kit.LazyList
+import com.healthplus.app.ui.kit.collect
+import com.healthplus.app.ui.kit.toastResult
+import com.healthplus.app.ui.kit.syncStatusView
 import com.healthplus.app.data.lowest.LowestServiceRepository
 import com.healthplus.app.domain.LowestPosition
 import com.healthplus.app.ui.common.bottomSheet
@@ -66,16 +74,54 @@ class LowestServiceFragment : MainPageFragment() {
     override fun build(frame: PageFrame, savedInstanceState: Bundle?) {
         val ctx = requireContext()
         val help = ctx.iconButton(R.drawable.ic_tb_help_circle, UiColors.Title, getString(R.string.lowest_help)) { showHelp() }
-        val reload = ctx.iconButton(R.drawable.ic_tb_refresh, UiColors.Title, getString(R.string.reload)) {}
+        val reload = ctx.iconButton(R.drawable.ic_tb_refresh, UiColors.Title, getString(R.string.reload)) { vm.reload() }
         frame.setHeader(whiteHeader(getString(ReduceMenuItem.LOWEST.label), actions = listOf(help, reload)).view)
-        frame.setBody(ctx.frame {
+        val empty = ctx.text(getString(R.string.lowest_empty), 14, UiColors.Grey) { gravity = Gravity.CENTER; padDp(32, 0) }
+        val lazy = LazyList(ctx, dividers = false)
+        lazy.view.clipToPadding = false
+        lazy.view.setPadding(ctx.dp(12), 0, ctx.dp(12), ctx.dp(88))
+        frame.setBody(ctx.vertical {
             setBackgroundColor(UiColors.PageGrey)
-            addView(ctx.text(getString(R.string.lowest_empty), 14, UiColors.Grey) { gravity = Gravity.CENTER; padDp(32, 0) },
-                flp(MATCH, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.CENTER))
-            addView(addButton(), flp(dp(56), dp(56), Gravity.BOTTOM or Gravity.END) { rightMargin = dp(16); bottomMargin = dp(16) })
+            addView(syncStatusView(vm.sync) { vm.reload() })
+            addView(ctx.frame {
+                addView(lazy.view, FrameLayout.LayoutParams(MATCH, MATCH))
+                addView(empty, flp(MATCH, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.CENTER))
+                addView(addButton(), flp(dp(56), dp(56), Gravity.BOTTOM or Gravity.END) { rightMargin = dp(16); bottomMargin = dp(16) })
+            }, lp(MATCH, 0, 1f))
         })
+        frame.hideNavWhileScrolling(lazy.view)
+        collect(vm.requests) { list ->
+            empty.visibility = if (list.isEmpty()) View.VISIBLE else View.GONE
+            lazy.submit(emptyList(), list.map { r -> { requestRow(r) } }, emptyList(), false)
+        }
         // The modal was open before a rotation / language switch: open it again with what was entered.
         if (vm.open) openRequest()
+    }
+
+    /** One request: position, period, product numbers, the amount charged and its bill. */
+    private fun requestRow(r: LowestRequest): View {
+        val ctx = requireContext()
+        fun line(@StringRes label: Int, value: String, color: Int = UiColors.Title) = ctx.horizontal {
+            padDp(0, 3)
+            addView(ctx.text(getString(label), 13, UiColors.Grey), lp(dp(96), -2))
+            addView(ctx.text(value, 13, color, maxLines = 3), lp(0, -2, 1f))
+        }
+        return ctx.frame { padDp(0, 10, 0, 0) }.apply {
+            addView(ctx.vertical {
+                background = ctx.roundedDp(UiColors.White, 10)
+                padDp(14, 12)
+                addView(ctx.horizontal {
+                    gravity = Gravity.CENTER_VERTICAL
+                    addView(ctx.text(positionText(r.position), 15, UiColors.Title, bold = true, maxLines = 1), lp(0, -2, 1f))
+                    addView(ctx.text(String.format(Locale.US, "¥%.2f", r.amount), 15, UiColors.Price, bold = true, maxLines = 1))
+                })
+                addView(ctx.divider(verticalMarginDp = 8))
+                addView(line(R.string.reduce_period, getString(R.string.lowest_period_value, r.start, r.end, r.days)))
+                addView(line(R.string.lowest_numbers, r.productNumbers.joinToString(", ")))
+                addView(line(R.string.dh_time, r.requestedAt))
+                r.billNumber?.let { addView(line(R.string.bill_number, it, UiColors.Blue)) }
+            }, flp(MATCH, FrameLayout.LayoutParams.WRAP_CONTENT))
+        }
     }
 
     /** Bottom sheet explaining the Lowest service, with OK. */
@@ -162,9 +208,16 @@ class LowestServiceFragment : MainPageFragment() {
                 error.visibility = View.VISIBLE
                 return@footerButtons
             }
-            vm.submit()
-            closeModals()
-            Toast.makeText(ctx, R.string.lowest_paid, Toast.LENGTH_SHORT).show()
+            vm.submit { r ->
+                if (r is ApiResult.Failure) {
+                    val unknown = LowestServiceRepository.unknownIn(r)
+                    error.text = if (unknown != null) getString(R.string.lowest_err_unknown, unknown) else getString(r.messageRes())
+                    error.visibility = View.VISIBLE
+                } else {
+                    closeModals()
+                    context?.toastResult(r, R.string.lowest_paid)
+                }
+            }
         }
         val content = ctx.vScroll(ctx.vertical {
             padDp(16, 18, 16, 8)
@@ -299,8 +352,7 @@ class LowestServiceViewModel @Inject constructor(
             d == null || d < LowestServiceRepository.MIN_DAYS || d > LowestServiceRepository.MAX_DAYS -> R.string.lowest_err_days to null
             start < LowestServiceRepository.today() -> R.string.pref_err_past to null
             numbers.isEmpty() -> R.string.lowest_err_numbers to null
-            else -> LowestServiceRepository.unknown(numbers).takeIf { it.isNotEmpty() }
-                ?.let { R.string.lowest_err_unknown to it.joinToString(", ") }
+            else -> null
         }
     }
 
@@ -311,9 +363,22 @@ class LowestServiceViewModel @Inject constructor(
         return p.perDay * d
     }
 
-    fun submit() {
-        repo.request(position!!, days.toInt(), start, LowestServiceRepository.parseNumbers(numbers))
-        open = false
+    val requests = repo.sync.value
+    val sync = repo.sync.status
+
+    init { repo.sync.ensure() }
+
+    fun reload() { repo.sync.refresh() }
+
+    /** Sends the request (the server checks the numbers and issues the bill); [done] runs on the main thread. */
+    fun submit(done: (ApiResult<*>) -> Unit) {
+        val p = position ?: return
+        val d = days.toIntOrNull() ?: return
+        viewModelScope.launch {
+            val r = repo.request(p, d, start, LowestServiceRepository.parseNumbers(numbers))
+            if (r is ApiResult.Success) open = false
+            done(r)
+        }
     }
 
     private companion object {

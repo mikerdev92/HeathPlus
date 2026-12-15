@@ -1,27 +1,53 @@
 "use client";
 
-import { App, Button, Card, Form, InputNumber, Select, Switch } from "antd";
+import { Alert, App, Button, Card, Form, Input, InputNumber, Select, Skeleton, Switch, Typography } from "antd";
+import { useEffect, useState } from "react";
+import { ErrorState } from "@/components/ErrorState";
+import { dateTime } from "@/components/format";
+import { useRemote } from "@/hooks/useRemote";
 import { useI18n } from "@/i18n/I18nProvider";
+import { errorText, settingsApi } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
+import type { PlatformSettings } from "@/lib/types";
 
-type AppConfig = { defaultLocale: "en" | "zh-CN"; maintenance: boolean; rateLimit: number };
+type Values = Omit<PlatformSettings, "updatedAt" | "updatedBy">;
 
-// TODO: wire to a config-service endpoint (backed by Azure App Configuration).
+/** Platform settings stored in shop-service; the app and shop APIs apply them (see SettingsService). */
 export default function SettingsPage() {
   const { t } = useI18n();
   const { can } = useAuth();
   const { message } = App.useApp();
   const editable = can("settings:manage");
+  const [form] = Form.useForm<Values>();
+  const [saving, setSaving] = useState(false);
+  const { data, error, reload } = useRemote(() => settingsApi.get(), []);
+  const maintenance = Form.useWatch("maintenanceMode", form);
+
+  useEffect(() => {
+    if (data) form.setFieldsValue(data);
+  }, [data, form]);
+
+  if (error && !data) return <ErrorState error={error} onRetry={reload} />;
+  if (!data) return <Skeleton active />;
+
+  async function save(values: Values) {
+    setSaving(true);
+    try {
+      await settingsApi.update({ ...values, maintenanceMessage: values.maintenanceMessage?.trim() || null });
+      message.success(t("settings.saved"));
+      await reload();
+    } catch (e) {
+      message.error(errorText(e, t("common.error")));
+    } finally {
+      setSaving(false);
+    }
+  }
 
   return (
-    <Card title={t("settings.title")} style={{ maxWidth: 640 }}>
-      <Form<AppConfig>
-        layout="vertical"
-        disabled={!editable}
-        initialValues={{ defaultLocale: "en", maintenance: false, rateLimit: 50 }}
-        onFinish={() => message.success(t("settings.saved"))}
-      >
-        <Form.Item name="defaultLocale" label={t("settings.defaultLocale")}>
+    <Card title={t("settings.title")} style={{ maxWidth: 680 }} extra={<Typography.Text type="secondary">{t("settings.updated", { at: dateTime(data.updatedAt) })}</Typography.Text>}>
+      {!editable && <Alert type="info" showIcon message={t("settings.readOnly")} style={{ marginBottom: 16 }} />}
+      <Form<Values> form={form} layout="vertical" disabled={!editable} onFinish={save}>
+        <Form.Item name="defaultLocale" label={t("settings.defaultLocale")} rules={[{ required: true }]}>
           <Select
             options={[
               { value: "en", label: "English" },
@@ -29,15 +55,28 @@ export default function SettingsPage() {
             ]}
           />
         </Form.Item>
-        <Form.Item name="maintenance" label={t("settings.maintenance")} valuePropName="checked">
+        <Form.Item name="maintenanceMode" label={t("settings.maintenance")} valuePropName="checked" extra={t("settings.maintenanceHint")}>
           <Switch />
         </Form.Item>
-        <Form.Item name="rateLimit" label={t("settings.rateLimit")}>
-          <InputNumber min={1} max={10000} />
+        {maintenance && (
+          <Form.Item name="maintenanceMessage" label={t("settings.maintenanceMessage")} rules={[{ max: 300 }]}>
+            <Input.TextArea rows={2} maxLength={300} showCount />
+          </Form.Item>
+        )}
+        <Form.Item name="lowStockThreshold" label={t("settings.lowStock")} extra={t("settings.lowStockHint")} rules={[{ required: true }]}>
+          <InputNumber min={0} max={10000} />
         </Form.Item>
-        <Button type="primary" htmlType="submit">
-          {t("settings.save")}
-        </Button>
+        <Form.Item name="productsPermittedDefault" label={t("settings.productsPermitted")} rules={[{ required: true }]}>
+          <InputNumber min={0} max={100000} />
+        </Form.Item>
+        <Form.Item name="orderProcessHours" label={t("settings.orderHours")} extra={t("settings.orderHoursHint")} rules={[{ required: true }]}>
+          <InputNumber min={1} max={720} precision={0} addonAfter="h" />
+        </Form.Item>
+        {editable && (
+          <Button type="primary" htmlType="submit" loading={saving}>
+            {t("settings.save")}
+          </Button>
+        )}
       </Form>
     </Card>
   );

@@ -42,7 +42,11 @@ class AuthControllerTests {
             created += r
             UserDto(ids.incrementAndGet(), null, r.cid, r.netId, r.displayName, "en", "ACTIVE")
         }.`when`(users).create(Mockito.any(CreateUserRequest::class.java) ?: CreateUserRequest(displayName = "", locale = null))
+        Mockito.doAnswer { UserDto(it.getArgument(0), null, null, null, "Li Na", "en", if (it.getArgument<Long>(0) in disabled) "DISABLED" else "ACTIVE") }
+            .`when`(users).get(Mockito.anyLong())
     }
+
+    private val disabled = mutableSetOf<Long>()
 
     private fun registerBody(
         cid: String,
@@ -76,6 +80,17 @@ class AuthControllerTests {
         assertEquals(LocalDate.of(1995, 3, 20), sent.birthday)
 
         login("""{"cid":"A100001","netId":"LiNa","password":"Secret123"}""").andExpect { status { isOk() } }
+    }
+
+    @Test
+    fun `a user disabled by an admin cannot sign in`() {
+        register(registerBody("A100009", "locked")).andExpect { status { isCreated() } }
+        disabled += ids.get()
+
+        login("""{"cid":"A100009","netId":"locked","password":"Secret123"}""").andExpect {
+            status { isUnauthorized() }
+            jsonPath("$.error.code") { value("ACCOUNT_DISABLED") }
+        }
     }
 
     @Test

@@ -3,6 +3,7 @@ package com.healthplus.app.data.repository
 import com.healthplus.app.core.ApiResult
 import com.healthplus.app.core.map
 import com.healthplus.app.data.remote.AuthApi
+import com.healthplus.app.data.remote.CachedCall
 import com.healthplus.app.data.remote.LoginRequest
 import com.healthplus.app.data.remote.RefreshRequest
 import com.healthplus.app.data.remote.RegisterRequest
@@ -20,6 +21,8 @@ class AuthRepository @Inject constructor(
     private val api: AuthApi,
     private val session: SessionStore,
     private val users: UserRepository,
+    private val cache: CachedCall,
+    private val store: com.healthplus.app.data.store.StoreRepository,
 ) {
     val isLoggedIn: Flow<Boolean> = session.isLoggedIn
 
@@ -49,10 +52,18 @@ class AuthRepository @Inject constructor(
         session.refreshToken()?.let { safeApiCall { api.logout(RefreshRequest(it)) } }
         session.clear()
         users.clear()
+        cache.clear()
+        store.clear()
+        com.healthplus.app.data.store.AppMode.clear()
     }
 
     private suspend fun ApiResult<TokenPair>.saveSession(): ApiResult<Unit> {
-        if (this is ApiResult.Success) session.save(data)
+        if (this is ApiResult.Success) {
+            // A new sign-in: the role (owns a shop or not) is asked again before the pages open.
+            com.healthplus.app.data.store.AppMode.clear()
+            store.clear()
+            session.save(data)
+        }
         return map { }
     }
 }

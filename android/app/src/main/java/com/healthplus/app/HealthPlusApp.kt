@@ -4,4 +4,9 @@ import android.app.Application
 import dagger.hilt.android.HiltAndroidApp
 
 @HiltAndroidApp
-class HealthPlusApp : Application()
+class HealthPlusApp : Application() {
+    override fun onCreate() {
+        super.onCreate()
+        com.healthplus.app.data.store.AppMode.init(this)
+    }
+}

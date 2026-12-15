@@ -12,4 +12,8 @@ data class LowestRequest(
     val end: String,
     val productNumbers: List<String>,
     val requestedAt: String,
+    /** Charged once per request (¥): price per day × days. */
+    val amount: Double = position.perDay * days,
+    /** The bill issued for it, to pay in Financial → Bill list. */
+    val billNumber: String? = null,
 )

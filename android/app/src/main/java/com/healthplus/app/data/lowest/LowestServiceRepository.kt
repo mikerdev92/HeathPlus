@@ -1,12 +1,19 @@
 package com.healthplus.app.data.lowest
 
-import com.healthplus.app.data.shop.ShopRepository
-import com.healthplus.app.domain.ListingStatus
+import com.healthplus.app.core.ApiResult
+import com.healthplus.app.data.remote.CachedCall
+import com.healthplus.app.data.remote.Synced
+import com.healthplus.app.data.remote.shop.LowestRequestBody
+import com.healthplus.app.data.remote.shop.LowestRequestDto
+import com.healthplus.app.data.remote.shop.PAGE_SIZE
+import com.healthplus.app.data.remote.shop.ShopFeatureApi
+import com.healthplus.app.data.remote.shop.allPages
+import com.healthplus.app.data.remote.shop.enumOr
+import com.healthplus.app.data.remote.shop.map
+import com.healthplus.app.data.remote.write
+import com.healthplus.app.data.shop.IsoTime
 import com.healthplus.app.domain.LowestPosition
 import com.healthplus.app.domain.LowestRequest
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
@@ -14,29 +21,25 @@ import java.util.Locale
 import javax.inject.Inject
 import javax.inject.Singleton
 
-/** Lowest service requests: kept in memory (works offline) until the API exists. */
+/**
+ * Lowest service requests from shop-service. A request is charged once (price per day × days) through a bill; the
+ * server checks that the numbers are this shop's products on sale (UNKNOWN_PRODUCTS lists the others).
+ */
 @Singleton
-class LowestServiceRepository @Inject constructor() {
-    private val requests = mutableListOf<LowestRequest>()
-    private val _changes = MutableStateFlow(0)
-    val changes: StateFlow<Int> = _changes.asStateFlow()
-
-    fun requests(): List<LowestRequest> = requests.sortedByDescending { it.id }
-
-    fun request(position: LowestPosition, days: Int, start: String, numbers: List<String>) {
-        requests += LowestRequest((requests.maxOfOrNull { it.id } ?: 0L) + 1, position, days, start, endOf(start, days), numbers,
-            SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).format(Date()))
-        _changes.value++
+class LowestServiceRepository @Inject constructor(private val api: ShopFeatureApi, cached: CachedCall) {
+    val sync = Synced(emptyList<LowestRequest>()) {
+        cached.allPages("lowest.requests", LowestRequestDto.serializer()) { api.lowestRequests(it, PAGE_SIZE) }.map { l -> l.map { it.toDomain() } }
     }
+
+    fun requests(): List<LowestRequest> = sync.current
+
+    suspend fun request(position: LowestPosition, days: Int, start: String, numbers: List<String>): ApiResult<*> =
+        sync.write { api.requestLowest(LowestRequestBody(position.name, days, start, numbers)) }
 
     companion object {
         const val MIN_DAYS = 10
         const val MAX_DAYS = 365
         private val DAY = SimpleDateFormat("yyyy-MM-dd", Locale.US)
-        /** Product numbers of the shop's products on sale (upper case). */
-        private val ON_SALE: Set<String> by lazy {
-            ShopRepository.LISTINGS.filter { it.status == ListingStatus.SELLING }.map { it.product.number.uppercase(Locale.US) }.toSet()
-        }
 
         fun today(): String = DAY.format(Date())
 
@@ -48,7 +51,13 @@ class LowestServiceRepository @Inject constructor() {
         fun parseNumbers(text: String): List<String> =
             text.split(',', '，').map { it.trim().uppercase(Locale.US) }.filter { it.isNotEmpty() }.distinct()
 
-        /** Typed numbers that are not products on sale in this shop. */
-        fun unknown(numbers: List<String>): List<String> = numbers.filter { it !in ON_SALE }
+        /** The numbers the server named in an UNKNOWN_PRODUCTS answer ("…: P1,P2"). */
+        fun unknownIn(failure: ApiResult.Failure): String? =
+            failure.message?.takeIf { failure.code == "UNKNOWN_PRODUCTS" }?.substringAfter(": ", "")?.replace(",", ", ")?.ifEmpty { null }
     }
 }
+
+private fun LowestRequestDto.toDomain() = LowestRequest(
+    id = id, position = enumOr(position, LowestPosition.CHOICE_1), days = days, start = start, end = end, productNumbers = productNumbers,
+    requestedAt = IsoTime.localMinute(requestedAt), amount = amount, billNumber = billNumber,
+)

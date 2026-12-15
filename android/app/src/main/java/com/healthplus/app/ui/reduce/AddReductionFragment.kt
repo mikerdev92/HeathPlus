@@ -13,12 +13,15 @@ import android.view.Gravity
 import android.view.View
 import android.widget.LinearLayout
 import android.widget.TextView
-import android.widget.Toast
 import androidx.annotation.StringRes
 import androidx.fragment.app.viewModels
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import com.healthplus.app.R
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.launch
+import com.healthplus.app.core.ApiResult
+import com.healthplus.app.ui.kit.toastResult
 import com.healthplus.app.data.reduce.ReduceRepository
 import com.healthplus.app.domain.Listing
 import com.healthplus.app.ui.common.bottomSheet
@@ -62,7 +65,7 @@ import javax.inject.Inject
  * Add price reduction (the + of Normal reduce service): back button, no bottom navigation bar. Product (picked from
  * a searchable bottom sheet of products on sale; shows its picture, number, price and inventory), Reduction price
  * (below the product price; the discount shows as you type), and Period (start and end dates). Cancel / Save at the
- * bottom; leaving with changes asks first. Works offline (example data).
+ * bottom; leaving with changes asks first. Saving needs the network (the server checks overlapping periods).
  */
 @AndroidEntryPoint
 class AddReductionFragment : PageFragment() {
@@ -325,9 +328,16 @@ class AddReductionFragment : PageFragment() {
             showProblem(p)
             return
         }
-        vm.save()
-        Toast.makeText(requireContext(), R.string.ra_added, Toast.LENGTH_SHORT).show()
-        exit()
+        vm.save { r ->
+            if (view == null) return@save
+            if (r is ApiResult.Failure && r.code == "OVERLAP") {
+                vm.shownProblem = AddReductionViewModel.Problem.OVERLAP
+                showProblem(AddReductionViewModel.Problem.OVERLAP)
+                return@save
+            }
+            requireContext().toastResult(r, R.string.ra_added)
+            if (r is ApiResult.Success) exit()
+        }
     }
 
     private fun leave() {
@@ -391,9 +401,15 @@ class AddReductionViewModel @Inject constructor(
         return null
     }
 
-    fun save() {
+    init { repo.ensure() }
+
+    /** Adds the reduction on the server; [done] gets the result on the main thread. */
+    fun save(done: (ApiResult<*>) -> Unit) {
         val p = price.trim().toDoubleOrNull() ?: return
-        repo.add(productId, Math.round(p * 100) / 100.0, start, end)
+        val id = productId
+        val s = start
+        val e = end
+        viewModelScope.launch { done(repo.add(id, Math.round(p * 100) / 100.0, s, e)) }
     }
 
     private companion object {

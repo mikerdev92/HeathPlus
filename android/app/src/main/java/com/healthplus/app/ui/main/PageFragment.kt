@@ -26,7 +26,9 @@ import com.healthplus.app.ui.common.sheetRow
 import com.healthplus.app.ui.kit.MATCH
 import com.healthplus.app.ui.kit.UiColors
 import com.healthplus.app.ui.kit.WRAP
+import com.healthplus.app.ui.kit.chip
 import com.healthplus.app.ui.kit.circle
+import com.healthplus.app.ui.kit.pressable
 import com.healthplus.app.ui.kit.collect
 import com.healthplus.app.ui.kit.divider
 import com.healthplus.app.ui.kit.dp
@@ -54,11 +56,14 @@ import javax.inject.Inject
  */
 abstract class PageFragment : Fragment() {
     private val panelVm: NoticePanelViewModel by viewModels()
+    protected val storeBadgeVm: StoreBadgeViewModel by viewModels()
     protected lateinit var frame: PageFrame
     private val openPopups = mutableListOf<Dialog>()
     private val openModals = mutableListOf<MainAreaModal>()
 
     protected open val selectedTab: MainTab? get() = null
+    /** The highlighted bottom tab on the store side (Normal user role). */
+    protected open val selectedUserTab: com.healthplus.app.ui.store.UserTab? get() = null
     protected open val withDrawer: Boolean get() = true
     /** The "Don't show for a day" strip appears only on the Notice page. */
     protected open val showStrip: Boolean get() = false
@@ -70,11 +75,26 @@ abstract class PageFragment : Fragment() {
 
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {
         frame = PageFrame(requireContext(), withDrawer)
-        frame.setTabs(selectedTab) { nav.openTab(it) }
+        setUpTabs(cartCount = storeBadgeVm.me.value?.cartCount?.toInt() ?: 0)
         return frame
     }
 
+    /** The shop's tabs, or the store's (with the cart count) when the user is on the store side. */
+    private fun setUpTabs(cartCount: Int) {
+        if (com.healthplus.app.data.store.AppMode.isUser) {
+            val tabs = com.healthplus.app.ui.store.UserTab.entries
+            frame.setTabItems(tabs.map { Triple(it.icon, it.label, it == selectedUserTab) }, mapOf(tabs.indexOf(com.healthplus.app.ui.store.UserTab.CART) to cartCount)) {
+                nav.openUserTab(tabs[it])
+            }
+        } else {
+            frame.setTabs(selectedTab) { nav.openTab(it) }
+        }
+    }
+
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+        if (com.healthplus.app.data.store.AppMode.isUser) {
+            collect(storeBadgeVm.me) { me -> setUpTabs(me?.cartCount?.toInt() ?: 0) }
+        }
         build(frame, savedInstanceState)
         if (!showBottomArea) {
             frame.hideBottomArea()
@@ -126,20 +146,33 @@ abstract class PageFragment : Fragment() {
     }
 }
 
+/** The store's counts (cart badge on the store side's tabs). */
+@HiltViewModel
+class StoreBadgeViewModel @Inject constructor(private val store: com.healthplus.app.data.store.StoreRepository) : ViewModel() {
+    val me: StateFlow<com.healthplus.app.data.remote.shop.StoreMeDto?> = store.me
+
+    init {
+        if (com.healthplus.app.data.store.AppMode.isUser && store.me.value == null) viewModelScope.launch { store.refreshMe() }
+    }
+}
+
 @HiltViewModel
 class DrawerViewModel @Inject constructor(
     private val users: UserRepository,
     private val auth: AuthRepository,
-    shop: ShopRepository,
+    private val shop: ShopRepository,
 ) : ViewModel() {
     val profile: StateFlow<UserDto?> = users.profile
 
-    /** Counts for the Products bottom sheet (example data). */
-    val productMenu: List<Pair<ProductMenuItem, Int>> = shop.productMenuCounts()
+    /** Counts for the Products bottom sheet, from the server once loaded (0 until then / offline with none saved). */
+    var productMenu: List<Pair<ProductMenuItem, Int>> = ProductMenuItem.entries.map { it to 0 }
+        private set
 
     init {
         // Always refresh: the cached profile shows meanwhile (and stays when offline).
         viewModelScope.launch { users.refresh() }
+        // Shop side only: the store side must never call the shop API (it would create a shop for the user).
+        if (!com.healthplus.app.data.store.AppMode.isUser) viewModelScope.launch { shop.productMenuCounts()?.let { productMenu = it } }
     }
 
     fun logout() {
@@ -154,6 +187,8 @@ class DrawerViewModel @Inject constructor(
 abstract class MainPageFragment : PageFragment() {
     private val drawerVm: DrawerViewModel by viewModels()
     protected open val selectedItem: DrawerItem? get() = null
+    /** The highlighted sidebar row on the store side. */
+    protected open val selectedUserItem: com.healthplus.app.ui.store.UserDrawerItem? get() = null
     private var productsOpen = false
     private var deliveryOpen = false
     private var reduceOpen = false
@@ -171,7 +206,11 @@ abstract class MainPageFragment : PageFragment() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
         onBack({ frame.isDrawerOpen() }) { frame.closeDrawer() }
-        collect(drawerVm.profile) { buildDrawer(it) }
+        if (com.healthplus.app.data.store.AppMode.isUser) {
+            collect(kotlinx.coroutines.flow.combine(drawerVm.profile, storeBadgeVm.me) { p, m -> p to m }) { (p, m) -> buildUserDrawer(p, m) }
+        } else {
+            collect(drawerVm.profile) { buildDrawer(it) }
+        }
         if (savedInstanceState?.getBoolean(KEY_PRODUCTS) == true) showProductsSheet()
         if (savedInstanceState?.getBoolean(KEY_DELIVERY) == true) showDeliverySheet()
         if (savedInstanceState?.getBoolean(KEY_REDUCE) == true) showReduceSheet()
@@ -252,13 +291,72 @@ abstract class MainPageFragment : PageFragment() {
             })
             addView(ctx.outlineButton(getString(R.string.user_page), UiColors.Blue) {
                 frame.closeDrawer(animate = false)
-                nav.openUserPage()
+                nav.switchToUser()
             }, lp(MATCH, dp(40)).apply { topMargin = dp(12) })
         }
     }
 
+    /**
+     * Store side (Normal user role): the user's header with the role, "To my Shop" when they also own a shop, then the
+     * store's rows (cart and My orders counts on the right).
+     */
+    private fun buildUserDrawer(profile: UserDto?, me: com.healthplus.app.data.remote.shop.StoreMeDto?) {
+        val ctx = requireContext()
+        frame.drawer.removeAllViews()
+        val name = profile?.displayName?.takeIf { it.isNotBlank() } ?: profile?.netId
+        frame.drawer.addView(ctx.vertical {
+            setBackgroundColor(0xFFF5F7FA.toInt())
+            padDp(16)
+            addView(ctx.horizontal {
+                addView(ctx.text((name?.firstOrNull() ?: '?').uppercase(), 20, UiColors.White, bold = true) {
+                    gravity = Gravity.CENTER
+                    background = circle(UiColors.Blue)
+                }, lp(dp(48), dp(48)))
+                addView(ctx.vertical {
+                    addView(ctx.text(name ?: getString(R.string.profile_unavailable), 16, UiColors.Title, bold = true, maxLines = 1))
+                    if (profile != null) {
+                        addView(ctx.text(listOfNotNull(profile.cid, profile.netId).joinToString(" · "), 13, UiColors.Grey, maxLines = 1))
+                    }
+                    addView(ctx.chip(getString(R.string.mp_role_normal), UiColors.Blue, UiColors.SoftBlue, sizeSp = 11, radiusDp = 10),
+                        lp(WRAP, WRAP).apply { topMargin = dp(4) })
+                }, lp(0, WRAP, 1f).apply { leftMargin = dp(12) })
+                addView(ctx.iconButton(R.drawable.ic_tb_logout, UiColors.Title, getString(R.string.logout)) { confirmLogout() })
+            })
+            // Only for a user who has another role (owns a shop): back to the shop's pages.
+            if (com.healthplus.app.data.store.AppMode.hasShop == true) {
+                addView(ctx.horizontal {
+                    gravity = Gravity.CENTER
+                    background = ctx.pressable(UiColors.Blue, 6)
+                    onClick {
+                        frame.closeDrawer(animate = false)
+                        nav.switchToShop()
+                    }
+                    addView(ctx.icon(R.drawable.ic_tb_building_store, UiColors.White, 18))
+                    addView(ctx.text(getString(R.string.to_my_shop), 15, UiColors.White, bold = true, maxLines = 1),
+                        lp(WRAP, WRAP).apply { leftMargin = dp(8) })
+                }, lp(MATCH, dp(40)).apply { topMargin = dp(12) })
+            }
+        })
+        frame.drawer.addView(ctx.divider())
+        val counts = me?.orderCounts.orEmpty()
+        com.healthplus.app.ui.store.UserDrawerItem.entries.forEach { item ->
+            val trailing = when (item) {
+                com.healthplus.app.ui.store.UserDrawerItem.CART -> me?.cartCount
+                com.healthplus.app.ui.store.UserDrawerItem.ORDERS -> listOf("TO_PAY", "TO_SHIP", "TO_RECEIVE", "TO_REVIEW").sumOf { counts[it] ?: 0L }
+                com.healthplus.app.ui.store.UserDrawerItem.FAVORITES -> me?.favoriteCount
+                else -> null
+            }?.takeIf { it > 0 }
+            frame.drawer.addView(drawerRow(item.icon, item.label, item == selectedUserItem, trailing?.toString()) {
+                frame.closeDrawer(animate = false)
+                nav.openUserItem(item)
+            })
+        }
+    }
+
     /** Compact full-width sidebar row: icon, label and ">", highlighted when selected. */
-    private fun drawerRow(item: DrawerItem, selected: Boolean, onClick: () -> Unit): View {
+    private fun drawerRow(item: DrawerItem, selected: Boolean, onClick: () -> Unit): View = drawerRow(item.icon, item.label, selected, null, onClick)
+
+    private fun drawerRow(@DrawableRes icon: Int, @StringRes label: Int, selected: Boolean, trailing: String?, onClick: () -> Unit): View {
         val ctx = requireContext()
         val color = if (selected) UiColors.Blue else UiColors.Title
         return ctx.horizontal {
@@ -267,8 +365,9 @@ abstract class MainPageFragment : PageFragment() {
                 if (selected) com.healthplus.app.ui.kit.rounded(UiColors.SoftBlue, 0f) else com.healthplus.app.ui.kit.selectable(c)
             }
             onClick(onClick)
-            addView(ctx.icon(item.icon, color, 20))
-            addView(ctx.text(getString(item.label), 15, color, bold = selected), lp(0, WRAP, 1f).apply { leftMargin = dp(14) })
+            addView(ctx.icon(icon, color, 20))
+            addView(ctx.text(getString(label), 15, color, bold = selected), lp(0, WRAP, 1f).apply { leftMargin = dp(14) })
+            if (trailing != null) addView(ctx.text(trailing, 13, UiColors.Grey, maxLines = 1), lp(WRAP, WRAP).apply { rightMargin = dp(4) })
             addView(ctx.icon(R.drawable.ic_tb_chevron_right, UiColors.Grey, 18))
             layoutParams = lp(MATCH, dp(44))
         }

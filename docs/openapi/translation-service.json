@@ -1,0 +1,111 @@
+{
+    "openapi":  "3.0.1",
+    "info":  {
+                 "title":  "OpenAPI definition",
+                 "version":  "v0"
+             },
+    "servers":  [
+                    {
+                        "url":  "http://127.0.0.1:8083",
+                        "description":  "Generated server url"
+                    }
+                ],
+    "paths":  {
+                  "/api/translate":  {
+                                         "post":  {
+                                                      "tags":  [
+                                                                   "translation-controller"
+                                                               ],
+                                                      "operationId":  "translate",
+                                                      "requestBody":  {
+                                                                          "content":  {
+                                                                                          "application/json":  {
+                                                                                                                   "schema":  {
+                                                                                                                                  "$ref":  "#/components/schemas/TranslateRequest"
+                                                                                                                              }
+                                                                                                               }
+                                                                                      },
+                                                                          "required":  true
+                                                                      },
+                                                      "responses":  {
+                                                                        "200":  {
+                                                                                    "description":  "OK",
+                                                                                    "content":  {
+                                                                                                    "*/*":  {
+                                                                                                                "schema":  {
+                                                                                                                               "$ref":  "#/components/schemas/ApiResponseTranslateResponse"
+                                                                                                                           }
+                                                                                                            }
+                                                                                                }
+                                                                                }
+                                                                    }
+                                                  }
+                                     }
+              },
+    "components":  {
+                       "schemas":  {
+                                       "TranslateRequest":  {
+                                                                "required":  [
+                                                                                 "texts",
+                                                                                 "to"
+                                                                             ],
+                                                                "type":  "object",
+                                                                "properties":  {
+                                                                                   "texts":  {
+                                                                                                 "maxItems":  100,
+                                                                                                 "minItems":  0,
+                                                                                                 "type":  "array",
+                                                                                                 "items":  {
+                                                                                                               "type":  "string"
+                                                                                                           }
+                                                                                             },
+                                                                                   "from":  {
+                                                                                                "type":  "string"
+                                                                                            },
+                                                                                   "to":  {
+                                                                                              "type":  "string"
+                                                                                          }
+                                                                               }
+                                                            },
+                                       "ApiError":  {
+                                                        "type":  "object",
+                                                        "properties":  {
+                                                                           "code":  {
+                                                                                        "type":  "string"
+                                                                                    },
+                                                                           "message":  {
+                                                                                           "type":  "string"
+                                                                                       }
+                                                                       }
+                                                    },
+                                       "ApiResponseTranslateResponse":  {
+                                                                            "type":  "object",
+                                                                            "properties":  {
+                                                                                               "success":  {
+                                                                                                               "type":  "boolean"
+                                                                                                           },
+                                                                                               "data":  {
+                                                                                                            "$ref":  "#/components/schemas/TranslateResponse"
+                                                                                                        },
+                                                                                               "error":  {
+                                                                                                             "$ref":  "#/components/schemas/ApiError"
+                                                                                                         }
+                                                                                           }
+                                                                        },
+                                       "TranslateResponse":  {
+                                                                 "type":  "object",
+                                                                 "properties":  {
+                                                                                    "texts":  {
+                                                                                                  "type":  "array",
+                                                                                                  "items":  {
+                                                                                                                "type":  "string"
+                                                                                                            }
+                                                                                              },
+                                                                                    "to":  {
+                                                                                               "type":  "string"
+                                                                                           }
+                                                                                }
+                                                             }
+                                   }
+                   }
+}

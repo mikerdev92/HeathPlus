@@ -12,6 +12,10 @@ import androidx.fragment.app.viewModels
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import com.healthplus.app.R
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.drop
+import com.healthplus.app.ui.kit.syncStatusView
 import com.healthplus.app.data.stats.StatsRepository
 import com.healthplus.app.domain.Listing
 import com.healthplus.app.domain.ProductSaleOrder
@@ -68,15 +72,27 @@ class SalesProductFragment : PageFragment() {
     private lateinit var field: android.widget.EditText
     private var lastKey: Any? = null
     private var sheetOpen = false
+    private var built = false
 
     override fun build(frame: PageFrame, savedInstanceState: Bundle?) {
         val ctx = requireContext()
         frame.setHeader(ctx.whiteHeader(getString(R.string.sp_title), onMenu = {}, onBack = { nav.back() }).view)
         val listing = vm.listing
         if (listing == null) {
-            frame.setBody(ctx.text(getString(R.string.sr_empty), 14, UiColors.Grey) { gravity = Gravity.CENTER })
+            // Wait for the product (or the saved copy offline); it may also be gone.
+            val empty = ctx.text(getString(R.string.sr_empty), 14, UiColors.Grey) { gravity = Gravity.CENTER; visibility = View.GONE }
+            frame.setBody(ctx.vertical {
+                addView(syncStatusView(vm.sync) { vm.retry() })
+                addView(empty, lp(MATCH, 0, 1f))
+            })
+            collect(vm.sync) { st ->
+                if (view == null || built) return@collect
+                if (vm.listing != null) build(frame, savedInstanceState)
+                else empty.visibility = if (st.hasData && !st.loading) View.VISIBLE else View.GONE
+            }
             return
         }
+        built = true
         rangeButton = ctx.text("", 15, UiColors.Title, bold = true, maxLines = 1) {
             background = selectable(ctx)
             gravity = Gravity.CENTER_VERTICAL
@@ -93,6 +109,7 @@ class SalesProductFragment : PageFragment() {
         lazy.view.setPadding(ctx.dp(12), 0, ctx.dp(12), ctx.dp(24))
         frame.setBody(ctx.vertical {
             setBackgroundColor(UiColors.PageGrey)
+            addView(syncStatusView(vm.sync) { vm.retry() })
             addView(productCard(listing), lp().apply { setMargins(ctx.dp(12), ctx.dp(12), ctx.dp(12), 0) })
             addView(ctx.vertical {
                 padDp(12, 8, 12, 4)
@@ -245,19 +262,31 @@ class SalesProductFragment : PageFragment() {
 @HiltViewModel
 class SalesProductViewModel @Inject constructor(
     private val saved: SavedStateHandle,
-    private val repo: StatsRepository,
+    stats: StatsRepository,
 ) : ViewModel() {
+    private val repo = stats.session()
+    /** Offline strip / failure box for the figures this page shows. */
+    val sync = repo.status
+
+    /** Fetches this page's figures again (Retry). */
+    fun retry() = repo.refresh()
+
     data class State(val range: SummaryRange, val query: String, val orders: List<ProductSaleOrder>)
 
     private val id: Long = saved[SalesProductFragment.ARG_ID] ?: 0L
     /** The period the page was opened with (Reset goes back to it). */
     private val startRange: SummaryRange =
         saved.get<String>(SalesProductFragment.ARG_RANGE)?.let { runCatching { SummaryRange.valueOf(it) }.getOrNull() } ?: SummaryRange.TODAY
-    val listing: Listing? = repo.listing(id)
+    val listing: Listing? get() = repo.listing(id)
 
     private val _state = MutableStateFlow(load(
         saved.get<String>(KEY_RANGE)?.let { runCatching { SummaryRange.valueOf(it) }.getOrNull() } ?: startRange, saved[KEY_QUERY] ?: ""))
     val state: StateFlow<State> = _state.asStateFlow()
+
+    init {
+        // Figures arrive (or are fetched again): show them.
+        viewModelScope.launch { repo.changes.drop(1).collect { _state.value = _state.value.let { it.copy(orders = repo.productOrders(id, it.range)) } } }
+    }
 
     private fun load(range: SummaryRange, query: String): State {
         saved[KEY_RANGE] = range.name

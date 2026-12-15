@@ -8,6 +8,7 @@ import com.healthplus.user.api.UserDtos.CreateUserRequest;
 import com.healthplus.user.api.UserDtos.IssueCidsRequest;
 import com.healthplus.user.api.UserDtos.IssueCidsResult;
 import com.healthplus.user.api.UserDtos.IssuedCidView;
+import com.healthplus.user.api.UserDtos.CidStatusRequest;
 import com.healthplus.user.api.UserDtos.UpdateStatusRequest;
 import com.healthplus.user.api.UserDtos.UpdateUserRequest;
 import com.healthplus.user.api.UserDtos.UserView;
@@ -71,10 +72,11 @@ public class UserController {
     @GetMapping("/api/admin/users")
     public ApiResponse<PageResult<UserView>> list(@RequestHeader(value = Headers.USER_ROLES, defaultValue = "") String roles,
                                                   @RequestParam(required = false) String q,
+                                                  @RequestParam(required = false) UserProfile.Status status,
                                                   @RequestParam(defaultValue = "1") int page,
                                                   @RequestParam(defaultValue = "20") int size) {
         requireRole(roles, "ADMIN", "OPERATOR");
-        return ApiResponse.ok(users.search(q, page, size));
+        return ApiResponse.ok(users.search(q, status, page, size));
     }
 
     @GetMapping("/api/admin/users/{id}")
@@ -107,6 +109,14 @@ public class UserController {
                                                            @RequestParam(defaultValue = "20") int size) {
         requireRole(roles, "ADMIN", "OPERATOR");
         return ApiResponse.ok(cids.search(q, status, page, size));
+    }
+
+    @PatchMapping("/api/admin/cids/{cid}/status")
+    public ApiResponse<IssuedCidView> setCidStatus(@RequestHeader(value = Headers.USER_ROLES, defaultValue = "") String roles,
+                                                   @PathVariable String cid,
+                                                   @Valid @RequestBody CidStatusRequest request) {
+        requireRole(roles, "ADMIN");
+        return ApiResponse.ok(cids.setStatus(cid, IssuedCid.Status.valueOf(request.status())));
     }
 
     private static void requireRole(String rolesHeader, String... allowed) {

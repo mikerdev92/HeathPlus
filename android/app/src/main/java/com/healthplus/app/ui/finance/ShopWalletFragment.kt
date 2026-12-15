@@ -1,4 +1,4 @@
-package com.healthplus.app.ui.finance
+﻿package com.healthplus.app.ui.finance
 
 import android.app.Dialog
 import android.graphics.drawable.GradientDrawable
@@ -8,7 +8,6 @@ import android.text.InputType
 import android.view.Gravity
 import android.view.View
 import android.widget.TextView
-import android.widget.Toast
 import androidx.appcompat.widget.AppCompatCheckBox
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
@@ -16,6 +15,13 @@ import androidx.fragment.app.viewModels
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import com.healthplus.app.R
+import com.healthplus.app.core.ApiResult
+import kotlinx.coroutines.launch
+import androidx.lifecycle.viewModelScope
+import android.widget.LinearLayout
+import com.healthplus.app.ui.kit.collect
+import com.healthplus.app.ui.kit.toastResult
+import com.healthplus.app.ui.kit.syncStatusView
 import com.healthplus.app.data.finance.FinanceRepository
 import com.healthplus.app.domain.DepositMethod
 import com.healthplus.app.domain.SaleCurrency
@@ -50,7 +56,7 @@ import java.util.Locale
 import javax.inject.Inject
 
 /**
- * Financial → Shop wallet. Two coloured balance cards (Foreign currency, RMB currency), then the Deposit and
+ * Financial â†’ Shop wallet. Two coloured balance cards (Foreign currency, RMB currency), then the Deposit and
  * History buttons. Deposit opens the Wallet deposit modal.
  */
 @AndroidEntryPoint
@@ -61,20 +67,31 @@ class ShopWalletFragment : MainPageFragment() {
     override fun build(frame: PageFrame, savedInstanceState: Bundle?) {
         val ctx = requireContext()
         frame.setHeader(whiteHeader(getString(FinanceMenuItem.WALLET.label)).view)
-        val w = vm.wallet
-        frame.setBody(ctx.vScroll(ctx.vertical {
+        val cards = ctx.vertical()
+        frame.setBody(ctx.vertical {
+            setBackgroundColor(UiColors.PageGrey)
+            addView(syncStatusView(vm.sync) { vm.retry() })
+            addView(ctx.vScroll(cards), lp(MATCH, 0, 1f))
+        })
+        collect(vm.wallet) { w -> renderCards(cards, w) }
+        if (vm.depositOpen) openDeposit()
+    }
+
+    private fun renderCards(cards: LinearLayout, w: ShopWallet) {
+        val ctx = requireContext()
+        cards.removeAllViews()
+        cards.addView(ctx.vertical {
             setBackgroundColor(UiColors.PageGrey)
             padDp(16, 16, 16, 24)
             addView(balanceCard(R.string.fin_foreign, "USD", "$", w.foreign, 0xFF2563EB.toInt(), 0xFF1E3A8A.toInt()))
-            addView(balanceCard(R.string.fin_rmb, "CNY", "¥", w.rmb, 0xFFF97316.toInt(), 0xFFDC2626.toInt()),
+            addView(balanceCard(R.string.fin_rmb, "CNY", "Â¥", w.rmb, 0xFFF97316.toInt(), 0xFFDC2626.toInt()),
                 lp().apply { topMargin = ctx.dp(12) })
             addView(ctx.horizontal {
                 addView(actionButton(R.string.fin_deposit, R.drawable.ic_tb_plus, filled = true) { openDeposit() }, lp(0, WRAP, 1f))
                 addView(actionButton(R.string.fin_history, R.drawable.ic_tb_history, filled = false) { nav.openDepositHistory() },
                     lp(0, WRAP, 1f).apply { leftMargin = ctx.dp(12) })
             }, lp().apply { topMargin = ctx.dp(20) })
-        }))
-        if (vm.depositOpen) openDeposit()
+        })
     }
 
     /**
@@ -108,9 +125,8 @@ class ShopWalletFragment : MainPageFragment() {
                 error.visibility = View.VISIBLE
                 return@footerButtons
             }
-            vm.submitDeposit()
+            vm.submitDeposit { r -> context?.toastResult(r, R.string.dep_sent) }
             closeModals()
-            Toast.makeText(ctx, R.string.dep_sent, Toast.LENGTH_SHORT).show()
         }
         val content = ctx.vScroll(ctx.vertical {
             padDp(16, 18, 16, 8)
@@ -247,7 +263,12 @@ class ShopWalletViewModel @Inject constructor(
     private val saved: SavedStateHandle,
     private val repo: FinanceRepository,
 ) : ViewModel() {
-    val wallet: ShopWallet = repo.wallet()
+    val wallet = repo.walletSync.value
+    val sync = repo.walletSync.status
+
+    init { repo.walletSync.ensure() }
+
+    fun retry() { repo.walletSync.refresh() }
 
     // Wallet deposit modal (kept in the saved state so it survives a rotation).
     var depositOpen: Boolean
@@ -286,9 +307,14 @@ class ShopWalletViewModel @Inject constructor(
         }
     }
 
-    fun submitDeposit() {
-        repo.requestDeposit(amountValue() ?: return, dCurrency, dMethod ?: return, dCollateral)
+    /** Sends the request ([done] gets the result on the main thread) and clears the modal. */
+    fun submitDeposit(done: (ApiResult<*>) -> Unit) {
+        val amount = amountValue() ?: return
+        val method = dMethod ?: return
+        val currency = dCurrency
+        val collateral = dCollateral
         closeDeposit()
+        viewModelScope.launch { done(repo.requestDeposit(amount, currency, method, collateral)) }
     }
 
     /** Closing the modal clears it for next time. */

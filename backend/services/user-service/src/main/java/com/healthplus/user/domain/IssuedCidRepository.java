@@ -1,12 +1,9 @@
 package com.healthplus.user.domain;
 
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 
-public interface IssuedCidRepository extends JpaRepository<IssuedCid, String> {
+public interface IssuedCidRepository extends JpaRepository<IssuedCid, String>, JpaSpecificationExecutor<IssuedCid> {
 
-    Page<IssuedCid> findByCidContainingIgnoreCase(String cid, Pageable pageable);
 
-    Page<IssuedCid> findByStatus(IssuedCid.Status status, Pageable pageable);
 }

@@ -54,6 +54,11 @@ import com.healthplus.app.ui.main.MainTab
 import com.healthplus.app.ui.main.PageFrame
 import com.healthplus.app.ui.main.whiteSearchHeader
 import com.healthplus.app.ui.navigation.nav
+import com.healthplus.app.ui.kit.loadFailedBox
+import com.healthplus.app.ui.kit.offlineStrip
+import com.healthplus.app.ui.kit.showOffline
+import com.healthplus.app.ui.messageRes
+import android.widget.Toast
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.merge
@@ -73,6 +78,7 @@ class ReviewProductsFragment : MainPageFragment() {
 
     private lateinit var topBar: LinearLayout
     private lateinit var lazy: LazyList
+    private lateinit var offline: android.widget.TextView
     private var lastPageKey: Any? = null
     private var shownHeader: Pair<Boolean, Boolean>? = null
     /** Status tabs' sideways scroll, kept when the tabs are rebuilt. */
@@ -84,9 +90,11 @@ class ReviewProductsFragment : MainPageFragment() {
         // Bottom room so the last product can scroll clear of the "+" button.
         lazy = LazyList(ctx).apply { view.padDp(16, 0, 16, 72) }
         frame.hideNavWhileScrolling(lazy.view)
+        offline = ctx.offlineStrip { vm.reload() }
         frame.setBody(ctx.vertical {
             addView(topBar)
             addView(ctx.divider())
+            addView(offline, lp(MATCH, WRAP))
             // The list, with the round "+" (Create draft) button floating at its bottom right.
             addView(ctx.frame {
                 addView(lazy.view, flp())
@@ -98,7 +106,9 @@ class ReviewProductsFragment : MainPageFragment() {
         onBack({ vm.headerSearch.value }) { vm.setHeaderSearch(false) }
 
         collect(combine(vm.headerSearch, vm.refreshing) { s, r -> s to r }) { (searching, refreshing) -> renderHeader(searching, refreshing) }
-        collect(merge(vm.products, vm.status, vm.kind, vm.sort, vm.ascending, vm.filter)) { render() }
+        collect(merge(vm.products, vm.status, vm.kind, vm.sort, vm.ascending, vm.filter, vm.loading, vm.failure)) { render() }
+        collect(vm.offlineSince) { at -> if (at == null) offline.visibility = View.GONE else offline.showOffline(at) }
+        collect(vm.errors) { f -> Toast.makeText(requireContext(), f.messageRes(), Toast.LENGTH_LONG).show() }
     }
 
     override fun onDestroyView() {
@@ -143,7 +153,12 @@ class ReviewProductsFragment : MainPageFragment() {
         // Only the rows on screen are built; more load as the list scrolls (see LazyList).
         val same = key == lastPageKey
         lastPageKey = key
-        if (result.page.items.isEmpty()) {
+        val failure = vm.failure.value
+        if (failure != null) {
+            lazy.submit(listOf { ctx.loadFailedBox(getString(failure.messageRes())) { vm.reload() } }, emptyList(), emptyList(), same)
+        } else if (vm.loading.value) {
+            lazy.submit(listOf { ctx.frame { addView(ProgressBar(ctx), flp(dp(32), dp(32), Gravity.CENTER)); padDp(0, 24) } }, emptyList(), emptyList(), same)
+        } else if (result.page.items.isEmpty()) {
             lazy.submit(listOf { ctx.text(getString(R.string.approved_empty), 14, UiColors.Grey) { padDp(0, 24) } }, emptyList(), emptyList(), same)
         } else {
             val total = result.page.total

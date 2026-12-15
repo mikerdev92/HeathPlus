@@ -33,3 +33,9 @@ coverage/
 
 # Logs
 *.log
+.run/
+
+# Seeder output: test account credentials (never commit)
+backend/tools/seeder/seed-accounts.properties
+# k6 run output (scripts/load-test.ps1); measured results are written up in docs/performance.md
+load/results/

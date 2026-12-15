@@ -3,7 +3,9 @@ package com.healthplus.app.ui.products
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.healthplus.app.data.shop.ShopRepository
+import com.healthplus.app.core.ApiResult
+import com.healthplus.app.data.remote.Loaded
+import com.healthplus.app.data.shop.ProductRepository
 import com.healthplus.app.domain.ListingFilter
 import com.healthplus.app.domain.ListingSort
 import com.healthplus.app.domain.Page
@@ -11,8 +13,12 @@ import com.healthplus.app.domain.ProductKind
 import com.healthplus.app.domain.ReviewStatus
 import com.healthplus.app.domain.SubmissionPage
 import dagger.hilt.android.lifecycle.HiltViewModel
-import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -21,10 +27,11 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
-/** Under review: status tab, product type, search, sort, filter and page (example data for now). */
+/** Under review, from shop-service: status tab, product type, search, sort, filter and page. */
+@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class ReviewProductsViewModel @Inject constructor(
-    private val shop: ShopRepository,
+    private val repo: ProductRepository,
     private val saved: SavedStateHandle,
 ) : ViewModel() {
     /** Status tab: "" = All, else the [ReviewStatus] name. */
@@ -44,18 +51,40 @@ class ReviewProductsViewModel @Inject constructor(
 
     private val params = combine(status, kind, query, sort, ascending) { st, k, q, so, asc -> Params(st, k, q, so, asc) }
 
-    val products: StateFlow<SubmissionPage> = combine(params, filter, page, reload) { p, f, pg, _ ->
-        shop.reviewProducts(
-            status = p.status.takeIf { it.isNotEmpty() }?.let(ReviewStatus::valueOf),
-            kind = p.kind.takeIf { it.isNotEmpty() }?.let(ProductKind::valueOf),
-            query = p.query,
-            sort = ListingSort.valueOf(p.sort),
-            ascending = p.ascending,
-            filter = f.toFilter(),
-            scheduledOnly = f.getOrElse(3) { false },
-            page = pg,
-        )
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SubmissionPage(Page(emptyList(), 1, 1, 0), emptyMap()))
+    private val loaded: StateFlow<Loaded<SubmissionPage>?> = combine(params, filter, page, reload, repo.changes) { p, f, pg, _, _ -> Triple(p, f, pg) }
+        .mapLatest { (p, f, pg) ->
+            try {
+                repo.reviewProducts(
+                    status = p.status.takeIf { it.isNotEmpty() }?.let(ReviewStatus::valueOf),
+                    kind = p.kind.takeIf { it.isNotEmpty() }?.let(ProductKind::valueOf),
+                    query = p.query,
+                    sort = ListingSort.valueOf(p.sort),
+                    ascending = p.ascending,
+                    filter = f.toFilter(),
+                    scheduledOnly = f.getOrElse(3) { false },
+                    page = pg,
+                )
+            } finally { _refreshing.value = false }
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    val products: StateFlow<SubmissionPage> = loaded.map { it?.data ?: EMPTY }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), EMPTY)
+
+    /** True until the first load ends. */
+    val loading: StateFlow<Boolean> = loaded.map { it == null }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), true)
+
+    /** Set when the page could not be loaded and nothing was saved. */
+    val failure: StateFlow<ApiResult.Failure?> =
+        loaded.map { l -> l?.failure?.takeIf { l.data == null } }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    /** When showing a saved page (offline): when it was saved. */
+    val offlineSince: StateFlow<Long?> =
+        loaded.map { l -> l?.takeIf { it.fromCache }?.savedAt }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    private val _errors = MutableSharedFlow<ApiResult.Failure>(extraBufferCapacity = 4)
+
+    /** A change the server refused or that could not be sent (shown as a toast). */
+    val errors: SharedFlow<ApiResult.Failure> = _errors.asSharedFlow()
 
     fun setStatus(s: ReviewStatus?) = set(KEY_STATUS, s?.name ?: "")
     fun setKind(k: ProductKind?) = set(KEY_KIND, k?.name ?: "")
@@ -76,28 +105,24 @@ class ReviewProductsViewModel @Inject constructor(
         saved[KEY_PAGE] = p
     }
 
-    /** Drafts made on the Create draft page are edited there; other products on Product Edit. */
-    fun isCreatedDraft(productId: Long): Boolean = shop.draftInput(productId) != null
+    /** Products under review are edited on the Create draft page (Product Edit is for approved listings). */
+    fun isCreatedDraft(productId: Long): Boolean = repo.draftInput(productId) != null
 
-    fun submit(productId: Long) = act { shop.submitForReview(productId) }
-    fun withdraw(productId: Long) = act { shop.withdrawReview(productId) }
-    fun trash(productId: Long) = act { shop.trashSubmission(productId) }
-    fun restore(productId: Long) = act { shop.restoreSubmission(productId) }
+    fun submit(productId: Long) = act { repo.submitForReview(productId) }
+    fun withdraw(productId: Long) = act { repo.withdrawReview(productId) }
+    fun trash(productId: Long) = act { repo.trashSubmission(productId) }
+    fun restore(productId: Long) = act { repo.restoreSubmission(productId) }
 
-    /** Reload: fetch again (example data reloads at once; the spinner shows briefly). */
+    /** Fetch the page again from the server (the spinner shows until it arrives). */
     fun reload() {
         if (_refreshing.value) return
-        viewModelScope.launch {
-            _refreshing.value = true
-            reload.value++
-            delay(600)
-            _refreshing.value = false
-        }
+        _refreshing.value = true
+        reload.value++
     }
 
-    private fun act(block: () -> Unit) {
-        block()
-        reload.value++
+    /** Runs a change on the server; the list reloads once it is saved. */
+    private fun act(block: suspend () -> ApiResult<Unit>) {
+        viewModelScope.launch { (block() as? ApiResult.Failure)?.let { _errors.tryEmit(it) } }
     }
 
     /** Changing what is listed starts again at page 1. */
@@ -117,5 +142,6 @@ class ReviewProductsViewModel @Inject constructor(
         const val KEY_FILTER = "filter"
         const val KEY_PAGE = "page"
         const val KEY_HEADER_SEARCH = "header_search"
+        val EMPTY = SubmissionPage(Page(emptyList(), 1, 1, 0), emptyMap())
     }
 }

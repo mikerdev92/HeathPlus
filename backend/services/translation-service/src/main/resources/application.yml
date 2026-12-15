@@ -1,6 +1,13 @@
 server:
   port: 8083
   shutdown: graceful
+  tomcat:
+    # Sized per server through the environment (see docs/performance.md).
+    threads:
+      max: ${TOMCAT_MAX_THREADS:200}
+      min-spare: ${TOMCAT_MIN_SPARE_THREADS:20}
+    max-connections: ${TOMCAT_MAX_CONNECTIONS:8192}
+    accept-count: ${TOMCAT_ACCEPT_COUNT:200}
 
 spring:
   application:
@@ -25,7 +32,7 @@ management:
   endpoints:
     web:
       exposure:
-        include: health,info,prometheus
+        include: health,info,prometheus,metrics
   endpoint:
     health:
       probes:

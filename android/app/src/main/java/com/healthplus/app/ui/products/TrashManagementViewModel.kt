@@ -1,5 +1,8 @@
 package com.healthplus.app.ui.products
 
+import kotlinx.coroutines.launch
+import androidx.lifecycle.viewModelScope
+import com.healthplus.app.core.ApiResult
 import androidx.lifecycle.ViewModel
 import com.healthplus.app.data.shop.ShopRepository
 import com.healthplus.app.domain.TrashClass
@@ -9,22 +12,23 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import javax.inject.Inject
 
-/** Trash classifications (example data, kept for the session). */
+/** Trash classifications from shop-service. */
 @HiltViewModel
 class TrashManagementViewModel @Inject constructor(private val shop: ShopRepository) : ViewModel() {
-    private val _classes = MutableStateFlow(shop.trashClasses())
-    val classes: StateFlow<List<TrashClass>> = _classes.asStateFlow()
+    val classes: StateFlow<List<TrashClass>> = shop.trashSync.value
+    val sync = shop.trashSync.status
 
-    /** Adds ([id] null) or edits a classification; false when the name is already used. */
-    fun save(id: Long?, name: String, days: Int): Boolean {
-        val ok = shop.saveTrashClass(id, name.trim(), days)
-        if (ok) _classes.value = shop.trashClasses()
-        return ok
+    init { shop.trashSync.ensure() }
+
+    fun retry() { shop.trashSync.refresh() }
+
+    /** Adds ([id] null) or edits a classification; [done] gets the server's answer (TRASH_CLASS_NAME_TAKEN). */
+    fun save(id: Long?, name: String, days: Int, done: (ApiResult<*>) -> Unit) {
+        viewModelScope.launch { done(shop.saveTrashClass(id, name.trim(), days)) }
     }
 
-    fun delete(id: Long) {
-        shop.deleteTrashClass(id)
-        _classes.value = shop.trashClasses()
+    fun delete(id: Long, done: (ApiResult<*>) -> Unit) {
+        viewModelScope.launch { done(shop.deleteTrashClass(id)) }
     }
 
     companion object {

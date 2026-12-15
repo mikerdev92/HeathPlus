@@ -6,6 +6,7 @@ import com.healthplus.auth.domain.Credential
 import com.healthplus.auth.domain.CredentialRepository
 import com.healthplus.common.error.ApiException
 import org.springframework.security.crypto.password.PasswordEncoder
+import feign.FeignException
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import java.time.LocalDate
@@ -72,7 +73,23 @@ class AuthService(
         if (credential == null || !credential.enabled || !matches) {
             throw ApiException(401, "INVALID_CREDENTIALS", message)
         }
+        ensureActive(credential.userId)
         return tokens.issue(credential)
+    }
+
+    /**
+     * Admins disable accounts in user-service (the profile's status). Sign-in and token refresh check it, so a
+     * disabled user is locked out at their next sign-in or refresh (at most one access-token lifetime).
+     */
+    private fun ensureActive(userId: Long) {
+        val status = try {
+            users.get(userId).status
+        } catch (e: FeignException.NotFound) {
+            null
+        } catch (e: FeignException) {
+            throw ApiException(503, "SERVICE_UNAVAILABLE", "Sign-in is temporarily unavailable. Please try again.")
+        }
+        if (status != "ACTIVE") throw ApiException(401, "ACCOUNT_DISABLED", "This account is disabled")
     }
 
     @Transactional(readOnly = true)
@@ -81,6 +98,7 @@ class AuthService(
         val credential = credentials.findByUserId(userId)
             ?.takeIf { it.enabled }
             ?: throw ApiException.unauthorized("Account disabled")
+        ensureActive(credential.userId)
         return tokens.issue(credential)
     }
 

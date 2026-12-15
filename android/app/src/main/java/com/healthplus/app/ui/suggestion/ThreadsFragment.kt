@@ -66,6 +66,13 @@ import com.healthplus.app.ui.main.MainTab
 import com.healthplus.app.ui.main.SuggestionBoxItem
 import com.healthplus.app.ui.main.whiteSearchHeader
 import com.healthplus.app.ui.navigation.nav
+import com.healthplus.app.core.ApiResult
+import com.healthplus.app.data.suggestion.ThreadLoad
+import com.healthplus.app.ui.kit.loadFailedBox
+import com.healthplus.app.ui.kit.offlineStrip
+import com.healthplus.app.ui.kit.showOffline
+import com.healthplus.app.ui.messageRes
+import kotlinx.coroutines.flow.map
 import dagger.hilt.android.AndroidEntryPoint
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
@@ -97,7 +104,7 @@ import javax.inject.Inject
  *   time**; below, the **content summary**. Tapping a card opens its chat page.
  * - A round **phone** button at the bottom right opens a modal (Purpose, Content); Submit starts a new conversation and
  *   opens its chat.
- * Example data (offline); loaded on a worker thread.
+ * From shop-service, saved for offline viewing.
  */
 @AndroidEntryPoint
 class ThreadsFragment : MainPageFragment() {
@@ -110,6 +117,7 @@ class ThreadsFragment : MainPageFragment() {
     private lateinit var tabsScroll: HorizontalScrollView
     private lateinit var toolBox: LinearLayout
     private lateinit var lazy: LazyList
+    private lateinit var offline: android.widget.TextView
     private lateinit var pull: SwipeRefreshLayout
     private var lastKey: Any? = null
     /** Header shown: null = not built yet, else whether it is the search header. */
@@ -141,6 +149,8 @@ class ThreadsFragment : MainPageFragment() {
             addView(ctx.divider())
             addView(toolBox, lp(MATCH, WRAP))
             addView(ctx.divider())
+            offline = ctx.offlineStrip { reload() }
+            addView(offline, lp(MATCH, WRAP))
             addView(ctx.frame {
                 // No real-time updates: pull down at the top, or keep dragging past the last card, to check for new messages.
                 lazy.view.addOnScrollListener(object : RecyclerView.OnScrollListener() {
@@ -168,6 +178,12 @@ class ThreadsFragment : MainPageFragment() {
         frame.hideNavWhileScrolling(lazy.view)
         collect(combine(vm.searching, vm.refreshing) { s, r -> s to r }) { (s, r) -> renderHeader(s, r) }
         collect(vm.state) { s -> if (s != null) render(s) }
+        collect(vm.offlineSince) { at -> if (at == null) offline.visibility = View.GONE else offline.showOffline(at) }
+        collect(vm.failure) { f ->
+            if (f != null && vm.state.value == null) {
+                lazy.submit(listOf({ requireContext().loadFailedBox(getString(f.messageRes())) { reload() } }), emptyList(), emptyList(), false)
+            }
+        }
         if (vm.panelOpen) showFilterPanel()
     }
 
@@ -181,7 +197,7 @@ class ThreadsFragment : MainPageFragment() {
     private fun reload() {
         vm.reload { n ->
             if (view == null) return@reload
-            val msg = if (n == 0) getString(R.string.sb_no_new) else resources.getQuantityString(R.plurals.sb_new_messages, n, n)
+            val msg = if (n < 0) getString(R.string.load_failed) else if (n == 0) getString(R.string.sb_no_new) else resources.getQuantityString(R.plurals.sb_new_messages, n, n)
             Toast.makeText(requireContext(), msg, Toast.LENGTH_SHORT).show()
         }
     }
@@ -341,10 +357,12 @@ class ThreadsFragment : MainPageFragment() {
                 return@footerButtons
             }
             view?.hideKeyboard()
-            vm.start(p, c) { id ->
+            vm.start(p, c) { r ->
                 if (view == null) return@start
-                closeModals()
-                nav.openThreadChat(id)
+                when (r) {
+                    is ApiResult.Success -> { closeModals(); nav.openThreadChat(r.data) }
+                    is ApiResult.Failure -> Toast.makeText(requireContext(), r.messageRes(), Toast.LENGTH_LONG).show()
+                }
             }
         })
         showModal(ctx.vScroll(ctx.vertical {
@@ -527,10 +545,27 @@ class ThreadsViewModel @Inject constructor(
     val tab: ThreadTab get() = runCatching { ThreadTab.valueOf(tabName.value) }.getOrDefault(ThreadTab.ALL)
 
     /** The threads shown, loaded on a worker thread; null until the first load ends. */
-    val state: StateFlow<ThreadPage?> = combine(tabName, query, _filter, tick, repo.changes) { t, q, f, _, _ -> Triple(t, q, f) }
-        .mapLatest { (t, q, f) -> repo.page(channel, runCatching { ThreadTab.valueOf(t) }.getOrDefault(ThreadTab.ALL), q, f) }
-        .flowOn(Dispatchers.Default)
+    /** Called with the new-message count when the load started by [reload] ends. */
+    private var reloadDone: ((Int) -> Unit)? = null
+
+    private val loaded: StateFlow<ThreadLoad?> = combine(tabName, query, _filter, tick, repo.changes) { t, q, f, _, _ -> Triple(t, q, f) }
+        .mapLatest { (t, q, f) ->
+            repo.page(channel, runCatching { ThreadTab.valueOf(t) }.getOrDefault(ThreadTab.ALL), q, f).also { l ->
+                _refreshing.value = false
+                reloadDone?.let { done -> reloadDone = null; done(if (l.loaded.data == null || l.loaded.fromCache) -1 else l.newMessages) }
+            }
+        }
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    val state: StateFlow<ThreadPage?> = loaded.map { it?.loaded?.data }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    /** Set when the list could not be loaded and nothing was saved. */
+    val failure: StateFlow<ApiResult.Failure?> =
+        loaded.map { l -> l?.loaded?.failure?.takeIf { l.loaded.data == null } }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    /** When showing a saved list (offline): when it was saved. */
+    val offlineSince: StateFlow<Long?> =
+        loaded.map { l -> l?.loaded?.takeIf { it.fromCache }?.savedAt }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     fun setTab(t: ThreadTab) { saved[KEY_TAB] = t.name }
 
@@ -549,23 +584,17 @@ class ThreadsViewModel @Inject constructor(
     }
 
     /** Checks for new messages in this box and loads the list again; ignored while a reload is still running. */
+    /** Loads the list again from the server; [done] gets how many new messages arrived (-1 = offline / failed). */
     fun reload(done: (Int) -> Unit = {}) {
         if (_refreshing.value) return
-        viewModelScope.launch {
-            _refreshing.value = true
-            val n = withContext(Dispatchers.Default) {
-                delay(600)
-                repo.checkNew(channel)
-            }
-            tick.value++
-            _refreshing.value = false
-            done(n)
-        }
+        _refreshing.value = true
+        reloadDone = done
+        tick.value++
     }
 
-    /** Starts a conversation on a worker thread; [done] gets its id. */
-    fun start(purpose: String, content: String, done: (Long) -> Unit) {
-        viewModelScope.launch { done(withContext(Dispatchers.Default) { repo.start(channel, purpose, content) }) }
+    /** Starts a conversation in this box; [done] gets its id, or the failure. */
+    fun start(purpose: String, content: String, done: (ApiResult<Long>) -> Unit) {
+        viewModelScope.launch { done(repo.start(channel, purpose, content)) }
     }
 
     // Filter panel (kept so it reopens after a rotation).

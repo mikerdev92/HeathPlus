@@ -1,66 +1,59 @@
 package com.healthplus.app.data.delivery
 
+import com.healthplus.app.core.ApiResult
+import com.healthplus.app.data.remote.CachedCall
+import com.healthplus.app.data.remote.Synced
+import com.healthplus.app.data.remote.shop.DeliveryOptionDto
+import com.healthplus.app.data.remote.shop.DeliverySettingsDto
+import com.healthplus.app.data.remote.shop.RegionServiceBody
+import com.healthplus.app.data.remote.shop.RegionServiceDto
+import com.healthplus.app.data.remote.shop.ShopFeatureApi
+import com.healthplus.app.data.remote.shop.enumOr
+import com.healthplus.app.data.remote.shop.map
+import com.healthplus.app.data.remote.write
+import com.healthplus.app.domain.DeliveryCurrency
 import com.healthplus.app.domain.DeliveryOption
 import com.healthplus.app.domain.DeliverySettings
 import com.healthplus.app.domain.DeliveryTime
 import com.healthplus.app.domain.FreeShipping
 import com.healthplus.app.domain.RegionService
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.serialization.builtins.ListSerializer
 import javax.inject.Inject
 import javax.inject.Singleton
 
-/** The shop's delivery method (example data, in memory until the delivery service exists). */
+/**
+ * The shop's delivery method and Service of Region settings from shop-service (defaults until first saved). Saved for
+ * offline viewing; saving needs the network. The server checks the regions (UNKNOWN_REGIONS) and the times.
+ */
 @Singleton
-class DeliveryRepository @Inject constructor() {
-    private val _settings = MutableStateFlow(
-        DeliverySettings(
-            regions = setOf("Beijing", "Shanghai", "Guangdong", "Zhejiang", "Jiangsu"),
-            normal = DeliveryOption(8.0, 6.0, DeliveryTime.NEXT_DAY, "18:00"),
-            outFee = 2.0,
-            usePaid = true,
-            paid = DeliveryOption(15.0, 10.0, DeliveryTime.SAME_DAY, "21:00"),
-            freeShipping = FreeShipping.CONDITIONAL,
-            freeFrom = 99.0,
-        ),
-    )
-    val settings: StateFlow<DeliverySettings> = _settings.asStateFlow()
-
-    fun save(s: DeliverySettings) { _settings.value = s }
-
-    private val _regions = MutableStateFlow(
-        listOf(
-            RegionService(1, "Major cities", setOf("Beijing", "Shanghai"),
-                DeliveryOption(0.0, 4.0, DeliveryTime.NEXT_DAY, "18:00"), DeliveryOption(10.0, 6.0, DeliveryTime.SAME_DAY, "21:00"), false),
-            RegionService(2, "Eastern coast", setOf("Zhejiang", "Jiangsu", "Fujian", "Shandong"),
-                DeliveryOption(6.0, 5.0, DeliveryTime.NEXT_DAY, "20:00"), DeliveryOption(15.0, 9.0, DeliveryTime.SAME_DAY, "22:00"), false),
-            RegionService(3, "South", setOf("Guangdong", "Guangxi", "Hainan"),
-                DeliveryOption(10.0, 7.0, DeliveryTime.DAYS_2, "18:00"), DeliveryOption(20.0, 12.0, DeliveryTime.NEXT_DAY, "12:00"), false),
-            RegionService(4, "Central", setOf("Henan", "Hubei", "Hunan", "Anhui", "Jiangxi"),
-                DeliveryOption(8.0, 6.0, DeliveryTime.DAYS_2, "18:00"), null, false),
-            RegionService(5, "Southwest", setOf("Sichuan", "Chongqing", "Yunnan", "Guizhou"),
-                DeliveryOption(12.0, 9.0, DeliveryTime.DAYS_3, "18:00"), DeliveryOption(25.0, 15.0, DeliveryTime.DAYS_2, "18:00"), false),
-            RegionService(6, "Remote west", setOf("Xinjiang", "Tibet", "Qinghai"),
-                DeliveryOption(0.0, null, DeliveryTime.DAYS_7, "18:00"), null, true),
-        ),
-    )
-    /** Service of Region settings, in the order they were added. */
-    val regionServices: StateFlow<List<RegionService>> = _regions.asStateFlow()
-
-    fun regionService(id: Long): RegionService? = _regions.value.firstOrNull { it.id == id }
-
-    /** Adds [s] (id 0 gets a new id) or replaces the one with its id. */
-    fun saveRegion(s: RegionService) {
-        val list = _regions.value
-        _regions.value = if (s.id == 0L) list + s.copy(id = (list.maxOfOrNull { it.id } ?: 0) + 1)
-        else list.map { if (it.id == s.id) s else it }
+class DeliveryRepository @Inject constructor(private val api: ShopFeatureApi, cached: CachedCall) {
+    val settingsSync = Synced(DeliverySettings()) {
+        cached.get("delivery.settings", DeliverySettingsDto.serializer()) { api.delivery() }.map { it.toDomain() }
+    }
+    val regionSync = Synced(emptyList<RegionService>()) {
+        cached.get("delivery.regions", ListSerializer(RegionServiceDto.serializer())) { api.regions() }.map { l -> l.map { it.toDomain() } }
     }
 
-    fun deleteRegion(id: Long) { _regions.value = _regions.value.filter { it.id != id } }
+    val settings: StateFlow<DeliverySettings> = settingsSync.value
+
+    /** Service of Region settings, in the order they were added. */
+    val regionServices: StateFlow<List<RegionService>> = regionSync.value
+
+    fun regionService(id: Long): RegionService? = regionSync.current.firstOrNull { it.id == id }
+
+    suspend fun save(s: DeliverySettings): ApiResult<*> = settingsSync.write { api.saveDelivery(s.toDto()) }
+
+    /** Adds [s] (id 0) or replaces the one with its id. */
+    suspend fun saveRegion(s: RegionService): ApiResult<*> {
+        val body = RegionServiceBody(s.name, REGIONS.filter { it in s.places }, s.normal.toDto(), s.paid?.toDto(), s.noDelivery)
+        return regionSync.write { if (s.id == 0L) api.addRegion(body) else api.editRegion(s.id, body) }
+    }
+
+    suspend fun deleteRegion(id: Long): ApiResult<*> = regionSync.write { api.deleteRegion(id) }
 
     companion object {
-        /** Regions the shop can choose from. */
+        /** Regions the shop can choose from (the server accepts the same list). */
         val REGIONS = listOf(
             "Beijing", "Shanghai", "Tianjin", "Chongqing", "Guangdong", "Zhejiang", "Jiangsu", "Shandong", "Fujian",
             "Henan", "Hebei", "Hubei", "Hunan", "Sichuan", "Anhui", "Jiangxi", "Shaanxi", "Liaoning", "Jilin",
@@ -70,3 +63,18 @@ class DeliveryRepository @Inject constructor() {
         const val FEE_MAX = 9999.99
     }
 }
+
+private fun DeliveryOptionDto.toDomain() = DeliveryOption(fee, companyFee, enumOr(days, DeliveryTime.NEXT_DAY), by)
+private fun DeliveryOption.toDto() = DeliveryOptionDto(fee, companyFee, days.name, by)
+
+private fun DeliverySettingsDto.toDomain() = DeliverySettings(
+    currency = if (currency == "USD") DeliveryCurrency.USD else DeliveryCurrency.CNY, regions = regions.toSet(), normal = normal.toDomain(),
+    outFee = outFee, usePaid = usePaid, paid = paid.toDomain(), freeShipping = enumOr(freeShipping, FreeShipping.CONDITIONAL), freeFrom = freeFrom,
+)
+
+private fun DeliverySettings.toDto() = DeliverySettingsDto(
+    currency = if (currency == DeliveryCurrency.USD) "USD" else "RMB", regions = DeliveryRepository.REGIONS.filter { it in regions },
+    normal = normal.toDto(), outFee = outFee, usePaid = usePaid, paid = paid.toDto(), freeShipping = freeShipping.name, freeFrom = freeFrom,
+)
+
+private fun RegionServiceDto.toDomain() = RegionService(id, name, places.toSet(), normal.toDomain(), paid?.toDomain(), noDelivery)

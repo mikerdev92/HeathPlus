@@ -1,0 +1,148 @@
+package com.healthplus.app.ui.store
+
+import android.app.Dialog
+import android.content.Context
+import android.text.InputType
+import android.view.Gravity
+import android.view.View
+import android.widget.LinearLayout
+import android.widget.TextView
+import com.healthplus.app.R
+import com.healthplus.app.core.ApiResult
+import com.healthplus.app.data.remote.shop.BuyerOrderDto
+import com.healthplus.app.data.remote.shop.ReviewDto
+import com.healthplus.app.data.store.StoreRepository
+import com.healthplus.app.ui.common.confirmPopup
+import com.healthplus.app.ui.kit.UiColors
+import com.healthplus.app.ui.kit.WRAP
+import com.healthplus.app.ui.kit.dp
+import com.healthplus.app.ui.kit.horizontal
+import com.healthplus.app.ui.kit.inputBox
+import com.healthplus.app.ui.kit.lp
+import com.healthplus.app.ui.kit.onClick
+import com.healthplus.app.ui.kit.padDp
+import com.healthplus.app.ui.kit.plainField
+import com.healthplus.app.ui.kit.pressable
+import com.healthplus.app.ui.kit.text
+import com.healthplus.app.ui.kit.vertical
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
+
+/** Status line of an order for the buyer. */
+internal fun BuyerOrderDto.tabLabel(): Int = when (tab) {
+    "TO_PAY" -> R.string.bo_status_to_pay
+    "TO_SHIP" -> if (acceptedAt != null) R.string.bo_status_accepted else R.string.bo_status_to_ship
+    "TO_RECEIVE" -> R.string.bo_status_to_receive
+    "TO_REVIEW" -> R.string.bo_status_to_review
+    "COMPLETED" -> R.string.bo_status_completed
+    "CANCELED" -> R.string.bo_status_canceled
+    else -> R.string.bo_all
+}
+
+internal fun BuyerOrderDto.tabColor(): Int = when (tab) {
+    "TO_PAY" -> UiColors.Price
+    "TO_SHIP", "TO_RECEIVE" -> UiColors.Blue
+    "TO_REVIEW" -> UiColors.Amber
+    else -> UiColors.Grey
+}
+
+internal fun paymentLabel(name: String): Int = runCatching { PaymentChoice.valueOf(name).label }.getOrDefault(R.string.co_payment)
+internal fun deliveryLabel(name: String): Int = runCatching { DeliveryChoice.valueOf(name).label }.getOrDefault(R.string.co_delivery)
+
+/**
+ * The buyer's actions on an order (Pay, Cancel, Confirm receipt, Review): each asks first, calls the store and
+ * reports through [done] (the page then reloads).
+ */
+internal class BuyerOrderActions(
+    private val context: Context,
+    private val store: StoreRepository,
+    private val scope: CoroutineScope,
+    private val track: (Dialog) -> Unit,
+    private val done: (BuyerOrderDto?) -> Unit,
+) {
+    /** The buttons for [o]'s state, right-aligned; empty when there is nothing to do. */
+    fun buttons(o: BuyerOrderDto, withDetails: (() -> Unit)? = null): LinearLayout = context.horizontal {
+        gravity = Gravity.END or Gravity.CENTER_VERTICAL
+        fun add(label: Int, primary: Boolean, action: () -> Unit) =
+            addView(button(label, primary, action), lp(WRAP, context.dp(34)).apply { leftMargin = context.dp(8) })
+        withDetails?.let { add(R.string.bo_details, false, it) }
+        if (o.canCancel) add(R.string.bo_cancel, false) { cancel(o) }
+        if (o.canPay) add(R.string.co_pay, true) { pay(o) }
+        if (o.canConfirm) add(R.string.bo_confirm, true) { confirm(o) }
+        if (o.canReview) add(R.string.bo_review, true) { review(o) }
+    }
+
+    private fun button(label: Int, primary: Boolean, action: () -> Unit): TextView = context.text(context.getString(label), 13,
+        if (primary) UiColors.White else UiColors.Title, bold = primary, maxLines = 1) {
+        gravity = Gravity.CENTER
+        padDp(14, 0)
+        background = if (primary) context.pressable(UiColors.Blue, 17) else context.pressable(UiColors.White, 17, UiColors.Border)
+        onClick(action)
+    }
+
+    fun pay(o: BuyerOrderDto) = track(context.confirmPopup(
+        R.drawable.ic_tb_wallet, context.getString(R.string.co_pay_now, money(o.total)), context.getString(R.string.co_pay), context.getString(R.string.cancel),
+        onConfirm = { run { store.pay(o.id, null) } }, detail = context.getString(paymentLabel(o.paymentMethod)), accent = UiColors.Blue,
+    ))
+
+    fun cancel(o: BuyerOrderDto) = track(context.confirmPopup(
+        R.drawable.ic_tb_x, context.getString(R.string.bo_cancel_q), context.getString(R.string.bo_cancel), context.getString(R.string.bo_keep),
+        onConfirm = { run { store.cancel(o.id, null) } },
+        detail = context.getString(if (o.paid) R.string.bo_cancel_refund else R.string.bo_cancel_detail),
+    ))
+
+    fun confirm(o: BuyerOrderDto) = track(context.confirmPopup(
+        R.drawable.ic_tb_circle_check, context.getString(R.string.bo_confirm_q), context.getString(R.string.bo_confirm_short), context.getString(R.string.cancel),
+        onConfirm = { run { store.confirmReceipt(o.id) } }, detail = context.getString(R.string.bo_confirm_detail), accent = UiColors.Blue,
+    ))
+
+    /** Overall, description, price and delivery stars (5 each by default) and the text. */
+    fun review(o: BuyerOrderDto) {
+        val scores = intArrayOf(5, 5, 5, 5)
+        var content = ""
+        val labels = listOf(R.string.rv_overall, R.string.rv_explain, R.string.rv_price, R.string.rv_delivery)
+        val error = context.text("", 12, UiColors.Price).apply { visibility = View.GONE }
+        val form = context.vertical {
+            addView(context.text(o.items.joinToString(", ") { it.name }, 12, UiColors.Grey, maxLines = 2))
+            labels.forEachIndexed { i, label ->
+                val stars = context.horizontal()
+                fun paint() {
+                    stars.removeAllViews()
+                    (1..5).forEach { n ->
+                        stars.addView(context.text(if (n <= scores[i]) "★" else "☆", 24, if (n <= scores[i]) UiColors.Amber else UiColors.Disabled) {
+                            padDp(2, 0)
+                            onClick { scores[i] = n; paint() }
+                        })
+                    }
+                }
+                paint()
+                addView(context.horizontal {
+                    addView(context.text(context.getString(label), 13, UiColors.Title, maxLines = 1), lp(0, WRAP, 1f))
+                    addView(stars)
+                }, lp().apply { topMargin = context.dp(8) })
+            }
+            val field = context.plainField(context.getString(R.string.rv_hint), inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES, singleLine = false) {
+                content = it
+            }.apply { filters = arrayOf(android.text.InputFilter.LengthFilter(2000)); minLines = 3 }
+            addView(context.inputBox(field, 88), lp().apply { topMargin = context.dp(12) })
+            addView(error, lp().apply { topMargin = context.dp(4) })
+        }
+        track(context.formDialog(context.getString(R.string.bo_review), form, context.getString(R.string.rv_submit)) { dialog ->
+            if (content.isBlank()) {
+                error.text = context.getString(R.string.rv_required)
+                error.visibility = View.VISIBLE
+                return@formDialog
+            }
+            dialog.dismiss()
+            run { store.review(o.id, ReviewDto(scores[0], scores[1], scores[2], scores[3], content.trim())) }
+        })
+    }
+
+    private fun run(call: suspend () -> ApiResult<BuyerOrderDto>) {
+        scope.launch {
+            val r = call()
+            if (r is ApiResult.Success) context.toast(R.string.bo_done) else context.toastFailure(r)
+            done((r as? ApiResult.Success)?.data)
+        }
+    }
+}

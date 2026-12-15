@@ -45,6 +45,11 @@ import com.healthplus.app.ui.main.PageFragment
 import com.healthplus.app.ui.main.PageFrame
 import com.healthplus.app.ui.main.blueHeader
 import com.healthplus.app.ui.navigation.nav
+import com.healthplus.app.core.ApiResult
+import com.healthplus.app.ui.kit.loadFailedBox
+import com.healthplus.app.ui.kit.offlineStrip
+import com.healthplus.app.ui.kit.showOffline
+import com.healthplus.app.ui.messageRes
 import dagger.hilt.android.AndroidEntryPoint
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
@@ -88,6 +93,7 @@ class ThreadChatFragment : PageFragment() {
     private var headerTitle: String? = null
     private var bottomStatus: ThreadStatus? = null
     private lateinit var notice: View
+    private lateinit var offline: android.widget.TextView
     /** What the list shows, to rebuild it only when a message is added or approved. */
     private var shownKey: Any? = null
     private lateinit var pull: SwipeRefreshLayout
@@ -140,6 +146,7 @@ class ThreadChatFragment : PageFragment() {
         }
         bottomBar = ctx.vertical { setBackgroundColor(UiColors.White) }
         frame.setHeader(ctx.blueHeader("", onBack = { nav.back() }).view)
+        offline = ctx.offlineStrip { checkNew() }
         notice = ctx.horizontal {
             visibility = View.GONE
             gravity = Gravity.CENTER_VERTICAL
@@ -149,12 +156,13 @@ class ThreadChatFragment : PageFragment() {
             addView(ctx.text(getString(R.string.sb_review_note), 12, UiColors.Blue), lp(0, WRAP, 1f).apply { leftMargin = ctx.dp(8) })
         }
         frame.setBody(ctx.vertical {
+            addView(offline, lp(MATCH, WRAP))
             addView(notice, lp(MATCH, WRAP))
             addView(pull, lp(MATCH, 0, 1f))
             addView(bottomBar, lp(MATCH, WRAP))
         })
-        collect(combine(vm.state, vm.shown, vm.checking) { s, n, c -> Triple(s, n, c) }) { (s, n, c) ->
-            if (s != null) render(s.first, s.second, n, c)
+        collect(combine(vm.state, vm.checking) { s, c -> s to c }) { (s, c) ->
+            if (s != null) render(s, c)
         }
     }
 
@@ -168,17 +176,28 @@ class ThreadChatFragment : PageFragment() {
         bottomStatus = null
     }
 
-    private fun render(t: SuggestionThread?, all: List<ChatMessage>, shown: Int, checking: Boolean) {
+    private fun render(s: ChatView, checking: Boolean) {
         val ctx = requireContext()
-        if (t == null) { nav.back(); return }
+        val t = s.thread
+        if (t == null) {
+            // Never loaded: why, and Retry (a conversation that no longer exists: back to the list).
+            val f = s.failure
+            if (f == null || f.code == "NOT_FOUND") { nav.back(); return }
+            shownKey = null
+            list.removeAllViews()
+            list.addView(ctx.loadFailedBox(getString(f.messageRes())) { vm.load() }, lp(MATCH, WRAP))
+            return
+        }
+        offline.visibility = if (s.offlineSince != null) View.VISIBLE else View.GONE
+        s.offlineSince?.let { offline.showOffline(it) }
         if (headerTitle != t.title) {
             headerTitle = t.title
             frame.setHeader(ctx.blueHeader(t.title, onBack = { nav.back() }).view)
         }
         notice.visibility = if (t.channel.reviewed) View.VISIBLE else View.GONE
         renderBottom(t.status)
-        val messages = all.takeLast(shown)
-        val more = all.size > messages.size
+        val messages = s.messages
+        val more = s.more
         val key = listOf(messages.map { it.id to it.approved }, more, checking)
         if (key == shownKey) return
         shownKey = key
@@ -216,13 +235,23 @@ class ThreadChatFragment : PageFragment() {
     }
 
     private fun loadOlder() {
-        if (!vm.loadOlder()) Toast.makeText(requireContext(), R.string.sb_no_older, Toast.LENGTH_SHORT).show()
-        pull.isRefreshing = false
+        vm.loadOlder { n ->
+            if (view == null) return@loadOlder
+            pull.isRefreshing = false
+            when (n) {
+                null -> Toast.makeText(requireContext(), R.string.load_failed, Toast.LENGTH_SHORT).show()
+                0 -> Toast.makeText(requireContext(), R.string.sb_no_older, Toast.LENGTH_SHORT).show()
+            }
+        }
     }
 
     private fun checkNew() {
         vm.checkNew { n ->
-            if (view != null && n == 0) Toast.makeText(requireContext(), R.string.sb_no_new, Toast.LENGTH_SHORT).show()
+            if (view == null) return@checkNew
+            when (n) {
+                null -> Toast.makeText(requireContext(), R.string.load_failed, Toast.LENGTH_SHORT).show()
+                0 -> Toast.makeText(requireContext(), R.string.sb_no_new, Toast.LENGTH_SHORT).show()
+            }
         }
     }
 
@@ -268,12 +297,16 @@ class ThreadChatFragment : PageFragment() {
     private fun send() {
         val text = field.text.toString().trim()
         if (text.isEmpty()) return
-        vm.send(text) { ok ->
+        vm.send(text) { f ->
             if (view == null) return@send
-            if (ok) {
-                field.setText("")
-                if (vm.reviewed) Toast.makeText(requireContext(), R.string.sb_sent_for_review, Toast.LENGTH_SHORT).show()
-            } else Toast.makeText(requireContext(), R.string.sb_completed_note, Toast.LENGTH_SHORT).show()
+            when {
+                f == null -> {
+                    field.setText("")
+                    if (vm.reviewed) Toast.makeText(requireContext(), R.string.sb_sent_for_review, Toast.LENGTH_SHORT).show()
+                }
+                f.code == "THREAD_COMPLETED" -> Toast.makeText(requireContext(), R.string.sb_completed_note, Toast.LENGTH_SHORT).show()
+                else -> Toast.makeText(requireContext(), f.messageRes(), Toast.LENGTH_LONG).show()
+            }
         }
     }
 
@@ -322,70 +355,118 @@ class ThreadChatFragment : PageFragment() {
     }
 }
 
-@OptIn(ExperimentalCoroutinesApi::class)
+/** One chat screen: the conversation, the messages loaded so far, and how the last load went. */
+data class ChatView(
+    val thread: SuggestionThread?,
+    val messages: List<ChatMessage>,
+    /** Older messages may exist on the server (the last page back was full). */
+    val more: Boolean,
+    /** Set when nothing could be loaded (and nothing was saved). */
+    val failure: ApiResult.Failure? = null,
+    /** When showing saved messages (offline): when they were saved. */
+    val offlineSince: Long? = null,
+)
+
 @HiltViewModel
 class ThreadChatViewModel @Inject constructor(
-    private val saved: SavedStateHandle,
+    saved: SavedStateHandle,
     private val repo: ThreadRepository,
 ) : ViewModel() {
     private val id: Long = saved[ThreadChatFragment.ARG_ID] ?: 0L
 
-    /** The conversation (null if it does not exist) and its messages, loaded on a worker thread; null until loaded. */
-    val state: StateFlow<Pair<SuggestionThread?, List<ChatMessage>>?> = repo.changes
-        .mapLatest { repo.thread(id) to repo.messages(id) }
-        .flowOn(Dispatchers.Default)
-        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+    private val _state = MutableStateFlow<ChatView?>(null)
 
-    private var sending = false
+    /** Null until the first load ends. */
+    val state: StateFlow<ChatView?> = _state.asStateFlow()
 
-    /** How many of the latest messages are shown; pulling down at the top shows [PAGE] more. */
-    val shown: StateFlow<Int> = saved.getStateFlow(KEY_SHOWN, PAGE)
     private val _checking = MutableStateFlow(false)
     /** True while checking for new messages (spinner under the last message). */
     val checking: StateFlow<Boolean> = _checking.asStateFlow()
 
-    /** Shows [PAGE] earlier messages; false when there were none left. */
-    fun loadOlder(): Boolean {
-        val total = state.value?.second?.size ?: return false
-        if (shown.value >= total) return false
-        saved[KEY_SHOWN] = shown.value + PAGE
-        return true
+    private var sending = false
+    private var loadingOlder = false
+
+    init { load() }
+
+    /** Loads the conversation and its latest messages (the saved copy when offline). */
+    fun load() {
+        viewModelScope.launch {
+            val t = repo.refreshThread(id)
+            val m = repo.latest(id)
+            val messages = m.data.orEmpty()
+            _state.value = ChatView(
+                thread = t.data ?: repo.thread(id),
+                messages = messages,
+                more = messages.size >= ThreadRepository.CHAT_PAGE,
+                failure = t.failure?.takeIf { t.data == null } ?: m.failure?.takeIf { m.data == null },
+                offlineSince = listOf(t, m).filter { it.fromCache }.minOfOrNull { it.savedAt },
+            )
+        }
     }
 
-    /** Loads messages that arrived since the page was loaded (worker thread); [done] gets how many. */
-    fun checkNew(done: (Int) -> Unit) {
+    /** Loads earlier messages; [done] gets how many (0 = none left), or null when they could not be loaded. */
+    fun loadOlder(done: (Int?) -> Unit) {
+        val s = _state.value
+        val first = s?.messages?.firstOrNull()
+        if (s == null || first == null || !s.more || loadingOlder) { done(0); return }
+        loadingOlder = true
+        viewModelScope.launch {
+            val r = repo.older(id, first.id)
+            loadingOlder = false
+            val cur = _state.value ?: return@launch
+            when (r) {
+                is ApiResult.Success -> {
+                    val older = r.data.filter { o -> cur.messages.none { it.id == o.id } }
+                    _state.value = cur.copy(messages = older + cur.messages, more = r.data.size >= ThreadRepository.CHAT_PAGE)
+                    done(older.size)
+                }
+                is ApiResult.Failure -> done(null)
+            }
+        }
+    }
+
+    /** Loads messages that arrived since the last one shown; [done] gets how many, or null when offline / failed. */
+    fun checkNew(done: (Int?) -> Unit) {
         if (_checking.value) return
         viewModelScope.launch {
             _checking.value = true
-            val n = withContext(Dispatchers.Default) {
-                delay(600)
-                repo.checkNew(id)
-            }
-            // New messages count on top of what was shown, so earlier ones stay on screen.
-            if (n > 0) saved[KEY_SHOWN] = shown.value + n
+            val cur = _state.value
+            val r = repo.newer(id, cur?.messages?.lastOrNull()?.id)
+            // Status and title may have changed too (e.g. the Administration Department completed it).
+            val t = repo.refreshThread(id)
             _checking.value = false
-            done(n)
+            when (r) {
+                is ApiResult.Success -> {
+                    val base = _state.value ?: ChatView(null, emptyList(), r.data.size >= ThreadRepository.CHAT_PAGE)
+                    val added = r.data.filter { n -> base.messages.none { it.id == n.id } }
+                    _state.value = base.copy(
+                        thread = t.data ?: base.thread, messages = base.messages + added, failure = null,
+                        offlineSince = null,
+                    )
+                    done(added.size)
+                }
+                is ApiResult.Failure -> done(null)
+            }
         }
     }
 
     /** Users ↔ Company: our messages go to the Administration Department for approval first. */
-    val reviewed: Boolean get() = state.value?.first?.channel?.reviewed == true
+    val reviewed: Boolean get() = _state.value?.thread?.channel?.reviewed == true
 
-    /** Sends on a worker thread; [done] gets false when the conversation is completed. */
-    fun send(text: String, done: (Boolean) -> Unit) {
+    /** Sends [text]; [done] gets null when sent, else the failure (e.g. THREAD_COMPLETED). */
+    fun send(text: String, done: (ApiResult.Failure?) -> Unit) {
         if (sending) return
         sending = true
         viewModelScope.launch {
-            val ok = withContext(Dispatchers.Default) { repo.send(id, text) }
+            val r = repo.send(id, text)
             sending = false
-            if (ok) saved[KEY_SHOWN] = shown.value + 1
-            done(ok)
+            if (r is ApiResult.Success) {
+                // Our message is in; the status changes server-side (Waiting / Discussing), so fetch the conversation.
+                val cur = _state.value
+                val t = repo.refreshThread(id)
+                if (cur != null) _state.value = cur.copy(thread = t.data ?: cur.thread, messages = cur.messages + r.data)
+                done(null)
+            } else done(r as ApiResult.Failure)
         }
-    }
-
-    companion object {
-        /** Messages shown at first and added per pull at the top. */
-        const val PAGE = 15
-        private const val KEY_SHOWN = "shown"
     }
 }

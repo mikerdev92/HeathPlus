@@ -2,6 +2,7 @@ package com.healthplus.app.di
 
 import android.content.Context
 import androidx.room.Room
+import com.healthplus.app.data.local.ApiCacheDao
 import com.healthplus.app.data.local.AppDatabase
 import com.healthplus.app.data.local.NoticeDao
 import com.healthplus.app.data.local.TranslationDao
@@ -26,4 +27,7 @@ object DatabaseModule {
 
     @Provides
     fun noticeDao(db: AppDatabase): NoticeDao = db.noticeDao()
+
+    @Provides
+    fun apiCacheDao(db: AppDatabase): ApiCacheDao = db.apiCacheDao()
 }

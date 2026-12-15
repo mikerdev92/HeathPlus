@@ -53,6 +53,12 @@ import com.healthplus.app.ui.main.MainPageFragment
 import com.healthplus.app.ui.main.PageFrame
 import com.healthplus.app.ui.main.whiteSearchHeader
 import com.healthplus.app.ui.orders.label
+import androidx.lifecycle.lifecycleScope
+import com.healthplus.app.ui.messageRes
+import kotlinx.coroutines.flow.mapLatest
+import com.healthplus.app.ui.kit.loadFailedBox
+import com.healthplus.app.ui.kit.offlineStrip
+import com.healthplus.app.ui.kit.showOffline
 import dagger.hilt.android.AndroidEntryPoint
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.delay
@@ -72,7 +78,7 @@ import javax.inject.Inject
  * Completed, then the Sort button (a bottom sheet: Creating / Updating / Arrival time), then the selection part:
  * "N selected" with Reset, and the Only Paid Delivery check box with Select all. Then the delivery list: each row
  * has its check box on the left; the order number, order counts, address, creation time, requested delivery time
- * and delivery method; and Edit delivery fee at the bottom right. Example data (offline), 50 orders a page.
+ * and delivery method; and Edit delivery fee at the bottom right. From shop-service (saved for offline viewing), 50 orders a page.
  */
 @AndroidEntryPoint
 class OrderServiceFragment : MainPageFragment() {
@@ -104,7 +110,7 @@ class OrderServiceFragment : MainPageFragment() {
             selectionHolder.addView(selectionPart())
             selectionHolder.addView(requireContext().divider())
         }
-        collect(combine(vm.page, vm.selected) { p, _ -> p }) { renderList(it) }
+        collect(combine(vm.page, vm.selected, vm.loading, vm.failure, vm.offlineSince) { p, _, _, _, _ -> p }) { renderList(it) }
     }
 
     /** Found count, the rows, then page numbers. Toggling a check box keeps the scroll position. */
@@ -113,9 +119,21 @@ class OrderServiceFragment : MainPageFragment() {
         val key = listOf(vm.tab.value, vm.query.value, vm.sort.value, vm.ascending.value, vm.onlyPaid.value, page.page, page.total)
         val same = key == lastKey
         lastKey = key
-        val head = mutableListOf<() -> View>({
+        val head = mutableListOf<() -> View>()
+        vm.offlineSince.value?.let { saved -> head += { ctx.offlineStrip(vm::reload).apply { showOffline(saved) } } }
+        val failure = vm.failure.value
+        if (failure != null) {
+            lazy.submit(head + listOf({ ctx.loadFailedBox(getString(failure.messageRes())) { vm.reload() } }), emptyList(), emptyList(), false)
+            return
+        }
+        if (vm.loading.value) {
+            lazy.submit(head + listOf({ ctx.frame { padDp(0, 40); addView(android.widget.ProgressBar(ctx), flp(dp(32), dp(32), Gravity.CENTER)) } }),
+                emptyList(), emptyList(), false)
+            return
+        }
+        head += {
             ctx.text(resources.getQuantityString(R.plurals.orders_found, page.total, page.total), 13, UiColors.Grey) { padDp(0, 14, 0, 4) }
-        })
+        }
         if (page.items.isEmpty()) head += {
             ctx.text(getString(R.string.orders_empty), 14, UiColors.Grey) { gravity = Gravity.CENTER; padDp(0, 40) }
         }
@@ -226,10 +244,16 @@ class OrderServiceFragment : MainPageFragment() {
                 return@footerButtons
             }
             val ids = if (allBox.isChecked) targets else setOf(o.id)
-            vm.editFees(ids, Math.round(v * 100) / 100.0)
-            sheet.dismiss()
-            Toast.makeText(ctx, if (ids.size > 1) resources.getQuantityString(R.plurals.order_service_fee_saved_n, ids.size, ids.size)
-                else getString(R.string.order_service_fee_saved), Toast.LENGTH_SHORT).show()
+            viewLifecycleOwner.lifecycleScope.launch {
+                when (val r = vm.editFees(ids, Math.round(v * 100) / 100.0)) {
+                    is com.healthplus.app.core.ApiResult.Success -> {
+                        sheet.dismiss()
+                        Toast.makeText(ctx, if (ids.size > 1) resources.getQuantityString(R.plurals.order_service_fee_saved_n, ids.size, ids.size)
+                            else getString(R.string.order_service_fee_saved), Toast.LENGTH_SHORT).show()
+                    }
+                    is com.healthplus.app.core.ApiResult.Failure -> Toast.makeText(ctx, r.messageRes(), Toast.LENGTH_LONG).show()
+                }
+            }
         }
         field.addTextChangedListener(object : android.text.TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
@@ -425,14 +449,27 @@ class OrderServiceViewModel @Inject constructor(
 
     private val options = combine(tab, query, combine(sort, ascending) { s, a -> s to a }, onlyPaid, combine(reloadTick, repo.changes) { a, b -> a to b }) { _, _, _, _, _ -> }
 
-    /** The current page of the list. */
-    val page: StateFlow<Page<Order>> = combine(options, pageNo) { _, p -> pageOf(current(), p) }
-        .stateIn(viewModelScope, SharingStarted.Eagerly, pageOf(current(), pageNo.value))
+    /** Every order of the tab that matches the search and Only Paid Delivery, from the server (null while loading). */
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    private val all: StateFlow<com.healthplus.app.data.remote.Loaded<List<Order>>?> = options
+        .mapLatest {
+            try {
+                repo.deliveries(DeliveryStage.valueOf(tab.value), query.value, OrderSort.valueOf(sort.value), ascending.value, onlyPaid.value)
+            } finally { _refreshing.value = false }
+        }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
-    /** Every order of the tab that matches the search and Only Paid Delivery, in list order. */
-    private fun current(): List<Order> = repo.deliveries(
-        DeliveryStage.valueOf(tab.value), query.value, OrderSort.valueOf(sort.value), ascending.value, onlyPaid.value,
-    )
+    /** The current page of the list. */
+    val page: StateFlow<Page<Order>> = combine(all, pageNo) { a, p -> pageOf(a?.data.orEmpty(), p) }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, pageOf(emptyList(), pageNo.value))
+
+    /** Loading for the first time / failed with nothing saved / showing saved data (time saved). */
+    val loading: StateFlow<Boolean> = all.map { it == null }.stateIn(viewModelScope, SharingStarted.Eagerly, true)
+    val failure: StateFlow<com.healthplus.app.core.ApiResult.Failure?> =
+        all.map { a -> a?.failure?.takeIf { a.data == null } }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+    val offlineSince: StateFlow<Long?> = all.map { a -> a?.takeIf { it.fromCache }?.savedAt }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    private fun current(): List<Order> = all.value?.data.orEmpty()
 
     private fun pageOf(all: List<Order>, page: Int): Page<Order> {
         val totalPages = maxOf(1, (all.size + PAGE_SIZE - 1) / PAGE_SIZE)
@@ -484,7 +521,7 @@ class OrderServiceViewModel @Inject constructor(
         saved[KEY_PAGE] = 1
     }
 
-    fun editFees(ids: Collection<Long>, fee: Double) = repo.editDeliveryFees(ids, fee)
+    suspend fun editFees(ids: Collection<Long>, fee: Double) = repo.editDeliveryFees(ids, fee)
 
     /** Closing the search also clears it. */
     fun setHeaderSearch(open: Boolean) {
@@ -492,15 +529,11 @@ class OrderServiceViewModel @Inject constructor(
         if (!open) setQuery("")
     }
 
-    /** Local data (offline): reloads the list; the spinner shows briefly so the tap is seen. */
+    /** Reloads the list from the server; the header shows a spinner until it is back. */
     fun reload() {
         if (_refreshing.value) return
-        viewModelScope.launch {
-            _refreshing.value = true
-            reloadTick.value++
-            delay(600)
-            _refreshing.value = false
-        }
+        _refreshing.value = true
+        reloadTick.value++
     }
 
     private companion object {

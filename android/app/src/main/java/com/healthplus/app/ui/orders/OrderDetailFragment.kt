@@ -25,6 +25,8 @@ import com.healthplus.app.ui.kit.WRAP
 import com.healthplus.app.ui.kit.circle
 import com.healthplus.app.ui.kit.divider
 import com.healthplus.app.ui.kit.dp
+import com.healthplus.app.ui.kit.frame
+import com.healthplus.app.ui.kit.flp
 import com.healthplus.app.ui.kit.horizontal
 import com.healthplus.app.ui.kit.footerButtons
 import com.healthplus.app.ui.kit.hideKeyboard
@@ -46,6 +48,11 @@ import com.healthplus.app.ui.main.PageFrame
 import com.healthplus.app.ui.main.whiteHeader
 import com.healthplus.app.ui.navigation.nav
 import com.healthplus.app.ui.products.productImage
+import androidx.lifecycle.lifecycleScope
+import com.healthplus.app.core.ApiResult
+import com.healthplus.app.ui.kit.loadFailedBox
+import com.healthplus.app.ui.messageRes
+import kotlinx.coroutines.launch
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
 
@@ -66,9 +73,35 @@ class OrderDetailFragment : PageFragment() {
     private var scroll: android.widget.ScrollView? = null
     private val query get() = requireArguments().getString(ARG_QUERY).orEmpty()
 
+    /** Previous / next order in the list it was opened from. */
+    private var neighbours: Pair<Long?, Long?> = null to null
+    /** Set when the order could not be fetched and was never loaded before. */
+    private var loadFailure: ApiResult.Failure? = null
+
     override fun build(frame: PageFrame, savedInstanceState: Bundle?) {
         historyOpen = savedInstanceState?.getBoolean(KEY_HISTORY_OPEN) ?: false
         render()
+        load()
+    }
+
+    /** Fetches the full order (with its history) and its neighbours, then shows them. */
+    private fun load() {
+        viewLifecycleOwner.lifecycleScope.launch {
+            val loaded = repo.refresh(orderId)
+            loadFailure = loaded.failure?.takeIf { loaded.data == null }
+            if (loaded.data != null) neighbours = repo.neighbours(orderId, query)
+            if (view != null) keepScroll { render() }
+        }
+    }
+
+    /** Runs a change on the server; on success [onDone], otherwise the error as a toast. */
+    private fun change(call: suspend () -> ApiResult<Unit>, onDone: () -> Unit) {
+        viewLifecycleOwner.lifecycleScope.launch {
+            when (val r = call()) {
+                is ApiResult.Success -> if (view != null) onDone()
+                is ApiResult.Failure -> context?.let { Toast.makeText(it, r.messageRes(), Toast.LENGTH_LONG).show() }
+            }
+        }
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -86,10 +119,15 @@ class OrderDetailFragment : PageFragment() {
         val o = repo.order(orderId)
         if (o == null) {
             frame.setHeader(ctx.whiteHeader(getString(R.string.order_details), onMenu = {}, onBack = { nav.back() }).view)
-            frame.setBody(ctx.text(getString(R.string.order_gone), 14, UiColors.Grey) { gravity = Gravity.CENTER })
+            val failure = loadFailure
+            frame.setBody(when {
+                failure?.code == "NOT_FOUND" -> ctx.text(getString(R.string.order_gone), 14, UiColors.Grey) { gravity = Gravity.CENTER }
+                failure != null -> ctx.loadFailedBox(getString(failure.messageRes())) { loadFailure = null; render(); load() }
+                else -> ctx.frame { addView(android.widget.ProgressBar(ctx), flp(dp(36), dp(36), Gravity.CENTER)) }
+            })
             return
         }
-        val (prevId, nextId) = repo.neighbours(o.id, query)
+        val (prevId, nextId) = neighbours
         fun arrow(left: Boolean, id: Long?) = ctx.iconButton(
             if (left) R.drawable.ic_tb_chevron_left else R.drawable.ic_tb_chevron_right, UiColors.Title,
             getString(if (left) R.string.order_previous else R.string.order_next),
@@ -250,10 +288,11 @@ class OrderDetailFragment : PageFragment() {
                 error.visibility = if (msg != null) View.VISIBLE else View.GONE
                 if (msg != null) { error.setText(msg); return@footerButtons }
                 view?.hideKeyboard()
-                repo.editDelivery(o.id, DeliveryInfo(v[0], v[1], v[2], v[3], v[4], v[5]))
-                closeModals()
-                Toast.makeText(ctx, R.string.order_saved, Toast.LENGTH_SHORT).show()
-                keepScroll { render() }
+                change({ repo.editDelivery(o.id, DeliveryInfo(v[0], v[1], v[2], v[3], v[4], v[5])) }) {
+                    closeModals()
+                    Toast.makeText(ctx, R.string.order_saved, Toast.LENGTH_SHORT).show()
+                    keepScroll { render() }
+                }
             })
         showModal(editModal(R.string.order_edit_delivery, o) {
             labels.forEachIndexed { i, label ->
@@ -314,10 +353,11 @@ class OrderDetailFragment : PageFragment() {
                     error.visibility = View.VISIBLE
                     return@footerButtons
                 }
-                repo.editDeliveryTime(o.id, format.format(c.time))
-                sheet.dismiss()
-                Toast.makeText(ctx, R.string.order_saved, Toast.LENGTH_SHORT).show()
-                keepScroll { render() }
+                change({ repo.editDeliveryTime(o.id, format.format(c.time)) }) {
+                    sheet.dismiss()
+                    Toast.makeText(ctx, R.string.order_saved, Toast.LENGTH_SHORT).show()
+                    keepScroll { render() }
+                }
             })
         val content = ctx.vertical {
             padDp(0, 16, 0, 8)
@@ -508,9 +548,10 @@ class OrderDetailFragment : PageFragment() {
             confirmLabel = getString(R.string.order_cancel),
             cancelLabel = getString(R.string.cancel),
             onConfirm = {
-                repo.cancel(o.id)
-                Toast.makeText(requireContext(), R.string.order_cancelled, Toast.LENGTH_SHORT).show()
-                nav.back()
+                change({ repo.cancel(o.id) }) {
+                    Toast.makeText(requireContext(), R.string.order_cancelled, Toast.LENGTH_SHORT).show()
+                    nav.back()
+                }
             },
         ))
     }
@@ -524,9 +565,10 @@ class OrderDetailFragment : PageFragment() {
             cancelLabel = getString(R.string.cancel),
             accent = UiColors.Blue,
             onConfirm = {
-                repo.awaitService(o.id)
-                Toast.makeText(requireContext(), R.string.order_awaiting_done, Toast.LENGTH_SHORT).show()
-                render()
+                change({ repo.awaitService(o.id) }) {
+                    Toast.makeText(requireContext(), R.string.order_awaiting_done, Toast.LENGTH_SHORT).show()
+                    render()
+                }
             },
         ))
     }

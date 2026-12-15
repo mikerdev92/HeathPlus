@@ -9,6 +9,8 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.healthplus.app.R
+import kotlinx.coroutines.flow.combine
+import com.healthplus.app.ui.kit.syncStatusView
 import com.healthplus.app.data.faq.FaqRepository
 import com.healthplus.app.domain.FaqItem
 import com.healthplus.app.domain.FaqType
@@ -67,7 +69,11 @@ class FaqTypesFragment : PageFragment() {
         val ctx = requireContext()
         frame.setHeader(ctx.blueHeader(getString(R.string.menu_faq), onBack = { nav.back() }).view)
         box = ctx.vertical { padDp(12, 12, 12, 16) }
-        frame.setBody(ctx.vScroll(box).apply { setBackgroundColor(UiColors.PageGrey) })
+        frame.setBody(ctx.vertical {
+            setBackgroundColor(UiColors.PageGrey)
+            addView(syncStatusView(vm.sync) { vm.retry() })
+            addView(ctx.vScroll(box), lp(MATCH, 0, 1f))
+        })
         collect(vm.state) { s -> if (s != null) render(s) }
     }
 
@@ -105,16 +111,19 @@ class FaqTypesFragment : PageFragment() {
 }
 
 @HiltViewModel
-class FaqTypesViewModel @Inject constructor(repo: FaqRepository) : ViewModel() {
+class FaqTypesViewModel @Inject constructor(private val repo: FaqRepository) : ViewModel() {
     class State(val counts: Map<FaqType, Int>, val previews: Map<FaqType, List<String>>)
 
-    private val _state = MutableStateFlow<State?>(null)
-    /** Counts and previews, loaded on a worker thread; null until loaded. */
-    val state: StateFlow<State?> = _state.asStateFlow()
+    /** Counts and previews of the loaded questions; null until the first load ends. */
+    val state: StateFlow<State?> = combine(repo.sync.value, repo.sync.status) { items, st ->
+        if (!st.hasData && st.loading) null else State(repo.counts(items), repo.previews(2, items))
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
-    init {
-        viewModelScope.launch { _state.value = withContext(Dispatchers.Default) { State(repo.counts(), repo.previews(2)) } }
-    }
+    val sync = repo.sync.status
+
+    init { repo.sync.ensure() }
+
+    fun retry() { repo.sync.refresh() }
 }
 
 /**
@@ -146,6 +155,7 @@ class FaqFragment : PageFragment() {
                 }, lp(MATCH, WRAP))
             }, lp(MATCH, WRAP))
             addView(ctx.divider())
+            addView(syncStatusView(vm.sync) { vm.retry() })
             addView(ctx.vScroll(box), lp(MATCH, 0, 1f))
         })
         collect(vm.items) { items -> if (items != null) render(items) }
@@ -214,16 +224,21 @@ class FaqFragment : PageFragment() {
 @HiltViewModel
 class FaqViewModel @Inject constructor(
     private val saved: SavedStateHandle,
-    repo: FaqRepository,
+    private val repo: FaqRepository,
 ) : ViewModel() {
     val type: FaqType = runCatching { FaqType.valueOf(saved.get<String>(FaqFragment.ARG_TYPE)!!) }.getOrDefault(FaqType.ORDERS)
     val query: StateFlow<String> = saved.getStateFlow(KEY_QUERY, "")
 
     /** Questions of the type matching the search, loaded on a worker thread; null until loaded. */
-    val items: StateFlow<List<FaqItem>?> = query
-        .mapLatest { repo.items(type, it) }
+    val items: StateFlow<List<FaqItem>?> = combine(query, repo.sync.value) { q, all -> repo.items(type, q, all) }
         .flowOn(Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    val sync = repo.sync.status
+
+    init { repo.sync.ensure() }
+
+    fun retry() { repo.sync.refresh() }
 
     fun setQuery(q: String) { saved[KEY_QUERY] = q }
 

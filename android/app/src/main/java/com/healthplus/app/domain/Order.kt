@@ -123,3 +123,19 @@ enum class OrderSort { CREATED, UPDATED, ARRIVAL }
 
 /** [notProcessed]: the shop's not processed orders, whatever the search. */
 data class OrderPage(val page: Page<Order>, val counts: Map<OrderStatus, Int>, val notProcessed: Int = 0)
+
+/**
+ * Orders page notice. A shop that leaves orders unaccepted longer than [processHours] is stopped by the platform
+ * ([running] false, since [stoppedAt], with [stoppedWithOrders] overdue then); it returns to operations itself once
+ * no order is overdue. [dueSoon]: orders that become overdue within 2 hours. [suspended]: the platform suspended
+ * the shop, which only the platform can lift.
+ */
+data class ShopOperation(
+    val running: Boolean,
+    val stoppedAt: String?,
+    val stoppedWithOrders: Int,
+    val overdueOrders: Int,
+    val dueSoon: Int,
+    val processHours: Int,
+    val suspended: Boolean,
+)

@@ -16,11 +16,18 @@ class TokenAuthenticator @Inject constructor(
     private val authApi: Lazy<AuthApi>,
 ) : Authenticator {
 
-    @Synchronized // one refresh at a time; parallel 401s reuse the new token
-    override fun authenticate(route: Route?, response: Response): Request? = runBlocking {
-        if (response.request().url().encodedPath().startsWith("/api/auth/")) return@runBlocking null
-        if (response.priorResponse() != null) return@runBlocking null // already retried once
+    private val lock = Any()
 
+    override fun authenticate(route: Route?, response: Response): Request? {
+        // Decided before taking the lock: the refresh call itself can answer 401 while another request holds the
+        // lock waiting for it, and waiting for the lock here would then hang both (and every request behind them).
+        if (response.request().url().encodedPath().startsWith("/api/auth/")) return null
+        if (response.priorResponse() != null) return null // already retried once
+        // One refresh at a time; parallel 401s wait and reuse the new token.
+        return synchronized(lock) { refreshAndRetry(response) }
+    }
+
+    private fun refreshAndRetry(response: Response): Request? = runBlocking {
         val sent = response.request().header("Authorization")?.removePrefix("Bearer ")
         val current = session.accessToken()
         if (current != null && current != sent) {

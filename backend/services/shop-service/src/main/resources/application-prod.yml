@@ -1,0 +1,12 @@
+logging:
+  level:
+    root: WARN
+    com.healthplus: INFO
+  structured:
+    format:
+      console: ecs
+springdoc:
+  api-docs:
+    enabled: false
+  swagger-ui:
+    enabled: false

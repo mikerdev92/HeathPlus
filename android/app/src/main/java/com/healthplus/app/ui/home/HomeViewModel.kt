@@ -3,7 +3,10 @@ package com.healthplus.app.ui.home
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.healthplus.app.data.shop.ShopRepository
+import com.healthplus.app.core.ApiResult
+import com.healthplus.app.data.remote.Loaded
+import com.healthplus.app.data.remote.NetworkMonitor
+import com.healthplus.app.data.shop.HomeRepository
 import com.healthplus.app.domain.DateRange
 import com.healthplus.app.domain.OrderSeries
 import com.healthplus.app.domain.OrderStats
@@ -15,21 +18,42 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
-/** Home dashboard: shop overview and the Order status chart (example data until a shop API exists). */
+/**
+ * Home dashboard from shop-service. Each section shows saved data at once when offline, an error with Retry
+ * when there is none, and reloads by itself when the connection returns.
+ */
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class HomeViewModel @Inject constructor(
-    private val shop: ShopRepository,
+    private val home: HomeRepository,
+    network: NetworkMonitor,
     private val saved: SavedStateHandle,
 ) : ViewModel() {
-    private val _overview = MutableStateFlow<ShopOverview?>(null)
-    val overview: StateFlow<ShopOverview?> = _overview.asStateFlow()
+    private val _overview = MutableStateFlow<Loaded<ShopOverview>?>(null)
+
+    /** Null while the first load runs. */
+    val overview: StateFlow<ShopOverview?> = _overview.map { it?.data }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    /** Set when the overview could not be loaded and nothing was saved: the page shows an error with Retry. */
+    val overviewFailure: StateFlow<ApiResult.Failure?> =
+        _overview.map { l -> l?.failure?.takeIf { l.data == null } }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    /** When the page shows saved data because the server was unreachable: the time it was saved (epoch ms). */
+    val offlineSince: StateFlow<Long?> =
+        _overview.map { l -> l?.takeIf { it.fromCache }?.savedAt }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    /** Bumped by Retry / reconnect to re-run every section. */
+    private val reloads = MutableStateFlow(0)
 
     /** Selected date range (chips); survives rotation / process death. */
     val range: StateFlow<DateRange> = saved.getStateFlow(KEY_RANGE, DateRange.THIS_WEEK)
@@ -37,29 +61,53 @@ class HomeViewModel @Inject constructor(
     /** Lines shown on the chart (checkboxes). All on by default. */
     val series: StateFlow<Set<OrderSeries>> = saved.getStateFlow(KEY_SERIES, OrderSeries.entries.toSet())
 
-    /** Stats for the selected range; null while loading. */
-    val stats: StateFlow<OrderStats?> = range.flatMapLatest { r ->
+    private val orderLoad: StateFlow<Loaded<OrderStats>?> = combine(range, reloads) { r, _ -> r }.flatMapLatest { r ->
         flow {
             emit(null)
-            emit(shop.orderStats(r))
+            emit(home.orderStats(r))
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    /** Stats for the selected range; null while loading or when loading failed with nothing saved. */
+    val stats: StateFlow<OrderStats?> = orderLoad.map { it?.data }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+    val statsFailed: StateFlow<Boolean> = orderLoad.map { it != null && it.data == null }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
 
     /** Sales status: selected range and its stats (null while loading). */
     val salesRange: StateFlow<DateRange> = saved.getStateFlow(KEY_SALES_RANGE, DateRange.LAST_7_DAYS)
-    val salesStats: StateFlow<SalesStats?> = salesRange.flatMapLatest { r ->
+    private val salesLoad: StateFlow<Loaded<SalesStats>?> = combine(salesRange, reloads) { r, _ -> r }.flatMapLatest { r ->
         flow {
             emit(null)
-            emit(shop.salesStats(r))
+            emit(home.salesStats(r))
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+    val salesStats: StateFlow<SalesStats?> = salesLoad.map { it?.data }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+    val salesFailed: StateFlow<Boolean> = salesLoad.map { it != null && it.data == null }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
+
+    init {
+        loadOverview()
+        // Back online after a failure (or while showing saved data): load fresh data.
+        viewModelScope.launch {
+            network.online.drop(1).filter { it }.collect {
+                val o = _overview.value
+                if (o == null || o.failure != null || orderLoad.value?.failure != null || salesLoad.value?.failure != null) retry()
+            }
+        }
+    }
+
+    fun retry() {
+        loadOverview()
+        reloads.value++
+    }
+
+    private fun loadOverview() {
+        viewModelScope.launch {
+            if (_overview.value?.data == null) _overview.value = null
+            _overview.value = home.overview()
+        }
+    }
 
     fun setSalesRange(r: DateRange) {
         saved[KEY_SALES_RANGE] = r
-    }
-
-    init {
-        viewModelScope.launch { _overview.value = shop.load() }
     }
 
     fun setRange(r: DateRange) {

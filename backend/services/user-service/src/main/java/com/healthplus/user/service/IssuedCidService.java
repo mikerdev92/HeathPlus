@@ -1,6 +1,7 @@
 package com.healthplus.user.service;
 
 import com.healthplus.common.api.PageResult;
+import com.healthplus.common.error.ApiException;
 import com.healthplus.user.api.UserDtos.IssueCidsResult;
 import com.healthplus.user.api.UserDtos.IssuedCidView;
 import com.healthplus.user.domain.IssuedCid;
@@ -35,12 +36,30 @@ public class IssuedCidService {
         return new IssueCidsResult(fresh.size(), skipped);
     }
 
+    /** Revokes an unused CID (it can no longer register) or makes a revoked one available again. */
+    @Transactional
+    public IssuedCidView setStatus(String cid, IssuedCid.Status status) {
+        var issued = repository.findById(cid.trim().toUpperCase()).orElseThrow(() -> ApiException.notFound("CID"));
+        if (issued.getStatus() == IssuedCid.Status.REGISTERED) {
+            throw ApiException.conflict("CID_REGISTERED", "This CID is already registered; disable the user instead");
+        }
+        if (status == IssuedCid.Status.REGISTERED) {
+            throw ApiException.badRequest("VALIDATION_FAILED", "status must be AVAILABLE or REVOKED");
+        }
+        issued.setStatus(status);
+        return IssuedCidView.of(issued);
+    }
+
     @Transactional(readOnly = true)
     public PageResult<IssuedCidView> search(String query, IssuedCid.Status status, int page, int size) {
         var pageable = PageRequest.of(Math.max(page - 1, 0), Math.min(Math.max(size, 1), 100), Sort.by("issuedAt").descending());
-        var result = status != null ? repository.findByStatus(status, pageable)
-                : (query == null || query.isBlank()) ? repository.findAll(pageable)
-                : repository.findByCidContainingIgnoreCase(query.trim(), pageable);
+        org.springframework.data.jpa.domain.Specification<IssuedCid> spec = (root, cq, cb) -> {
+            var predicates = new ArrayList<javax.persistence.criteria.Predicate>();
+            if (status != null) predicates.add(cb.equal(root.get("status"), status));
+            if (query != null && !query.isBlank()) predicates.add(cb.like(root.get("cid"), "%" + query.trim().toUpperCase().replace("%", "").replace("_", "") + "%"));
+            return cb.and(predicates.toArray(new javax.persistence.criteria.Predicate[0]));
+        };
+        var result = repository.findAll(spec, pageable);
         return new PageResult<>(result.map(IssuedCidView::of).getContent(), result.getTotalElements(), page, pageable.getPageSize());
     }
 }

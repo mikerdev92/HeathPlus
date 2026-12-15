@@ -12,6 +12,10 @@ import androidx.fragment.app.viewModels
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import com.healthplus.app.R
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.drop
+import com.healthplus.app.ui.kit.syncStatusView
 import com.healthplus.app.data.stats.StatsRepository
 import com.healthplus.app.domain.CheckingStat
 import com.healthplus.app.domain.InspectionStat
@@ -82,6 +86,7 @@ class EmployeeStatsFragment : MainPageFragment() {
         val scroll = ctx.vScroll(content)
         frame.setBody(ctx.vertical {
             setBackgroundColor(UiColors.PageGrey)
+            addView(syncStatusView(vm.sync) { vm.retry() })
             addView(tabsBox)
             addView(ctx.divider())
             addView(ctx.vertical {
@@ -255,8 +260,15 @@ class EmployeeStatsFragment : MainPageFragment() {
 @HiltViewModel
 class EmployeeStatsViewModel @Inject constructor(
     private val saved: SavedStateHandle,
-    private val repo: StatsRepository,
+    stats: StatsRepository,
 ) : ViewModel() {
+    private val repo = stats.session()
+    /** Offline strip / failure box for the figures this page shows. */
+    val sync = repo.status
+
+    /** Fetches this page's figures again (Retry). */
+    fun retry() = repo.refresh()
+
     data class State(val tab: Int, val range: SummaryRange, val query: String, val inspections: List<InspectionStat>,
                      val lookings: List<LookingStat>, val checkings: List<CheckingStat>)
 
@@ -264,6 +276,11 @@ class EmployeeStatsViewModel @Inject constructor(
         saved.get<String>(KEY_RANGE)?.let { runCatching { SummaryRange.valueOf(it) }.getOrNull() } ?: SummaryRange.TODAY,
         saved[KEY_QUERY] ?: ""))
     val state: StateFlow<State> = _state.asStateFlow()
+
+    init {
+        // Figures arrive (or are fetched again): show them.
+        viewModelScope.launch { repo.changes.drop(1).collect { _state.value.let { _state.value = load(it.tab, it.range, it.query) } } }
+    }
 
     private fun load(tab: Int, range: SummaryRange, query: String): State {
         saved[KEY_TAB] = tab

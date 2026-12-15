@@ -11,7 +11,26 @@ interface AppNav {
     fun openNotice(id: Long)
     fun openNoticeList()
     fun openDrawerItem(item: DrawerItem)
+    /** Shop sidebar → My page: the store side (Normal user role), on My page. */
     fun openUserPage()
+
+    /** Store side (Normal user role). */
+    fun openUserTab(tab: com.healthplus.app.ui.store.UserTab)
+    fun openUserItem(item: com.healthplus.app.ui.store.UserDrawerItem)
+    /** Store sidebar → To my Shop (only for users who own a shop). */
+    fun switchToShop()
+    /** Shop sidebar → My page. */
+    fun switchToUser()
+    fun openStoreProduct(id: Long)
+    /** A category's products ([kind] null = all). */
+    fun openStoreProducts(kind: String?)
+    /** Checkout: [line] for Buy now, null for the cart's selected lines. */
+    fun openCheckout(line: com.healthplus.app.data.remote.shop.LineDto?)
+    fun openBuyerOrder(id: Long)
+    /** My orders on [tab] (replaces the page on top when it is My orders already). */
+    fun openBuyerOrders(tab: com.healthplus.app.ui.store.BuyerTab)
+    /** Delivery addresses; [pick] = choose one for the checkout and come back. */
+    fun openAddresses(pick: Boolean)
     fun openProductMenu(item: ProductMenuItem)
     fun openDeliveryMenu(item: com.healthplus.app.ui.main.DeliveryMenuItem)
     /** Reduce service sheet: Normal reduce service, or a placeholder page for the others. */

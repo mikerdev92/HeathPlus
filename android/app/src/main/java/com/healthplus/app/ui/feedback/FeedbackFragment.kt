@@ -61,6 +61,9 @@ import com.healthplus.app.ui.main.MainPageFragment
 import com.healthplus.app.ui.main.MainTab
 import com.healthplus.app.ui.main.PageFrame
 import com.healthplus.app.ui.products.label
+import com.healthplus.app.ui.kit.loadFailedBox
+import com.healthplus.app.ui.messageRes
+import kotlinx.coroutines.flow.map
 import dagger.hilt.android.AndroidEntryPoint
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
@@ -89,7 +92,7 @@ import javax.inject.Inject
  * at the right. Then one card per review, 20 a page: avatar, user name and date, the score as stars; Product No.,
  * Product name, Paid price; the feedback text. Filter opens the right side panel: Search, Score (bottom sheet 1–5), Product type
  * (bottom sheet of all types), Reviewer, Start / End date, and Reset / Filter. Tapping a card shows the whole review.
- * Example data (offline); loading runs on a worker thread.
+ * From shop-service, saved for offline viewing.
  */
 @AndroidEntryPoint
 class FeedbackFragment : MainPageFragment() {
@@ -126,6 +129,11 @@ class FeedbackFragment : MainPageFragment() {
         })
         frame.hideNavWhileScrolling(lazy.view)
         collect(vm.refreshing) { renderHeader(it) }
+        collect(vm.failure) { f ->
+            if (f != null && vm.state.value == null) {
+                lazy.submit(listOf({ requireContext().loadFailedBox(getString(f.messageRes())) { vm.reload() } }), emptyList(), emptyList(), false)
+            }
+        }
         collect(vm.state) { s ->
             if (s == null) return@collect
             render(s)
@@ -629,11 +637,21 @@ class FeedbackViewModel @Inject constructor(
 
     val tab: FeedbackTab get() = runCatching { FeedbackTab.valueOf(tabName.value) }.getOrDefault(FeedbackTab.ALL)
 
-    /** The current page, loaded on a worker thread; null until the first load ends. */
-    val state: StateFlow<FeedbackPage?> = combine(tabName, pageNo, _filter, tick) { t, p, f, _ -> Triple(t, p, f) }
-        .mapLatest { (t, p, f) -> repo.page(source, runCatching { FeedbackTab.valueOf(t) }.getOrDefault(FeedbackTab.ALL), f, p, PAGE_SIZE) }
-        .flowOn(Dispatchers.Default)
-        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+    private val loaded: StateFlow<com.healthplus.app.data.remote.Loaded<FeedbackPage>?> =
+        combine(tabName, pageNo, _filter, tick) { t, p, f, _ -> Triple(t, p, f) }
+            .mapLatest { (t, p, f) ->
+                try {
+                    repo.page(source, runCatching { FeedbackTab.valueOf(t) }.getOrDefault(FeedbackTab.ALL), f, p, PAGE_SIZE)
+                } finally { _refreshing.value = false }
+            }
+            .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    /** The current page from the server (or saved copy); null until the first load ends or when it failed. */
+    val state: StateFlow<FeedbackPage?> = loaded.map { it?.data }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    /** Set when the page could not be loaded and nothing was saved. */
+    val failure: StateFlow<com.healthplus.app.core.ApiResult.Failure?> =
+        loaded.map { l -> l?.failure?.takeIf { l.data == null } }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     fun setTab(t: FeedbackTab) { if (t != tab) { saved[KEY_TAB] = t.name; saved[KEY_PAGE] = 1 } }
     fun setPage(p: Int) { saved[KEY_PAGE] = p }
@@ -652,12 +670,8 @@ class FeedbackViewModel @Inject constructor(
     /** Loads the list again; ignored while a reload is still running. */
     fun reload() {
         if (_refreshing.value) return
-        viewModelScope.launch {
-            _refreshing.value = true
-            tick.value++
-            delay(600)
-            _refreshing.value = false
-        }
+        _refreshing.value = true
+        tick.value++
     }
 
     fun feedback(id: Long): ProductFeedback? = repo.feedback(source, id)

@@ -6,7 +6,8 @@
  Android app ─┐                        ┌─► auth-service ───────┐
               ├─► Azure Front Door ─► APIM ─► gateway ─┼─► user-service ───────┼─► Oracle Database (schema per service)
  Admin panel ─┘     (CDN, WAF)        (rate     (routing,   ├─► notice-service ─────┤   Azure Cache for Redis
-                                       limit)    JWT check, └─► translation-service ─┘
+                                       limit)    JWT check, ├─► shop-service ───────┤
+                                                            └─► translation-service ─┘
                                                  circuit breaker)   │                     Azure Service Bus (events)
                                                                     └─► Azure AI Translator  Blob Storage (media)
 ```
@@ -22,6 +23,7 @@ All services run on **Azure App Service** (Linux, no containers): each backend s
 | `user-service` | Java | 8082 | User profiles and accounts, admin user management |
 | `translation-service` | Kotlin | 8083 | Chinese ↔ English translation (Azure AI Translator) with Redis cache |
 | `notice-service` | Kotlin | 8084 | App notices (public list, admin create/update/delete, drafts and scheduling) with Redis cache |
+| `shop-service` | Kotlin | 8085 | Shops and everything the app's shop pages show: dashboard, approved listings and drafts under review, orders and deliveries, feedback, staff and roles, Suggestion Box conversations; the admin side (moderation, approval queue, audit log, platform settings) |
 | `libs/common` | Java | – | Shared API envelope, error model, exceptions, Feign error decoding |
 
 Service-to-service calls use **OpenFeign** with **Resilience4j** (circuit breaker, retry, timeout). On App Service, each service has its own address (`https://app-hplus-<env>-user-service.azurewebsites.net`), set as app settings by Bicep, so no Eureka server is needed. The apps share a VNet subnet; the internal services accept traffic only from that subnet, so only the gateway (and auth-service's call to user-service) can reach them. URLs live in config (`healthplus.services.*`) and can change per environment.
@@ -45,7 +47,13 @@ Asynchronous work (notifications, audit logs, analytics) goes through **Azure Se
 - **Offline**: the app opens and works without a network.
   - The session (tokens) and the last profile fetched are kept on the device (DataStore). A token refresh that fails only for lack of network keeps the user signed in; only a refusal from the server signs them out.
   - Notices are cached in Room (shown from Room, refreshed from the network when it is reachable), and so are translations.
-  - Shop data (dashboard, products, listings) is example data on the device until a shop backend exists.
+  - Shop data comes from shop-service through `CachedCall`: network first, with the last successful response of every screen saved in Room (`api_cache`). Offline, a screen shows its saved copy under an "offline" strip with the time it was saved; with nothing saved it shows why it failed and Retry. Changes need the network and report the server's reason when refused. `NetworkMonitor` reloads Home, Orders and Order service when the connection returns.
+  - Every shop page reads shop-service; no repository holds example data. Three read patterns sit on `CachedCall`:
+    - **Paged lists** (orders, listings, feedback, Lowest price, duplication search): one cached call per page and filter; `LoadStatus` gives the screen its offline strip / failure box.
+    - **`Synced<T>`** (`data/remote/Synced.kt`) for areas a screen filters and sorts on the phone: wallet, bills, deposits, Lowest service, FAQ, delivery settings and region services, bundles, preferential, price reductions, notice/image ads, classification services, trash classifications and photography requests. It holds the server's copy in memory (all pages, saved in Room), exposes `value` / `status` / `version`, and `write(...)` sends a change and reloads the areas it affects. Screens add `syncStatusView(status) { retry }`; writes report with `toastResult` or show the server's code (`messageRes()`) in their form.
+    - **`StatsRepository.Session`** for the Analyze pages: each figure (endpoint + range / unit / currency) is fetched once and cached; a page's session combines the status of the figures it read and bumps `changes` when one arrives, so the page redraws.
+  - The server enforces every rule the forms check (overlapping reductions, the preferential 15-day limit and cool-down, wallet balance, duplicate names, displaying ads, accepted photo requests…), so a stale offline copy cannot get round them. Paid requests (Lowest service, notice/image ads) are charged once, by the server, as a bill.
+  - Fixed lists shipped with the app: the delivery regions (`DeliveryRepository.REGIONS`, checked by the server) and the shoot-address picker (`ShootRegions`).
   - Signing in and registering need the server.
 
 ### Minimum Android version: 19 (Android 4.4)
@@ -71,12 +79,32 @@ Every library is pinned to the last version that still supports API 19 — upgra
 
 - **Spring Boot 2.6.7** with Spring Cloud **2021.0.2**, Java 17 toolchain, Kotlin 2.2 (the Spring Boot BOM's Kotlin version is overridden to match), `javax.*` APIs, springdoc 1.6.
 - Spring Boot 2.6 has been out of open-source support since November 2022 and its dependencies carry known CVEs; moving to a supported line should be planned.
-- **Oracle** via `ojdbc8`: `jdbc:oracle:thin:@//DB_HOST:DB_PORT/DB_SERVICE`, each service connecting as its own schema (`healthplus_auth`, `healthplus_users`, `healthplus_notices`). Flyway migrations are Oracle SQL; tests run them on H2 in Oracle mode.
+- **Oracle** via `ojdbc8`: `jdbc:oracle:thin:@//DB_HOST:DB_PORT/DB_SERVICE`, each service connecting as its own schema (`healthplus_auth`, `healthplus_users`, `healthplus_notices`, `healthplus_shop`). Flyway migrations are Oracle SQL; tests run them on H2 in Oracle mode.
 - Local: Oracle Database Free installed on Windows; `infra/oracle/create-schemas.sql` creates the schemas. Azure: the database is not created by `infra/bicep`; pass `oracleHost` / `oracleService`.
 
 ## Admin panel
 
-Next.js App Router with Ant Design 5, TypeScript and a small built-in i18n layer (English / 简体中文) that also switches Ant Design's locale. RBAC: menu items and routes are filtered by the permissions in the JWT, and every action is enforced again on the backend.
+Next.js App Router with Ant Design 5, TypeScript and a small built-in i18n layer (English / 简体中文) that also switches Ant Design's locale. RBAC: menu items and routes are filtered by the permissions in the JWT, and every action is enforced again on the backend. Every page reads and writes the real API (`admin/src/lib/api.ts`) and has loading, empty and error states.
+
+The **Shop services** menu group holds the platform side of the app's shop features, all paged on the server:
+
+| Page | What staff do | Who |
+|---|---|---|
+| Bills & deposits (`/finance`) | Confirm that an outside payment arrived (Waiting for confirmation → Completed, which also settles the ad or service it paid for); complete a deposit (adds it to the shop's wallet in its currency) or mark it failed | Operators view; ADMIN decides |
+| Ads review (`/ads`) | Paid ads: payment checked → waiting to display, or reject. Censorship ads: start review, approve or reject. Only the moves the server allows are offered; rejecting needs a reason the shop sees | OPERATOR, ADMIN |
+| Classification products (`/classification`) | Approve products shops put into classification services, or reject with a reason | OPERATOR, ADMIN |
+| Preferential review (`/preferentials`) | Approve or reject (with a reason) discount-rate and bonus-points entries; each is decided once | OPERATOR, ADMIN |
+| Minimum price requests (`/min-prices`) | Approve (sets the minimum price and records it in the price history) or reject, reason optional | OPERATOR, ADMIN |
+| Photography requests (`/photography`) | Accept with the expected shoot date, then start the shoot | OPERATOR, ADMIN |
+| Shop FAQ (`/faq`) | Add and edit the app's FAQ questions (type, linked app page, position within the type); search and filter locally | OPERATOR, ADMIN; deleting is ADMIN |
+
+## Further reading
+
+- [api.md](api.md) – routes, auth, conventions, OpenAPI documents
+- [environment.md](environment.md) – variables and local setup
+- [deployment.md](deployment.md) – self-hosted and Azure
+- [seeding.md](seeding.md) – test data
+- [performance.md](performance.md) – capacity design, measurements and the server load-test procedure
 
 ## Environments & delivery
 

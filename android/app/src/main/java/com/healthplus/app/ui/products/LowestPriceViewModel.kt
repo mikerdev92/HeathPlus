@@ -1,5 +1,9 @@
 package com.healthplus.app.ui.products
 
+import kotlinx.coroutines.flow.mapLatest
+import kotlinx.coroutines.launch
+import com.healthplus.app.data.remote.LoadStatus
+import com.healthplus.app.core.ApiResult
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -22,7 +26,7 @@ import kotlin.math.abs
 /**
  * Lowest-price management: tab (Product list / Request change), search, sort, filter (product type, request
  * status), page, the ticked and expanded products and the minimum prices typed in (sent as change requests on
- * Save). Example data.
+ * Save). Pages are filtered, sorted and paged by shop-service.
  */
 @HiltViewModel
 class LowestPriceViewModel @Inject constructor(
@@ -45,7 +49,17 @@ class LowestPriceViewModel @Inject constructor(
 
     private val params = combine(tab, kind, requestStatus, query) { t, k, r, q -> Params(t, k, r, q) }
 
-    val items: StateFlow<LowestPricePage> = combine(params, sort, ascending, page, reload) { p, so, asc, pg, _ ->
+    private val load = LoadStatus()
+    /** Offline strip / failure box. */
+    val sync = load.status
+
+    /** Fetches the page again (Retry). */
+    fun retry() { reload.value++ }
+
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    val items: StateFlow<LowestPricePage> = combine(params, sort, ascending, page, reload) { p, so, asc, pg, _ -> Triple(p, so to asc, pg) }.mapLatest { (p, sa, pg) ->
+        val (so, asc) = sa
+        load.loading()
         shop.lowestPriceItems(
             requestsOnly = p.tab == 1,
             kind = p.kind.takeIf { it.isNotEmpty() }?.let(ProductKind::valueOf),
@@ -54,7 +68,7 @@ class LowestPriceViewModel @Inject constructor(
             sort = LowestPriceSort.valueOf(so),
             ascending = asc,
             page = pg,
-        )
+        ).let(load::track) ?: LowestPricePage(Page(emptyList(), 1, 1, 0), 0, 0)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), LowestPricePage(Page(emptyList(), 1, 1, 0), 0, 0))
 
     /** Minimum prices typed in, by product id (raw text, kept across tabs, pages and rotation). */
@@ -97,9 +111,12 @@ class LowestPriceViewModel @Inject constructor(
     fun isExpanded(id: Long): Boolean = id in expanded
 
     /** Save one reason on these products' change requests. */
-    fun setReason(productIds: List<Long>, reason: String) {
-        productIds.forEach { shop.setRequestReason(it, reason) }
-        reload.value++
+    fun setReason(productIds: List<Long>, reason: String, done: (ApiResult<*>) -> Unit) {
+        viewModelScope.launch {
+            val r = shop.setRequestReason(productIds, reason)
+            if (r is ApiResult.Success) reload.value++
+            done(r)
+        }
     }
 
     fun toggleExpanded(id: Long) {
@@ -136,17 +153,24 @@ class LowestPriceViewModel @Inject constructor(
     /** Some typed price is not valid (Save waits until it is fixed). */
     fun hasInvalid(): Boolean = edits.any { (id, t) -> id in selected && parse(t)?.isNaN() == true }
 
-    /** Send the change requests with their [reason] (required); typed prices and ticks are cleared. Returns how many were sent. */
-    fun save(reason: String): Int {
+    /**
+     * Sends the change requests with their [reason] (required); once the server accepts them the typed prices and
+     * ticks are cleared. [done] gets the answer and how many were sent.
+     */
+    fun save(reason: String, done: (ApiResult<*>, Int) -> Unit) {
         val changes = changes()
-        if (changes.isEmpty() || reason.isBlank()) return 0
-        shop.requestPriceChanges(changes, reason)
-        edits.clear()
-        selected.clear()
-        saved[KEY_EDITS] = HashMap(edits)
-        saved[KEY_SELECTED] = LongArray(0)
-        reload.value++
-        return changes.size
+        if (changes.isEmpty() || reason.isBlank()) return
+        viewModelScope.launch {
+            val r = shop.requestPriceChanges(changes, reason)
+            if (r is ApiResult.Success) {
+                edits.clear()
+                selected.clear()
+                saved[KEY_EDITS] = HashMap(edits)
+                saved[KEY_SELECTED] = LongArray(0)
+                reload.value++
+            }
+            done(r, changes.size)
+        }
     }
 
     /** Changing what is listed starts again at page 1. */

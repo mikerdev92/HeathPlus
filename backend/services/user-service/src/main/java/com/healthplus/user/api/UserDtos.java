@@ -57,6 +57,9 @@ public final class UserDtos {
             @Size(max = 100) String job) {
     }
 
+    public record CidStatusRequest(@NotBlank @Pattern(regexp = "AVAILABLE|REVOKED") String status) {
+    }
+
     public record UpdateStatusRequest(@NotBlank @Pattern(regexp = "ACTIVE|DISABLED") String status) {
     }
 

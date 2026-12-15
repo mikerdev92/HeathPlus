@@ -19,6 +19,7 @@ import com.healthplus.app.ui.kit.WRAP
 import com.healthplus.app.ui.kit.dp
 import com.healthplus.app.ui.kit.flp
 import com.healthplus.app.ui.kit.frame
+import com.healthplus.app.ui.kit.lp
 import com.healthplus.app.ui.kit.text
 import com.healthplus.app.ui.kit.vertical
 import com.healthplus.app.ui.main.DeliveryMenuItem
@@ -105,10 +106,15 @@ class MainActivity : AppCompatActivity(), AppNav {
         outState.putBoolean(KEY_NOTICE_SHOWN, noticeShown)
     }
 
-    private fun route(loggedIn: Boolean?, skipNotice: Boolean?) {
+    private suspend fun route(loggedIn: Boolean?, skipNotice: Boolean?) {
         if (!splashDone || loggedIn == null || skipNotice == null) return
-        splash?.let { (it.parent as? FrameLayout)?.removeView(it) }
-        splash = null
+        if (routedFor == loggedIn) {
+            removeSplash()
+            return
+        }
+        // Signed in: learn the role (owns a shop or only a Normal user) under the splash, then open that side.
+        if (loggedIn) session.resolveRole()
+        removeSplash()
         if (routedFor == loggedIn) return
         routedFor = loggedIn
         if (!loggedIn) {
@@ -116,13 +122,21 @@ class MainActivity : AppCompatActivity(), AppNav {
             showRoot(Routes.LOGIN)
             return
         }
-        showRoot(Routes.HOME)
+        showRoot(homeRoute)
         // Once per launch / sign-in: open Notice on top of Home unless "Don't show for a day" is on.
         if (!noticeShown) {
             noticeShown = true
             if (!skipNotice) openNoticeList()
         }
     }
+
+    private fun removeSplash() {
+        splash?.let { (it.parent as? FrameLayout)?.removeView(it) }
+        splash = null
+    }
+
+    /** The bottom of the back stack: shop Home, or the store's Home on the store side (Normal user role). */
+    private val homeRoute: String get() = if (com.healthplus.app.data.store.AppMode.isUser) Routes.STORE_HOME else Routes.HOME
 
     /** Route pattern of the page on top (e.g. [Routes.NOTICE_DETAIL]). */
     private val topRoute: String? get() = navController.currentDestination?.route
@@ -145,7 +159,7 @@ class MainActivity : AppCompatActivity(), AppNav {
      */
     private fun openAboveHome(route: String) {
         if (topRoute == route) return
-        push(route) { popUpTo(Routes.HOME) }
+        push(route) { popUpTo(homeRoute) }
     }
 
     override fun openTab(tab: MainTab) {
@@ -194,7 +208,61 @@ class MainActivity : AppCompatActivity(), AppNav {
         }
     }
 
-    override fun openUserPage(): Unit = openAboveHome(Routes.USER)
+    override fun openUserPage(): Unit = switchToUser()
+
+    // ---- Store side (Normal user role) ----
+
+    override fun openUserTab(tab: com.healthplus.app.ui.store.UserTab) {
+        when (tab) {
+            com.healthplus.app.ui.store.UserTab.HOME -> navController.popBackStack(Routes.STORE_HOME, inclusive = false)
+            com.healthplus.app.ui.store.UserTab.CATEGORIES -> openAboveHome(Routes.STORE_CATEGORIES)
+            com.healthplus.app.ui.store.UserTab.CART -> openAboveHome(Routes.STORE_CART)
+            com.healthplus.app.ui.store.UserTab.ORDERS -> openAboveHome(Routes.storeOrders("ALL"))
+            com.healthplus.app.ui.store.UserTab.MY -> openAboveHome(Routes.MY_PAGE)
+        }
+    }
+
+    override fun openUserItem(item: com.healthplus.app.ui.store.UserDrawerItem) {
+        when (item) {
+            com.healthplus.app.ui.store.UserDrawerItem.HOME -> openUserTab(com.healthplus.app.ui.store.UserTab.HOME)
+            com.healthplus.app.ui.store.UserDrawerItem.CATEGORIES -> openUserTab(com.healthplus.app.ui.store.UserTab.CATEGORIES)
+            com.healthplus.app.ui.store.UserDrawerItem.CART -> openUserTab(com.healthplus.app.ui.store.UserTab.CART)
+            com.healthplus.app.ui.store.UserDrawerItem.ORDERS -> openUserTab(com.healthplus.app.ui.store.UserTab.ORDERS)
+            com.healthplus.app.ui.store.UserDrawerItem.MY -> openUserTab(com.healthplus.app.ui.store.UserTab.MY)
+            com.healthplus.app.ui.store.UserDrawerItem.FAVORITES -> openAboveHome(Routes.STORE_FAVORITES)
+            com.healthplus.app.ui.store.UserDrawerItem.ADDRESSES -> openAboveHome(Routes.storeAddresses(false))
+            com.healthplus.app.ui.store.UserDrawerItem.PROFILE -> openAboveHome(Routes.USER)
+            com.healthplus.app.ui.store.UserDrawerItem.NOTICES -> openNoticeList()
+            com.healthplus.app.ui.store.UserDrawerItem.SETTINGS -> openAboveHome(Routes.SETTINGS)
+        }
+    }
+
+    override fun switchToShop() {
+        if (com.healthplus.app.data.store.AppMode.hasShop != true) return
+        com.healthplus.app.data.store.AppMode.mode = com.healthplus.app.data.store.AppMode.Mode.SHOP
+        showRoot(Routes.HOME)
+    }
+
+    override fun switchToUser() {
+        com.healthplus.app.data.store.AppMode.mode = com.healthplus.app.data.store.AppMode.Mode.USER
+        showRoot(Routes.STORE_HOME)
+        push(Routes.MY_PAGE)
+    }
+
+    override fun openStoreProduct(id: Long): Unit = push(Routes.storeProduct(id))
+
+    override fun openStoreProducts(kind: String?): Unit = push(Routes.storeProducts(kind))
+
+    override fun openCheckout(line: com.healthplus.app.data.remote.shop.LineDto?): Unit =
+        push(if (line == null) Routes.STORE_CHECKOUT_CART else Routes.storeCheckout(line.productId, line.variantId, line.quantity))
+
+    override fun openBuyerOrder(id: Long): Unit = push(Routes.storeOrder(id))
+
+    override fun openBuyerOrders(tab: com.healthplus.app.ui.store.BuyerTab) {
+        push(Routes.storeOrders(tab.name)) { popUpTo(Routes.STORE_HOME) }
+    }
+
+    override fun openAddresses(pick: Boolean): Unit = push(Routes.storeAddresses(pick))
 
     override fun openProductMenu(item: ProductMenuItem) {
         when (item) {
@@ -307,8 +375,11 @@ private fun splashView(context: Context): View = context.frame {
     addView(ImageView(context).apply { setImageResource(R.drawable.app_logo) }, flp(dp(160), dp(160), Gravity.CENTER))
     addView(context.vertical {
         gravity = Gravity.CENTER_HORIZONTAL
-        addView(context.text(context.getString(R.string.app_name), 26, 0xFF1A3FB5.toInt(), bold = true))
-        addView(context.text("v${BuildConfig.VERSION_NAME}", 12, UiColors.Grey))
+        // Each line wraps its text and is centred under the other (a full-width text would sit at the start).
+        addView(context.text(context.getString(R.string.app_name), 26, 0xFF1A3FB5.toInt(), bold = true) { gravity = Gravity.CENTER },
+            lp(WRAP, WRAP))
+        addView(context.text("v${BuildConfig.VERSION_NAME}", 12, UiColors.Grey) { gravity = Gravity.CENTER },
+            lp(WRAP, WRAP).apply { topMargin = dp(4) })
     }, flp(WRAP, WRAP, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL) { bottomMargin = dp(48) })
 }
 

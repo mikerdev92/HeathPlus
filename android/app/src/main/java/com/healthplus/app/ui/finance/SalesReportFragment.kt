@@ -14,6 +14,10 @@ import androidx.fragment.app.viewModels
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import com.healthplus.app.R
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.drop
+import com.healthplus.app.ui.kit.syncStatusView
 import com.healthplus.app.data.stats.StatsRepository
 import com.healthplus.app.domain.ProductKind
 import com.healthplus.app.domain.ProductStat
@@ -82,7 +86,10 @@ class SalesReportFragment : MainPageFragment() {
         lazy.view.setBackgroundColor(UiColors.PageGrey)
         lazy.view.clipToPadding = false
         lazy.view.setPadding(ctx.dp(12), ctx.dp(4), ctx.dp(12), ctx.dp(24))
-        frame.setBody(lazy.view)
+        frame.setBody(ctx.vertical {
+            addView(syncStatusView(vm.sync) { vm.retry() })
+            addView(lazy.view, lp(MATCH, 0, 1f))
+        })
         frame.hideNavWhileScrolling(lazy.view)
         collect(vm.state) { s ->
             renderHeader(s.searching)
@@ -269,8 +276,15 @@ class SalesReportFragment : MainPageFragment() {
 @HiltViewModel
 class SalesReportViewModel @Inject constructor(
     private val saved: SavedStateHandle,
-    private val repo: StatsRepository,
+    stats: StatsRepository,
 ) : ViewModel() {
+    private val repo = stats.session()
+    /** Offline strip / failure box for the figures this page shows. */
+    val sync = repo.status
+
+    /** Fetches this page's figures again (Retry). */
+    fun retry() = repo.refresh()
+
     /** [items]: products sold in [range] of [kind] (all types when null) matching [query]; most sold first. */
     data class State(val searching: Boolean, val query: String, val kind: ProductKind?, val range: SummaryRange, val items: List<ProductStat>)
 
@@ -278,6 +292,11 @@ class SalesReportViewModel @Inject constructor(
         saved.get<String>(KEY_KIND)?.let { runCatching { ProductKind.valueOf(it) }.getOrNull() },
         saved.get<String>(KEY_RANGE)?.let { runCatching { SummaryRange.valueOf(it) }.getOrNull() } ?: DEFAULT_RANGE))
     val state: StateFlow<State> = _state.asStateFlow()
+
+    init {
+        // Figures arrive (or are fetched again): show them.
+        viewModelScope.launch { repo.changes.drop(1).collect { _state.value.let { _state.value = load(it.searching, it.query, it.kind, it.range) } } }
+    }
 
     private fun load(searching: Boolean, query: String, kind: ProductKind?, range: SummaryRange): State {
         saved[KEY_SEARCHING] = searching

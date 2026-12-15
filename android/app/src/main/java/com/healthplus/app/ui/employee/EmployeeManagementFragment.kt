@@ -66,6 +66,10 @@ import com.healthplus.app.ui.main.DrawerItem
 import com.healthplus.app.ui.main.MainPageFragment
 import com.healthplus.app.ui.main.PageFrame
 import com.healthplus.app.ui.navigation.nav
+import com.healthplus.app.ui.messageRes
+import com.healthplus.app.ui.kit.loadFailedBox
+import com.healthplus.app.ui.kit.offlineStrip
+import com.healthplus.app.ui.kit.showOffline
 import dagger.hilt.android.AndroidEntryPoint
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
@@ -114,10 +118,15 @@ enum class EmployeeTab(@StringRes val label: Int) {
  *   (Role select → bottom sheet of all roles; Phone numbers, more added with + in the field).
  * - The round **+** button at the bottom right: Employee list → Add employee modal (User ID, Role, Password, Confirm,
  *   Phone numbers); Deliverer list: the same as Add deliverer.
- * Example data (offline); lists load on a worker thread.
+ * From shop-service, saved for offline viewing.
  */
 @AndroidEntryPoint
 class EmployeeManagementFragment : MainPageFragment() {
+    companion object {
+        /** Nav argument: the tab to open on ([EmployeeTab] name). */
+        const val ARG_TAB = "tab"
+    }
+
     private val vm: EmployeeManagementViewModel by viewModels()
     override val selectedItem get() = DrawerItem.EMPLOYEES
     private lateinit var tabsBox: LinearLayout
@@ -175,6 +184,17 @@ class EmployeeManagementFragment : MainPageFragment() {
         lastKey = null
     }
 
+    /** Success: [ok] as a toast; failure: the reason (e.g. a role still in use). */
+    private fun toastResult(f: com.healthplus.app.core.ApiResult.Failure?, ok: Int) {
+        val ctx = context ?: return
+        val msg = when {
+            f == null -> getString(ok)
+            f.code == "ROLE_IN_USE" -> getString(R.string.mg_role_in_use)
+            else -> getString(f.messageRes())
+        }
+        Toast.makeText(ctx, msg, if (f == null) Toast.LENGTH_SHORT else Toast.LENGTH_LONG).show()
+    }
+
     private fun render(s: EmployeeManagementViewModel.State) {
         val ctx = requireContext()
         tabsBox.removeAllViews()
@@ -191,7 +211,16 @@ class EmployeeManagementFragment : MainPageFragment() {
             }, lp(0, WRAP, 1f))
         }
         content.removeAllViews()
-        content.addView(lazy.view, flp(MATCH, MATCH))
+        // Nothing loaded and nothing saved: the reason and Retry. Saved data while offline: a strip above the list.
+        val failure = s.failure
+        if (failure != null && s.employees.isEmpty() && s.deliverers.isEmpty() && s.roles.isEmpty()) {
+            content.addView(ctx.loadFailedBox(getString(failure.messageRes())) { vm.reload() }, flp(MATCH, WRAP, Gravity.CENTER))
+            return
+        }
+        s.offlineSince?.let { saved ->
+            content.addView(ctx.offlineStrip(vm::reload).apply { showOffline(saved) }, flp(MATCH, WRAP, Gravity.TOP))
+        }
+        content.addView(lazy.view, 0, flp(MATCH, MATCH))
         if (s.tab == EmployeeTab.ROLES) {
             toolBox.visibility = View.GONE
             toolDivider.visibility = View.GONE
@@ -324,8 +353,7 @@ class EmployeeManagementFragment : MainPageFragment() {
             if (e.joinDevice != null) addView(ctx.text(e.device, 12, UiColors.Grey, maxLines = 1) { gravity = Gravity.END }, lp(MATCH, WRAP))
         }, onEdit = { showPersonForm(e.person(), deliverer = false) }, onReset = { showResetPassword(e.person(), deliverer = false) }, onDelete = {
             confirmDelete(getString(R.string.mg_emp_delete_confirm, e.name)) {
-                vm.deleteEmployee(e.id)
-                Toast.makeText(ctx, R.string.mg_emp_deleted, Toast.LENGTH_SHORT).show()
+                vm.deleteEmployee(e.id) { f -> toastResult(f, R.string.mg_emp_deleted) }
             }
         })
     }
@@ -351,8 +379,7 @@ class EmployeeManagementFragment : MainPageFragment() {
             addView(line(R.string.mg_emp_device, d.joinDevice?.let { getString(it.label()) } ?: EmployeeRepository.NEVER))
         }, onEdit = { showPersonForm(d.person(), deliverer = true) }, onReset = { showResetPassword(d.person(), deliverer = true) }, onDelete = {
             confirmDelete(getString(R.string.mg_dlv_delete_confirm, d.name)) {
-                vm.deleteDeliverer(d.id)
-                Toast.makeText(ctx, R.string.mg_dlv_deleted, Toast.LENGTH_SHORT).show()
+                vm.deleteDeliverer(d.id) { f -> toastResult(f, R.string.mg_dlv_deleted) }
             }
         })
     }
@@ -428,8 +455,7 @@ class EmployeeManagementFragment : MainPageFragment() {
                             confirmLabel = getString(R.string.delete),
                             cancelLabel = getString(R.string.cancel),
                             onConfirm = {
-                                vm.deleteRole(r.id)
-                                Toast.makeText(ctx, R.string.mg_role_deleted, Toast.LENGTH_SHORT).show()
+                                vm.deleteRole(r.id) { f -> toastResult(f, R.string.mg_role_deleted) }
                             },
                         ))
                     })
@@ -453,9 +479,12 @@ class EmployeeManagementFragment : MainPageFragment() {
             }) { showError ->
             val error = passwordError(pass.text.toString(), confirm.text.toString())
             if (error != null) { showError(error); return@formModal }
-            vm.resetPassword(deliverer, e.id, pass.text.toString())
-            closeForm()
-            Toast.makeText(ctx, getString(R.string.mg_emp_password_reset, e.name), Toast.LENGTH_SHORT).show()
+            vm.resetPassword(deliverer, e.id, pass.text.toString()) { f ->
+                if (view == null) return@resetPassword
+                if (f != null) { showError(getString(f.messageRes())); return@resetPassword }
+                closeForm()
+                Toast.makeText(ctx, getString(R.string.mg_emp_password_reset, e.name), Toast.LENGTH_SHORT).show()
+            }
         }
     }
 
@@ -518,12 +547,16 @@ class EmployeeManagementFragment : MainPageFragment() {
             if (error != null) { showError(error); return@formModal }
             val r = roleId ?: return@formModal
             if (e != null) {
-                vm.updatePerson(deliverer, e.id, r, numbers)
-                closeForm()
-                Toast.makeText(ctx, if (deliverer) R.string.mg_dlv_saved else R.string.mg_emp_saved, Toast.LENGTH_SHORT).show()
-            } else vm.addPerson(deliverer, id, r, numbers, pass.text.toString()) { added ->
+                vm.updatePerson(deliverer, e.id, r, numbers) { f ->
+                    if (view == null) return@updatePerson
+                    if (f != null) { showError(getString(f.messageRes())); return@updatePerson }
+                    closeForm()
+                    Toast.makeText(ctx, if (deliverer) R.string.mg_dlv_saved else R.string.mg_emp_saved, Toast.LENGTH_SHORT).show()
+                }
+            } else vm.addPerson(deliverer, id, r, numbers, pass.text.toString()) { f ->
                 if (view == null) return@addPerson
-                if (!added) { showError(getString(R.string.mg_emp_user_id_taken)); return@addPerson }
+                if (f?.code == "USERNAME_TAKEN") { showError(getString(R.string.mg_emp_user_id_taken)); return@addPerson }
+                if (f != null) { showError(getString(f.messageRes())); return@addPerson }
                 closeForm()
                 Toast.makeText(ctx, if (deliverer) R.string.mg_dlv_added else R.string.mg_emp_added, Toast.LENGTH_SHORT).show()
             }
@@ -845,6 +878,10 @@ class EmployeeManagementViewModel @Inject constructor(
         val employees: List<Employee>,
         val deliverers: List<Deliverer>,
         val roles: List<ShopRole>,
+        /** Set when a list could not be loaded and nothing was saved. */
+        val failure: com.healthplus.app.core.ApiResult.Failure? = null,
+        /** When showing saved data (offline): when it was saved. */
+        val offlineSince: Long? = null,
     )
 
     private val tabName: StateFlow<String> = saved.getStateFlow(KEY_TAB, EmployeeTab.EMPLOYEES.name)
@@ -865,9 +902,20 @@ class EmployeeManagementViewModel @Inject constructor(
     private fun tabOf(name: String) = runCatching { EmployeeTab.valueOf(name) }.getOrDefault(EmployeeTab.EMPLOYEES)
 
     /** The tab and both lists, loaded on a worker thread; the first value has empty lists until they load. */
-    val state: StateFlow<State> = combine(tabName, employeeFilter, delivererFilter, repo.changes) { t, ef, df, _ -> Triple(t, ef, df) }
-        .mapLatest { (t, ef, df) -> State(tabOf(t), ef, df, repo.employees(ef), repo.deliverers(df), repo.roles()) }
-        .flowOn(Dispatchers.Default)
+    private val reloads = MutableStateFlow(0)
+
+    val state: StateFlow<State> = combine(tabName, employeeFilter, delivererFilter, repo.changes, reloads) { t, ef, df, _, _ -> Triple(t, ef, df) }
+        .mapLatest { (t, ef, df) ->
+            val e = repo.employees(ef)
+            val d = repo.deliverers(df)
+            val r = repo.roles()
+            val loads = listOf(e, d, r)
+            State(
+                tabOf(t), ef, df, e.data.orEmpty(), d.data.orEmpty(), r.data.orEmpty(),
+                failure = loads.firstOrNull { it.data == null }?.failure,
+                offlineSince = loads.filter { it.fromCache }.minOfOrNull { it.savedAt },
+            )
+        }
         .stateIn(viewModelScope, SharingStarted.Eagerly,
             State(tabOf(tabName.value), employeeFilter.value, delivererFilter.value, emptyList(), emptyList(), emptyList()))
 
@@ -890,37 +938,32 @@ class EmployeeManagementViewModel @Inject constructor(
         delivererFilter.value = f
     }
 
-    fun deleteEmployee(id: Long) { viewModelScope.launch { withContext(Dispatchers.Default) { repo.deleteEmployee(id) } } }
-    /** Adds an employee or a [deliverer] on a worker thread; [done] gets false when the user ID is taken. */
-    fun addPerson(deliverer: Boolean, username: String, roleId: Long, phones: List<String>, password: String, done: (Boolean) -> Unit) {
-        viewModelScope.launch {
-            val ok = withContext(Dispatchers.Default) {
-                when {
-                    repo.usernameTaken(username) -> false
-                    deliverer -> { repo.addDeliverer(username, roleId, phones, password); true }
-                    else -> { repo.addEmployee(username, roleId, phones, password); true }
-                }
-            }
-            done(ok)
-        }
+    fun reload() { reloads.value++ }
+
+    /** Runs a change on the server; [done] gets null on success, else the failure (on the main thread). */
+    private fun run(done: (com.healthplus.app.core.ApiResult.Failure?) -> Unit, call: suspend () -> com.healthplus.app.core.ApiResult<Unit>) {
+        viewModelScope.launch { done(call() as? com.healthplus.app.core.ApiResult.Failure) }
     }
 
-    fun updatePerson(deliverer: Boolean, id: Long, roleId: Long, phones: List<String>) {
-        viewModelScope.launch {
-            withContext(Dispatchers.Default) {
-                if (deliverer) repo.updateDeliverer(id, roleId, phones) else repo.updateEmployee(id, roleId, phones)
-            }
-        }
+    fun deleteEmployee(id: Long, done: (com.healthplus.app.core.ApiResult.Failure?) -> Unit) = run(done) { repo.deleteStaff(id) }
+    fun deleteDeliverer(id: Long, done: (com.healthplus.app.core.ApiResult.Failure?) -> Unit) = run(done) { repo.deleteStaff(id) }
+
+    /** Adds an employee or a [deliverer]; a taken user ID comes back as code USERNAME_TAKEN. */
+    fun addPerson(deliverer: Boolean, username: String, roleId: Long, phones: List<String>, password: String,
+                  done: (com.healthplus.app.core.ApiResult.Failure?) -> Unit) = run(done) {
+        if (deliverer) repo.addDeliverer(username, roleId, phones, password) else repo.addEmployee(username, roleId, phones, password)
     }
+
+    @Suppress("UNUSED_PARAMETER")
+    fun updatePerson(deliverer: Boolean, id: Long, roleId: Long, phones: List<String>, done: (com.healthplus.app.core.ApiResult.Failure?) -> Unit) =
+        run(done) { repo.updateStaff(id, roleId, phones) }
 
     /** Deliverers and employees share one staff account system: the same reset call. */
     @Suppress("UNUSED_PARAMETER")
-    fun resetPassword(deliverer: Boolean, id: Long, password: String) {
-        viewModelScope.launch { withContext(Dispatchers.Default) { repo.resetPassword(id, password) } }
-    }
+    fun resetPassword(deliverer: Boolean, id: Long, password: String, done: (com.healthplus.app.core.ApiResult.Failure?) -> Unit) =
+        run(done) { repo.resetPassword(id, password) }
 
-    fun deleteRole(id: Long) { viewModelScope.launch { withContext(Dispatchers.Default) { repo.deleteRole(id) } } }
-    fun deleteDeliverer(id: Long) { viewModelScope.launch { withContext(Dispatchers.Default) { repo.deleteDeliverer(id) } } }
+    fun deleteRole(id: Long, done: (com.healthplus.app.core.ApiResult.Failure?) -> Unit) = run(done) { repo.deleteRole(id) }
 
     /** Filter panel open (kept so it reopens after a rotation). */
     var panelOpen: Boolean
@@ -928,7 +971,7 @@ class EmployeeManagementViewModel @Inject constructor(
         set(v) { saved[KEY_PANEL] = v }
 
     private companion object {
-        const val KEY_TAB = "tab"
+        const val KEY_TAB = EmployeeManagementFragment.ARG_TAB
         const val KEY_E_QUERY = "e_query"
         const val KEY_E_ROLE = "e_role"
         const val KEY_E_DEVICE = "e_device"

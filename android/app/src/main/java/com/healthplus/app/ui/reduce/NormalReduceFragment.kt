@@ -20,6 +20,10 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.healthplus.app.R
+import kotlinx.coroutines.flow.first
+import com.healthplus.app.core.ApiResult
+import com.healthplus.app.ui.kit.toastResult
+import com.healthplus.app.ui.kit.syncStatusView
 import com.healthplus.app.data.reduce.ReduceRepository
 import com.healthplus.app.domain.Page
 import com.healthplus.app.domain.PriceReduction
@@ -78,7 +82,7 @@ import javax.inject.Inject
  * reload and search; the product-type tabs; "Date: Select" (a bottom sheet of ranges) with Reset; then the
  * reduced products, 50 a page. Each row: the product picture with its check box on the top-left corner, its name, number,
  * reduction price and price with More, which shows the period and inventory. The blue + at the bottom right adds
- * a reduction. Example data (offline).
+ * a reduction. From shop-service, saved for offline viewing.
  */
 @AndroidEntryPoint
 class NormalReduceFragment : MainPageFragment() {
@@ -97,6 +101,7 @@ class NormalReduceFragment : MainPageFragment() {
         frame.hideNavWhileScrolling(lazy.view)
         frame.setBody(ctx.frame {
             addView(ctx.vertical {
+                addView(syncStatusView(vm.sync) { vm.reload() })
                 addView(topBar)
                 addView(lazy.view, lp(MATCH, 0, 1f))
             }, flp())
@@ -290,7 +295,10 @@ class NormalReduceFragment : MainPageFragment() {
                 Toast.makeText(ctx, R.string.ra_err_price, Toast.LENGTH_SHORT).show()
                 return
             }
-            vm.editReducedPrice(r.id, Math.round(v * 100) / 100.0)
+            vm.editReducedPrice(r.id, Math.round(v * 100) / 100.0) { res ->
+                if (res is ApiResult.Failure) field.setText(old)
+                context?.toastResult(res)
+            }
         }
         field.setOnEditorActionListener { v, actionId, _ ->
             if (actionId == EditorInfo.IME_ACTION_DONE) { v.clearFocus(); v.hideKeyboard(); commit(); true } else false
@@ -410,7 +418,13 @@ class NormalReduceViewModel @Inject constructor(
     fun toggle(id: Long) = flip(KEY_SELECTED, selected.value, id)
     fun toggleExpanded(id: Long) = flip(KEY_EXPANDED, expanded.value, id)
 
-    fun editReducedPrice(id: Long, price: Double) = repo.editReducedPrice(id, price)
+    val sync = repo.status
+
+    init { repo.ensure() }
+
+    fun editReducedPrice(id: Long, price: Double, done: (ApiResult<*>) -> Unit) {
+        viewModelScope.launch { done(repo.editReducedPrice(id, price)) }
+    }
 
     private fun flip(key: String, now: Set<Long>, id: Long) {
         saved[key] = (if (id in now) now - id else now + id).toLongArray()
@@ -422,13 +436,15 @@ class NormalReduceViewModel @Inject constructor(
         if (!open) setQuery("")
     }
 
-    /** Local data (offline): reloads the list; the spinner shows briefly so the tap is seen. */
+    /** Fetches the reductions again; the spinner shows until the server answers. */
     fun reload() {
         if (_refreshing.value) return
         viewModelScope.launch {
             _refreshing.value = true
+            repo.refresh()
+            delay(300)
+            sync.first { !it.loading }
             reloadTick.value++
-            delay(600)
             _refreshing.value = false
         }
     }

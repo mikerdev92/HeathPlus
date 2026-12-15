@@ -20,6 +20,11 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.healthplus.app.R
+import kotlinx.coroutines.launch
+import com.healthplus.app.core.ApiResult
+import com.healthplus.app.ui.messageRes
+import com.healthplus.app.ui.kit.toastResult
+import com.healthplus.app.ui.kit.syncStatusView
 import com.healthplus.app.data.ad.NoticeNewsRepository
 import com.healthplus.app.domain.NoticeNews
 import com.healthplus.app.domain.NoticeNewsSort
@@ -79,7 +84,7 @@ import javax.inject.Inject
  * Ad manage → Notice news, and Image ad (the same page; [AdKind] from the route picks the list and wording). Header with search; Sort at the left and Filter at the right (status: All, Paid confirm
  * waiting, Waiting display, Displaying, Rejected); then the ads as cards: status badge at the top right, Request
  * date, Display date, Visitors (today / total), Title, Paid price and More. More shows the content summary and
- * Remove. Tapping a card opens its details in a modal. The blue + at the bottom right adds one. Example data.
+ * Remove. Tapping a card opens its details in a modal. The blue + at the bottom right adds one. From shop-service.
  */
 @AndroidEntryPoint
 class NoticeNewsFragment : MainPageFragment() {
@@ -100,6 +105,7 @@ class NoticeNewsFragment : MainPageFragment() {
         frame.setBody(ctx.frame {
             setBackgroundColor(UiColors.PageGrey)
             addView(ctx.vertical {
+                addView(syncStatusView(vm.sync) { vm.reload() })
                 addView(bar)
                 addView(lazy.view, lp(MATCH, 0, 1f))
             }, flp())
@@ -277,7 +283,7 @@ class NoticeNewsFragment : MainPageFragment() {
     private fun imagePosition(n: NoticeNews): String = n.title.substringBefore(":").trim()
 
     /**
-     * The ad image. The example data has no picture files, so it is drawn: a tinted banner (colour by position)
+     * The ad image. Ads carry no picture file (a request sends its caption), so it is drawn: a tinted banner (colour by position)
      * with a picture icon and the ad's caption.
      */
     private fun bannerImage(n: NoticeNews, large: Boolean = false): View {
@@ -348,8 +354,7 @@ class NoticeNewsFragment : MainPageFragment() {
             confirmLabel = getString(R.string.news_remove),
             cancelLabel = getString(R.string.cancel),
             onConfirm = {
-                vm.remove(n.id)
-                Toast.makeText(ctx, texts.removed, Toast.LENGTH_SHORT).show()
+                vm.remove(n.id) { r -> context?.toastResult(r, texts.removed) }
             },
         ))
     }
@@ -436,9 +441,7 @@ class NoticeNewsFragment : MainPageFragment() {
                 error.visibility = View.VISIBLE
                 return@footerButtons
             }
-            vm.submitImage(getString(vm.ciPosition!!.label()))
-            closeModals()
-            Toast.makeText(ctx, R.string.cn_sent, Toast.LENGTH_SHORT).show()
+            vm.submitImage(getString(vm.ciPosition!!.label())) { r -> submitted(r, error, R.string.cn_sent) }
         }
         val content = ctx.vScroll(ctx.vertical {
             padDp(16, 18, 16, 8)
@@ -577,9 +580,7 @@ class NoticeNewsFragment : MainPageFragment() {
                 error.visibility = View.VISIBLE
                 return@footerButtons
             }
-            vm.submitNews()
-            closeModals()
-            Toast.makeText(ctx, R.string.cn_sent, Toast.LENGTH_SHORT).show()
+            vm.submitNews { r -> submitted(r, error, R.string.cn_sent) }
         }
         val content = ctx.vScroll(ctx.vertical {
             padDp(16, 18, 16, 8)
@@ -651,9 +652,7 @@ class NoticeNewsFragment : MainPageFragment() {
                 error.visibility = View.VISIBLE
                 return@footerButtons
             }
-            vm.submitRequest()
-            closeModals()
-            Toast.makeText(ctx, R.string.news_requested_ok, Toast.LENGTH_SHORT).show()
+            vm.submitRequest { r -> submitted(r, error, R.string.news_requested_ok) }
         }
         val content = ctx.vScroll(ctx.vertical {
             padDp(16, 18, 16, 8)
@@ -801,6 +800,18 @@ class NoticeNewsFragment : MainPageFragment() {
         }
     }
 
+    /** A request's answer: closes the modal on success; otherwise shows the server's reason in the modal. */
+    private fun submitted(r: ApiResult<*>, error: TextView, @StringRes okRes: Int) {
+        val ctx = context ?: return
+        if (r is ApiResult.Failure) {
+            error.text = getString(r.messageRes())
+            error.visibility = View.VISIBLE
+            return
+        }
+        closeModals()
+        Toast.makeText(ctx, okRes, Toast.LENGTH_SHORT).show()
+    }
+
     companion object {
         /** Navigation argument: the [AdKind] name. */
         const val ARG_KIND = "kind"
@@ -859,7 +870,13 @@ class NoticeNewsViewModel @Inject constructor(
     val sortValue: NoticeNewsSort get() = NoticeNewsSort.valueOf(sort.value)
     val statusValue: NoticeNewsStatus? get() = status.value.takeIf { it.isNotEmpty() }?.let(NoticeNewsStatus::valueOf)
 
-    val page: StateFlow<Page<NoticeNews>> = combine(query, sort, status, pageNo, repo.changes) { _, _, _, p, _ -> pageOf(p) }
+    val sync = repo.status(kind)
+
+    init { repo.ensure(kind) }
+
+    fun reload() { repo.refresh(kind) }
+
+    val page: StateFlow<Page<NoticeNews>> = combine(query, sort, status, pageNo, repo.changes(kind)) { _, _, _, p, _ -> pageOf(p) }
         .stateIn(viewModelScope, SharingStarted.Eagerly, pageOf(pageNo.value))
 
     private fun pageOf(page: Int): Page<NoticeNews> {
@@ -884,7 +901,7 @@ class NoticeNewsViewModel @Inject constructor(
     }
 
     fun item(id: Long): NoticeNews? = repo.item(kind, id)
-    fun remove(id: Long) = repo.remove(kind, id)
+    fun remove(id: Long, done: (ApiResult<*>) -> Unit) { viewModelScope.launch { done(repo.remove(kind, id)) } }
 
     // News service request (kept in the saved state so the modal survives a rotation).
     var requestOpen: Boolean
@@ -994,11 +1011,24 @@ class NoticeNewsViewModel @Inject constructor(
         else -> null
     }
 
-    fun submitImage(positionName: String) {
-        repo.requestImage(kind, positionName, ciAdditional, ciContact, ciDescription)
-        requestOpen = false
-        setSort(NoticeNewsSort.REQUEST)
-        setStatus(null)
+    fun submitImage(positionName: String, done: (ApiResult<*>) -> Unit) {
+        val additional = ciAdditional
+        val contact = ciContact
+        val description = ciDescription
+        submit(done) { repo.requestImage(kind, positionName, additional, contact, description) }
+    }
+
+    /** Sends a request; on success the modal closes and the list shows the newest request first. */
+    private fun submit(done: (ApiResult<*>) -> Unit, call: suspend () -> ApiResult<*>) {
+        viewModelScope.launch {
+            val r = call()
+            if (r is ApiResult.Success) {
+                requestOpen = false
+                setSort(NoticeNewsSort.REQUEST)
+                setStatus(null)
+            }
+            done(r)
+        }
     }
 
     @StringRes
@@ -1008,22 +1038,24 @@ class NoticeNewsViewModel @Inject constructor(
         else -> null
     }
 
-    fun submitNews() {
-        repo.requestNews(kind, cTitle, cContent, cDescription, cContact, cImages)
-        requestOpen = false
-        setSort(NoticeNewsSort.REQUEST)
-        setStatus(null)
+    fun submitNews(done: (ApiResult<*>) -> Unit) {
+        val title = cTitle
+        val content = cContent
+        val description = cDescription
+        val contact = cContact
+        val images = cImages
+        submit(done) { repo.requestNews(kind, title, content, description, contact, images) }
     }
 
-    fun submitRequest() {
-        if (kind.isImage) {
-            val to = NoticeNewsRepository.shift(rFrom, requestDays()!! - 1)
-            repo.request(kind, rNotice, rFrom, to, rKind!!, rPosition, rPoints)
-        } else repo.request(kind, rNotice, rFrom, rTo, rKind!!)
-        requestOpen = false
-        // Show the new one: newest request first, all statuses, page 1.
-        setSort(NoticeNewsSort.REQUEST)
-        setStatus(null)
+    fun submitRequest(done: (ApiResult<*>) -> Unit) {
+        val notice = rNotice
+        val from = rFrom
+        val to = if (kind.isImage) NoticeNewsRepository.shift(rFrom, requestDays()!! - 1) else rTo
+        val classification = rKind!!
+        val position = if (kind.isImage) rPosition else null
+        val points = kind.isImage && rPoints
+        // Charged once by the server; on success the new one shows first.
+        submit(done) { repo.request(kind, notice, from, to, classification, position, points) }
     }
 
     /** The ad shown in the detail modal (0 = none); kept so the modal reopens after a rotation. */

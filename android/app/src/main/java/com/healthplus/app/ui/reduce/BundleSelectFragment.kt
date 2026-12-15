@@ -11,6 +11,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.navigation.fragment.findNavController
 import com.healthplus.app.R
+import com.healthplus.app.data.shop.PromoCandidates
+import com.healthplus.app.ui.kit.syncStatusView
 import com.healthplus.app.data.bundle.BundleRepository
 import com.healthplus.app.domain.Listing
 import com.healthplus.app.ui.kit.LazyList
@@ -73,6 +75,7 @@ class BundleSelectFragment : PageFragment() {
         }
         frame.setBody(ctx.vertical {
             setBackgroundColor(UiColors.White)
+            addView(syncStatusView(vm.sync) { vm.reload() })
             addView(ctx.inputBox(field, 40) {
                 gravity = Gravity.CENTER_VERTICAL
                 background = ctx.roundedDp(UiColors.PageGrey, 20)
@@ -153,6 +156,7 @@ class BundleSelectFragment : PageFragment() {
 class BundleSelectViewModel @Inject constructor(
     private val saved: SavedStateHandle,
     private val repo: BundleRepository,
+    private val promo: PromoCandidates,
 ) : ViewModel() {
     val query: StateFlow<String> = saved.getStateFlow(KEY_QUERY, "")
     /** Products already in the bundle: not listed. */
@@ -162,12 +166,18 @@ class BundleSelectViewModel @Inject constructor(
     /** Ticked product IDs, in the order they were ticked. */
     val picked: StateFlow<List<Long>> = combine(pickedArr, query) { a, _ -> a.toList() }
         .stateIn(viewModelScope, SharingStarted.Eagerly, pickedArr.value.toList())
-    val list: StateFlow<List<Listing>> = combine(query, pickedArr) { q, _ -> candidates(q) }
+    val list: StateFlow<List<Listing>> = combine(query, pickedArr, repo.changes) { q, _, _ -> candidates(q) }
         .stateIn(viewModelScope, SharingStarted.Eagerly, candidates(query.value))
 
     private fun candidates(q: String) = repo.candidates(q).filter { it.product.id !in inBundle }
 
     fun setQuery(q: String) { saved[KEY_QUERY] = q }
+
+    val sync = promo.sync.status
+
+    init { promo.sync.ensure() }
+
+    fun reload() { promo.sync.refresh() }
 
     fun toggle(productId: Long) {
         val now = pickedArr.value.toList()

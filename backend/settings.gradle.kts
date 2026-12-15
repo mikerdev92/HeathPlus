@@ -20,4 +20,6 @@ include(
     ":services:user-service",
     ":services:translation-service",
     ":services:notice-service",
+    ":services:shop-service",
+    ":tools:seeder",
 )

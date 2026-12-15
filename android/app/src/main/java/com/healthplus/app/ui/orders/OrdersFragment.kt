@@ -7,6 +7,7 @@ import androidx.appcompat.widget.AppCompatCheckBox
 import androidx.core.widget.doAfterTextChanged
 import android.view.Gravity
 import android.view.View
+import android.widget.TextView
 import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.Toast
@@ -19,6 +20,7 @@ import com.healthplus.app.domain.OrderFilter
 import com.healthplus.app.domain.OrderPeriod
 import com.healthplus.app.domain.OrderSort
 import com.healthplus.app.domain.OrderStatus
+import com.healthplus.app.domain.ShopOperation
 import com.healthplus.app.ui.common.bottomSheet
 import com.healthplus.app.ui.common.endSheet
 import com.healthplus.app.ui.common.pagination
@@ -58,6 +60,11 @@ import com.healthplus.app.ui.main.MainTab
 import com.healthplus.app.ui.main.PageFrame
 import com.healthplus.app.ui.main.whiteSearchHeader
 import com.healthplus.app.ui.navigation.nav
+import com.healthplus.app.ui.kit.loadFailedBox
+import com.healthplus.app.ui.kit.offlineStrip
+import com.healthplus.app.ui.kit.showOffline
+import com.healthplus.app.ui.kit.toastResult
+import com.healthplus.app.ui.messageRes
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.flow.combine
 
@@ -89,7 +96,8 @@ class OrdersFragment : MainPageFragment() {
         })
         onBack({ vm.headerSearch.value }) { vm.setHeaderSearch(false) }
         collect(combine(vm.headerSearch, vm.refreshing) { s, r -> s to r }) { (s, r) -> renderHeader(s, r) }
-        collect(vm.orders) { render() }
+        collect(combine(vm.orders, vm.loading, vm.failure, vm.offlineSince) { _, _, _, _ -> }) { render() }
+        collect(combine(vm.operation, vm.resuming) { _, _ -> }) { render() }
     }
 
     override fun onDestroyView() {
@@ -150,9 +158,22 @@ class OrdersFragment : MainPageFragment() {
         val same = key == lastKey
         lastKey = key
         val head = mutableListOf<() -> View>()
-        // The warning: on Not processed, while the shop has not processed orders.
-        if (selected == OrderStatus.NOT_PROCESSED && result.notProcessed > 0) head += {
-            ctx.frame { padDp(0, 16, 0, 0); addView(notice(), flp(MATCH, WRAP)) }
+        vm.offlineSince.value?.let { saved -> head += { ctx.offlineStrip(vm::reload).apply { showOffline(saved) } } }
+        val failure = vm.failure.value
+        if (failure != null && page.items.isEmpty()) {
+            lazy.submit(head + listOf({ ctx.loadFailedBox(getString(failure.messageRes())) { vm.reload() } }), emptyList(), emptyList(), false)
+            return
+        }
+        if (vm.loading.value && page.items.isEmpty()) {
+            lazy.submit(head + listOf({ ctx.frame { padDp(0, 40); addView(ProgressBar(ctx), flp(dp(32), dp(32), Gravity.CENTER)) } }), emptyList(), emptyList(), false)
+            return
+        }
+        // The notice: on every tab while the shop is stopped or suspended; on Not processed while orders wait there.
+        val op = vm.operation.value
+        val showNotice = op?.running == false || op?.suspended == true ||
+            (selected == OrderStatus.NOT_PROCESSED && (result.notProcessed > 0 || (op?.overdueOrders ?: 0) > 0))
+        if (showNotice) head += {
+            ctx.frame { padDp(0, 16, 0, 0); addView(notice(op), flp(MATCH, WRAP)) }
         }
         head += listOf(
             { ctx.text(resources.getQuantityString(R.plurals.orders_found, page.total, page.total), 13, UiColors.Grey) { padDp(0, 14, 0, 4) } },
@@ -376,27 +397,82 @@ class OrdersFragment : MainPageFragment() {
 
     private fun badgeChip(b: OrderBadge): View = requireContext().badgeChip(b)
 
-    /** Warning: orders left unprocessed stop the shop automatically. Return to Operations · See specifically. */
-    private fun notice(): View {
+    /**
+     * The shop's operation notice, from the server:
+     * - stopped: red card with when and why, and Return to Operations (refused while overdue orders are left);
+     * - suspended by the platform: grey card, nothing to do here;
+     * - running: the warning, with the processing hours and the orders that are overdue or soon will be.
+     * Before the first answer (or with nothing saved offline) the general warning shows.
+     */
+    private fun notice(op: ShopOperation?): View {
         val ctx = requireContext()
+        val stopped = op != null && !op.running && !op.suspended
+        val (bg, border, iconColor) = when {
+            op?.suspended == true -> Triple(UiColors.PageGrey, UiColors.Border, UiColors.Grey)
+            stopped -> Triple(0xFFFDECEC.toInt(), 0xFFF3B9B7.toInt(), UiColors.Price)
+            else -> Triple(0xFFFFF6E5.toInt(), 0xFFF6D9A8.toInt(), UiColors.Amber)
+        }
+        val lines = mutableListOf<CharSequence>()
+        val title: String
+        when {
+            op == null -> { title = getString(R.string.orders_notice) }
+            op.suspended -> { title = getString(R.string.orders_shop_suspended) }
+            stopped -> {
+                title = getString(R.string.orders_shop_stopped)
+                lines += if (op.stoppedAt != null) {
+                    resources.getQuantityString(R.plurals.orders_stopped_detail, op.stoppedWithOrders, op.stoppedAt, op.stoppedWithOrders, op.processHours)
+                } else getString(R.string.orders_notice)
+                lines += if (op.overdueOrders > 0) {
+                    resources.getQuantityString(R.plurals.orders_overdue_first, op.overdueOrders, op.overdueOrders)
+                } else getString(R.string.orders_ready_to_return)
+            }
+            else -> {
+                title = getString(R.string.orders_notice)
+                lines += resources.getQuantityString(R.plurals.orders_process_within, op.processHours, op.processHours)
+                if (op.overdueOrders > 0) lines += resources.getQuantityString(R.plurals.orders_overdue_now, op.overdueOrders, op.overdueOrders)
+                if (op.dueSoon > 0) lines += resources.getQuantityString(R.plurals.orders_due_soon, op.dueSoon, op.dueSoon)
+            }
+        }
         return ctx.vertical {
-            background = ctx.roundedDp(0xFFFFF6E5.toInt(), 8, 0xFFF6D9A8.toInt())
+            background = ctx.roundedDp(bg, 8, border)
             padDp(14, 12)
             addView(ctx.horizontal {
                 gravity = Gravity.TOP
-                addView(ctx.icon(R.drawable.ic_tb_alert_circle, UiColors.Amber, 20), lp(dp(20), dp(20)).apply { rightMargin = dp(8) })
-                addView(ctx.text(getString(R.string.orders_notice), 14, UiColors.Title) { setLineSpacing(0f, 1.2f) }, lp(0, WRAP, 1f))
+                addView(ctx.icon(R.drawable.ic_tb_alert_circle, iconColor, 20), lp(dp(20), dp(20)).apply { rightMargin = dp(8) })
+                addView(ctx.vertical {
+                    addView(ctx.text(title, 14, UiColors.Title, bold = stopped || op?.suspended == true) { setLineSpacing(0f, 1.2f) })
+                    lines.forEach { line ->
+                        addView(ctx.text(line, 13, UiColors.Title) { setLineSpacing(0f, 1.2f) }, lp().apply { topMargin = dp(4) })
+                    }
+                }, lp(0, WRAP, 1f))
             })
             addView(ctx.horizontal {
-                addView(ctx.outlineButton(getString(R.string.orders_return_operations), UiColors.Blue, heightDp = 34, sizeSp = 13) {
-                    // Example data: the shop is running, so there is nothing to resume.
-                    Toast.makeText(ctx, R.string.orders_shop_running, Toast.LENGTH_SHORT).show()
-                }, lp(0, dp(34), 1f))
-                addView(ctx.outlineButton(getString(R.string.orders_see_details), heightDp = 34, sizeSp = 13) { nav.openOrderRules() },
-                    lp(0, dp(34), 1f).apply { leftMargin = dp(8) })
+                if (op?.suspended != true) {
+                    val busy = vm.resuming.value
+                    val label = getString(if (busy) R.string.orders_returning else R.string.orders_return_operations)
+                    addView(ctx.outlineButton(label, if (busy) UiColors.Grey else UiColors.Blue, heightDp = 34, sizeSp = 13) {
+                        if (busy) return@outlineButton
+                        when {
+                            // Running: nothing to resume (the server says so too); no request needed.
+                            op?.running == true -> Toast.makeText(ctx, R.string.orders_shop_running, Toast.LENGTH_SHORT).show()
+                            else -> vm.resume { r -> if (isAdded) requireContext().toastResult(r, R.string.orders_returned) }
+                        }
+                    }.wrapping(), lp(0, MATCH, 1f).apply { rightMargin = dp(8) })
+                }
+                addView(ctx.outlineButton(getString(R.string.orders_see_details), heightDp = 34, sizeSp = 13) { nav.openOrderRules() }.wrapping(),
+                    lp(0, MATCH, 1f)) // both as tall as the taller one
             }, lp().apply { topMargin = dp(12) })
         }
     }
+}
+
+/** A long label (e.g. "Return to Operations" on a narrow phone or at a large font size) wraps instead of being cut. */
+private fun TextView.wrapping(): TextView = apply {
+    setSingleLine(false) // outlineButton makes it single-line, which ignores maxLines
+    maxLines = 2
+    ellipsize = android.text.TextUtils.TruncateAt.END
+    minHeight = dp(34)
+    padDp(8, 6)
 }
 
 fun android.content.Context.statusChip(s: OrderStatus): View {

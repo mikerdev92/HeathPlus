@@ -111,6 +111,7 @@ var services = [
   { name: 'user-service', dbUser: 'healthplus_users', internal: true }
   { name: 'translation-service', dbUser: '', internal: true }
   { name: 'notice-service', dbUser: 'healthplus_notices', internal: true }
+  { name: 'shop-service', dbUser: 'healthplus_shop', internal: true }
 ]
 var appHost = {
   gateway: 'app-${name}-gateway.azurewebsites.net'
@@ -118,6 +119,7 @@ var appHost = {
   user: 'app-${name}-user-service.azurewebsites.net'
   translation: 'app-${name}-translation-service.azurewebsites.net'
   notice: 'app-${name}-notice-service.azurewebsites.net'
+  shop: 'app-${name}-shop-service.azurewebsites.net'
 }
 var kvRef = '@Microsoft.KeyVault(VaultName=kv-${name};SecretName='
 
@@ -137,6 +139,7 @@ var commonSettings = [
   { name: 'USER_SERVICE_URL', value: 'https://${appHost.user}' }
   { name: 'TRANSLATION_SERVICE_URL', value: 'https://${appHost.translation}' }
   { name: 'NOTICE_SERVICE_URL', value: 'https://${appHost.notice}' }
+  { name: 'SHOP_SERVICE_URL', value: 'https://${appHost.shop}' }
   { name: 'AZURE_TRANSLATOR_KEY', value: '${kvRef}TRANSLATOR-KEY)' }
   { name: 'AZURE_TRANSLATOR_REGION', value: location }
   { name: 'AZURE_TRANSLATOR_ENDPOINT', value: 'https://api.cognitive.microsofttranslator.com' }
@@ -244,7 +247,7 @@ resource kvRead 'Microsoft.Authorization/roleAssignments@2022-04-01' = [for (svc
 // ---------- Data ----------
 // The database is Oracle (see docs/architecture.md). It is not created here: use Oracle Database@Azure
 // (Exadata / Autonomous) or an Oracle VM, then pass its host and service name. Each service connects as its own
-// schema: healthplus_auth, healthplus_users, healthplus_notices; their password goes in Key Vault as DB-PASSWORD.
+// schema: healthplus_auth, healthplus_users, healthplus_notices, healthplus_shop; their password goes in Key Vault as DB-PASSWORD.
 
 resource redis 'Microsoft.Cache/redis@2024-03-01' = {
   name: 'redis-${name}'

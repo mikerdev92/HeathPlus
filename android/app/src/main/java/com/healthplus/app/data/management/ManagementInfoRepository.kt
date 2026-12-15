@@ -1,38 +1,61 @@
 package com.healthplus.app.data.management
 
+import com.healthplus.app.core.ApiResult
+import com.healthplus.app.data.remote.CachedCall
+import com.healthplus.app.data.remote.Loaded
+import com.healthplus.app.data.remote.safeApiCall
+import com.healthplus.app.data.remote.shop.ManagementInfoDto
+import com.healthplus.app.data.remote.shop.ShopFeatureApi
+import com.healthplus.app.data.remote.shop.enumOr
+import com.healthplus.app.data.remote.shop.enumOrNull
+import com.healthplus.app.data.remote.shop.map
 import com.healthplus.app.domain.CurrencySetting
 import com.healthplus.app.domain.ManagementInfo
 import com.healthplus.app.domain.ProductKind
 import com.healthplus.app.domain.ShopOrderStatus
 import com.healthplus.app.domain.ShopPayMethod
-import kotlinx.coroutines.delay
 import javax.inject.Inject
 import javax.inject.Singleton
 
-/** Management Information Settings: in-memory example values (works offline) until the shop settings API exists. */
+/**
+ * Management Information Settings from shop-service (defaults until the shop first saves them). The currency is set by
+ * the platform: the server keeps it whatever is sent. Saved for offline viewing; saving needs the network.
+ */
 @Singleton
-class ManagementInfoRepository @Inject constructor() {
-    private var current = ManagementInfo(
-        productKinds = setOf(ProductKind.MEDICINE, ProductKind.VITAMIN),
-        customTypes = listOf("Herbal medicine"),
-        selectedCustom = setOf("Herbal medicine"),
-        currency = CurrencySetting.RMB_ONLY,
-        contactNumbers = listOf("19912345678"),
-        orderStatuses = ShopOrderStatus.entries.toSet(),
-        payMethods = setOf(ShopPayMethod.WECHAT, ShopPayMethod.ALIPAY, ShopPayMethod.CASH_ON_DELIVERY),
-        maxInventoryValue = 500_000,
-        priceDiscussion = true,
-        exceedDeliveryCapacity = false,
-        storageManaged = true,
-        returnsManaged = true,
-    )
+class ManagementInfoRepository @Inject constructor(private val api: ShopFeatureApi, private val cached: CachedCall) {
 
-    /** Call off the main thread. */
-    fun get(): ManagementInfo = synchronized(this) { current }
+    suspend fun get(): Loaded<ManagementInfo> = cached.get(KEY, ManagementInfoDto.serializer()) { api.managementInfo() }.map { it.toDomain() }
 
-    /** Saves [info]; the currency always stays the platform's. Call off the main thread. */
-    suspend fun save(info: ManagementInfo) {
-        delay(400)
-        synchronized(this) { current = info.copy(currency = current.currency) }
+    /** Saves [info]; on success returns what the server kept (its currency). */
+    suspend fun save(info: ManagementInfo): ApiResult<ManagementInfo> =
+        when (val r = safeApiCall { api.saveManagementInfo(info.toDto()) }) {
+            is ApiResult.Success -> ApiResult.Success(r.data.toDomain())
+            is ApiResult.Failure -> r
+        }
+
+    private companion object {
+        const val KEY = "management.info"
     }
 }
+
+private fun ManagementInfoDto.toDomain() = ManagementInfo(
+    productKinds = productKinds.mapNotNull { enumOrNull<ProductKind>(it) }.toSet(),
+    customTypes = customTypes,
+    selectedCustom = selectedCustom.toSet(),
+    currency = enumOr(currency, CurrencySetting.RMB_ONLY),
+    contactNumbers = contactNumbers,
+    orderStatuses = orderStatuses.mapNotNull { enumOrNull<ShopOrderStatus>(it) }.toSet(),
+    payMethods = payMethods.mapNotNull { enumOrNull<ShopPayMethod>(it) }.toSet(),
+    maxInventoryValue = maxInventoryValue,
+    priceDiscussion = priceDiscussion,
+    exceedDeliveryCapacity = exceedDeliveryCapacity,
+    storageManaged = storageManaged,
+    returnsManaged = returnsManaged,
+)
+
+private fun ManagementInfo.toDto() = ManagementInfoDto(
+    productKinds = productKinds.map { it.name }, customTypes = customTypes, selectedCustom = selectedCustom.toList(), currency = currency.name,
+    contactNumbers = contactNumbers, orderStatuses = orderStatuses.map { it.name }, payMethods = payMethods.map { it.name },
+    maxInventoryValue = maxInventoryValue, priceDiscussion = priceDiscussion, exceedDeliveryCapacity = exceedDeliveryCapacity,
+    storageManaged = storageManaged, returnsManaged = returnsManaged,
+)

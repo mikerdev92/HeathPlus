@@ -41,6 +41,10 @@ import com.healthplus.app.ui.main.whiteHeader
 import com.healthplus.app.ui.main.whiteSearchHeader
 import com.healthplus.app.ui.navigation.HistoryKind
 import com.healthplus.app.ui.navigation.nav
+import com.healthplus.app.ui.kit.loadFailedBox
+import com.healthplus.app.ui.kit.offlineStrip
+import com.healthplus.app.ui.kit.showOffline
+import com.healthplus.app.ui.messageRes
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.flow.merge
 import java.text.SimpleDateFormat
@@ -72,6 +76,7 @@ class HistoryFragment : PageFragment() {
     /** Min price table: its column titles, fixed above the rows. */
     private lateinit var tableHead: LinearLayout
     private lateinit var footer: LinearLayout
+    private lateinit var offline: android.widget.TextView
     private var headerSearching: Boolean? = null
     private var lastKey: Any? = null
     private val time = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US)
@@ -82,7 +87,9 @@ class HistoryFragment : PageFragment() {
         lazy = LazyList(ctx).apply { view.padDp(16, 0) }
         tableHead = ctx.vertical { padDp(16, 0) }
         footer = ctx.horizontal { setBackgroundColor(UiColors.White) }
+        offline = ctx.offlineStrip { vm.reload() }
         frame.setBody(ctx.vertical {
+            addView(offline, lp(MATCH, WRAP))
             // The min price table has no period or reason filters.
             if (!isMinPrice) {
                 addView(filters)
@@ -97,7 +104,16 @@ class HistoryFragment : PageFragment() {
         })
         onBack({ vm.searching.value }) { vm.setSearching(false) }
         collect(vm.searching) { renderHeader(it) }
-        collect(merge(vm.period, vm.reason, vm.inventory, vm.prices)) { render() }
+        collect(merge(vm.period, vm.reason, vm.inventory, vm.prices, vm.failure)) { render() }
+        collect(vm.offlineSince) { at -> if (at == null) offline.visibility = View.GONE else offline.showOffline(at) }
+        // Lowest price opens it with only the product id: the header and rows show the number once it has loaded.
+        collect(vm.listingFlow) { l ->
+            if (l == null) return@collect
+            headerSearching = null
+            renderHeader(vm.searching.value)
+            lastKey = null
+            render()
+        }
     }
 
     override fun onDestroyView() {
@@ -139,6 +155,10 @@ class HistoryFragment : PageFragment() {
         val empty = listOf<() -> View>({
             ctx.text(getString(R.string.history_empty), 14, UiColors.Grey) { gravity = Gravity.CENTER; padDp(0, 32) }
         })
+        vm.failure.value?.let { f ->
+            lazy.submit(listOf { ctx.loadFailedBox(getString(f.messageRes())) { vm.reload() } }, emptyList(), emptyList(), same)
+            return
+        }
         when (vm.kind) {
             HistoryKind.INVENTORY -> vm.inventory.value?.let { h ->
                 footerFigure(R.string.history_inbound_return, "+${h.inboundReturn}", 0xFF2E9E5B.toInt())

@@ -43,6 +43,12 @@ import com.healthplus.app.ui.main.PageFragment
 import com.healthplus.app.ui.main.PageFrame
 import com.healthplus.app.ui.main.whiteHeader
 import com.healthplus.app.ui.navigation.nav
+import com.healthplus.app.core.ApiResult
+import com.healthplus.app.ui.kit.loadFailedBox
+import com.healthplus.app.ui.messageRes
+import android.widget.ProgressBar
+import com.healthplus.app.ui.kit.flp
+import com.healthplus.app.ui.kit.frame
 import dagger.hilt.android.AndroidEntryPoint
 import java.util.Calendar
 
@@ -76,7 +82,24 @@ class ProductEditFragment : PageFragment() {
         val back = { requireActivity().onBackPressedDispatcher.onBackPressed() }
         frame.setHeader(ctx.whiteHeader(getString(R.string.product_edit_title), onMenu = {}, onBack = back, actions = listOf(
             ctx.iconButton(R.drawable.ic_tb_eye, UiColors.Title, getString(R.string.preview)) { showPreview() })).view)
+        formBuilt = false
+        // The form is built once the listing's details have loaded; a spinner or the failure (with Retry) until then.
+        collect(vm.load) { r ->
+            when (r) {
+                null -> frame.setBody(ctx.frame { addView(ProgressBar(ctx), flp(dp(36), dp(36), Gravity.CENTER)) })
+                is ApiResult.Failure -> frame.setBody(ctx.frame {
+                    addView(ctx.loadFailedBox(getString(r.messageRes())) { vm.reload() }, flp(MATCH, WRAP, Gravity.CENTER))
+                })
+                is ApiResult.Success -> if (!formBuilt) { formBuilt = true; buildForm(frame) }
+            }
+        }
+    }
 
+    private var formBuilt = false
+
+    private fun buildForm(frame: PageFrame) {
+        val ctx = requireContext()
+        val back = { requireActivity().onBackPressedDispatcher.onBackPressed() }
         val listing = vm.listing
         val d = vm.draft.value
         val page = ctx.vertical {
@@ -182,9 +205,14 @@ class ProductEditFragment : PageFragment() {
 
     private fun onSave() {
         view?.hideKeyboard()
-        if (!vm.save()) return
-        Toast.makeText(requireContext(), R.string.product_saved, Toast.LENGTH_SHORT).show()
-        leave()
+        val started = vm.save { f ->
+            if (view == null) return@save
+            save.isEnabled = true
+            if (f != null) { Toast.makeText(requireContext(), f.messageRes(), Toast.LENGTH_LONG).show(); return@save }
+            Toast.makeText(requireContext(), R.string.product_saved, Toast.LENGTH_SHORT).show()
+            leave()
+        }
+        if (started) save.isEnabled = false
     }
 
     private fun confirmDiscard() {

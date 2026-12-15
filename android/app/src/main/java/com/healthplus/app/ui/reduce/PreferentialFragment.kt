@@ -20,6 +20,10 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.healthplus.app.R
+import kotlinx.coroutines.launch
+import com.healthplus.app.core.ApiResult
+import com.healthplus.app.ui.messageRes
+import com.healthplus.app.ui.kit.syncStatusView
 import com.healthplus.app.data.preferential.PreferentialRepository
 import com.healthplus.app.domain.Listing
 import com.healthplus.app.domain.Page
@@ -85,7 +89,7 @@ import javax.inject.Inject
  * name and search; tabs Manifestation / Waiting manifestation / Waiting request / Rejected (with counts); Sort and
  * Filter; the select-all check box with Set together; then the products (picture with its check box on the
  * top-left corner, name, number, price, preferential, period, and the reason when rejected). The blue + opens the
- * Preferential add modal (Set together opens it for the ticked products). Example data (offline).
+ * Preferential add modal (Set together opens it for the ticked products). From shop-service, saved for offline viewing.
  */
 @AndroidEntryPoint
 class PreferentialFragment : MainPageFragment() {
@@ -105,6 +109,7 @@ class PreferentialFragment : MainPageFragment() {
         frame.hideNavWhileScrolling(lazy.view)
         frame.setBody(ctx.frame {
             addView(ctx.vertical {
+                addView(syncStatusView(vm.sync) { vm.reload() })
                 addView(topBar)
                 addView(checkBar)
                 addView(lazy.view, lp(MATCH, 0, 1f))
@@ -449,10 +454,16 @@ class PreferentialFragment : MainPageFragment() {
                 error.visibility = View.VISIBLE
                 return@footerButtons
             }
-            val n = vm.submit()
-            closeModals()
-            Toast.makeText(ctx, resources.getQuantityString(if (adding) R.plurals.pref_added_n else R.plurals.pref_set_n, n, n),
-                Toast.LENGTH_SHORT).show()
+            vm.submit { r, n ->
+                if (r is ApiResult.Failure) {
+                    error.text = getString(r.messageRes())
+                    error.visibility = View.VISIBLE
+                } else {
+                    closeModals()
+                    Toast.makeText(ctx, resources.getQuantityString(if (adding) R.plurals.pref_added_n else R.plurals.pref_set_n, n, n),
+                        Toast.LENGTH_SHORT).show()
+                }
+            }
         }
 
         val content = ctx.vScroll(ctx.vertical {
@@ -783,18 +794,29 @@ class PreferentialViewModel @Inject constructor(
     /** The latest "can start again" day among the products (for the 15-day message). */
     fun waitUntil(): String? = productIds().mapNotNull { repo.waitUntil(it, if (modal == MODAL_TOGETHER) selected.value else emptySet()) }.maxOrNull()
 
-    /** Saves; returns how many products it changed. */
-    fun submit(): Int {
+    val sync = repo.status
+
+    init { repo.ensure() }
+
+    fun reload() {
+        repo.refresh()
+        tick.value++
+    }
+
+    /** Saves on the server; [done] gets the result and how many products it changed (main thread). */
+    fun submit(done: (ApiResult<*>, Int) -> Unit) {
         val v = mValue.trim().toInt()
-        return if (modal == MODAL_ADD) {
-            repo.add(listOf(mProduct), mType, v, mStart, mEnd)
-            1
-        } else {
-            val ids = selected.value
-            repo.setTogether(ids, mType, v, mStart, mEnd)
+        val adding = modal == MODAL_ADD
+        val ids = selected.value
+        val type = mType
+        val start = mStart
+        val end = mEnd
+        val product = mProduct
+        viewModelScope.launch {
+            val r = if (adding) repo.add(listOf(product), type, v, start, end) else repo.setTogether(ids, type, v, start, end)
             // The changed products moved to Waiting request.
-            saved[KEY_SELECTED] = LongArray(0)
-            ids.size
+            if (r is ApiResult.Success && !adding) saved[KEY_SELECTED] = LongArray(0)
+            done(r, if (adding) 1 else ids.size)
         }
     }
 

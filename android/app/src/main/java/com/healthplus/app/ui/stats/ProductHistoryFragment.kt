@@ -15,6 +15,10 @@ import androidx.fragment.app.viewModels
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import com.healthplus.app.R
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.drop
+import com.healthplus.app.ui.kit.syncStatusView
 import com.healthplus.app.data.stats.StatsRepository
 import com.healthplus.app.domain.Listing
 import com.healthplus.app.domain.ProductHistoryPoint
@@ -80,10 +84,16 @@ class ProductHistoryFragment : PageFragment() {
         }
         frame.setHeader(header.view)
         lazy = LazyList(ctx, dividers = false).apply { view.padDp(12, 0, 12, 20) }
-        frame.setBody(ctx.frame {
+        frame.setBody(ctx.vertical {
             setBackgroundColor(UiColors.PageGrey)
-            addView(lazy.view, flp(MATCH, MATCH))
+            addView(syncStatusView(vm.sync) { vm.retry() })
+            addView(lazy.view, lp(MATCH, 0, 1f))
         })
+        // The title shows the product once it has loaded.
+        if (l == null) collect(vm.sync) { _ ->
+            val now = vm.listing
+            header.title?.text = if (now == null) getString(R.string.phis_missing) else titleOf(now)
+        }
         if (l == null) return
         collect(vm.state) { render(l, it) }
         if (savedInstanceState?.getBoolean(KEY_SHEET) == true) showRangeSheet()
@@ -98,7 +108,9 @@ class ProductHistoryFragment : PageFragment() {
     private fun titleOf(l: Listing): CharSequence {
         val ctx = requireContext()
         return SpannableStringBuilder().apply {
-            append(l.product.name, com.healthplus.app.ui.kit.BoldSpan(requireContext()), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            // append(text, span, flags) needs API 21.
+            append(l.product.name)
+            setSpan(com.healthplus.app.ui.kit.BoldSpan(requireContext()), 0, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
             append("\n")
             val start = length
             append(l.product.number)
@@ -291,12 +303,19 @@ class ProductHistoryFragment : PageFragment() {
 @HiltViewModel
 class ProductHistoryViewModel @Inject constructor(
     private val saved: SavedStateHandle,
-    private val repo: StatsRepository,
+    stats: StatsRepository,
 ) : ViewModel() {
+    private val repo = stats.session()
+    /** Offline strip / failure box for the figures this page shows. */
+    val sync = repo.status
+
+    /** Fetches this page's figures again (Retry). */
+    fun retry() = repo.refresh()
+
     data class State(val range: SummaryRange, val showVisitors: Boolean, val showSales: Boolean, val points: List<ProductHistoryPoint>)
 
     private val id: Long = saved[ProductHistoryFragment.ARG_ID] ?: 0L
-    val listing: Listing? = repo.listing(id)
+    val listing: Listing? get() = repo.listing(id)
 
     private val _state = MutableStateFlow(load(
         (saved.get<String>(KEY_RANGE) ?: saved.get<String>(ProductHistoryFragment.ARG_RANGE))
@@ -304,6 +323,11 @@ class ProductHistoryViewModel @Inject constructor(
         saved[KEY_VISITORS] ?: true, saved[KEY_SALES] ?: true,
     ))
     val state: StateFlow<State> = _state.asStateFlow()
+
+    init {
+        // Figures arrive (or are fetched again): show them.
+        viewModelScope.launch { repo.changes.drop(1).collect { _state.value = _state.value.let { it.copy(points = repo.productHistory(id, it.range)) } } }
+    }
 
     private fun load(r: SummaryRange, v: Boolean, s: Boolean) = State(r, v, s, repo.productHistory(id, r))
 

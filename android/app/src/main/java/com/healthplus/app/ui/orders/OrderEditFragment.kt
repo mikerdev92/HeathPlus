@@ -48,6 +48,9 @@ import com.healthplus.app.ui.main.whiteHeader
 import com.healthplus.app.ui.navigation.nav
 import com.healthplus.app.ui.products.LowestPriceViewModel
 import com.healthplus.app.ui.products.productImage
+import androidx.lifecycle.lifecycleScope
+import com.healthplus.app.ui.messageRes
+import kotlinx.coroutines.launch
 import dagger.hilt.android.AndroidEntryPoint
 
 /**
@@ -358,9 +361,18 @@ class OrderEditFragment : PageFragment() {
             return
         }
         view?.hideKeyboard()
-        vm.save()
-        Toast.makeText(requireContext(), R.string.order_saved, Toast.LENGTH_SHORT).show()
-        exit()
+        viewLifecycleOwner.lifecycleScope.launch {
+            when (val r = vm.save()) {
+                is com.healthplus.app.core.ApiResult.Success -> {
+                    context?.let { Toast.makeText(it, R.string.order_saved, Toast.LENGTH_SHORT).show() }
+                    if (view != null) exit()
+                }
+                is com.healthplus.app.core.ApiResult.Failure -> {
+                    error.setText(r.messageRes())
+                    error.visibility = View.VISIBLE
+                }
+            }
+        }
     }
 
     /** Back / Cancel: with changes, ask before throwing them away. */

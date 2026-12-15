@@ -1,57 +1,81 @@
 package com.healthplus.app.data.reduce
 
-import com.healthplus.app.data.shop.ShopRepository
+import com.healthplus.app.core.ApiResult
+import com.healthplus.app.data.remote.CachedCall
+import com.healthplus.app.data.remote.Synced
+import com.healthplus.app.data.remote.shop.ReducedPriceBody
+import com.healthplus.app.data.remote.shop.ReductionBody
+import com.healthplus.app.data.remote.shop.ReductionDto
+import com.healthplus.app.data.remote.shop.ShopFeatureApi
+import com.healthplus.app.data.remote.shop.map
+import com.healthplus.app.data.remote.write
+import com.healthplus.app.data.shop.PromoCandidates
+import com.healthplus.app.data.shop.toProduct
 import com.healthplus.app.domain.Listing
-import com.healthplus.app.domain.ListingStatus
 import com.healthplus.app.domain.PriceReduction
 import com.healthplus.app.domain.ProductKind
 import com.healthplus.app.domain.ReductionDateRange
-import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.serialization.builtins.ListSerializer
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Locale
 import javax.inject.Inject
 import javax.inject.Singleton
 
-/** Price reductions: in-memory example data (works offline) until the reduction API exists. */
+/**
+ * Normal reduce: price reductions from shop-service. A reduced price must be below the price, and a product's periods
+ * may not overlap (OVERLAP). Saved for offline viewing; changes need the network.
+ */
 @Singleton
-class ReduceRepository @Inject constructor() {
-    private val reductions: MutableList<PriceReduction> = build().toMutableList()
-    private val _changes = MutableStateFlow(0)
-    /** Bumped when a reduction is added: lists reload. */
-    val changes: StateFlow<Int> = _changes.asStateFlow()
-
-    /** Products that can be reduced (on sale with a price) whose name or number contains [query]. */
-    fun candidates(query: String): List<Listing> {
-        val q = query.trim()
-        return CANDIDATES.filter { q.isEmpty() || it.product.name.contains(q, ignoreCase = true) || it.product.number.contains(q, ignoreCase = true) }
+class ReduceRepository @Inject constructor(
+    private val api: ShopFeatureApi,
+    cached: CachedCall,
+    private val products: PromoCandidates,
+) {
+    private val sync = Synced(emptyList<PriceReduction>()) {
+        cached.get("reductions", ListSerializer(ReductionDto.serializer())) { api.reductions() }.map { l -> l.map { it.toDomain() } }
     }
 
-    fun candidate(productId: Long): Listing? = CANDIDATES.firstOrNull { it.product.id == productId }
+    val status = sync.status
+
+    /** Bumped when reductions or the products on sale reload: lists reload. */
+    val changes: StateFlow<Int> = combine(sync.version, products.sync.version) { a, b -> a * 31 + b }
+        .stateIn(CoroutineScope(SupervisorJob() + Dispatchers.Default), SharingStarted.Eagerly, 0)
+
+    fun ensure() {
+        sync.ensure()
+        products.sync.ensure()
+    }
+
+    fun refresh() {
+        sync.refresh()
+        products.sync.refresh()
+    }
+
+    private val reductions: List<PriceReduction> get() = sync.also { it.loadIfNeeded() }.current
+
+    /** Products that can be reduced (on sale with a price) whose name or number contains [query]. */
+    fun candidates(query: String): List<Listing> = products.search(query)
+
+    fun candidate(productId: Long): Listing? = products.listing(productId)
 
     /** Whether [productId] already has a reduction whose period overlaps [start]..[end] ("yyyy-MM-dd"). */
     fun overlaps(productId: Long, start: String, end: String): Boolean =
         reductions.any { it.product.id == productId && it.end >= start && it.start <= end }
 
     /** Edits the reduction price of reduction [id] (from the list). */
-    fun editReducedPrice(id: Long, reducedPrice: Double) {
-        val i = reductions.indexOfFirst { it.id == id }
-        if (i < 0) return
-        reductions[i] = reductions[i].copy(reducedPrice = reducedPrice)
-        _changes.value++
-    }
+    suspend fun editReducedPrice(id: Long, reducedPrice: Double): ApiResult<*> = sync.write { api.editReduction(id, ReducedPriceBody(reducedPrice)) }
 
     /** Add reduction: [reducedPrice] for the product from [start] to [end]. */
-    fun add(productId: Long, reducedPrice: Double, start: String, end: String) {
-        val l = candidate(productId) ?: return
-        reductions += PriceReduction(
-            id = (reductions.maxOfOrNull { it.id } ?: 0L) + 1,
-            product = l.product, price = priceOf(l), reducedPrice = reducedPrice, start = start, end = end, stock = l.stock,
-        )
-        _changes.value++
-    }
+    suspend fun add(productId: Long, reducedPrice: Double, start: String, end: String): ApiResult<*> =
+        sync.write { api.addReduction(ReductionBody(productId, reducedPrice, start, end)) }
 
     /**
      * Reductions of [kind] (null = all types) whose product name or number contains [query] and whose period
@@ -87,31 +111,12 @@ class ReduceRepository @Inject constructor() {
     companion object {
         private val FORMAT = SimpleDateFormat("yyyy-MM-dd", Locale.US)
 
-        /** Listings on sale with a price. */
-        private val CANDIDATES: List<Listing> = ShopRepository.LISTINGS.filter { it.status == ListingStatus.SELLING && it.price != null }
-
         /** The listing's price in yuan. */
         fun priceOf(l: Listing): Double = l.price!!.filter { it.isDigit() || it == '.' }.toDouble()
 
         /** Today, "yyyy-MM-dd". */
         fun today(): String = FORMAT.format(Calendar.getInstance().time)
-
-        /** One reduction per listing on sale with a price: 5–30% off, periods of 3–14 days over the last ~6 weeks. */
-        private fun build(): List<PriceReduction> = CANDIDATES
-            .mapIndexed { i, l ->
-                val price = priceOf(l)
-                val off = 5 + (i * 7) % 26
-                val startAgo = (i * 5) % 45 - 3
-                val length = 3 + (i * 3) % 12
-                PriceReduction(
-                    id = i + 1L,
-                    product = l.product,
-                    price = price,
-                    reducedPrice = Math.round(price * (100 - off)) / 100.0,
-                    start = FORMAT.format(Calendar.getInstance().apply { add(Calendar.DAY_OF_MONTH, -startAgo) }.time),
-                    end = FORMAT.format(Calendar.getInstance().apply { add(Calendar.DAY_OF_MONTH, -startAgo + length - 1) }.time),
-                    stock = l.stock,
-                )
-            }
     }
 }
+
+private fun ReductionDto.toDomain() = PriceReduction(id, product.toProduct(), price, reducedPrice, start, end, stock)

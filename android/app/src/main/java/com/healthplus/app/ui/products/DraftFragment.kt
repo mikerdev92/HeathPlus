@@ -40,6 +40,12 @@ import com.healthplus.app.ui.main.PageFragment
 import com.healthplus.app.ui.main.PageFrame
 import com.healthplus.app.ui.main.whiteHeader
 import com.healthplus.app.ui.navigation.nav
+import com.healthplus.app.ui.messageRes
+import com.healthplus.app.ui.kit.loadFailedBox
+import android.widget.ProgressBar
+import kotlinx.coroutines.flow.combine
+import com.healthplus.app.ui.kit.flp
+import com.healthplus.app.ui.kit.frame
 import dagger.hilt.android.AndroidEntryPoint
 
 /**
@@ -66,7 +72,24 @@ class DraftFragment : PageFragment() {
         val back = { requireActivity().onBackPressedDispatcher.onBackPressed() }
         val title = if (vm.draftId == null) R.string.draft_create else R.string.draft_edit_title
         frame.setHeader(ctx.whiteHeader(getString(title), onMenu = {}, onBack = back).view)
+        formBuilt = false
+        // An edited draft not loaded yet (e.g. the app was restarted here): a spinner, or why it failed, then the form.
+        collect(combine(vm.ready, vm.loadFailure) { r, f -> r to f }) { (ready, failure) ->
+            when {
+                ready -> if (!formBuilt) { formBuilt = true; buildForm(frame) }
+                failure != null -> frame.setBody(ctx.frame {
+                    addView(ctx.loadFailedBox(getString(failure.messageRes())) { vm.fetch() }, flp(MATCH, WRAP, Gravity.CENTER))
+                })
+                else -> frame.setBody(ctx.frame { addView(ProgressBar(ctx), flp(dp(36), dp(36), Gravity.CENTER)) })
+            }
+        }
+    }
 
+    private var formBuilt = false
+
+    private fun buildForm(frame: PageFrame) {
+        val ctx = requireContext()
+        val back = { requireActivity().onBackPressedDispatcher.onBackPressed() }
         val f = vm.form.value
         val page = ctx.vertical {
             padDp(12)
@@ -147,10 +170,15 @@ class DraftFragment : PageFragment() {
 
     private fun onSave() {
         view?.hideKeyboard()
-        if (!vm.save()) return
-        Toast.makeText(requireContext(), R.string.draft_saved, Toast.LENGTH_SHORT).show()
-        leaving = true
-        nav.back()
+        val started = vm.save { f ->
+            if (view == null) return@save
+            save.isEnabled = true
+            if (f != null) { Toast.makeText(requireContext(), f.messageRes(), Toast.LENGTH_LONG).show(); return@save }
+            Toast.makeText(requireContext(), R.string.draft_saved, Toast.LENGTH_SHORT).show()
+            leaving = true
+            nav.back()
+        }
+        if (started) save.isEnabled = false
     }
 
     private fun confirmDiscard() {

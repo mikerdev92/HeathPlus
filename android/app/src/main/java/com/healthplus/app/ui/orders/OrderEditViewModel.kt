@@ -65,9 +65,10 @@ class OrderEditViewModel @Inject constructor(
         return itemsChanged || method != o.deliveryMethod || abs(deliveryFee - o.deliveryFee) >= 0.005 || exception != (OrderBadge.EXCEPTION in o.badges)
     }
 
-    fun save() {
-        val o = order ?: return
-        repo.editProducts(
+    /** Sends the edit; the result says whether the server accepted it. */
+    suspend fun save(): com.healthplus.app.core.ApiResult<Unit> {
+        val o = order ?: return com.healthplus.app.core.ApiResult.Failure(com.healthplus.app.core.ApiResult.Kind.UNKNOWN, "NOT_FOUND")
+        return repo.editProducts(
             id = o.id,
             prices = o.items.associate { it.inventoryId to LowestPriceViewModel.parse(price(it.inventoryId))!! },
             amounts = o.items.associate { it.inventoryId to amount(it.inventoryId) },

@@ -1,5 +1,8 @@
 package com.healthplus.app.ui.delivery
 
+import androidx.lifecycle.viewModelScope
+import com.healthplus.app.core.ApiResult
+import kotlinx.coroutines.launch
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import com.healthplus.app.data.delivery.DeliveryRepository
@@ -70,17 +73,20 @@ class RegionEditViewModel @Inject constructor(
     }
 
     /** Saves: an empty normal fee is free; an empty paid fee means no paid delivery. */
-    fun save() {
+    fun save(done: (ApiResult<*>) -> Unit) {
         val p = DeliveryMethodViewModel::parse
-        repo.saveRegion(RegionService(
+        val region = RegionService(
             id = id, name = name.trim(), places = places,
             normal = DeliveryOption(p(normalFee) ?: 0.0, p(normalCompany), normalDays, normalBy),
             paid = p(paidFee)?.let { DeliveryOption(it, p(paidCompany), paidDays, paidBy) },
             noDelivery = noDelivery,
-        ))
+        )
+        viewModelScope.launch { done(repo.saveRegion(region)) }
     }
 
-    fun delete() = repo.deleteRegion(id)
+    fun delete(done: (ApiResult<*>) -> Unit) {
+        viewModelScope.launch { done(repo.deleteRegion(id)) }
+    }
 
     private companion object {
         const val K_NAME = "name"; const val K_PLACES = "places"; const val K_NFEE = "n_fee"; const val K_NCOMP = "n_comp"

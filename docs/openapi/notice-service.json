@@ -1,0 +1,402 @@
+{
+    "openapi":  "3.0.1",
+    "info":  {
+                 "title":  "OpenAPI definition",
+                 "version":  "v0"
+             },
+    "servers":  [
+                    {
+                        "url":  "http://127.0.0.1:8084",
+                        "description":  "Generated server url"
+                    }
+                ],
+    "paths":  {
+                  "/api/admin/notices/{id}":  {
+                                                  "put":  {
+                                                              "tags":  [
+                                                                           "notice-controller"
+                                                                       ],
+                                                              "operationId":  "update",
+                                                              "parameters":  [
+                                                                                 {
+                                                                                     "name":  "X-User-Roles",
+                                                                                     "in":  "header",
+                                                                                     "required":  false,
+                                                                                     "schema":  {
+                                                                                                    "type":  "string",
+                                                                                                    "default":  ""
+                                                                                                }
+                                                                                 },
+                                                                                 {
+                                                                                     "name":  "id",
+                                                                                     "in":  "path",
+                                                                                     "required":  true,
+                                                                                     "schema":  {
+                                                                                                    "type":  "integer",
+                                                                                                    "format":  "int64"
+                                                                                                }
+                                                                                 }
+                                                                             ],
+                                                              "requestBody":  {
+                                                                                  "content":  {
+                                                                                                  "application/json":  {
+                                                                                                                           "schema":  {
+                                                                                                                                          "$ref":  "#/components/schemas/NoticeRequest"
+                                                                                                                                      }
+                                                                                                                       }
+                                                                                              },
+                                                                                  "required":  true
+                                                                              },
+                                                              "responses":  {
+                                                                                "200":  {
+                                                                                            "description":  "OK",
+                                                                                            "content":  {
+                                                                                                            "*/*":  {
+                                                                                                                        "schema":  {
+                                                                                                                                       "$ref":  "#/components/schemas/ApiResponseAdminNoticeView"
+                                                                                                                                   }
+                                                                                                                    }
+                                                                                                        }
+                                                                                        }
+                                                                            }
+                                                          },
+                                                  "delete":  {
+                                                                 "tags":  [
+                                                                              "notice-controller"
+                                                                          ],
+                                                                 "operationId":  "delete",
+                                                                 "parameters":  [
+                                                                                    {
+                                                                                        "name":  "X-User-Roles",
+                                                                                        "in":  "header",
+                                                                                        "required":  false,
+                                                                                        "schema":  {
+                                                                                                       "type":  "string",
+                                                                                                       "default":  ""
+                                                                                                   }
+                                                                                    },
+                                                                                    {
+                                                                                        "name":  "id",
+                                                                                        "in":  "path",
+                                                                                        "required":  true,
+                                                                                        "schema":  {
+                                                                                                       "type":  "integer",
+                                                                                                       "format":  "int64"
+                                                                                                   }
+                                                                                    }
+                                                                                ],
+                                                                 "responses":  {
+                                                                                   "200":  {
+                                                                                               "description":  "OK",
+                                                                                               "content":  {
+                                                                                                               "*/*":  {
+                                                                                                                           "schema":  {
+                                                                                                                                          "$ref":  "#/components/schemas/ApiResponseUnit"
+                                                                                                                                      }
+                                                                                                                       }
+                                                                                                           }
+                                                                                           }
+                                                                               }
+                                                             }
+                                              },
+                  "/api/admin/notices":  {
+                                             "get":  {
+                                                         "tags":  [
+                                                                      "notice-controller"
+                                                                  ],
+                                                         "operationId":  "list",
+                                                         "parameters":  [
+                                                                            {
+                                                                                "name":  "X-User-Roles",
+                                                                                "in":  "header",
+                                                                                "required":  false,
+                                                                                "schema":  {
+                                                                                               "type":  "string",
+                                                                                               "default":  ""
+                                                                                           }
+                                                                            },
+                                                                            {
+                                                                                "name":  "q",
+                                                                                "in":  "query",
+                                                                                "required":  false,
+                                                                                "schema":  {
+                                                                                               "type":  "string"
+                                                                                           }
+                                                                            },
+                                                                            {
+                                                                                "name":  "page",
+                                                                                "in":  "query",
+                                                                                "required":  false,
+                                                                                "schema":  {
+                                                                                               "type":  "integer",
+                                                                                               "format":  "int32",
+                                                                                               "default":  1
+                                                                                           }
+                                                                            },
+                                                                            {
+                                                                                "name":  "size",
+                                                                                "in":  "query",
+                                                                                "required":  false,
+                                                                                "schema":  {
+                                                                                               "type":  "integer",
+                                                                                               "format":  "int32",
+                                                                                               "default":  20
+                                                                                           }
+                                                                            }
+                                                                        ],
+                                                         "responses":  {
+                                                                           "200":  {
+                                                                                       "description":  "OK",
+                                                                                       "content":  {
+                                                                                                       "*/*":  {
+                                                                                                                   "schema":  {
+                                                                                                                                  "$ref":  "#/components/schemas/ApiResponsePageResultAdminNoticeView"
+                                                                                                                              }
+                                                                                                               }
+                                                                                                   }
+                                                                                   }
+                                                                       }
+                                                     },
+                                             "post":  {
+                                                          "tags":  [
+                                                                       "notice-controller"
+                                                                   ],
+                                                          "operationId":  "create",
+                                                          "parameters":  [
+                                                                             {
+                                                                                 "name":  "X-User-Roles",
+                                                                                 "in":  "header",
+                                                                                 "required":  false,
+                                                                                 "schema":  {
+                                                                                                "type":  "string",
+                                                                                                "default":  ""
+                                                                                            }
+                                                                             }
+                                                                         ],
+                                                          "requestBody":  {
+                                                                              "content":  {
+                                                                                              "application/json":  {
+                                                                                                                       "schema":  {
+                                                                                                                                      "$ref":  "#/components/schemas/NoticeRequest"
+                                                                                                                                  }
+                                                                                                                   }
+                                                                                          },
+                                                                              "required":  true
+                                                                          },
+                                                          "responses":  {
+                                                                            "201":  {
+                                                                                        "description":  "Created",
+                                                                                        "content":  {
+                                                                                                        "*/*":  {
+                                                                                                                    "schema":  {
+                                                                                                                                   "$ref":  "#/components/schemas/ApiResponseAdminNoticeView"
+                                                                                                                               }
+                                                                                                                }
+                                                                                                    }
+                                                                                    }
+                                                                        }
+                                                      }
+                                         },
+                  "/api/notices":  {
+                                       "get":  {
+                                                   "tags":  [
+                                                                "notice-controller"
+                                                            ],
+                                                   "operationId":  "published",
+                                                   "responses":  {
+                                                                     "200":  {
+                                                                                 "description":  "OK",
+                                                                                 "content":  {
+                                                                                                 "*/*":  {
+                                                                                                             "schema":  {
+                                                                                                                            "$ref":  "#/components/schemas/ApiResponseListNoticeView"
+                                                                                                                        }
+                                                                                                         }
+                                                                                             }
+                                                                             }
+                                                                 }
+                                               }
+                                   }
+              },
+    "components":  {
+                       "schemas":  {
+                                       "NoticeRequest":  {
+                                                             "required":  [
+                                                                              "body",
+                                                                              "title"
+                                                                          ],
+                                                             "type":  "object",
+                                                             "properties":  {
+                                                                                "title":  {
+                                                                                              "maxLength":  200,
+                                                                                              "minLength":  0,
+                                                                                              "type":  "string"
+                                                                                          },
+                                                                                "body":  {
+                                                                                             "maxLength":  2000,
+                                                                                             "minLength":  0,
+                                                                                             "type":  "string"
+                                                                                         },
+                                                                                "important":  {
+                                                                                                  "type":  "boolean"
+                                                                                              },
+                                                                                "publishedAt":  {
+                                                                                                    "type":  "string",
+                                                                                                    "format":  "date-time"
+                                                                                                }
+                                                                            }
+                                                         },
+                                       "AdminNoticeView":  {
+                                                               "type":  "object",
+                                                               "properties":  {
+                                                                                  "id":  {
+                                                                                             "type":  "integer",
+                                                                                             "format":  "int64"
+                                                                                         },
+                                                                                  "title":  {
+                                                                                                "type":  "string"
+                                                                                            },
+                                                                                  "body":  {
+                                                                                               "type":  "string"
+                                                                                           },
+                                                                                  "important":  {
+                                                                                                    "type":  "boolean"
+                                                                                                },
+                                                                                  "publishedAt":  {
+                                                                                                      "type":  "string",
+                                                                                                      "format":  "date-time"
+                                                                                                  },
+                                                                                  "status":  {
+                                                                                                 "type":  "string"
+                                                                                             },
+                                                                                  "createdAt":  {
+                                                                                                    "type":  "string",
+                                                                                                    "format":  "date-time"
+                                                                                                },
+                                                                                  "updatedAt":  {
+                                                                                                    "type":  "string",
+                                                                                                    "format":  "date-time"
+                                                                                                }
+                                                                              }
+                                                           },
+                                       "ApiError":  {
+                                                        "type":  "object",
+                                                        "properties":  {
+                                                                           "code":  {
+                                                                                        "type":  "string"
+                                                                                    },
+                                                                           "message":  {
+                                                                                           "type":  "string"
+                                                                                       }
+                                                                       }
+                                                    },
+                                       "ApiResponseAdminNoticeView":  {
+                                                                          "type":  "object",
+                                                                          "properties":  {
+                                                                                             "success":  {
+                                                                                                             "type":  "boolean"
+                                                                                                         },
+                                                                                             "data":  {
+                                                                                                          "$ref":  "#/components/schemas/AdminNoticeView"
+                                                                                                      },
+                                                                                             "error":  {
+                                                                                                           "$ref":  "#/components/schemas/ApiError"
+                                                                                                       }
+                                                                                         }
+                                                                      },
+                                       "ApiResponseListNoticeView":  {
+                                                                         "type":  "object",
+                                                                         "properties":  {
+                                                                                            "success":  {
+                                                                                                            "type":  "boolean"
+                                                                                                        },
+                                                                                            "data":  {
+                                                                                                         "type":  "array",
+                                                                                                         "items":  {
+                                                                                                                       "$ref":  "#/components/schemas/NoticeView"
+                                                                                                                   }
+                                                                                                     },
+                                                                                            "error":  {
+                                                                                                          "$ref":  "#/components/schemas/ApiError"
+                                                                                                      }
+                                                                                        }
+                                                                     },
+                                       "NoticeView":  {
+                                                          "type":  "object",
+                                                          "properties":  {
+                                                                             "id":  {
+                                                                                        "type":  "integer",
+                                                                                        "format":  "int64"
+                                                                                    },
+                                                                             "title":  {
+                                                                                           "type":  "string"
+                                                                                       },
+                                                                             "body":  {
+                                                                                          "type":  "string"
+                                                                                      },
+                                                                             "important":  {
+                                                                                               "type":  "boolean"
+                                                                                           },
+                                                                             "publishedAt":  {
+                                                                                                 "type":  "string",
+                                                                                                 "format":  "date-time"
+                                                                                             }
+                                                                         }
+                                                      },
+                                       "ApiResponsePageResultAdminNoticeView":  {
+                                                                                    "type":  "object",
+                                                                                    "properties":  {
+                                                                                                       "success":  {
+                                                                                                                       "type":  "boolean"
+                                                                                                                   },
+                                                                                                       "data":  {
+                                                                                                                    "$ref":  "#/components/schemas/PageResultAdminNoticeView"
+                                                                                                                },
+                                                                                                       "error":  {
+                                                                                                                     "$ref":  "#/components/schemas/ApiError"
+                                                                                                                 }
+                                                                                                   }
+                                                                                },
+                                       "PageResultAdminNoticeView":  {
+                                                                         "type":  "object",
+                                                                         "properties":  {
+                                                                                            "items":  {
+                                                                                                          "type":  "array",
+                                                                                                          "items":  {
+                                                                                                                        "$ref":  "#/components/schemas/AdminNoticeView"
+                                                                                                                    }
+                                                                                                      },
+                                                                                            "total":  {
+                                                                                                          "type":  "integer",
+                                                                                                          "format":  "int64"
+                                                                                                      },
+                                                                                            "page":  {
+                                                                                                         "type":  "integer",
+                                                                                                         "format":  "int32"
+                                                                                                     },
+                                                                                            "size":  {
+                                                                                                         "type":  "integer",
+                                                                                                         "format":  "int32"
+                                                                                                     }
+                                                                                        }
+                                                                     },
+                                       "ApiResponseUnit":  {
+                                                               "type":  "object",
+                                                               "properties":  {
+                                                                                  "success":  {
+                                                                                                  "type":  "boolean"
+                                                                                              },
+                                                                                  "data":  {
+                                                                                               "$ref":  "#/components/schemas/Unit"
+                                                                                           },
+                                                                                  "error":  {
+                                                                                                "$ref":  "#/components/schemas/ApiError"
+                                                                                            }
+                                                                              }
+                                                           },
+                                       "Unit":  {
+                                                    "type":  "object"
+                                                }
+                                   }
+                   }
+}

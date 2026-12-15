@@ -1,5 +1,8 @@
 package com.healthplus.app.ui.products
 
+import com.healthplus.app.core.ApiResult
+import com.healthplus.app.ui.kit.toastResult
+import com.healthplus.app.ui.kit.syncStatusView
 import android.os.Bundle
 import android.text.InputFilter
 import android.text.InputType
@@ -77,6 +80,7 @@ class PhotographyFragment : MainPageFragment() {
         lazy = LazyList(ctx).apply { view.padDp(16, 0, 16, 72) }
         frame.hideNavWhileScrolling(lazy.view)
         frame.setBody(ctx.vertical {
+            addView(syncStatusView(vm.sync) { vm.retry() })
             addView(tabs)
             addView(ctx.frame {
                 addView(lazy.view, flp())
@@ -176,7 +180,7 @@ class PhotographyFragment : MainPageFragment() {
             detail = r.number,
             confirmLabel = getString(R.string.photo_cancel_request),
             cancelLabel = getString(R.string.photo_keep),
-            onConfirm = { vm.cancel(r.id) },
+            onConfirm = { vm.cancel(r.id) { res -> context?.toastResult(res) } },
         ))
     }
 
@@ -297,10 +301,13 @@ class PhotographyFragment : MainPageFragment() {
             onCancel = { closeShoot() },
             onOk = {
                 view?.hideKeyboard()
-                if (vm.submitShoot()) {
-                    Toast.makeText(ctx, if (editing) R.string.shoot_saved else R.string.photo_request_sent, Toast.LENGTH_SHORT).show()
-                    vm.shootOpen = false
-                    closeModals()
+                vm.submitShoot { r ->
+                    if (view == null) return@submitShoot
+                    ctx.toastResult(r, if (editing) R.string.shoot_saved else R.string.photo_request_sent)
+                    if (r is ApiResult.Success) {
+                        vm.shootOpen = false
+                        closeModals()
+                    }
                 }
             })
         ok = okButton

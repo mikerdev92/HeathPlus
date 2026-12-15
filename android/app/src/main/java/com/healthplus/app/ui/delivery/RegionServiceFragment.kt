@@ -16,6 +16,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.fragment.app.viewModels
 import com.healthplus.app.R
+import com.healthplus.app.ui.kit.syncStatusView
 import com.healthplus.app.data.delivery.DeliveryRepository
 import com.healthplus.app.domain.DeliverySettings
 import com.healthplus.app.domain.DeliveryOption
@@ -81,6 +82,7 @@ class RegionServiceFragment : MainPageFragment() {
         frame.setBody(ctx.frame {
             setBackgroundColor(UiColors.White)
             addView(ctx.vertical {
+                addView(syncStatusView(repo.regionSync.status) { repo.regionSync.refresh(); repo.settingsSync.refresh() })
                 addView(searchBox(), lp().apply { setMargins(dp(16), dp(12), dp(16), dp(4)) })
                 addView(ctx.vScroll(list), lp(MATCH, 0, 1f))
             }, flp(MATCH, MATCH))
@@ -96,6 +98,8 @@ class RegionServiceFragment : MainPageFragment() {
                 addView(ctx.icon(R.drawable.ic_tb_plus, UiColors.White, 28), flp(dp(28), dp(28), Gravity.CENTER))
             }, flp(dp(56), dp(56), Gravity.BOTTOM or Gravity.END).apply { setMargins(0, 0, dp(20), dp(20)) })
         })
+        repo.regionSync.ensure()
+        repo.settingsSync.ensure()
         collect(combine(vm.query, repo.regionServices, repo.settings) { q, r, s -> Triple(q, r, s) }) { (q, r, s) -> renderList(q, r, s) }
     }
 

@@ -8,6 +8,8 @@ import androidx.annotation.StringRes
 import androidx.fragment.app.viewModels
 import androidx.lifecycle.ViewModel
 import com.healthplus.app.R
+import com.healthplus.app.ui.kit.collect
+import com.healthplus.app.ui.kit.syncStatusView
 import com.healthplus.app.data.finance.FinanceRepository
 import com.healthplus.app.domain.DepositStatus
 import com.healthplus.app.domain.SaleCurrency
@@ -52,8 +54,16 @@ class DepositHistoryFragment : PageFragment() {
         lazy.view.setBackgroundColor(UiColors.PageGrey)
         lazy.view.clipToPadding = false
         lazy.view.setPadding(ctx.dp(12), ctx.dp(4), ctx.dp(12), ctx.dp(24))
-        frame.setBody(lazy.view)
-        val list = vm.deposits
+        frame.setBody(ctx.vertical {
+            setBackgroundColor(UiColors.PageGrey)
+            addView(syncStatusView(vm.sync) { vm.retry() })
+            addView(lazy.view, lp(MATCH, 0, 1f))
+        })
+        collect(vm.deposits) { list -> render(lazy, list) }
+    }
+
+    private fun render(lazy: LazyList, list: List<WalletDeposit>) {
+        val ctx = requireContext()
         val head = listOf<() -> View>({
             ctx.text(resources.getQuantityString(R.plurals.dh_count, list.size, list.size), 13, UiColors.Grey) { padDp(4, 10, 4, 0) }
         })
@@ -114,6 +124,11 @@ class DepositHistoryFragment : PageFragment() {
 }
 
 @HiltViewModel
-class DepositHistoryViewModel @Inject constructor(repo: FinanceRepository) : ViewModel() {
-    val deposits: List<WalletDeposit> = repo.deposits()
+class DepositHistoryViewModel @Inject constructor(private val repo: FinanceRepository) : ViewModel() {
+    val deposits = repo.depositSync.value
+    val sync = repo.depositSync.status
+
+    init { repo.depositSync.ensure() }
+
+    fun retry() { repo.depositSync.refresh() }
 }

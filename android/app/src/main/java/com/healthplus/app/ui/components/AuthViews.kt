@@ -1,5 +1,6 @@
 package com.healthplus.app.ui.components
 
+import com.healthplus.app.ui.kit.AppFonts
 import android.content.Context
 import android.text.Editable
 import android.text.InputType
@@ -48,6 +49,8 @@ class FormField(context: Context, label: String, hint: String? = null, password:
     val edit = TextInputEditText(layout.context).apply {
         setSingleLine(true)
         this.inputType = if (password) InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD else inputType
+        // A password input type switches to monospace (text and hint): keep Poppins.
+        typeface = AppFonts.regular(context)
         imeOptions = if (last) EditorInfo.IME_ACTION_DONE else EditorInfo.IME_ACTION_NEXT
         addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}

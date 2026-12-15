@@ -28,6 +28,7 @@ import com.healthplus.app.ui.kit.iconButton
 import com.healthplus.app.ui.kit.lp
 import com.healthplus.app.ui.kit.onClick
 import com.healthplus.app.ui.kit.padDp
+import com.healthplus.app.ui.kit.roundedDp
 import com.healthplus.app.ui.kit.screenWidth
 import com.healthplus.app.ui.kit.selectable
 import com.healthplus.app.ui.kit.text
@@ -103,16 +104,29 @@ class PageFrame(context: Context, val withDrawer: Boolean) : DrawerLayout(contex
     fun closeDrawer(animate: Boolean = true) = closeDrawer(GravityCompat.START, animate)
 
     /** The five bottom tabs; [selected] is highlighted. */
-    fun setTabs(selected: MainTab?, onTab: (MainTab) -> Unit) {
+    fun setTabs(selected: MainTab?, onTab: (MainTab) -> Unit) =
+        setTabItems(MainTab.entries.map { Triple(it.icon, it.label, it == selected) }) { onTab(MainTab.entries[it]) }
+
+    /** Bottom tabs from (icon, label, selected) triples; [onTab] gets the tapped index. */
+    fun setTabItems(tabs: List<Triple<Int, Int, Boolean>>, badges: Map<Int, Int> = emptyMap(), onTab: (Int) -> Unit) {
         bottomNav.removeAllViews()
-        MainTab.entries.forEach { tab ->
-            val color = if (tab == selected) UiColors.Blue else UiColors.Grey
+        tabs.forEachIndexed { i, (icon, label, selected) ->
+            val color = if (selected) UiColors.Blue else UiColors.Grey
             bottomNav.addView(context.vertical {
                 gravity = Gravity.CENTER
                 background = selectable(context)
-                onClick { onTab(tab) }
-                addView(context.icon(tab.icon, color, 24))
-                addView(context.text(context.getString(tab.label), 11, color, maxLines = 1), lp(WRAP, WRAP))
+                onClick { onTab(i) }
+                addView(context.frame {
+                    addView(context.icon(icon, color, 24), FrameLayout.LayoutParams(dp(24), dp(24), Gravity.CENTER))
+                    val count = badges[i] ?: 0
+                    if (count > 0) addView(context.text(if (count > 99) "99+" else count.toString(), 9, UiColors.White, bold = true, maxLines = 1) {
+                        gravity = Gravity.CENTER
+                        minWidth = dp(16)
+                        padDp(4, 0)
+                        background = context.roundedDp(UiColors.Price, 8)
+                    }, FrameLayout.LayoutParams(WRAP, dp(16), Gravity.TOP or Gravity.END))
+                }, lp(dp(40), dp(26)))
+                addView(context.text(context.getString(label), 11, color, maxLines = 1), lp(WRAP, WRAP))
             }, lp(0, MATCH, 1f))
         }
     }

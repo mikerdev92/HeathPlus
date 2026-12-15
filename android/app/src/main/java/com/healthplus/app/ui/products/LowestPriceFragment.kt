@@ -1,5 +1,8 @@
 package com.healthplus.app.ui.products
 
+import com.healthplus.app.core.ApiResult
+import com.healthplus.app.ui.kit.toastResult
+import com.healthplus.app.ui.kit.syncStatusView
 import android.app.Dialog
 import android.os.Bundle
 import android.text.InputFilter
@@ -99,6 +102,7 @@ class LowestPriceFragment : MainPageFragment() {
         lazy = LazyList(ctx).apply { view.padDp(16, 0, 16, 16) }
         saveButton = ctx.blackButton(getString(R.string.save)) { confirmSave() }
         frame.setBody(ctx.vertical {
+            addView(syncStatusView(vm.sync) { vm.retry() })
             addView(topBar)
             addView(lazy.view, lp(MATCH, 0, 1f))
             // Save stays at the bottom of the screen, above the navigation bar, with no strip behind it.
@@ -364,8 +368,7 @@ class LowestPriceFragment : MainPageFragment() {
             initial = single?.request?.reason.orEmpty(),
             okLabel = getString(R.string.save),
         ) { reason ->
-            vm.setReason(items.map { it.product.id }, reason)
-            Toast.makeText(requireContext(), R.string.lowest_reason_saved, Toast.LENGTH_SHORT).show()
+            vm.setReason(items.map { it.product.id }, reason) { r -> context?.toastResult(r, R.string.lowest_reason_saved) }
         }
     }
 
@@ -529,8 +532,11 @@ class LowestPriceFragment : MainPageFragment() {
             initial = "",
             okLabel = getString(R.string.lowest_send),
         ) { reason ->
-            val sent = vm.save(reason)
-            Toast.makeText(requireContext(), resources.getQuantityString(R.plurals.lowest_saved, sent, sent), Toast.LENGTH_SHORT).show()
+            vm.save(reason) { r, sent ->
+                val c = context ?: return@save
+                if (r is ApiResult.Success) Toast.makeText(c, resources.getQuantityString(R.plurals.lowest_saved, sent, sent), Toast.LENGTH_SHORT).show()
+                else c.toastResult(r)
+            }
         }
     }
 

@@ -1,5 +1,8 @@
 package com.healthplus.app.ui.products
 
+import com.healthplus.app.core.ApiResult
+import com.healthplus.app.ui.kit.toastResult
+import com.healthplus.app.ui.kit.syncStatusView
 import android.os.Bundle
 import android.text.InputFilter
 import android.text.InputType
@@ -22,6 +25,7 @@ import com.healthplus.app.ui.kit.horizontal
 import com.healthplus.app.ui.kit.icon
 import com.healthplus.app.ui.kit.iconButton
 import com.healthplus.app.ui.kit.inputBox
+import com.healthplus.app.ui.kit.MATCH
 import com.healthplus.app.ui.kit.lp
 import com.healthplus.app.ui.kit.onClick
 import com.healthplus.app.ui.kit.padDp
@@ -95,7 +99,11 @@ class TrashManagementFragment : PageFragment() {
                 }
             })
         }
-        frame.setBody(ctx.vScroll(page).apply { setBackgroundColor(UiColors.PageGrey) })
+        frame.setBody(ctx.vertical {
+            setBackgroundColor(UiColors.PageGrey)
+            addView(syncStatusView(vm.sync) { vm.retry() })
+            addView(ctx.vScroll(page).apply { setBackgroundColor(UiColors.PageGrey) }, lp(MATCH, 0, 1f))
+        })
         collect(vm.classes) { render(it) }
     }
 
@@ -141,7 +149,7 @@ class TrashManagementFragment : PageFragment() {
             detail = if (c.productCount > 0) resources.getQuantityString(R.plurals.trash_delete_move, c.productCount, c.name, c.productCount) else c.name,
             confirmLabel = getString(R.string.delete),
             cancelLabel = getString(R.string.cancel),
-            onConfirm = { vm.delete(c.id) },
+            onConfirm = { vm.delete(c.id) { r -> context?.toastResult(r) } },
         ))
     }
 
@@ -184,12 +192,17 @@ class TrashManagementFragment : PageFragment() {
         }
         val (footer, okButton) = ctx.footerButtons(getString(R.string.cancel), getString(R.string.save), onCancel = { closeModals() }) {
             val n = days.text.toString().trim().toIntOrNull() ?: return@footerButtons
-            if (vm.save(c?.id, name.text.toString(), n)) {
-                closeModals()
-            } else {
-                nameError.text = getString(R.string.trash_name_taken)
-                nameError.visibility = View.VISIBLE
-                nameBox.setError(true); nameBox.gravity = Gravity.CENTER_VERTICAL
+            vm.save(c?.id, name.text.toString(), n) { r ->
+                if (view == null) return@save
+                when {
+                    r is ApiResult.Success -> closeModals()
+                    r is ApiResult.Failure && r.code == "TRASH_CLASS_NAME_TAKEN" -> {
+                        nameError.text = getString(R.string.trash_name_taken)
+                        nameError.visibility = View.VISIBLE
+                        nameBox.setError(true); nameBox.gravity = Gravity.CENTER_VERTICAL
+                    }
+                    else -> requireContext().toastResult(r)
+                }
             }
         }
         ok = okButton

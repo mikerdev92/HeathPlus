@@ -12,6 +12,9 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.healthplus.app.R
+import kotlinx.coroutines.flow.first
+import com.healthplus.app.data.remote.SyncStatus
+import com.healthplus.app.ui.kit.syncStatusView
 import com.healthplus.app.data.score.ScoreRepository
 import com.healthplus.app.domain.ScoreEntry
 import com.healthplus.app.domain.ScoreQuery
@@ -62,7 +65,7 @@ import javax.inject.Inject
  *   search box (product or order number).
  * - One row per change, newest first: the reason (kind · product · order number) and at the right the order price;
  *   below, the date and time and at the right the change (+/−) and the cumulative score after it.
- * Example data, loaded on a worker thread; the list builds more rows as it scrolls.
+ * From shop-service (saved for offline viewing); the list builds more rows as it scrolls.
  */
 @AndroidEntryPoint
 class ScoreHistoryFragment : MainPageFragment() {
@@ -110,6 +113,7 @@ class ScoreHistoryFragment : MainPageFragment() {
                 }, lp(MATCH, WRAP).apply { topMargin = ctx.dp(10); rightMargin = ctx.dp(4) })
             }, lp(MATCH, WRAP))
             addView(ctx.divider())
+            addView(syncStatusView(vm.sync) { vm.reload() })
             addView(count, lp(MATCH, WRAP))
             addView(lazy.view, lp(MATCH, 0, 1f))
         })
@@ -221,11 +225,25 @@ class ScoreHistoryViewModel @Inject constructor(
     private val _refreshing = MutableStateFlow(false)
     val refreshing: StateFlow<Boolean> = _refreshing.asStateFlow()
 
-    /** The changes shown, loaded on a worker thread; null until the first load ends. */
-    val state: StateFlow<List<ScoreEntry>?> = combine(from, to, query, tick) { f, t, q, _ -> ScoreQuery(f, t, q) }
-        .mapLatest { repo.history(it) }
-        .flowOn(Dispatchers.Default)
+    private val _sync = MutableStateFlow(SyncStatus(loading = true))
+    val sync: StateFlow<SyncStatus> = _sync.asStateFlow()
+
+    /** The range's changes from the server (or the saved copy offline); the search filters them here. */
+    private val loaded: StateFlow<List<ScoreEntry>?> = combine(from, to, tick) { f, t, _ -> ScoreQuery(f, t, "") }
+        .mapLatest { q ->
+            _sync.value = _sync.value.copy(loading = true)
+            val l = repo.history(q)
+            _sync.value = SyncStatus(false, if (l.fromCache) l.savedAt else null, l.failure, l.data != null)
+            l.data ?: emptyList()
+        }
+        .flowOn(Dispatchers.IO)
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    /** The changes shown; null until the first load ends. */
+    val state: StateFlow<List<ScoreEntry>?> = combine(loaded, query) { list, q ->
+        val s = q.trim()
+        list?.filter { s.isEmpty() || it.product.contains(s, true) || it.orderNo.contains(s, true) }
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     /** A start after the end moves the end too (and the other way round). */
     fun setFrom(d: String) {
@@ -245,7 +263,8 @@ class ScoreHistoryViewModel @Inject constructor(
         viewModelScope.launch {
             _refreshing.value = true
             tick.value++
-            delay(600)
+            delay(300)
+            sync.first { !it.loading }
             _refreshing.value = false
         }
     }

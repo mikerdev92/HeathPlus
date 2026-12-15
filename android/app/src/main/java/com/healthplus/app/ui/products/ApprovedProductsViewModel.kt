@@ -3,6 +3,9 @@ package com.healthplus.app.ui.products
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.healthplus.app.core.ApiResult
+import com.healthplus.app.data.remote.Loaded
+import com.healthplus.app.data.shop.ProductRepository
 import com.healthplus.app.data.shop.ShopRepository
 import com.healthplus.app.domain.ListingFilter
 import com.healthplus.app.domain.ListingPage
@@ -11,8 +14,12 @@ import com.healthplus.app.domain.ListingStatus
 import com.healthplus.app.domain.Page
 import com.healthplus.app.domain.ProductKind
 import dagger.hilt.android.lifecycle.HiltViewModel
-import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -21,10 +28,15 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
-/** Approved listings: status tab, product type, search, sort, filter and page (example data for now). */
+/**
+ * Approved listings from shop-service: status tab, product type, search, sort, filter and page. Trash
+ * classifications come from shop-service ([ShopRepository]).
+ */
+@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class ApprovedProductsViewModel @Inject constructor(
     private val shop: ShopRepository,
+    private val products: ProductRepository,
     private val saved: SavedStateHandle,
 ) : ViewModel() {
     /** Status tab: null = All. Stored as the enum name, "" for All. */
@@ -43,17 +55,44 @@ class ApprovedProductsViewModel @Inject constructor(
 
     private val params = combine(status, kind, query, sort, ascending) { st, k, q, so, asc -> Params(st, k, q, so, asc) }
 
-    val listings: StateFlow<ListingPage> = combine(params, filter, page, reload) { p, f, pg, _ ->
-        shop.approvedListings(
-            status = p.status.takeIf { it.isNotEmpty() }?.let(ListingStatus::valueOf),
-            kind = p.kind.takeIf { it.isNotEmpty() }?.let(ProductKind::valueOf),
-            query = p.query,
-            sort = ListingSort.valueOf(p.sort),
-            ascending = p.ascending,
-            filter = f.toFilter(),
-            page = pg,
-        )
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ListingPage(Page(emptyList(), 1, 1, 0), emptyMap()))
+    private val loaded: StateFlow<Loaded<ListingPage>?> = combine(params, filter, page, reload, products.changes) { p, f, pg, _, _ -> Triple(p, f, pg) }
+        .mapLatest { (p, f, pg) ->
+            try {
+                products.approvedListings(
+                    status = p.status.takeIf { it.isNotEmpty() }?.let(ListingStatus::valueOf),
+                    kind = p.kind.takeIf { it.isNotEmpty() }?.let(ProductKind::valueOf),
+                    query = p.query,
+                    sort = ListingSort.valueOf(p.sort),
+                    ascending = p.ascending,
+                    filter = f.toFilter(),
+                    page = pg,
+                )
+            } finally { _refreshing.value = false }
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    /** The page shown (empty until loaded, or when it could not be loaded). */
+    val listings: StateFlow<ListingPage> = loaded.map { it?.data ?: EMPTY }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), EMPTY)
+
+    /** Null until the first load ends. */
+    val loading: StateFlow<Boolean> = loaded.map { it == null }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), true)
+
+    /** Set when the page could not be loaded and nothing was saved. */
+    val failure: StateFlow<ApiResult.Failure?> =
+        loaded.map { l -> l?.failure?.takeIf { l.data == null } }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    /** When showing a saved page (offline): when it was saved. */
+    val offlineSince: StateFlow<Long?> =
+        loaded.map { l -> l?.takeIf { it.fromCache }?.savedAt }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    private val _errors = MutableSharedFlow<ApiResult.Failure>(extraBufferCapacity = 4)
+
+    /** A change the server refused or that could not be sent (shown as a toast). */
+    val errors: SharedFlow<ApiResult.Failure> = _errors.asSharedFlow()
+
+    private fun run(call: suspend () -> ApiResult<Unit>) {
+        viewModelScope.launch { (call() as? ApiResult.Failure)?.let { _errors.tryEmit(it) } }
+    }
 
     fun setStatus(s: ListingStatus?) = set(KEY_STATUS, s?.name ?: "")
     fun setKind(k: ProductKind?) = set(KEY_KIND, k?.name ?: "")
@@ -78,55 +117,37 @@ class ApprovedProductsViewModel @Inject constructor(
         saved[KEY_PAGE] = p
     }
 
-    /** Save a listing's new price, then reload the list. */
-    fun setPrice(productId: Long, yuan: Double) {
-        shop.setListingPrice(productId, yuan)
-        reload.value++
-    }
+    /** Each change is saved on the server; the list reloads once it is (see [ProductRepository.changes]). */
+    fun setPrice(productId: Long, yuan: Double) = run { products.setListingPrice(productId, yuan) }
 
-    /** Save a listing's inventory with the reason, then reload the list. */
-    fun variants(productId: Long) = shop.listingVariants(productId)
+    /** A listing's options with their current price and inventory. */
+    fun variants(productId: Long) = products.listingVariants(productId)
 
-    fun setVariantPrices(productId: Long, prices: Map<Long, Double>) {
-        shop.setVariantPrices(productId, prices)
-        reload.value++
-    }
+    fun setVariantPrices(productId: Long, prices: Map<Long, Double>) = run { products.setVariantPrices(productId, prices) }
 
-    fun setVariantStocks(productId: Long, stocks: Map<Long, Int>, reason: String) {
-        shop.setVariantStocks(productId, stocks, reason)
-        reload.value++
-    }
+    fun setVariantStocks(productId: Long, stocks: Map<Long, Int>, reason: String) =
+        run { products.setVariantStocks(productId, stocks, reason) }
 
-    fun setStock(productId: Long, stock: Int, reason: String) {
-        shop.setListingStock(productId, stock, reason)
-        reload.value++
-    }
+    fun setStock(productId: Long, stock: Int, reason: String) = run { products.setListingStock(productId, stock, reason) }
 
-    /** Move a listing to Trash, then reload the list. */
-    fun moveToTrash(productId: Long) {
-        shop.moveToTrash(productId)
-        reload.value++
-    }
+    fun moveToTrash(productId: Long) = run { products.moveToTrash(productId) }
 
-    /** Take a listing out of Trash, then reload the list. */
-    fun restore(productId: Long) {
-        shop.restoreFromTrash(productId)
-        reload.value++
-    }
+    /** Take a listing out of Trash: it sells again. */
+    fun restore(productId: Long) = run { products.restoreFromTrash(productId) }
 
     fun trashClasses() = shop.trashClasses()
     fun trashClassOf(productId: Long) = shop.listingTrashClass(productId)
-    fun setTrashClass(productId: Long, classId: Long) = shop.setListingTrashClass(productId, classId)
+    fun setTrashClass(productId: Long, classId: Long, done: (com.healthplus.app.core.ApiResult<*>) -> Unit) {
+        viewModelScope.launch { done(shop.setListingTrashClass(productId, classId)) }
+    }
 
-    /** Reload: fetch again (example data reloads at once; the spinner shows briefly). */
+    init { shop.trashSync.ensure() }
+
+    /** Fetch the page again from the server (the spinner shows until it arrives). */
     fun reload() {
         if (_refreshing.value) return
-        viewModelScope.launch {
-            _refreshing.value = true
-            reload.value++
-            delay(600)
-            _refreshing.value = false
-        }
+        _refreshing.value = true
+        reload.value++
     }
 
     /** Changing what is listed starts again at page 1. */
@@ -146,6 +167,7 @@ class ApprovedProductsViewModel @Inject constructor(
         const val KEY_FILTER = "filter"
         const val KEY_PAGE = "page"
         const val KEY_HEADER_SEARCH = "header_search"
+        val EMPTY = ListingPage(Page(emptyList(), 1, 1, 0), emptyMap())
     }
 }
 

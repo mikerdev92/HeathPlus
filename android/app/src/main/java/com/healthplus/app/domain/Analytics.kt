@@ -25,15 +25,10 @@ data class ProductHistoryPoint(val label: String, val visitors: Int, val salesCo
  */
 data class EarningRound(val start: String, val end: String, val days: Int, val orders: Int, val salePrice: Double,
                         val deliveryFee: Double, val saleValues: List<Double>, val feeValues: List<Double>,
-                        val orderValues: List<Double>) {
+                        val orderValues: List<Double>,
+                        /** Orders page figures: cancelled and completed orders, distinct clients, products sold. */
+                        val cancelled: Int, val completed: Int, val clients: Int, val saleCount: Int) {
     val turnover: Double get() = salePrice + deliveryFee
-
-    // Orders page figures (example split of [orders]): cancelled ~7%, still in progress ~5%, the rest completed;
-    // one client per ~1.5 orders; ~1.6 products sold per order.
-    val cancelled: Int get() = orders * 7 / 100
-    val completed: Int get() = orders - cancelled - orders * 5 / 100
-    val clients: Int get() = if (orders == 0) 0 else orders * 2 / 3 + 1
-    val saleCount: Int get() = orders * 8 / 5
 }
 
 /**

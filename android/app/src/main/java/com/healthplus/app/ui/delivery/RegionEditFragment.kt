@@ -15,12 +15,17 @@ import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.NumberPicker
 import android.widget.TextView
-import android.widget.Toast
 import androidx.annotation.StringRes
 import androidx.appcompat.widget.AppCompatCheckBox
 import androidx.appcompat.widget.SwitchCompat
 import androidx.fragment.app.viewModels
 import com.healthplus.app.R
+import kotlinx.coroutines.flow.combine
+import javax.inject.Inject
+import com.healthplus.app.core.ApiResult
+import com.healthplus.app.ui.kit.collect
+import com.healthplus.app.ui.kit.toastResult
+import com.healthplus.app.ui.kit.syncStatusView
 import com.healthplus.app.data.delivery.DeliveryRepository
 import com.healthplus.app.domain.DeliveryTime
 import com.healthplus.app.ui.common.bottomSheet
@@ -80,8 +85,27 @@ class RegionEditFragment : PageFragment() {
     private lateinit var placesNames: TextView
     private val boxes = mutableMapOf<Problem, View>()
 
+    @Inject lateinit var repo: DeliveryRepository
+    private var formBuilt = false
+
     override fun build(frame: PageFrame, savedInstanceState: Bundle?) {
         val ctx = requireContext()
+        // The form starts from the saved region and settings: wait for the first load (or the saved copy offline).
+        val loads = listOf(repo.settingsSync, repo.regionSync)
+        if (loads.any { !it.status.value.hasData }) {
+            formBuilt = false
+            loads.forEach { it.ensure() }
+            frame.setHeader(ctx.whiteHeader(getString(R.string.re_edit_title), onMenu = {}, onBack = { nav.back() }).view)
+            frame.setBody(ctx.vertical {
+                setBackgroundColor(UiColors.PageGrey)
+                addView(syncStatusView(repo.regionSync.status) { loads.forEach { it.refresh() } })
+            })
+            collect(combine(repo.settingsSync.status, repo.regionSync.status) { a, b -> a.hasData && b.hasData }) { ready ->
+                if (ready && !formBuilt && view != null) build(frame, savedInstanceState)
+            }
+            return
+        }
+        formBuilt = true
         boxes.clear()
         val actions = if (vm.isNew) emptyList() else listOf(
             ctx.iconButton(R.drawable.ic_tb_trash, UiColors.Price, getString(R.string.rs_delete)) { confirmDelete() })
@@ -294,9 +318,11 @@ class RegionEditFragment : PageFragment() {
             return
         }
         view?.hideKeyboard()
-        vm.save()
-        Toast.makeText(requireContext(), R.string.rs_saved, Toast.LENGTH_SHORT).show()
-        exit()
+        vm.save { r ->
+            if (view == null) return@save
+            requireContext().toastResult(r, R.string.rs_saved)
+            if (r is ApiResult.Success) exit()
+        }
     }
 
     private fun leave() {
@@ -320,9 +346,11 @@ class RegionEditFragment : PageFragment() {
             confirmLabel = getString(R.string.rs_delete),
             cancelLabel = getString(R.string.cancel),
             onConfirm = {
-                vm.delete()
-                Toast.makeText(requireContext(), R.string.rs_deleted, Toast.LENGTH_SHORT).show()
-                exit()
+                vm.delete { r ->
+                    if (view == null) return@delete
+                    requireContext().toastResult(r, R.string.rs_deleted)
+                    if (r is ApiResult.Success) exit()
+                }
             },
         ))
     }

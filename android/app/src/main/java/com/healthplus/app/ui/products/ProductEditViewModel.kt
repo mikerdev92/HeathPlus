@@ -2,7 +2,8 @@ package com.healthplus.app.ui.products
 
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
-import com.healthplus.app.data.shop.ShopRepository
+import com.healthplus.app.core.ApiResult
+import com.healthplus.app.data.shop.ProductRepository
 import com.healthplus.app.domain.Currency
 import com.healthplus.app.domain.Listing
 import com.healthplus.app.domain.ListingDetails
@@ -11,6 +12,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import java.util.Locale
+import kotlinx.coroutines.launch
+import androidx.lifecycle.viewModelScope
 import javax.inject.Inject
 
 /** What the Product Edit page's fields hold, as typed. */
@@ -37,24 +40,53 @@ data class ProductEditDraft(
     val valid: Boolean get() = priceValue != null && inventoryValid && minBuyValid
 }
 
-/** Product Edit page of one approved listing (example data, kept for the session). */
+/** Product Edit page of one approved listing, loaded from and saved to shop-service. */
 @HiltViewModel
 class ProductEditViewModel @Inject constructor(
-    private val shop: ShopRepository,
+    private val products: ProductRepository,
     private val saved: SavedStateHandle,
 ) : ViewModel() {
     val productId: Long = checkNotNull(saved.get<Long>(ARG_PRODUCT))
-    val listing: Listing? = shop.currentListing(productId)
+
+    /** The listing (from the list it was opened from, then fresh from the server). */
+    var listing: Listing? = products.currentListing(productId)
+        private set
+
+    private val _load = MutableStateFlow<ApiResult<Unit>?>(null)
+
+    /** Null while loading; Success once the form can be shown; Failure when it could not be loaded. */
+    val load: StateFlow<ApiResult<Unit>?> = _load.asStateFlow()
 
     /** The values as loaded, to tell whether anything changed. */
-    private val original: ProductEditDraft = shop.listingDetails(productId).let { d ->
+    private var original: ProductEditDraft = EMPTY
+
+    private val _draft = MutableStateFlow(EMPTY)
+    val draft: StateFlow<ProductEditDraft> = _draft.asStateFlow()
+
+    init { reload() }
+
+    /** Loads the listing and its details (the saved copy offline). Unsaved edits survive rotation and process death. */
+    fun reload() {
+        _load.value = null
+        viewModelScope.launch {
+            val l = products.listingDetail(productId)
+            val data = l.data
+            if (data == null) { _load.value = l.failure ?: ApiResult.Failure(ApiResult.Kind.UNKNOWN); return@launch }
+            listing = data.first
+            original = draftOf(data.first, data.second)
+            _draft.value = restore() ?: original
+            _load.value = ApiResult.Success(Unit)
+        }
+    }
+
+    private fun draftOf(listing: Listing, d: ListingDetails) =
         ProductEditDraft(
             currency = d.currency,
             priceNumber = d.priceNumber,
             priceApprovalNumber = d.priceApprovalNumber,
             priceApprovalDate = d.priceApprovalDate,
-            price = listing?.price?.removePrefix("¥").orEmpty(),
-            inventory = listing?.stock?.toString().orEmpty(),
+            price = listing.price?.removePrefix("¥").orEmpty(),
+            inventory = listing.stock?.toString().orEmpty(),
             additionalInfo = d.additionalInfo,
             recommended = d.recommended,
             noDuplication = d.noDuplication,
@@ -62,10 +94,6 @@ class ProductEditViewModel @Inject constructor(
             minBuyCount = d.minBuyCount.toString(),
             searchQuery = d.searchQuery,
         )
-    }
-
-    private val _draft = MutableStateFlow(restore() ?: original)
-    val draft: StateFlow<ProductEditDraft> = _draft.asStateFlow()
 
     val changed: Boolean get() = _draft.value != original
 
@@ -74,12 +102,20 @@ class ProductEditViewModel @Inject constructor(
         store(_draft.value)
     }
 
-    /** Saves and returns true, or returns false when a field is invalid. */
-    fun save(): Boolean {
+    private var saving = false
+
+    /**
+     * Returns false when a field is invalid; otherwise saves on the server and [done] gets null once saved, or the
+     * failure (e.g. a price below the product's minimum).
+     */
+    fun save(done: (ApiResult.Failure?) -> Unit): Boolean {
         val d = _draft.value
         val price = d.priceValue ?: return false
-        if (!d.valid) return false
-        shop.saveListing(
+        if (!d.valid || _load.value !is ApiResult.Success) return false
+        if (saving) return true
+        saving = true
+        viewModelScope.launch {
+            val r = products.saveListing(
             productId,
             ListingDetails(
                 currency = d.currency,
@@ -95,7 +131,11 @@ class ProductEditViewModel @Inject constructor(
             ),
             price = Math.round(price * 100) / 100.0,
             stock = d.inventory.trim().toIntOrNull(),
-        )
+            )
+            saving = false
+            if (r is ApiResult.Success) original = _draft.value
+            done(r as? ApiResult.Failure)
+        }
         return true
     }
 
@@ -115,6 +155,7 @@ class ProductEditViewModel @Inject constructor(
     }
 
     companion object {
+        private val EMPTY = ProductEditDraft(Currency.RMB, "", "", "", "", "", "", false, false, "", "", "")
         const val ARG_PRODUCT = "product_id"
         private const val K_CURRENCY = "currency"
         private const val K_TEXTS = "texts"

@@ -10,7 +10,6 @@ import android.view.View
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.TextView
-import android.widget.Toast
 import androidx.annotation.StringRes
 import androidx.appcompat.widget.SwitchCompat
 import androidx.fragment.app.viewModels
@@ -18,6 +17,10 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.navigation.fragment.findNavController
 import com.healthplus.app.R
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.launch
+import com.healthplus.app.core.ApiResult
+import com.healthplus.app.ui.kit.toastResult
 import com.healthplus.app.data.bundle.BundleRepository
 import com.healthplus.app.domain.BundleItem
 import com.healthplus.app.ui.common.confirmPopup
@@ -246,9 +249,11 @@ class BundleEditFragment : PageFragment() {
             error.visibility = View.VISIBLE
             return
         }
-        vm.save()
-        Toast.makeText(requireContext(), if (vm.isNew) R.string.bundle_created else R.string.bundle_saved, Toast.LENGTH_SHORT).show()
-        exit()
+        vm.save { r ->
+            if (view == null) return@save
+            requireContext().toastResult(r, if (vm.isNew) R.string.bundle_created else R.string.bundle_saved)
+            if (r is ApiResult.Success) exit()
+        }
     }
 
     private fun leave() {
@@ -292,7 +297,9 @@ class BundleEditViewModel @Inject constructor(
 
     private fun decode(s: String): BundleItem? {
         val p = s.split(":")
-        return repo.newItem(p[0].toLong(), p[1].toInt(), p[2].toInt(), p[3].toBoolean())
+        val pid = p[0].toLong()
+        return repo.newItem(pid, p[1].toInt(), p[2].toInt(), p[3].toBoolean())
+            ?: original?.items?.firstOrNull { it.product.id == pid }?.copy(count = p[1].toInt(), reduction = p[2].toInt(), display = p[3].toBoolean())
     }
 
     fun item(productId: Long): BundleItem? = items.firstOrNull { it.product.id == productId }
@@ -320,7 +327,12 @@ class BundleEditViewModel @Inject constructor(
         else -> null
     }
 
-    fun save() = if (isNew) repo.create(name, items) else repo.save(id, name, items)
+    /** Saves on the server; [done] gets the result on the main thread. */
+    fun save(done: (ApiResult<*>) -> Unit) {
+        val n = name
+        val list = items
+        viewModelScope.launch { done(if (isNew) repo.create(n, list) else repo.save(id, n, list)) }
+    }
 
     private companion object {
         const val KEY_NAME = "name"

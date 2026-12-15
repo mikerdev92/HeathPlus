@@ -9,6 +9,10 @@ import androidx.fragment.app.viewModels
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import com.healthplus.app.R
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.drop
+import com.healthplus.app.ui.kit.syncStatusView
 import com.healthplus.app.data.stats.StatsRepository
 import com.healthplus.app.domain.SearchWord
 import com.healthplus.app.ui.common.pagination
@@ -64,7 +68,10 @@ class SearchCountFragment : MainPageFragment() {
         val ctx = requireContext()
         content = ctx.vertical { padDp(12, 12, 12, 24) }
         scroll = ctx.vScroll(content).apply { setBackgroundColor(UiColors.PageGrey) }
-        frame.setBody(scroll)
+        frame.setBody(ctx.vertical {
+            addView(syncStatusView(vm.sync) { vm.retry() })
+            addView(scroll, lp(MATCH, 0, 1f))
+        })
         frame.hideNavWhileScrolling(scroll)
         collect(vm.state) { s ->
             renderHeader(s.searching)
@@ -158,17 +165,29 @@ class SearchCountFragment : MainPageFragment() {
 @HiltViewModel
 class SearchCountViewModel @Inject constructor(
     private val saved: SavedStateHandle,
-    repo: StatsRepository,
+    stats: StatsRepository,
 ) : ViewModel() {
+    private val repo = stats.session()
+    /** Offline strip / failure box for the figures this page shows. */
+    val sync = repo.status
+
+    /** Fetches this page's figures again (Retry). */
+    fun retry() = repo.refresh()
+
     data class State(val searching: Boolean, val query: String, val page: Int, val totalPages: Int, val total: Int,
                      val items: List<SearchWord>)
 
-    private val all = repo.searchWords()
-    private val total = all.sumOf { it.count }
     private val _state = MutableStateFlow(load(saved[KEY_SEARCHING] ?: false, saved[KEY_QUERY] ?: "", saved[KEY_PAGE] ?: 1))
     val state: StateFlow<State> = _state.asStateFlow()
 
+    init {
+        // Figures arrive (or are fetched again): show them.
+        viewModelScope.launch { repo.changes.drop(1).collect { _state.value.let { _state.value = load(it.searching, it.query, it.page) } } }
+    }
+
     private fun load(searching: Boolean, query: String, page: Int): State {
+        val all = repo.searchWords()
+        val total = all.sumOf { it.count }
         val q = query.trim()
         val found = if (q.isEmpty()) all else all.filter { it.word.contains(q, ignoreCase = true) }
         val pages = maxOf(1, (found.size + PAGE_SIZE - 1) / PAGE_SIZE)

@@ -8,7 +8,8 @@ import "dayjs/locale/zh-cn";
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { messages, type Locale, type MessageKey } from "./messages";
 
-type I18n = { locale: Locale; setLocale: (l: Locale) => void; t: (key: MessageKey) => string };
+type Vars = Record<string, string | number>;
+type I18n = { locale: Locale; setLocale: (l: Locale) => void; t: (key: MessageKey, vars?: Vars) => string };
 
 const I18nContext = createContext<I18n | null>(null);
 const STORAGE_KEY = "hp.locale";
@@ -33,7 +34,15 @@ export function I18nProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const value = useMemo<I18n>(
-    () => ({ locale, setLocale, t: (key) => messages[locale][key] ?? key }),
+    () => ({
+      locale,
+      setLocale,
+      // "{name}" placeholders are filled from vars.
+      t: (key, vars) => {
+        const text = messages[locale][key] ?? key;
+        return vars ? text.replace(/\{(\w+)\}/g, (m, k: string) => (k in vars ? String(vars[k]) : m)) : text;
+      },
+    }),
     [locale, setLocale],
   );
 

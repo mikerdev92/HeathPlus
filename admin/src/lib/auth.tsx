@@ -20,7 +20,8 @@ function decode(token: string | null): Session | null {
   if (!token) return null;
   try {
     const payload = JSON.parse(atob(token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/")));
-    if (payload.exp * 1000 < Date.now()) return null;
+    // An expired access token still identifies the session while a refresh token exists; the client refreshes it.
+    if (payload.exp * 1000 < Date.now() && !tokenStorage.refresh()) return null;
     return { userId: payload.sub, email: payload.email, roles: payload.roles ?? [] };
   } catch {
     return null;
@@ -32,8 +33,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
-    setSession(decode(tokenStorage.get()));
+    const sync = () => setSession(decode(tokenStorage.get()));
+    sync();
     setReady(true);
+    // Token refreshed or cleared by the API client (or in another tab).
+    window.addEventListener("hp-token", sync);
+    window.addEventListener("storage", sync);
+    return () => {
+      window.removeEventListener("hp-token", sync);
+      window.removeEventListener("storage", sync);
+    };
   }, []);
 
   const login = useCallback(async (email: string, password: string) => {

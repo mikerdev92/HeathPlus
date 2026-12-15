@@ -1,5 +1,8 @@
 package com.healthplus.app.ui.products
 
+import com.healthplus.app.core.ApiResult
+import com.healthplus.app.ui.kit.toastResult
+import com.healthplus.app.ui.kit.syncStatusView
 import android.os.Bundle
 import android.text.InputType
 import android.view.Gravity
@@ -94,6 +97,7 @@ class DuplicateProductsFragment : MainPageFragment() {
         frame.hideNavWhileScrolling(scroll)
         frame.hideNavWhileScrolling(lazy.view)
         frame.setBody(ctx.vertical {
+            addView(syncStatusView(vm.sync) { vm.retry() })
             addView(fixedTop)
             addView(ctx.frame {
                 addView(scroll, flp())
@@ -331,8 +335,11 @@ class DuplicateProductsFragment : MainPageFragment() {
         lazy.submit(head, items, listOf { ctx.divider() }, same)
         bottomBar.removeAllViews()
         bottomBar.addView(bottomButton(getString(R.string.dup_duplicate_items, products.size)) {
-            val n = vm.duplicate()
-            Toast.makeText(ctx, resources.getQuantityString(R.plurals.dup_submitted, n, n), Toast.LENGTH_SHORT).show()
+            vm.duplicate { r ->
+                val c = context ?: return@duplicate
+                if (r is ApiResult.Success) Toast.makeText(c, resources.getQuantityString(R.plurals.dup_submitted, r.data, r.data), Toast.LENGTH_SHORT).show()
+                else c.toastResult(r)
+            }
         })
         editing?.let { id -> products.firstOrNull { it.id == id }?.let { if (!modalOpen) openPriceInventory(it) } }
     }

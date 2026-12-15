@@ -103,6 +103,8 @@ object Routes {
 
     const val SETTINGS = "settings"
     const val EMPLOYEES = "employees"
+    /** Employee management opened on its Role set tab. */
+    const val EMPLOYEE_ROLES = "employee_roles"
     const val MANAGEMENT_INFO = "management_info"
     const val SCORE_HISTORY = "score_history"
     const val FAQ = "faq"
@@ -112,6 +114,25 @@ object Routes {
     const val THREAD_CHAT = "thread_chat/{${com.healthplus.app.ui.suggestion.ThreadChatFragment.ARG_ID}}"
     fun threadChat(id: Long): String = "thread_chat/$id"
     const val USER = "user"
+    /** Store side (Normal user role). STORE_HOME is the bottom of its back stack, like HOME on the shop side. */
+    const val MY_PAGE = "my_page"
+    const val STORE_HOME = "store_home"
+    const val STORE_CATEGORIES = "store_categories"
+    const val STORE_CART = "store_cart"
+    const val STORE_ORDERS = "store_orders?tab={tab}"
+    fun storeOrders(tab: String): String = "store_orders?tab=$tab"
+    const val STORE_PRODUCTS = "store_products?kind={kind}"
+    fun storeProducts(kind: String?): String = if (kind == null) "store_products" else "store_products?kind=$kind"
+    const val STORE_PRODUCT = "store_product/{id}"
+    fun storeProduct(id: Long): String = "store_product/$id"
+    const val STORE_CHECKOUT = "store_checkout?product={product}&variant={variant}&qty={qty}"
+    fun storeCheckout(productId: Long, variantId: Long?, qty: Int): String = "store_checkout?product=$productId&variant=${variantId ?: 0}&qty=$qty"
+    const val STORE_CHECKOUT_CART = "store_checkout"
+    const val STORE_ORDER = "store_order/{id}"
+    fun storeOrder(id: Long): String = "store_order/$id"
+    const val STORE_ADDRESSES = "store_addresses?pick={pick}"
+    fun storeAddresses(pick: Boolean): String = "store_addresses?pick=$pick"
+    const val STORE_FAVORITES = "store_favorites"
     const val DUPLICATES = "duplicates"
     const val UNDER_REVIEW = "under_review"
     const val PHOTOGRAPHY = "photography"
@@ -188,6 +209,11 @@ fun NavController.buildAppGraph(): NavGraph = createGraph(startDestination = Rou
 
     fragment<SettingsFragment>(Routes.SETTINGS)
     fragment<EmployeeManagementFragment>(Routes.EMPLOYEES)
+    fragment<EmployeeManagementFragment>(Routes.EMPLOYEE_ROLES) {
+        argument(EmployeeManagementFragment.ARG_TAB) {
+            type = NavType.StringType; defaultValue = com.healthplus.app.ui.employee.EmployeeTab.ROLES.name
+        }
+    }
     fragment<com.healthplus.app.ui.management.ManagementInfoFragment>(Routes.MANAGEMENT_INFO)
     fragment<com.healthplus.app.ui.score.ScoreHistoryFragment>(Routes.SCORE_HISTORY)
     fragment<com.healthplus.app.ui.faq.FaqTypesFragment>(Routes.FAQ)
@@ -216,6 +242,36 @@ fun NavController.buildAppGraph(): NavGraph = createGraph(startDestination = Rou
     }
     fragment<AddRoleFragment>(Routes.ADD_ROLE)
     fragment<UserFragment>(Routes.USER)
+    fragment<com.healthplus.app.ui.user.MyPageFragment>(Routes.MY_PAGE)
+    fragment<com.healthplus.app.ui.store.StoreProductsFragment>(Routes.STORE_HOME) {
+        argument("home") { type = NavType.BoolType; defaultValue = true }
+        argument("kind") { type = NavType.StringType; nullable = true; defaultValue = null }
+    }
+    fragment<com.healthplus.app.ui.store.StoreProductsFragment>(Routes.STORE_PRODUCTS) {
+        argument("home") { type = NavType.BoolType; defaultValue = false }
+        argument("kind") { type = NavType.StringType; nullable = true; defaultValue = null }
+    }
+    fragment<com.healthplus.app.ui.store.CategoriesFragment>(Routes.STORE_CATEGORIES)
+    fragment<com.healthplus.app.ui.store.CartFragment>(Routes.STORE_CART)
+    fragment<com.healthplus.app.ui.store.BuyerOrdersFragment>(Routes.STORE_ORDERS) {
+        argument("tab") { type = NavType.StringType; defaultValue = "ALL" }
+    }
+    fragment<com.healthplus.app.ui.store.StoreProductFragment>(Routes.STORE_PRODUCT) {
+        argument("id") { type = NavType.LongType }
+    }
+    fragment<com.healthplus.app.ui.store.CheckoutFragment>(Routes.STORE_CHECKOUT) {
+        argument("product") { type = NavType.LongType; defaultValue = 0L }
+        argument("variant") { type = NavType.LongType; defaultValue = 0L }
+        argument("qty") { type = NavType.IntType; defaultValue = 1 }
+    }
+    fragment<com.healthplus.app.ui.store.CheckoutFragment>(Routes.STORE_CHECKOUT_CART)
+    fragment<com.healthplus.app.ui.store.BuyerOrderFragment>(Routes.STORE_ORDER) {
+        argument("id") { type = NavType.LongType }
+    }
+    fragment<com.healthplus.app.ui.store.AddressesFragment>(Routes.STORE_ADDRESSES) {
+        argument("pick") { type = NavType.BoolType; defaultValue = false }
+    }
+    fragment<com.healthplus.app.ui.store.FavoritesFragment>(Routes.STORE_FAVORITES)
 
     fragment<DuplicateProductsFragment>(Routes.DUPLICATES)
     fragment<ReviewProductsFragment>(Routes.UNDER_REVIEW)

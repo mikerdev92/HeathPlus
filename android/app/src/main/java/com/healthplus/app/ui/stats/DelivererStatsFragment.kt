@@ -12,6 +12,10 @@ import androidx.fragment.app.viewModels
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import com.healthplus.app.R
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.drop
+import com.healthplus.app.ui.kit.syncStatusView
 import com.healthplus.app.data.stats.StatsRepository
 import com.healthplus.app.domain.DelivererAffiliation
 import com.healthplus.app.domain.DeliveryRecord
@@ -97,6 +101,7 @@ class DelivererStatsFragment : MainPageFragment() {
         lazy = LazyList(ctx, dividers = false).apply { view.padDp(12, 0, 12, 20) }
         frame.setBody(ctx.vertical {
             setBackgroundColor(UiColors.PageGrey)
+            addView(syncStatusView(vm.sync) { vm.retry() })
             addView(tabsBox)
             addView(ctx.divider())
             addView(ctx.vertical {
@@ -379,8 +384,15 @@ private fun DeliveryState.colors(): Pair<Int, Int> = when (this) {
 @HiltViewModel
 class DelivererStatsViewModel @Inject constructor(
     private val saved: SavedStateHandle,
-    private val repo: StatsRepository,
+    stats: StatsRepository,
 ) : ViewModel() {
+    private val repo = stats.session()
+    /** Offline strip / failure box for the figures this page shows. */
+    val sync = repo.status
+
+    /** Fetches this page's figures again (Retry). */
+    fun retry() = repo.refresh()
+
     data class State(val tab: Int, val range: SummaryRange, val affiliation: DelivererAffiliation?, val status: DeliveryState?,
                      val query: String, val all: List<StatsDeliverer>, val records: List<DeliveryRecord>,
                      val regionRecords: List<RegionRecord>) {
@@ -411,6 +423,11 @@ class DelivererStatsViewModel @Inject constructor(
             saved[KEY_QUERY] ?: "", repo.deliverers(range), repo.deliveryRecords(range), regions(range))
     })
     val state: StateFlow<State> = _state.asStateFlow()
+
+    init {
+        // Figures arrive (or are fetched again): show them.
+        viewModelScope.launch { repo.changes.drop(1).collect { _state.value = _state.value.let { it.copy(all = repo.deliverers(it.range), records = repo.deliveryRecords(it.range), regionRecords = regions(it.range)) } } }
+    }
 
     private fun update(s: State) {
         saved[KEY_TAB] = s.tab

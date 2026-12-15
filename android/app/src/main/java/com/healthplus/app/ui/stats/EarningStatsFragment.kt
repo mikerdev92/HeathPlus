@@ -12,6 +12,10 @@ import androidx.fragment.app.viewModels
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import com.healthplus.app.R
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.drop
+import com.healthplus.app.ui.kit.syncStatusView
 import com.healthplus.app.data.delivery.DeliveryRepository
 import com.healthplus.app.data.stats.StatsRepository
 import com.healthplus.app.domain.CountUnit
@@ -100,6 +104,7 @@ class EarningStatsFragment : MainPageFragment() {
         tabsBox = ctx.horizontal { setBackgroundColor(UiColors.White) }
         body = ctx.frame { setBackgroundColor(UiColors.PageGrey) }
         frame.setBody(ctx.vertical {
+            addView(syncStatusView(vm.sync) { vm.retry() })
             addView(tabsBox)
             addView(ctx.divider())
             addView(body, lp(MATCH, 0, 1f))
@@ -712,8 +717,15 @@ private fun EarningMetric.label(): Int = when (this) {
 @HiltViewModel
 class EarningStatsViewModel @Inject constructor(
     private val saved: SavedStateHandle,
-    private val repo: StatsRepository,
+    stats: StatsRepository,
 ) : ViewModel() {
+    private val repo = stats.session()
+    /** Offline strip / failure box for the figures this page shows. */
+    val sync = repo.status
+
+    /** Fetches this page's figures again (Retry). */
+    fun retry() = repo.refresh()
+
     /** Only the Orders page needs its order list. */
     private val isOrders = saved.get<String>(EarningStatsFragment.ARG_ITEM).let {
         it == StatsMenuItem.ORDERS.name || it == StatsMenuItem.CLIENTS.name
@@ -754,6 +766,11 @@ class EarningStatsViewModel @Inject constructor(
             if (isClients) repo.clientList(range) else emptyList())
 
     private fun reload(s: State) = load(s.tab, s.range, s.unit, s.currency, s.showPrevious, s.showCurrent)
+
+    init {
+        // Figures arrive (or are fetched again): show them.
+        viewModelScope.launch { repo.changes.drop(1).collect { _state.value = reload(_state.value) } }
+    }
 
     private fun update(s: State) {
         saved[KEY_TAB] = s.tab

@@ -1,0 +1,82 @@
+server:
+  port: 8085
+  shutdown: graceful
+  tomcat:
+    # Sized per server through the environment (see docs/performance.md).
+    threads:
+      max: ${TOMCAT_MAX_THREADS:200}
+      min-spare: ${TOMCAT_MIN_SPARE_THREADS:20}
+    max-connections: ${TOMCAT_MAX_CONNECTIONS:8192}
+    accept-count: ${TOMCAT_ACCEPT_COUNT:200}
+
+spring:
+  application:
+    name: shop-service
+  profiles:
+    default: dev
+  datasource:
+    # Oracle: one schema (user) per service.
+    url: jdbc:oracle:thin:@//${DB_HOST:localhost}:${DB_PORT:1521}/${DB_SERVICE:FREEPDB1}
+    username: ${DB_USER:healthplus_shop}
+    password: ${DB_PASSWORD:}
+    hikari:
+      maximum-pool-size: ${DB_POOL_MAX:30}
+      minimum-idle: ${DB_POOL_MIN_IDLE:10}
+      connection-timeout: 5000
+      max-lifetime: 1800000
+  jpa:
+    open-in-view: false
+    hibernate:
+      # Flyway owns the schema. Hibernate's validator rejects Oracle NVARCHAR2 (Unicode text) columns mapped to
+      # String, so it stays off; the integration tests exercise every mapping against the migrations instead.
+      ddl-auto: ${JPA_DDL_AUTO:none}
+    properties:
+      hibernate:
+        jdbc:
+          # TIMESTAMP columns hold UTC whatever the JVM's zone (the seeder writes UTC too).
+          time_zone: UTC
+          batch_size: 50
+          fetch_size: 100
+        order_inserts: true
+        order_updates: true
+        default_batch_fetch_size: 50
+        query:
+          in_clause_parameter_padding: true
+  flyway:
+    enabled: true
+  redis:
+    host: ${REDIS_HOST:localhost}
+    port: ${REDIS_PORT:6379}
+    password: ${REDIS_PASSWORD:}
+    ssl: ${REDIS_SSL:false}
+    timeout: 2s
+  cache:
+    type: redis
+    redis:
+      time-to-live: 60s
+  cloud:
+    openfeign:
+      circuitbreaker:
+        enabled: true
+      client:
+        config:
+          default:
+            connect-timeout: 2000
+            read-timeout: 3000
+
+healthplus:
+  services:
+    user-service: ${USER_SERVICE_URL:http://localhost:8082}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus,metrics
+  endpoint:
+    health:
+      probes:
+        enabled: true
+  metrics:
+    tags:
+      application: shop-service

@@ -41,6 +41,7 @@ import com.healthplus.app.ui.main.PageFragment
 import com.healthplus.app.ui.main.PageFrame
 import com.healthplus.app.ui.main.whiteHeader
 import com.healthplus.app.ui.navigation.nav
+import com.healthplus.app.ui.messageRes
 import dagger.hilt.android.AndroidEntryPoint
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
@@ -174,6 +175,7 @@ class AddRoleFragment : PageFragment() {
             when (result) {
                 AddRoleViewModel.Result.EMPTY_NAME -> showError(getString(R.string.mg_role_name_empty))
                 AddRoleViewModel.Result.NAME_TAKEN -> showError(getString(R.string.mg_role_name_taken))
+                AddRoleViewModel.Result.FAILED -> showError(getString(vm.failure?.messageRes() ?: R.string.error_unknown))
                 AddRoleViewModel.Result.ADDED -> {
                     Toast.makeText(requireContext(), R.string.mg_role_added, Toast.LENGTH_SHORT).show()
                     exit()
@@ -205,7 +207,7 @@ class AddRoleViewModel @Inject constructor(
     private val saved: SavedStateHandle,
     private val repo: EmployeeRepository,
 ) : ViewModel() {
-    enum class Result { EMPTY_NAME, NAME_TAKEN, ADDED }
+    enum class Result { EMPTY_NAME, NAME_TAKEN, ADDED, FAILED }
 
     var name: String
         get() = saved[KEY_NAME] ?: ""
@@ -220,6 +222,10 @@ class AddRoleViewModel @Inject constructor(
         get() = names(KEY_OPEN).mapNotNull { runCatching { PermissionGroup.valueOf(it) }.getOrNull() }.toSet()
 
     private var busy = false
+
+    /** Why the last add failed (network, server…), for [Result.FAILED]. */
+    var failure: com.healthplus.app.core.ApiResult.Failure? = null
+        private set
 
     private fun names(key: String): List<String> = saved.get<ArrayList<String>>(key) ?: arrayListOf()
 
@@ -252,8 +258,11 @@ class AddRoleViewModel @Inject constructor(
         busy = true
         val perms = selected
         viewModelScope.launch {
-            val result = withContext(Dispatchers.Default) {
-                if (repo.roleNameTaken(n)) Result.NAME_TAKEN else { repo.addRole(n, perms); Result.ADDED }
+            val r = repo.addRole(n, perms)
+            val result = when {
+                r is com.healthplus.app.core.ApiResult.Success -> Result.ADDED
+                (r as com.healthplus.app.core.ApiResult.Failure).code == "ROLE_NAME_TAKEN" -> Result.NAME_TAKEN
+                else -> { failure = r; Result.FAILED }
             }
             busy = false
             done(result)

@@ -30,7 +30,10 @@ import com.healthplus.app.ui.kit.frame
 import com.healthplus.app.ui.kit.horizontal
 import com.healthplus.app.ui.kit.icon
 import com.healthplus.app.ui.kit.iconButton
+import com.healthplus.app.ui.kit.loadFailedBox
 import com.healthplus.app.ui.kit.lp
+import com.healthplus.app.ui.kit.offlineStrip
+import com.healthplus.app.ui.kit.showOffline
 import com.healthplus.app.ui.kit.onClick
 import com.healthplus.app.ui.kit.padDp
 import com.healthplus.app.ui.kit.roundedDp
@@ -47,7 +50,7 @@ import dagger.hilt.android.AndroidEntryPoint
 
 /**
  * Home: the white header shows the shop name and shop balance; the page shows order status,
- * sales status, shop info and product questions (example data).
+ * sales status, shop info and product questions (from shop-service).
  */
 @AndroidEntryPoint
 class HomeFragment : MainPageFragment() {
@@ -65,6 +68,8 @@ class HomeFragment : MainPageFragment() {
     private lateinit var salesRange: android.widget.TextView
     private var openMessageId: Long? = null
     private var messageOpen = false
+    private var statsFailed = false
+    private var salesFailed = false
 
     override fun build(frame: PageFrame, savedInstanceState: Bundle?) {
         val ctx = requireContext()
@@ -90,25 +95,37 @@ class HomeFragment : MainPageFragment() {
             addView(section(R.string.shop_info, null, shopBox), lp().apply { topMargin = ctx.dp(12) })
             addView(section(R.string.product_questions, null, questionsBox), lp().apply { topMargin = ctx.dp(12) })
         }
-        val scroll = ctx.vScroll(page).apply { setBackgroundColor(UiColors.PageGrey) }
+        val offline = ctx.offlineStrip(vm::retry)
+        val scroll = ctx.vScroll(ctx.vertical {
+            addView(offline, lp())
+            addView(page, lp())
+        }).apply { setBackgroundColor(UiColors.PageGrey) }
         frame.hideNavWhileScrolling(scroll)
         val spinner = ProgressBar(ctx)
+        val failed = ctx.loadFailedBox(onRetry = vm::retry).apply { visibility = View.GONE }
         frame.setBody(ctx.frame {
             addView(scroll, flp())
             addView(spinner, flp(ctx.dp(40), ctx.dp(40), Gravity.CENTER))
+            addView(failed, flp(MATCH, WRAP, Gravity.CENTER))
         })
 
-        collect(vm.overview) { shop ->
-            spinner.visibility = if (shop == null) View.VISIBLE else View.GONE
+        collect(kotlinx.coroutines.flow.combine(vm.overview, vm.overviewFailure) { o, f -> o to f }) { (shop, failure) ->
+            spinner.visibility = if (shop == null && failure == null) View.VISIBLE else View.GONE
+            failed.visibility = if (shop == null && failure != null) View.VISIBLE else View.GONE
             scroll.visibility = if (shop == null) View.INVISIBLE else View.VISIBLE
             if (shop != null) renderShop(shop)
         }
+        collect(vm.offlineSince) { offline.showOffline(it) }
         collect(vm.range) { orderRange.text = getString(it.label) }
         collect(vm.salesRange) { salesRange.text = getString(it.label) }
-        collect(kotlinx.coroutines.flow.combine(vm.stats, vm.range, vm.series) { s, r, se -> Triple(s, r, se) }) { (s, r, se) ->
-            renderOrders(s, r, se)
+        collect(kotlinx.coroutines.flow.combine(vm.stats, vm.range, vm.series, vm.statsFailed) { s, r, se, f -> Triple(s, r, se) to f }) { (t, f) ->
+            statsFailed = f
+            renderOrders(t.first, t.second, t.third)
         }
-        collect(kotlinx.coroutines.flow.combine(vm.salesStats, vm.salesRange) { s, r -> s to r }) { (s, r) -> renderSales(s, r) }
+        collect(kotlinx.coroutines.flow.combine(vm.salesStats, vm.salesRange, vm.salesFailed) { s, r, f -> Triple(s, r, f) }) { (s, r, f) ->
+            salesFailed = f
+            renderSales(s, r)
+        }
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -184,7 +201,7 @@ class HomeFragment : MainPageFragment() {
                 }
             })
             if (stats == null || stats.range != range) {
-                addView(loadingBox(), lp(MATCH, ctx.dp(180)))
+                addView(if (statsFailed) ctx.loadFailedBox(onRetry = vm::retry) else loadingBox(), lp(MATCH, ctx.dp(180)))
                 return@vertical
             }
             val shown = OrderSeries.entries.filter { it in series }
@@ -218,7 +235,7 @@ class HomeFragment : MainPageFragment() {
         val ctx = requireContext()
         salesBox.removeAllViews()
         if (stats == null || stats.range != range) {
-            salesBox.addView(loadingBox(), FrameLayout.LayoutParams(MATCH, ctx.dp(180)))
+            salesBox.addView(if (salesFailed) ctx.loadFailedBox(onRetry = vm::retry) else loadingBox(), FrameLayout.LayoutParams(MATCH, ctx.dp(180)))
             return
         }
         salesBox.addView(ctx.vertical {

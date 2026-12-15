@@ -6,7 +6,7 @@
     "dev": "next dev",
     "build": "next build",
     "build:staging": "node scripts/build-env.mjs staging",
-    "start": "next start",
+    "start": "node scripts/serve.mjs",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit"
   },

@@ -1,5 +1,9 @@
 package com.healthplus.app.ui.products
 
+import kotlinx.coroutines.flow.mapLatest
+import kotlinx.coroutines.launch
+import com.healthplus.app.data.remote.LoadStatus
+import com.healthplus.app.core.ApiResult
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -19,7 +23,7 @@ import javax.inject.Inject
 /** Price (yuan) and inventory chosen for one option of a duplicated product. */
 data class VariantSetting(val variantId: Long, val price: Double, val stock: Int)
 
-/** Product duplication: "I agree" state and the product search (example catalogue for now). */
+/** Product duplication: "I agree" state, the search of other shops' products (shop-service) and the duplication. */
 @HiltViewModel
 class DuplicateProductsViewModel @Inject constructor(
     private val shop: ShopRepository,
@@ -28,8 +32,21 @@ class DuplicateProductsViewModel @Inject constructor(
     val agreed: StateFlow<Boolean> = saved.getStateFlow(KEY_AGREED, false)
     val query: StateFlow<String> = saved.getStateFlow(KEY_QUERY, "")
     val page: StateFlow<Int> = saved.getStateFlow(KEY_PAGE, 1)
+    private val load = LoadStatus()
+    /** Offline strip / failure box of the search. */
+    val sync = load.status
+    private val reload = MutableStateFlow(0)
+
+    /** Searches again (Retry). */
+    fun retry() { reload.value++ }
+
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
     val results: StateFlow<Page<ShopProduct>> =
-        combine(query, page) { q, p -> shop.searchProducts(q, p) }
+        combine(query, page, reload) { q, p, _ -> q to p }
+            .mapLatest { (q, p) ->
+                load.loading()
+                shop.searchProducts(q, p).let(load::track) ?: Page(emptyList(), 1, 1, 0)
+            }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), Page(emptyList(), 1, 1, 0))
 
     fun setPage(p: Int) {
@@ -86,13 +103,23 @@ class DuplicateProductsViewModel @Inject constructor(
         _edits.value = _edits.value + (id to value)
     }
 
-    /** Duplicate the selected products: clears the selection and returns to the search. Returns how many. */
-    fun duplicate(): Int {
-        val n = saved.get<LongArray>(KEY_SELECTED)?.size ?: 0
-        clearSelected()
-        _edits.value = emptyMap()
-        backToSearch()
-        return n
+    /**
+     * Duplicates the selected products into the shop (they go to review); once the server accepts, clears the
+     * selection and returns to the search. [done] gets the answer (how many were created).
+     */
+    fun duplicate(done: (ApiResult<Int>) -> Unit) {
+        val ids = saved.get<LongArray>(KEY_SELECTED)?.toList().orEmpty()
+        if (ids.isEmpty()) return
+        val settings = _edits.value.mapValues { (_, v) -> v.map { Triple(it.variantId, it.price, it.stock) } }
+        viewModelScope.launch {
+            val r = shop.duplicate(ids, settings)
+            if (r is ApiResult.Success) {
+                clearSelected()
+                _edits.value = emptyMap()
+                backToSearch()
+            }
+            done(r)
+        }
     }
 
     /** True once a search has been submitted: the page's own search box is then replaced by the header search. */

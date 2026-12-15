@@ -50,6 +50,11 @@ public class IssuedCid {
         this.registeredAt = Instant.now();
     }
 
+    /** Admin: AVAILABLE ↔ REVOKED for CIDs nobody registered with. */
+    public void setStatus(Status status) {
+        this.status = status;
+    }
+
     public String getCid() { return cid; }
     public Status getStatus() { return status; }
     public Instant getIssuedAt() { return issuedAt; }

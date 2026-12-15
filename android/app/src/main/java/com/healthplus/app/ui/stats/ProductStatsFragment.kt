@@ -12,6 +12,10 @@ import androidx.fragment.app.viewModels
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import com.healthplus.app.R
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.drop
+import com.healthplus.app.ui.kit.syncStatusView
 import com.healthplus.app.data.stats.StatsRepository
 import com.healthplus.app.domain.CountUnit
 import com.healthplus.app.domain.ProductKind
@@ -92,6 +96,7 @@ class ProductStatsFragment : MainPageFragment() {
             addView(listBox, flp(MATCH, MATCH))
         }
         frame.setBody(ctx.vertical {
+            addView(syncStatusView(vm.sync) { vm.retry() })
             // Visitors has only the Data analyze part: no tab bar.
             if (item != StatsMenuItem.VISITORS) {
                 addView(tabsBox)
@@ -431,8 +436,15 @@ internal fun CountUnit.label(): Int = when (this) {
 @HiltViewModel
 class ProductStatsViewModel @Inject constructor(
     private val saved: SavedStateHandle,
-    private val repo: StatsRepository,
+    stats: StatsRepository,
 ) : ViewModel() {
+    private val repo = stats.session()
+    /** Offline strip / failure box for the figures this page shows. */
+    val sync = repo.status
+
+    /** Fetches this page's figures again (Retry). */
+    fun retry() = repo.refresh()
+
     /** On Product types the search matches type names (in the page), not products. */
     private val isTypes = saved.get<String>(ProductStatsFragment.ARG_ITEM) == StatsMenuItem.PRODUCT_TYPES.name
     private val isVisitors = saved.get<String>(ProductStatsFragment.ARG_ITEM) == StatsMenuItem.VISITORS.name
@@ -475,6 +487,11 @@ class ProductStatsViewModel @Inject constructor(
         saved[KEY_PREV] ?: true, saved[KEY_CUR] ?: true,
     ))
     val state: StateFlow<State> = _state.asStateFlow()
+
+    init {
+        // Figures arrive (or are fetched again): show them.
+        viewModelScope.launch { repo.changes.drop(1).collect { _list.value.let { _list.value = loadList(it.kind, it.range, it.query, it.expanded) }; _state.value.let { _state.value = load(it.tab, it.range, it.unit, it.showPrevious, it.showCurrent) } } }
+    }
 
     private fun load(tab: Int, range: SummaryRange, unit: CountUnit, prev: Boolean, cur: Boolean) =
         network().let { n -> State(tab, range, unit, prev, cur, repo.salesCount(range, unit, if (isVisitors) n else null), n) }

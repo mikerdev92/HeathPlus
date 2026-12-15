@@ -17,6 +17,10 @@ import androidx.fragment.app.viewModels
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.healthplus.app.R
+import com.healthplus.app.core.ApiResult
+import com.healthplus.app.data.remote.SyncStatus
+import com.healthplus.app.ui.kit.toastResult
+import com.healthplus.app.ui.kit.syncStatusView
 import com.healthplus.app.data.management.ManagementInfoRepository
 import com.healthplus.app.domain.CurrencySetting
 import com.healthplus.app.domain.ManagementInfo
@@ -102,6 +106,7 @@ class ManagementInfoFragment : MainPageFragment() {
         }
         frame.setBody(ctx.vertical {
             setBackgroundColor(UiColors.PageGrey)
+            addView(syncStatusView(vm.sync) { vm.load() })
             addView(ctx.vScroll(body), lp(MATCH, 0, 1f))
             addView(ctx.vertical {
                 setBackgroundColor(UiColors.White)
@@ -442,9 +447,9 @@ class ManagementInfoFragment : MainPageFragment() {
             (d.maxInventoryValue ?: 0) <= 0 -> return showError(R.string.ms_err_max_inventory)
         }
         view?.hideKeyboard()
-        vm.save {
+        vm.save { r ->
             if (view != null) {
-                Toast.makeText(requireContext(), R.string.ms_saved, Toast.LENGTH_SHORT).show()
+                requireContext().toastResult(r, R.string.ms_saved)
                 syncSave()
             }
         }
@@ -510,11 +515,22 @@ class ManagementInfoViewModel @Inject constructor(
     /** Whether the page differs from what is saved. */
     val changed: Boolean get() = _draft.value != null && _draft.value != saved
 
-    init {
+    private val _sync = MutableStateFlow(SyncStatus(loading = true))
+    val sync: StateFlow<SyncStatus> = _sync.asStateFlow()
+
+    init { load() }
+
+    /** Loads the saved settings (the server's, or the saved copy offline); an edited page is kept. */
+    fun load() {
         viewModelScope.launch {
-            val info = withContext(Dispatchers.Default) { repo.get() }
-            saved = info
-            _draft.value = info
+            _sync.value = _sync.value.copy(loading = true)
+            val l = repo.get()
+            val info = l.data
+            if (info != null && (saved == null || !changed)) {
+                saved = info
+                _draft.value = info
+            }
+            _sync.value = SyncStatus(false, if (l.fromCache) l.savedAt else null, l.failure, saved != null)
         }
     }
 
@@ -522,15 +538,18 @@ class ManagementInfoViewModel @Inject constructor(
         _draft.value = _draft.value?.let(change)
     }
 
-    fun save(done: () -> Unit) {
+    fun save(done: (ApiResult<*>) -> Unit) {
         val d = _draft.value ?: return
         if (_saving.value) return
         viewModelScope.launch {
             _saving.value = true
-            withContext(Dispatchers.Default) { repo.save(d) }
-            saved = d
+            val r = repo.save(d)
+            if (r is ApiResult.Success) {
+                saved = r.data
+                _draft.value = r.data
+            }
             _saving.value = false
-            done()
+            done(r)
         }
     }
 }

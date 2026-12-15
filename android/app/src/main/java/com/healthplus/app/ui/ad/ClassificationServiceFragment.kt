@@ -33,6 +33,10 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.healthplus.app.R
+import kotlinx.coroutines.launch
+import com.healthplus.app.core.ApiResult
+import com.healthplus.app.ui.kit.toastResult
+import com.healthplus.app.ui.kit.syncStatusView
 import com.healthplus.app.data.ad.ClassificationServiceRepository
 import com.healthplus.app.domain.ClassificationService
 import com.healthplus.app.domain.ClassificationTheme
@@ -76,7 +80,7 @@ import javax.inject.Inject
 
 /**
  * Ad manage → Classification service, first page: a search box, then the themes (For holiday, For farmers, For
- * baby…). Tapping a theme opens its classification list ([ClassificationListFragment]). Example data (offline).
+ * baby…). Tapping a theme opens its classification list ([ClassificationListFragment]). From shop-service, saved for offline viewing.
  */
 @AndroidEntryPoint
 class ClassificationServiceFragment : MainPageFragment() {
@@ -90,7 +94,10 @@ class ClassificationServiceFragment : MainPageFragment() {
         frame.setHeader(whiteHeader(getString(AdMenuItem.CLASSIFICATION.label)).view)
         lazy = LazyList(ctx).apply { view.padDp(12, 0, 12, 16) }
         frame.hideNavWhileScrolling(lazy.view)
-        frame.setBody(ctx.searchPage(getString(R.string.cls_theme_search_hint), vm.query.value, vm::setQuery, lazy.view))
+        frame.setBody(ctx.vertical {
+            addView(syncStatusView(vm.sync) { vm.reload() })
+            addView(ctx.searchPage(getString(R.string.cls_theme_search_hint), vm.query.value, vm::setQuery, lazy.view), lp(MATCH, 0, 1f))
+        })
         collect(vm.list) { list ->
             val same = lastQuery == vm.query.value
             lastQuery = vm.query.value
@@ -143,7 +150,10 @@ class ClassificationListFragment : PageFragment() {
         val ctx = requireContext()
         frame.setHeader(ctx.whiteHeader(vm.theme?.name ?: getString(AdMenuItem.CLASSIFICATION.label), onMenu = {}, onBack = { nav.back() }).view)
         lazy = LazyList(ctx).apply { view.padDp(12, 0, 12, 16) }
-        frame.setBody(ctx.searchPage(getString(R.string.cls_search_hint), vm.query.value, vm::setQuery, lazy.view))
+        frame.setBody(ctx.vertical {
+            addView(syncStatusView(vm.sync) { vm.reload() })
+            addView(ctx.searchPage(getString(R.string.cls_search_hint), vm.query.value, vm::setQuery, lazy.view), lp(MATCH, 0, 1f))
+        })
         collect(vm.list) { list ->
             val same = lastQuery == vm.query.value
             lastQuery = vm.query.value
@@ -229,13 +239,15 @@ class ClassificationProductsFragment : PageFragment() {
         frame.setBody(ctx.frame {
             setBackgroundColor(UiColors.PageGrey)
             addView(ctx.vertical {
+                addView(syncStatusView(vm.sync) { vm.reload() })
                 addView(bar)
                 addView(lazy.view, lp(MATCH, 0, 1f))
             }, flp())
             addView(addButton(), flp(dp(56), dp(56), Gravity.BOTTOM or Gravity.END) { rightMargin = dp(16); bottomMargin = dp(16) })
         })
         onBack({ vm.headerSearch.value }) { vm.setHeaderSearch(false) }
-        collect(vm.headerSearch) { renderHeader(it) }
+        // The header shows the classification's name once it has loaded.
+        collect(combine(vm.headerSearch, vm.sync) { s, st -> s to st.hasData }) { (s, _) -> renderHeader(s) }
         collect(vm.options) { renderBar() }
         collect(combine(vm.list, vm.selected) { l, s -> l to s }) { (list, selected) -> renderList(list, selected) }
         // Products picked on the product picker page (+).
@@ -243,9 +255,12 @@ class ClassificationProductsFragment : PageFragment() {
             collect(result.getStateFlow<LongArray?>(BundleSelectFragment.RESULT, null)) { picked ->
                 if (picked == null || picked.isEmpty()) return@collect
                 result[BundleSelectFragment.RESULT] = null
-                vm.add(picked.toList())
-                Toast.makeText(requireContext(), resources.getQuantityString(R.plurals.cls_added_n, picked.size, picked.size),
-                    Toast.LENGTH_SHORT).show()
+                vm.add(picked.toList()) { r ->
+                    val c = context ?: return@add
+                    if (r is ApiResult.Success) {
+                        Toast.makeText(c, resources.getQuantityString(R.plurals.cls_added_n, picked.size, picked.size), Toast.LENGTH_SHORT).show()
+                    } else c.toastResult(r)
+                }
             }
         }
     }
@@ -403,8 +418,7 @@ class ClassificationProductsFragment : PageFragment() {
             confirmLabel = getString(R.string.delete),
             cancelLabel = getString(R.string.cancel),
             onConfirm = {
-                vm.remove(e.listing.product.id)
-                Toast.makeText(ctx, R.string.cls_removed, Toast.LENGTH_SHORT).show()
+                vm.remove(e.listing.product.id) { r -> context?.toastResult(r, R.string.cls_removed) }
             },
         ))
     }
@@ -520,8 +534,13 @@ class ClassificationThemesViewModel @Inject constructor(
     private val repo: ClassificationServiceRepository,
 ) : ViewModel() {
     val query: StateFlow<String> = saved.getStateFlow("query", "")
-    val list: StateFlow<List<ClassificationTheme>> = query.map { repo.themes(it) }
+    val sync = repo.themes.status
+    val list: StateFlow<List<ClassificationTheme>> = combine(query, repo.themes.version) { q, _ -> repo.themes(q) }
         .stateIn(viewModelScope, SharingStarted.Eagerly, repo.themes(query.value))
+
+    init { repo.themes.ensure() }
+
+    fun reload() { repo.themes.refresh() }
 
     fun setQuery(q: String) { saved["query"] = q }
 }
@@ -532,10 +551,19 @@ class ClassificationListViewModel @Inject constructor(
     private val repo: ClassificationServiceRepository,
 ) : ViewModel() {
     private val themeId: Long = saved[ClassificationListFragment.ARG_THEME] ?: 0L
-    val theme: ClassificationTheme? = repo.theme(themeId)
+    val theme: ClassificationTheme? get() = repo.theme(themeId)
     val query: StateFlow<String> = saved.getStateFlow("query", "")
-    val list: StateFlow<List<ClassificationService>> = combine(query, repo.changes) { q, _ -> repo.list(themeId, q) }
+    private val services = repo.services(themeId)
+    val sync = services.status
+    val list: StateFlow<List<ClassificationService>> = combine(query, services.version) { q, _ -> repo.list(themeId, q) }
         .stateIn(viewModelScope, SharingStarted.Eagerly, repo.list(themeId, query.value))
+
+    init {
+        services.ensure()
+        repo.themes.ensure()
+    }
+
+    fun reload() { services.refresh() }
 
     fun setQuery(q: String) { saved["query"] = q }
 }
@@ -546,7 +574,13 @@ class ClassificationProductsViewModel @Inject constructor(
     private val repo: ClassificationServiceRepository,
 ) : ViewModel() {
     private val id: Long = saved[ClassificationProductsFragment.ARG_ID] ?: 0L
-    val service: ClassificationService? = repo.service(id)
+    val service: ClassificationService? get() = repo.service(id)
+    private val entries = repo.entries(id)
+    val sync = entries.status
+
+    init { entries.ensure() }
+
+    fun reload() { entries.refresh() }
     val query: StateFlow<String> = saved.getStateFlow("query", "")
     val headerSearch: StateFlow<Boolean> = saved.getStateFlow("header_search", false)
     val status: StateFlow<String> = saved.getStateFlow("status", "")
@@ -561,7 +595,7 @@ class ClassificationProductsViewModel @Inject constructor(
     /** Changes whenever a tab or the filter changes (the bar redraws). */
     val options: StateFlow<Triple<String, String, String>> = combine(status, kind, filter) { a, b, c -> Triple(a, b, c) }
         .stateIn(viewModelScope, SharingStarted.Eagerly, Triple(status.value, kind.value, filter.value))
-    val list: StateFlow<List<ClassProduct>> = combine(query, options, repo.changes) { _, _, _ -> current() }
+    val list: StateFlow<List<ClassProduct>> = combine(query, options, entries.version) { _, _, _ -> current() }
         .stateIn(viewModelScope, SharingStarted.Eagerly, current())
     val selected: StateFlow<Set<Long>> = selectedArr.map { it.toSet() }
         .stateIn(viewModelScope, SharingStarted.Eagerly, selectedArr.value.toSet())
@@ -585,15 +619,23 @@ class ClassificationProductsViewModel @Inject constructor(
     fun productIds(): List<Long> = repo.productIds(id)
 
     /** Picked products join as Submitted; show them (All tabs, no filter). */
-    fun add(productIds: List<Long>) {
-        repo.add(id, productIds)
-        setStatus(null)
-        setKind(null)
-        setFilter(ClassProductFilter.ALL)
+    fun add(productIds: List<Long>, done: (ApiResult<*>) -> Unit) {
+        viewModelScope.launch {
+            val r = repo.add(id, productIds)
+            if (r is ApiResult.Success) {
+                setStatus(null)
+                setKind(null)
+                setFilter(ClassProductFilter.ALL)
+            }
+            done(r)
+        }
     }
 
-    fun remove(productId: Long) {
-        repo.remove(id, listOf(productId))
-        saved["selected"] = (selectedArr.value.toSet() - productId).toLongArray()
+    fun remove(productId: Long, done: (ApiResult<*>) -> Unit) {
+        viewModelScope.launch {
+            val r = repo.remove(id, listOf(productId))
+            if (r is ApiResult.Success) saved["selected"] = (selectedArr.value.toSet() - productId).toLongArray()
+            done(r)
+        }
     }
 }

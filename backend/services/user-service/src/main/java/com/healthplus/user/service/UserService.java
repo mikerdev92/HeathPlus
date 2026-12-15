@@ -73,11 +73,28 @@ public class UserService {
 
     @Transactional(readOnly = true)
     public PageResult<UserView> search(String query, int page, int size) {
+        return search(query, null, page, size);
+    }
+
+    /** Admin list: [query] matches email, name, CID, Net ID or mobile; [status] null = any. */
+    @Transactional(readOnly = true)
+    public PageResult<UserView> search(String query, UserProfile.Status status, int page, int size) {
         var pageable = PageRequest.of(Math.max(page - 1, 0), Math.min(Math.max(size, 1), 100), Sort.by("id").descending());
-        var result = (query == null || query.isBlank())
-                ? repository.findAll(pageable)
-                : repository.findByEmailContainingIgnoreCaseOrDisplayNameContainingIgnoreCaseOrCidContainingIgnoreCaseOrNetIdContainingIgnoreCaseOrMobileContaining(
-                        query, query, query, query, query, pageable);
+        org.springframework.data.jpa.domain.Specification<UserProfile> spec = (root, cq, cb) -> {
+            var predicates = new java.util.ArrayList<javax.persistence.criteria.Predicate>();
+            if (status != null) predicates.add(cb.equal(root.get("status"), status));
+            if (query != null && !query.isBlank()) {
+                var like = "%" + query.trim().toLowerCase().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%";
+                predicates.add(cb.or(
+                        cb.like(cb.lower(root.get("email")), like, '\\'),
+                        cb.like(cb.lower(root.get("displayName")), like, '\\'),
+                        cb.like(cb.lower(root.get("cid")), like, '\\'),
+                        cb.like(cb.lower(root.get("netId")), like, '\\'),
+                        cb.like(root.get("mobile"), like, '\\')));
+            }
+            return cb.and(predicates.toArray(new javax.persistence.criteria.Predicate[0]));
+        };
+        var result = repository.findAll(spec, pageable);
         return new PageResult<>(result.map(UserView::of).getContent(), result.getTotalElements(), page, pageable.getPageSize());
     }
 

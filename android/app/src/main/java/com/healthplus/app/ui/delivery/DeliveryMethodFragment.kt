@@ -15,13 +15,17 @@ import android.view.View
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.TextView
-import android.widget.Toast
 import androidx.appcompat.widget.AppCompatRadioButton
 import androidx.appcompat.widget.SwitchCompat
 import androidx.annotation.StringRes
 import androidx.appcompat.widget.AppCompatCheckBox
 import androidx.fragment.app.viewModels
 import com.healthplus.app.R
+import javax.inject.Inject
+import com.healthplus.app.core.ApiResult
+import com.healthplus.app.ui.kit.collect
+import com.healthplus.app.ui.kit.toastResult
+import com.healthplus.app.ui.kit.syncStatusView
 import com.healthplus.app.data.delivery.DeliveryRepository
 import com.healthplus.app.domain.DeliveryCurrency
 import com.healthplus.app.domain.DeliveryTime
@@ -86,9 +90,25 @@ class DeliveryMethodFragment : MainPageFragment() {
     private val boxes = mutableMapOf<DeliveryMethodViewModel.Problem, View>()
     private var feeEdit: EditText? = null
 
+    @Inject lateinit var repo: DeliveryRepository
+    private var formBuilt = false
+
     override fun build(frame: PageFrame, savedInstanceState: Bundle?) {
         val ctx = requireContext()
         frame.setHeader(whiteHeader(getString(R.string.delivery_method)).view)
+        // The form starts from the saved settings: wait for the first load (or the saved copy offline).
+        if (!repo.settingsSync.status.value.hasData) {
+            formBuilt = false
+            repo.settingsSync.ensure()
+            frame.setBody(ctx.vertical {
+                setBackgroundColor(UiColors.PageGrey)
+                addView(syncStatusView(repo.settingsSync.status) { repo.settingsSync.refresh() })
+            })
+            collect(repo.settingsSync.status) { st -> if (st.hasData && !formBuilt && view != null) build(frame, savedInstanceState) }
+            return
+        }
+        formBuilt = true
+        repo.settingsSync.refresh(quiet = true)
         symbols.clear()
         boxes.clear()
         radios.clear()
@@ -97,6 +117,7 @@ class DeliveryMethodFragment : MainPageFragment() {
         saveButton = ctx.blackButton(getString(R.string.save)) { save() }
         frame.setBody(ctx.vScroll(ctx.vertical {
             setBackgroundColor(UiColors.PageGrey)
+            addView(syncStatusView(repo.settingsSync.status) { repo.settingsSync.refresh() })
             // Room below for the bottom navigation bar.
             padDp(16, 16, 16, 96)
             addView(card {
@@ -441,11 +462,13 @@ class DeliveryMethodFragment : MainPageFragment() {
             return
         }
         view?.hideKeyboard()
-        val wasEmpty = vm.save()
-        Toast.makeText(requireContext(), if (wasEmpty) R.string.dm_saved_free else R.string.dm_saved, Toast.LENGTH_SHORT).show()
-        // An empty fee became 0.00 (free): show it.
-        if (wasEmpty) feeEdit?.setText(vm.fee)
-        refresh()
+        vm.save { r, wasEmpty ->
+            if (view == null) return@save
+            requireContext().toastResult(r, if (wasEmpty) R.string.dm_saved_free else R.string.dm_saved)
+            // An empty fee became 0.00 (free): show it.
+            if (r is ApiResult.Success && wasEmpty) feeEdit?.setText(vm.fee)
+            refresh()
+        }
     }
 
     /** Back with changes: ask before throwing them away. */

@@ -1,5 +1,8 @@
 package com.healthplus.app.ui.delivery
 
+import androidx.lifecycle.viewModelScope
+import com.healthplus.app.core.ApiResult
+import kotlinx.coroutines.launch
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import com.healthplus.app.data.delivery.DeliveryRepository
@@ -60,10 +63,10 @@ class DeliveryMethodViewModel @Inject constructor(
         if (freeShipping == FreeShipping.CONDITIONAL && !positive(freeFrom)) add(Problem.FREE_FROM)
     }
 
-    /** Saves; an empty delivery fee is saved as free (0). Returns whether the fee was empty. */
-    fun save(): Boolean {
+    /** Saves on the server; an empty delivery fee is saved as free (0). [done] gets the result and whether the fee was empty. */
+    fun save(done: (ApiResult<*>, Boolean) -> Unit) {
         val emptyFee = fee.isBlank()
-        repo.save(stored.copy(
+        val settings = stored.copy(
             currency = currency,
             regions = regions,
             normal = DeliveryOption(parse(fee) ?: 0.0, parse(company), normalDays, normalBy),
@@ -72,11 +75,16 @@ class DeliveryMethodViewModel @Inject constructor(
             paid = DeliveryOption(parse(paidFee) ?: 0.0, parse(paidCompany), paidDays, paidBy),
             freeShipping = freeShipping,
             freeFrom = parse(freeFrom) ?: stored.freeFrom,
-        ))
-        if (emptyFee) fee = format(0.0)
-        original = snapshot()
-        saved[K_ORIGINAL] = original
-        return emptyFee
+        )
+        viewModelScope.launch {
+            val r = repo.save(settings)
+            if (r is ApiResult.Success) {
+                if (emptyFee) fee = format(0.0)
+                original = snapshot()
+                saved[K_ORIGINAL] = original
+            }
+            done(r, emptyFee)
+        }
     }
 
     fun discard() { saved.keys().toList().forEach { saved.remove<Any>(it) } }

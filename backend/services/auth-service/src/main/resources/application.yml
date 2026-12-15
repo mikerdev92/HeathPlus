@@ -1,6 +1,13 @@
 server:
   port: 8081
   shutdown: graceful
+  tomcat:
+    # Sized per server through the environment (see docs/performance.md).
+    threads:
+      max: ${TOMCAT_MAX_THREADS:200}
+      min-spare: ${TOMCAT_MIN_SPARE_THREADS:20}
+    max-connections: ${TOMCAT_MAX_CONNECTIONS:8192}
+    accept-count: ${TOMCAT_ACCEPT_COUNT:200}
 
 spring:
   application:
@@ -14,12 +21,14 @@ spring:
     password: ${DB_PASSWORD:}
     hikari:
       maximum-pool-size: ${DB_POOL_MAX:20}
-      minimum-idle: 5
+      minimum-idle: ${DB_POOL_MIN_IDLE:5}
       connection-timeout: 5000
   jpa:
     open-in-view: false
     hibernate:
-      ddl-auto: validate
+      # Flyway owns the schema. Hibernate's validator rejects Oracle NVARCHAR2 (Unicode text) columns mapped to
+      # String, so it stays off; the integration tests exercise every mapping against the migrations instead.
+      ddl-auto: ${JPA_DDL_AUTO:none}
   flyway:
     locations: classpath:db/migration
   redis:
@@ -50,7 +59,7 @@ management:
   endpoints:
     web:
       exposure:
-        include: health,info,prometheus
+        include: health,info,prometheus,metrics
   endpoint:
     health:
       probes:

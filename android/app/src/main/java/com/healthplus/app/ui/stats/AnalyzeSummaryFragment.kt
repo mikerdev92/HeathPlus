@@ -10,6 +10,10 @@ import androidx.fragment.app.viewModels
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import com.healthplus.app.R
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.drop
+import com.healthplus.app.ui.kit.syncStatusView
 import com.healthplus.app.data.stats.StatsRepository
 import com.healthplus.app.domain.CreditInfo
 import com.healthplus.app.domain.SaleCurrency
@@ -63,19 +67,35 @@ class AnalyzeSummaryFragment : MainPageFragment() {
     private val vm: AnalyzeSummaryViewModel by viewModels()
     override val selectedItem get() = DrawerItem.STATS
     private lateinit var saleBox: LinearLayout
+    private lateinit var creditBox: LinearLayout
+    private var shownCredit: CreditInfo? = null
     private var rangeOpen = false
 
     override fun build(frame: PageFrame, savedInstanceState: Bundle?) {
         val ctx = requireContext()
         frame.setHeader(whiteHeader(getString(StatsMenuItem.SUMMARY.label)).view)
         saleBox = ctx.vertical()
+        creditBox = ctx.vertical()
+        shownCredit = null
         val scroll = ctx.vScroll(ctx.vertical {
             setBackgroundColor(UiColors.PageGrey)
             padDp(12, 12, 12, 24)
             addView(saleBox)
-            addView(creditCard(vm.credit), lp().apply { topMargin = ctx.dp(12) })
+            addView(creditBox, lp().apply { topMargin = ctx.dp(12) })
         }).apply { setBackgroundColor(UiColors.PageGrey) }
-        frame.setBody(scroll)
+        frame.setBody(ctx.vertical {
+            addView(syncStatusView(vm.sync) { vm.retry() })
+            addView(scroll, lp(MATCH, 0, 1f))
+        })
+        // The credit card shows once the figures have loaded.
+        collect(vm.state) {
+            val c = vm.credit
+            if (c != null && c != shownCredit) {
+                shownCredit = c
+                creditBox.removeAllViews()
+                creditBox.addView(creditCard(c))
+            }
+        }
         frame.hideNavWhileScrolling(scroll)
         collect(vm.state) { renderSale(it) }
         if (savedInstanceState?.getBoolean(KEY_RANGE_SHEET) == true) showRangeSheet()
@@ -270,17 +290,29 @@ private fun SaleCurrency.color(): Int = when (this) {
 @HiltViewModel
 class AnalyzeSummaryViewModel @Inject constructor(
     private val saved: SavedStateHandle,
-    private val repo: StatsRepository,
+    stats: StatsRepository,
 ) : ViewModel() {
+    private val repo = stats.session()
+    /** Offline strip / failure box for the figures this page shows. */
+    val sync = repo.status
+
+    /** Fetches this page's figures again (Retry). */
+    fun retry() = repo.refresh()
+
     data class State(val range: SummaryRange, val currencies: Set<SaleCurrency>, val status: SaleStatus)
 
-    val credit: CreditInfo = repo.credit()
+    val credit: CreditInfo? get() = repo.credit()
     private val _state = MutableStateFlow(load(
         saved.get<String>(KEY_RANGE)?.let { runCatching { SummaryRange.valueOf(it) }.getOrNull() } ?: SummaryRange.TODAY,
         saved.get<ArrayList<String>>(KEY_CURRENCIES)?.mapNotNull { runCatching { SaleCurrency.valueOf(it) }.getOrNull() }?.toSet()
             ?: SaleCurrency.entries.toSet(),
     ))
     val state: StateFlow<State> = _state.asStateFlow()
+
+    init {
+        // Figures arrive (or are fetched again): show them.
+        viewModelScope.launch { repo.changes.drop(1).collect { _state.value.let { _state.value = load(it.range, it.currencies) } } }
+    }
 
     private fun load(range: SummaryRange, currencies: Set<SaleCurrency>) = State(range, currencies, repo.saleStatus(range))
 

@@ -1,17 +1,63 @@
-/** Thin client for the HealthPLUS gateway. Mirrors the backend ApiResponse envelope. */
+/** Client for the HealthPLUS gateway. Mirrors the backend ApiResponse envelope; every admin page goes through it. */
+import type {
+  Ad,
+  AdKind,
+  AdStatus,
+  AuditEntry,
+  Bill,
+  BillStatus,
+  ClassProduct,
+  ClassProductStatus,
+  Deposit,
+  DepositStatus,
+  Faq,
+  FaqBody,
+  MinPriceRequest,
+  PhotoRequest,
+  PhotoStatus,
+  Preferential,
+  PreferentialReview,
+  PriceRequestStatus,
+  BulkResult,
+  CidStatus,
+  DateRange,
+  FeedbackSource,
+  FeedbackStatus,
+  IssuedCid,
+  ListingStatus,
+  Message,
+  MessageReview,
+  Notice,
+  NoticeRequest,
+  Order,
+  OrderPage,
+  OrderStatus,
+  PageResult,
+  PlatformDashboard,
+  PlatformSettings,
+  Product,
+  ProductKind,
+  QueueItem,
+  ReviewPage,
+  ReviewStatus,
+  Shop,
+  ShopStatus,
+  ShopUpdate,
+  SystemHealth,
+  TabbedPage,
+  Thread,
+  ThreadChannel,
+  ThreadPage,
+  ThreadStatus,
+  User,
+  UserStatus,
+  Review,
+} from "./types";
+
+export type { PageResult, User } from "./types";
 
 export type ApiResponse<T> = { success: boolean; data?: T; error?: { code: string; message: string } };
-export type PageResult<T> = { items: T[]; total: number; page: number; size: number };
 export type TokenPair = { accessToken: string; refreshToken: string; expiresIn: number };
-
-export type User = {
-  id: number;
-  email: string;
-  displayName: string;
-  locale: string;
-  status: "ACTIVE" | "DISABLED";
-  createdAt: string;
-};
 
 export class ApiError extends Error {
   constructor(
@@ -23,52 +69,257 @@ export class ApiError extends Error {
   }
 }
 
-const BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8080";
+/**
+ * The gateway. Set NEXT_PUBLIC_API_BASE_URL at build time (e.g. https://api.your-domain.com); left empty, the admin
+ * calls port 8080 on the machine it was opened from, which fits a server that runs the gateway and the admin
+ * side by side (http://localhost:3000 → http://localhost:8080, http://192.168.1.50:3000 → http://192.168.1.50:8080).
+ */
+function apiBaseUrl(): string {
+  const configured = process.env.NEXT_PUBLIC_API_BASE_URL?.trim().replace(/\/+$/, "");
+  if (configured) return configured;
+  if (typeof window === "undefined") return "http://localhost:8080";
+  return `${window.location.protocol}//${window.location.hostname}:8080`;
+}
+
+const BASE_URL = apiBaseUrl();
 
 export const tokenStorage = {
   get: () => (typeof window === "undefined" ? null : localStorage.getItem("hp.token")),
+  refresh: () => (typeof window === "undefined" ? null : localStorage.getItem("hp.refresh")),
   set: (t: TokenPair) => {
     localStorage.setItem("hp.token", t.accessToken);
     localStorage.setItem("hp.refresh", t.refreshToken);
+    window.dispatchEvent(new Event("hp-token"));
   },
   clear: () => {
     localStorage.removeItem("hp.token");
     localStorage.removeItem("hp.refresh");
+    window.dispatchEvent(new Event("hp-token"));
   },
 };
 
-export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
-  const token = tokenStorage.get();
-  const res = await fetch(`${BASE_URL}${path}`, {
-    ...init,
-    headers: {
-      "Content-Type": "application/json",
-      "Accept-Language": localStorage.getItem("hp.locale") ?? "en",
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      ...init.headers,
-    },
+/** One refresh at a time: parallel requests that hit 401 wait for the same new token. */
+let refreshing: Promise<boolean> | null = null;
+
+async function refreshTokens(): Promise<boolean> {
+  const refreshToken = tokenStorage.refresh();
+  if (!refreshToken) return false;
+  refreshing ??= fetch(`${BASE_URL}/api/auth/refresh`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ refreshToken }),
+  })
+    .then(async (res) => {
+      const body = (await res.json().catch(() => null)) as ApiResponse<TokenPair> | null;
+      if (!res.ok || !body?.success || !body.data) return false;
+      tokenStorage.set(body.data);
+      return true;
+    })
+    .catch(() => false)
+    .finally(() => {
+      refreshing = null;
+    });
+  return refreshing;
+}
+
+type Query = Record<string, string | number | boolean | null | undefined>;
+
+function withQuery(path: string, query?: Query): string {
+  if (!query) return path;
+  const qs = new URLSearchParams();
+  Object.entries(query).forEach(([k, v]) => {
+    if (v !== undefined && v !== null && v !== "") qs.set(k, String(v));
   });
+  const s = qs.toString();
+  return s ? `${path}?${s}` : path;
+}
+
+export async function api<T>(path: string, init: RequestInit = {}, retried = false): Promise<T> {
+  const token = tokenStorage.get();
+  let res: Response;
+  try {
+    res = await fetch(`${BASE_URL}${path}`, {
+      ...init,
+      headers: {
+        "Content-Type": "application/json",
+        "Accept-Language": localStorage.getItem("hp.locale") ?? "en",
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        ...init.headers,
+      },
+    });
+  } catch {
+    throw new ApiError(0, "NETWORK_ERROR", "Cannot reach the server. Check your connection and try again.");
+  }
+  if (res.status === 401 && !retried && !path.startsWith("/api/auth/") && (await refreshTokens())) {
+    return api<T>(path, init, true);
+  }
   const body = (await res.json().catch(() => null)) as ApiResponse<T> | null;
   if (!res.ok || !body?.success) {
     if (res.status === 401) tokenStorage.clear();
+    if (res.status === 429) throw new ApiError(429, "RATE_LIMITED", "Too many requests. Please wait a moment.");
     throw new ApiError(res.status, body?.error?.code ?? `HTTP_${res.status}`, body?.error?.message ?? res.statusText);
   }
   return body.data as T;
 }
 
+const get = <T>(path: string, query?: Query) => api<T>(withQuery(path, query));
+const send = <T>(method: string, path: string, body?: unknown) =>
+  api<T>(path, { method, body: body === undefined ? undefined : JSON.stringify(body) });
+
 export const authApi = {
-  login: (email: string, password: string) =>
-    api<TokenPair>("/api/auth/login", { method: "POST", body: JSON.stringify({ email, password }) }),
-  logout: (refreshToken: string) =>
-    api<void>("/api/auth/logout", { method: "POST", body: JSON.stringify({ refreshToken }) }),
+  login: (email: string, password: string) => send<TokenPair>("POST", "/api/auth/login", { email, password }),
+  logout: (refreshToken: string) => send<void>("POST", "/api/auth/logout", { refreshToken }),
 };
 
 export const usersApi = {
-  list: (params: { q?: string; page: number; size: number }) => {
-    const qs = new URLSearchParams({ page: String(params.page), size: String(params.size) });
-    if (params.q) qs.set("q", params.q);
-    return api<PageResult<User>>(`/api/admin/users?${qs}`);
-  },
-  setStatus: (id: number, status: User["status"]) =>
-    api<User>(`/api/admin/users/${id}/status`, { method: "PATCH", body: JSON.stringify({ status }) }),
+  list: (q: { q?: string; status?: UserStatus; page: number; size: number }) => get<PageResult<User>>("/api/admin/users", q),
+  get: (id: number) => get<User>(`/api/admin/users/${id}`),
+  setStatus: (id: number, status: UserStatus) => send<User>("PATCH", `/api/admin/users/${id}/status`, { status }),
 };
+
+export const cidsApi = {
+  list: (q: { q?: string; status?: CidStatus; page: number; size: number }) => get<PageResult<IssuedCid>>("/api/admin/cids", q),
+  issue: (cids: string[]) => send<{ issued: number; skipped: string[] }>("POST", "/api/admin/cids", { cids }),
+  setStatus: (cid: string, status: "AVAILABLE" | "REVOKED") => send<IssuedCid>("PATCH", `/api/admin/cids/${encodeURIComponent(cid)}/status`, { status }),
+};
+
+export const noticesApi = {
+  list: (q: { q?: string; page: number; size: number }) => get<PageResult<Notice>>("/api/admin/notices", q),
+  create: (n: NoticeRequest) => send<Notice>("POST", "/api/admin/notices", n),
+  update: (id: number, n: NoticeRequest) => send<Notice>("PUT", `/api/admin/notices/${id}`, n),
+  remove: (id: number) => send<void>("DELETE", `/api/admin/notices/${id}`),
+};
+
+export const dashboardApi = {
+  get: (range: DateRange) => get<PlatformDashboard>("/api/admin/dashboard", { range }),
+};
+
+export const shopsApi = {
+  list: (q: { q?: string; status?: ShopStatus; stopped?: boolean; sort?: string; asc?: boolean; page: number; size: number }) =>
+    get<PageResult<Shop>>("/api/admin/shops", q),
+  get: (id: number) => get<Shop>(`/api/admin/shops/${id}`),
+  update: (id: number, s: ShopUpdate) => send<Shop>("PUT", `/api/admin/shops/${id}`, s),
+  setStatus: (id: number, status: ShopStatus, reason?: string) => send<Shop>("PATCH", `/api/admin/shops/${id}/status`, { status, reason }),
+};
+
+export type ProductAction = "approve" | "reject" | "ban" | "unban";
+
+export const productsApi = {
+  listings: (q: { shopId?: number; status?: ListingStatus; kind?: ProductKind; q?: string; sort?: string; asc?: boolean; page: number; size: number }) =>
+    get<TabbedPage<Product>>("/api/admin/listings", q),
+  submissions: (q: { shopId?: number; status?: ReviewStatus | ""; kind?: ProductKind; q?: string; page: number; size: number }) =>
+    get<TabbedPage<Product>>("/api/admin/submissions", q),
+  get: (id: number) => get<Product>(`/api/admin/products/${id}`),
+  act: (id: number, action: ProductAction, reason?: string) =>
+    send<Product>("POST", `/api/admin/products/${id}/${action}`, action === "reject" || action === "ban" ? { reason } : undefined),
+  bulk: (action: ProductAction, ids: number[], reason?: string) => send<BulkResult>("POST", `/api/admin/products/bulk/${action}`, { ids, reason }),
+};
+
+export const ordersApi = {
+  list: (q: { shopId?: number; status?: OrderStatus; q?: string; sort?: string; asc?: boolean; from?: string; to?: string; page: number; size: number }) =>
+    get<OrderPage>("/api/admin/orders", q),
+  get: (id: number) => get<Order>(`/api/admin/orders/${id}`),
+};
+
+export const reviewsApi = {
+  list: (q: {
+    shopId?: number;
+    source?: FeedbackSource;
+    status?: FeedbackStatus;
+    q?: string;
+    stars?: number;
+    kind?: ProductKind;
+    from?: string;
+    to?: string;
+    page: number;
+    size: number;
+  }) => get<ReviewPage>("/api/admin/reviews", q),
+  approve: (id: number) => send<Review>("POST", `/api/admin/reviews/${id}/approve`),
+  reject: (id: number, reason: string) => send<Review>("POST", `/api/admin/reviews/${id}/reject`, { reason }),
+  bulk: (action: "approve" | "reject", ids: number[], reason?: string) => send<BulkResult>("POST", `/api/admin/reviews/bulk/${action}`, { ids, reason }),
+};
+
+export const messagesApi = {
+  queue: (q: { channel?: ThreadChannel; review?: MessageReview; q?: string; page: number; size: number }) => get<PageResult<QueueItem>>("/api/admin/messages", q),
+  approve: (id: number) => send<Message>("POST", `/api/admin/messages/${id}/approve`),
+  reject: (id: number) => send<Message>("POST", `/api/admin/messages/${id}/reject`),
+  bulk: (action: "approve" | "reject", ids: number[]) => send<BulkResult>("POST", `/api/admin/messages/bulk/${action}`, { ids }),
+};
+
+export const threadsApi = {
+  list: (q: { shopId?: number; channel?: ThreadChannel; status?: ThreadStatus; q?: string; page: number; size: number }) => get<ThreadPage>("/api/admin/threads", q),
+  messages: (id: number, q: { before?: number; after?: number; limit?: number } = {}) => get<Message[]>(`/api/admin/threads/${id}/messages`, q),
+  reply: (id: number, text: string) => send<Message>("POST", `/api/admin/threads/${id}/messages`, { text }),
+  setStatus: (id: number, status: ThreadStatus) => send<Thread>("PATCH", `/api/admin/threads/${id}/status`, { status }),
+};
+
+export const auditApi = {
+  list: (q: { actorId?: number; action?: string; entityType?: string; entityId?: string; shopId?: number; from?: string; to?: string; page: number; size: number }) =>
+    get<PageResult<AuditEntry>>("/api/admin/audit", q),
+};
+
+export const referenceApi = {
+  shopPermissions: () => get<Record<string, string[]>>("/api/admin/permissions"),
+};
+
+export const settingsApi = {
+  get: () => get<PlatformSettings>("/api/admin/settings"),
+  update: (s: Omit<PlatformSettings, "updatedAt" | "updatedBy">) => send<PlatformSettings>("PUT", "/api/admin/settings", s),
+};
+
+export const systemApi = {
+  health: () => get<SystemHealth>("/api/admin/system/health"),
+};
+
+type Paging = { page: number; size: number };
+
+/** Bills and deposits of every shop. Confirming a payment and deciding a deposit are ADMIN only. */
+export const financeApi = {
+  bills: (q: { status?: BillStatus; q?: string } & Paging) => get<TabbedPage<Bill>>("/api/admin/bills", q),
+  confirmBill: (number: string) => send<Bill>("POST", `/api/admin/bills/${encodeURIComponent(number)}/confirm`),
+  deposits: (q: { status?: DepositStatus } & Paging) => get<PageResult<Deposit>>("/api/admin/deposits", q),
+  decideDeposit: (id: number, complete: boolean) => send<Deposit>("POST", `/api/admin/deposits/${id}/decide`, { complete }),
+};
+
+export const adsApi = {
+  list: (q: { kind?: AdKind; status?: AdStatus; q?: string } & Paging) => get<TabbedPage<Ad>>("/api/admin/ads", q),
+  decide: (id: number, status: AdStatus, reason?: string) => send<Ad>("POST", `/api/admin/ads/${id}/decide`, { status, reason }),
+};
+
+/** Review queues where the decision is approve, or reject with a reason. */
+export const classProductsApi = {
+  list: (q: { status?: ClassProductStatus } & Paging) => get<PageResult<ClassProduct>>("/api/admin/classification-products", q),
+  decide: (id: number, approve: boolean, reason?: string) => send<void>("POST", `/api/admin/classification-products/${id}/decide`, { approve, reason }),
+};
+
+export const preferentialsApi = {
+  list: (q: { review?: PreferentialReview } & Paging) => get<PageResult<Preferential>>("/api/admin/preferentials", q),
+  decide: (id: number, approve: boolean, reason?: string) => send<void>("POST", `/api/admin/preferentials/${id}/decide`, { approve, reason }),
+};
+
+export const minPricesApi = {
+  list: (q: { status?: PriceRequestStatus } & Paging) => get<PageResult<MinPriceRequest>>("/api/admin/min-price-requests", q),
+  decide: (id: number, approve: boolean, reason?: string) => send<void>("POST", `/api/admin/min-price-requests/${id}/decide`, { approve, reason }),
+};
+
+export const photoRequestsApi = {
+  list: (q: { status?: PhotoStatus; q?: string } & Paging) => get<PageResult<PhotoRequest>>("/api/admin/photo-requests", q),
+  move: (id: number, status: PhotoStatus, expectedDate?: string) => send<PhotoRequest>("POST", `/api/admin/photo-requests/${id}/move`, { status, expectedDate }),
+};
+
+/** The shop app's FAQ. Deleting a question is ADMIN only. */
+export const faqApi = {
+  list: () => get<Faq[]>("/api/admin/faq"),
+  create: (f: FaqBody) => send<Faq>("POST", "/api/admin/faq", f),
+  update: (id: number, f: FaqBody) => send<Faq>("PUT", `/api/admin/faq/${id}`, f),
+  remove: (id: number) => send<void>("DELETE", `/api/admin/faq/${id}`),
+};
+
+/** Message for a failed call, in the user's words. */
+export function errorText(e: unknown, fallback: string): string {
+  if (e instanceof ApiError) {
+    if (e.status === 403) return "You do not have permission to do this.";
+    return e.message || fallback;
+  }
+  return e instanceof Error ? e.message : fallback;
+}

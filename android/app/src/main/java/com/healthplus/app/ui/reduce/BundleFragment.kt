@@ -5,7 +5,6 @@ import android.view.Gravity
 import android.view.View
 import android.widget.FrameLayout
 import android.widget.LinearLayout
-import android.widget.Toast
 import androidx.annotation.StringRes
 import androidx.appcompat.widget.SwitchCompat
 import androidx.core.view.ViewCompat
@@ -14,6 +13,10 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.healthplus.app.R
+import kotlinx.coroutines.launch
+import com.healthplus.app.core.ApiResult
+import com.healthplus.app.ui.kit.toastResult
+import com.healthplus.app.ui.kit.syncStatusView
 import com.healthplus.app.data.bundle.BundleRepository
 import com.healthplus.app.domain.BundleItem
 import com.healthplus.app.domain.Page
@@ -62,7 +65,7 @@ import javax.inject.Inject
  * Reduce service → Bundle: a search box at the top of the page, then the bundle projects. Each card shows the
  * bundle number (Delete at its top right), name, update date, the in-use switch, how many products it has, and
  * the product pictures (badges: how many of it, and its % off). The blue + at the bottom right adds a bundle.
- * Example data (offline).
+ * From shop-service, saved for offline viewing.
  */
 @AndroidEntryPoint
 class BundleFragment : MainPageFragment() {
@@ -79,6 +82,7 @@ class BundleFragment : MainPageFragment() {
         frame.hideNavWhileScrolling(lazy.view)
         frame.setBody(ctx.frame {
             addView(ctx.vertical {
+                addView(syncStatusView(vm.sync) { vm.reload() })
                 addView(searchBar())
                 addView(lazy.view, lp(MATCH, 0, 1f))
             }, flp())
@@ -155,7 +159,7 @@ class BundleFragment : MainPageFragment() {
             val sw = SwitchCompat(ctx).apply { isChecked = b.inUse; isClickable = false }
             addView(line(R.string.bundle_in_use, sw).apply {
                 background = selectableBorderless(ctx)
-                onClick { vm.setInUse(b.id, !b.inUse) }
+                onClick { vm.setInUse(b.id, !b.inUse) { r -> context?.toastResult(r) } }
             })
             addView(line(R.string.bundle_products, ctx.text(b.items.sumOf { it.count }.toString() +
                 " (" + b.items.size + ")", 13, UiColors.Title, maxLines = 1)))
@@ -204,8 +208,7 @@ class BundleFragment : MainPageFragment() {
             confirmLabel = getString(R.string.delete),
             cancelLabel = getString(R.string.cancel),
             onConfirm = {
-                vm.delete(b.id)
-                Toast.makeText(ctx, R.string.bundle_deleted, Toast.LENGTH_SHORT).show()
+                vm.delete(b.id) { r -> context?.toastResult(r, R.string.bundle_deleted) }
             },
         ))
     }
@@ -246,9 +249,16 @@ class BundleViewModel @Inject constructor(
 
     fun setQuery(q: String) { if (q != query.value) { saved[KEY_QUERY] = q; saved[KEY_PAGE] = 1 } }
     fun setPage(p: Int) { saved[KEY_PAGE] = p }
-    fun setInUse(id: Long, on: Boolean) = repo.setInUse(id, on)
-    fun delete(id: Long) = repo.delete(id)
-    fun reload() { tick.value++ }
+    val sync = repo.sync.status
+
+    init { repo.sync.ensure() }
+
+    fun setInUse(id: Long, on: Boolean, done: (ApiResult<*>) -> Unit) { viewModelScope.launch { done(repo.setInUse(id, on)) } }
+    fun delete(id: Long, done: (ApiResult<*>) -> Unit) { viewModelScope.launch { done(repo.delete(id)) } }
+    fun reload() {
+        repo.sync.refresh()
+        tick.value++
+    }
 
     private companion object {
         const val PAGE_SIZE = 20

@@ -1,5 +1,7 @@
 package com.healthplus.app.ui.products
 
+import kotlinx.coroutines.launch
+import com.healthplus.app.core.ApiResult
 import androidx.annotation.StringRes
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
@@ -38,7 +40,7 @@ data class ShootForm(
     val valid: Boolean get() = productCountValue != null && kind.isNotEmpty() && quantityValue != null && address.size == 3
 }
 
-/** Photography requests: the status tab, the list and the "Request for a Shoot" form (example data for now). */
+/** Photography requests from shop-service: the status tab, the list and the "Request for a Shoot" form. */
 @HiltViewModel
 class PhotographyViewModel @Inject constructor(
     private val shop: ShopRepository,
@@ -46,9 +48,13 @@ class PhotographyViewModel @Inject constructor(
 ) : ViewModel() {
     /** Status tab: "" = All, else the [PhotoStatus] name. */
     val status: StateFlow<String> = saved.getStateFlow(KEY_STATUS, "")
-    private val reload = MutableStateFlow(0)
+    val sync = shop.photoSync.status
 
-    val requests: StateFlow<Pair<List<PhotoRequest>, Map<PhotoStatus?, Int>>> = combine(status, reload) { st, _ ->
+    init { shop.photoSync.ensure() }
+
+    fun retry() { shop.photoSync.refresh() }
+
+    val requests: StateFlow<Pair<List<PhotoRequest>, Map<PhotoStatus?, Int>>> = combine(status, shop.photoSync.version) { st, _ ->
         shop.photoRequests(st.takeIf { it.isNotEmpty() }?.let(PhotoStatus::valueOf))
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList<PhotoRequest>() to emptyMap())
 
@@ -111,10 +117,10 @@ class PhotographyViewModel @Inject constructor(
     }
 
     /**
-     * Send a new shoot request (it shows under Submitted) or save the edited one, then clear the form.
-     * False when the form is not valid.
+     * Sends a new shoot request (it shows under Submitted) or saves the edited one; the form clears once the server
+     * accepts it. False (nothing sent) when the form is not valid.
      */
-    fun submitShoot(): Boolean {
+    fun submitShoot(done: (ApiResult<*>) -> Unit): Boolean {
         val f = _shoot.value
         if (!f.valid) return false
         val kind = ProductKind.valueOf(f.kind)
@@ -122,19 +128,17 @@ class PhotographyViewModel @Inject constructor(
         val quantity = f.quantityValue ?: return false
         val address = f.address.joinToString(" / ") { it.en }
         val id = editingId
-        if (id == null) {
-            shop.createPhotoRequest(kind, count, quantity, address, f.building.trim(), f.way.trim(), f.description.trim())
-        } else {
-            shop.updatePhotoRequest(id, kind, count, quantity, address, f.building.trim(), f.way.trim(), f.description.trim())
+        viewModelScope.launch {
+            val r = if (id == null) shop.createPhotoRequest(kind, count, quantity, address, f.building.trim(), f.way.trim(), f.description.trim())
+            else shop.updatePhotoRequest(id, kind, count, quantity, address, f.building.trim(), f.way.trim(), f.description.trim())
+            if (r is ApiResult.Success) clearShoot()
+            done(r)
         }
-        clearShoot()
-        reload.value++
         return true
     }
 
-    fun cancel(id: Long) {
-        shop.cancelPhotoRequest(id)
-        reload.value++
+    fun cancel(id: Long, done: (ApiResult<*>) -> Unit) {
+        viewModelScope.launch { done(shop.cancelPhotoRequest(id)) }
     }
 
     private companion object {

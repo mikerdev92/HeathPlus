@@ -1,5 +1,6 @@
 package com.healthplus.app.ui.products
 
+import com.healthplus.app.ui.kit.toastResult
 import android.app.Dialog
 import android.os.Bundle
 import android.text.InputType
@@ -62,6 +63,10 @@ import com.healthplus.app.ui.main.PageFrame
 import com.healthplus.app.ui.main.whiteSearchHeader
 import com.healthplus.app.ui.navigation.HistoryKind
 import com.healthplus.app.ui.navigation.nav
+import com.healthplus.app.ui.kit.loadFailedBox
+import com.healthplus.app.ui.kit.offlineStrip
+import com.healthplus.app.ui.kit.showOffline
+import com.healthplus.app.ui.messageRes
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.merge
@@ -79,6 +84,7 @@ class ApprovedProductsFragment : MainPageFragment() {
     override val selectedItem get() = DrawerItem.PRODUCTS
 
     private lateinit var topBar: LinearLayout
+    private lateinit var offline: android.widget.TextView
     private lateinit var lazy: LazyList
     private var lastPageKey: Any? = null
     private var shownHeader: Pair<Boolean, Boolean>? = null
@@ -93,15 +99,19 @@ class ApprovedProductsFragment : MainPageFragment() {
         topBar = ctx.vertical()
         lazy = LazyList(ctx).apply { view.padDp(16, 0) }
         frame.hideNavWhileScrolling(lazy.view)
+        offline = ctx.offlineStrip { vm.reload() }
         frame.setBody(ctx.vertical {
             addView(topBar)
             addView(ctx.divider())
+            addView(offline, lp(MATCH, WRAP))
             addView(lazy.view, lp(MATCH, 0, 1f))
         })
         onBack({ vm.headerSearch.value }) { vm.setHeaderSearch(false) }
 
         collect(combine(vm.headerSearch, vm.refreshing) { s, r -> s to r }) { (searching, refreshing) -> renderHeader(searching, refreshing) }
-        collect(merge(vm.listings, vm.status, vm.kind, vm.sort, vm.ascending, vm.filter)) { render() }
+        collect(merge(vm.listings, vm.status, vm.kind, vm.sort, vm.ascending, vm.filter, vm.loading, vm.failure)) { render() }
+        collect(vm.offlineSince) { at -> if (at == null) offline.visibility = View.GONE else offline.showOffline(at) }
+        collect(vm.errors) { f -> Toast.makeText(requireContext(), f.messageRes(), Toast.LENGTH_LONG).show() }
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -152,7 +162,12 @@ class ApprovedProductsFragment : MainPageFragment() {
         // Only the rows on screen are built; more load as the list scrolls (see LazyList).
         val same = key == lastPageKey
         lastPageKey = key
-        if (result.page.items.isEmpty()) {
+        val failure = vm.failure.value
+        if (failure != null) {
+            lazy.submit(listOf { ctx.loadFailedBox(getString(failure.messageRes())) { vm.reload() } }, emptyList(), emptyList(), same)
+        } else if (vm.loading.value) {
+            lazy.submit(listOf { ctx.frame { addView(ProgressBar(ctx), flp(dp(32), dp(32), Gravity.CENTER)); padDp(0, 24) } }, emptyList(), emptyList(), same)
+        } else if (result.page.items.isEmpty()) {
             lazy.submit(listOf { ctx.text(getString(R.string.approved_empty), 14, UiColors.Grey) { padDp(0, 24) } }, emptyList(), emptyList(), same)
         } else {
             val total = result.page.total
@@ -399,9 +414,12 @@ class ApprovedProductsFragment : MainPageFragment() {
                     padDp(16, 14)
                     background = selectable(ctx)
                     onClick {
-                        vm.setTrashClass(l.product.id, c.id)
                         sheet.dismiss()
-                        Toast.makeText(ctx, getString(R.string.trash_class_set, c.name), Toast.LENGTH_SHORT).show()
+                        vm.setTrashClass(l.product.id, c.id) { r ->
+                            val cx = context ?: return@setTrashClass
+                            if (r is com.healthplus.app.core.ApiResult.Success) Toast.makeText(cx, getString(R.string.trash_class_set, c.name), Toast.LENGTH_SHORT).show()
+                            else cx.toastResult(r)
+                        }
                     }
                     addView(ctx.text(c.name, 15, if (on) UiColors.Blue else UiColors.Title, bold = on), lp(0, WRAP, 1f))
                     addView(ctx.text(resources.getQuantityString(R.plurals.trash_period_days, c.days, c.days), 13, UiColors.Grey) {
