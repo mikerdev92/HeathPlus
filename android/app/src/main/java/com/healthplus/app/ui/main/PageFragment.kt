@@ -1,5 +1,6 @@
 package com.healthplus.app.ui.main
 
+import com.healthplus.app.ui.kit.roundedDp
 import android.app.Dialog
 import android.os.Bundle
 import android.view.Gravity
@@ -25,6 +26,10 @@ import com.healthplus.app.ui.common.bottomSheet
 import com.healthplus.app.ui.common.sheetRow
 import com.healthplus.app.ui.kit.MATCH
 import com.healthplus.app.ui.kit.UiColors
+import com.healthplus.app.ui.kit.brandGradient
+import com.healthplus.app.ui.kit.iconBadge
+import com.healthplus.app.ui.kit.softButton
+import com.healthplus.app.ui.kit.space
 import com.healthplus.app.ui.kit.WRAP
 import com.healthplus.app.ui.kit.chip
 import com.healthplus.app.ui.kit.circle
@@ -35,6 +40,7 @@ import com.healthplus.app.ui.kit.dp
 import com.healthplus.app.ui.kit.horizontal
 import com.healthplus.app.ui.kit.icon
 import com.healthplus.app.ui.kit.iconButton
+import com.healthplus.app.ui.kit.frame
 import com.healthplus.app.ui.kit.lp
 import com.healthplus.app.ui.kit.onBack
 import com.healthplus.app.ui.kit.onClick
@@ -146,6 +152,12 @@ abstract class PageFragment : Fragment() {
     }
 }
 
+/** The bell's unread count. */
+@HiltViewModel
+class NotificationBellViewModel @Inject constructor(repo: com.healthplus.app.data.notify.NotificationRepository) : ViewModel() {
+    val unread: StateFlow<Long> = repo.unread
+}
+
 /** The store's counts (cart badge on the store side's tabs). */
 @HiltViewModel
 class StoreBadgeViewModel @Inject constructor(private val store: com.healthplus.app.data.store.StoreRepository) : ViewModel() {
@@ -199,9 +211,34 @@ abstract class MainPageFragment : PageFragment() {
     private var feedbackOpen = false
     private var suggestionOpen = false
 
-    /** The page's normal white header. */
+    private val bellVm: NotificationBellViewModel by viewModels()
+
+    /** The page's normal white header; top-level pages (no back arrow) also get the notification bell. */
     protected fun whiteHeader(title: String, actions: List<View> = emptyList(), onBack: (() -> Unit)? = null): Header =
-        requireContext().whiteHeader(title, onMenu = { frame.openDrawer() }, actions = actions, onBack = onBack)
+        requireContext().whiteHeader(title, onMenu = { frame.openDrawer() }, actions = if (onBack == null) actions + bell() else actions, onBack = onBack)
+
+    /** Bell with the unread count (polled every minute while the app is open); opens the inbox. */
+    private fun bell(): View {
+        val ctx = requireContext()
+        val badge = ctx.text("", 9, UiColors.OnColor, bold = true, maxLines = 1) {
+            gravity = Gravity.CENTER
+            minWidth = ctx.dp(17)
+            setPadding(ctx.dp(4), 0, ctx.dp(4), 0)
+            background = ctx.roundedDp(UiColors.Price, 9, UiColors.White, 1.5f)
+            visibility = View.GONE
+        }
+        val view = ctx.frame {
+            addView(ctx.iconButton(R.drawable.ic_tb_bell, UiColors.Title, getString(R.string.notif_title)) { nav.openNotifications() },
+                android.widget.FrameLayout.LayoutParams(ctx.dp(48), ctx.dp(48)))
+            addView(badge, android.widget.FrameLayout.LayoutParams(WRAP, ctx.dp(17), Gravity.TOP or Gravity.END).apply { topMargin = ctx.dp(5); rightMargin = ctx.dp(2) })
+        }
+        collect(bellVm.unread) { n ->
+            badge.visibility = if (n > 0) View.VISIBLE else View.GONE
+            badge.text = if (n > 99) "99+" else n.toString()
+            view.contentDescription = if (n > 0) getString(R.string.notif_unread_count, n) else getString(R.string.notif_title)
+        }
+        return view
+    }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
@@ -239,8 +276,8 @@ abstract class MainPageFragment : PageFragment() {
         val ctx = requireContext()
         frame.drawer.removeAllViews()
         frame.drawer.addView(drawerUserHeader(profile))
-        frame.drawer.addView(ctx.divider())
-        DrawerItem.entries.forEach { item ->
+        frame.drawer.addView(ctx.space(heightDp = 8))
+        DrawerItem.entries.filter(com.healthplus.app.data.store.RoleAccess::allowed).forEach { item ->
             frame.drawer.addView(drawerRow(item, selected = item == selectedItem) {
                 // Products, Delivery, Reduce service and Ad manage: the sidebar stays open; their sheet shows above it.
                 if (item == DrawerItem.PRODUCTS) {
@@ -274,30 +311,38 @@ abstract class MainPageFragment : PageFragment() {
         val ctx = requireContext()
         val name = profile?.displayName?.takeIf { it.isNotBlank() } ?: profile?.netId
         return ctx.vertical {
-            setBackgroundColor(0xFFF5F7FA.toInt())
-            padDp(16)
+            background = ctx.brandGradient()
+            padDp(16, 28, 12, 16)
             addView(ctx.horizontal {
-                addView(ctx.text((name?.firstOrNull() ?: '?').uppercase(), 20, UiColors.White, bold = true) {
+                addView(ctx.text((name?.firstOrNull() ?: '?').uppercase(), 21, UiColors.Blue, bold = true) {
                     gravity = Gravity.CENTER
-                    background = circle(UiColors.Blue)
-                }, lp(dp(48), dp(48)))
+                    background = circle(UiColors.White, 0x66FFFFFF, dp(3))
+                }, lp(dp(52), dp(52)))
                 addView(ctx.vertical {
-                    addView(ctx.text(name ?: getString(R.string.profile_unavailable), 16, UiColors.Title, bold = true, maxLines = 1))
+                    addView(ctx.text(name ?: getString(R.string.profile_unavailable), 16, UiColors.OnColor, bold = true, maxLines = 1))
                     if (profile != null) {
-                        addView(ctx.text(listOfNotNull(profile.cid, profile.netId).joinToString(" · "), 13, UiColors.Grey, maxLines = 1))
+                        addView(ctx.text(listOfNotNull(profile.cid, profile.netId).joinToString(" · "), 12, 0xCCFFFFFF.toInt(), maxLines = 1))
+                    }
+                    // On a role page: which role, at which shop.
+                    val role = com.healthplus.app.data.store.AppMode.role
+                    if (com.healthplus.app.data.store.AppMode.isRole && role != null) {
+                        addView(ctx.chip("${ctx.roleLabel(role)} · ${role.shopName}", UiColors.OnColor, 0x33FFFFFF, sizeSp = 11, radiusDp = 10).apply {
+                            maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END
+                        }, lp(WRAP, WRAP).apply { topMargin = dp(4) })
                     }
                 }, lp(0, WRAP, 1f).apply { leftMargin = dp(12) })
-                addView(ctx.iconButton(R.drawable.ic_tb_logout, UiColors.Title, getString(R.string.logout)) { confirmLogout() })
+                addView(ctx.iconButton(R.drawable.ic_tb_logout, UiColors.OnColor, getString(R.string.logout)) { confirmLogout() })
             })
-            addView(ctx.outlineButton(getString(R.string.user_page), UiColors.Blue) {
+            addView(ctx.softButton(getString(R.string.user_page), UiColors.Blue, UiColors.White, heightDp = 40, sizeSp = 14) {
                 frame.closeDrawer(animate = false)
                 nav.switchToUser()
-            }, lp(MATCH, dp(40)).apply { topMargin = dp(12) })
+            }, lp(MATCH, dp(40)).apply { topMargin = dp(14) })
         }
     }
 
     /**
-     * Store side (Normal user role): the user's header with the role, "To my Shop" when they also own a shop, then the
+     * Store side (Normal user role): the user's header with the role, "To my Shop" when they also own a shop, "To my
+     * role page" when they work for one, then the
      * store's rows (cart and My orders counts on the right).
      */
     private fun buildUserDrawer(profile: UserDto?, me: com.healthplus.app.data.remote.shop.StoreMeDto?) {
@@ -305,39 +350,79 @@ abstract class MainPageFragment : PageFragment() {
         frame.drawer.removeAllViews()
         val name = profile?.displayName?.takeIf { it.isNotBlank() } ?: profile?.netId
         frame.drawer.addView(ctx.vertical {
-            setBackgroundColor(0xFFF5F7FA.toInt())
-            padDp(16)
+            background = ctx.brandGradient()
+            padDp(16, 28, 12, 16)
             addView(ctx.horizontal {
-                addView(ctx.text((name?.firstOrNull() ?: '?').uppercase(), 20, UiColors.White, bold = true) {
+                addView(ctx.text((name?.firstOrNull() ?: '?').uppercase(), 21, UiColors.Blue, bold = true) {
                     gravity = Gravity.CENTER
-                    background = circle(UiColors.Blue)
-                }, lp(dp(48), dp(48)))
+                    background = circle(UiColors.White, 0x66FFFFFF, dp(3))
+                }, lp(dp(52), dp(52)))
                 addView(ctx.vertical {
-                    addView(ctx.text(name ?: getString(R.string.profile_unavailable), 16, UiColors.Title, bold = true, maxLines = 1))
+                    addView(ctx.text(name ?: getString(R.string.profile_unavailable), 16, UiColors.OnColor, bold = true, maxLines = 1))
                     if (profile != null) {
-                        addView(ctx.text(listOfNotNull(profile.cid, profile.netId).joinToString(" · "), 13, UiColors.Grey, maxLines = 1))
+                        addView(ctx.text(listOfNotNull(profile.cid, profile.netId).joinToString(" · "), 12, 0xCCFFFFFF.toInt(), maxLines = 1))
                     }
-                    addView(ctx.chip(getString(R.string.mp_role_normal), UiColors.Blue, UiColors.SoftBlue, sizeSp = 11, radiusDp = 10),
+                    addView(ctx.chip(getString(R.string.mp_role_normal), UiColors.OnColor, 0x33FFFFFF, sizeSp = 11, radiusDp = 10),
                         lp(WRAP, WRAP).apply { topMargin = dp(4) })
                 }, lp(0, WRAP, 1f).apply { leftMargin = dp(12) })
-                addView(ctx.iconButton(R.drawable.ic_tb_logout, UiColors.Title, getString(R.string.logout)) { confirmLogout() })
+                addView(ctx.iconButton(R.drawable.ic_tb_logout, UiColors.OnColor, getString(R.string.logout)) { confirmLogout() })
             })
             // Only for a user who has another role (owns a shop): back to the shop's pages.
             if (com.healthplus.app.data.store.AppMode.hasShop == true) {
                 addView(ctx.horizontal {
                     gravity = Gravity.CENTER
-                    background = ctx.pressable(UiColors.Blue, 6)
+                    background = ctx.pressable(UiColors.White, 12)
                     onClick {
                         frame.closeDrawer(animate = false)
                         nav.switchToShop()
                     }
-                    addView(ctx.icon(R.drawable.ic_tb_building_store, UiColors.White, 18))
-                    addView(ctx.text(getString(R.string.to_my_shop), 15, UiColors.White, bold = true, maxLines = 1),
+                    addView(ctx.icon(R.drawable.ic_tb_building_store, UiColors.Blue, 18))
+                    addView(ctx.text(getString(R.string.to_my_shop), 14, UiColors.Blue, bold = true, maxLines = 1),
                         lp(WRAP, WRAP).apply { leftMargin = dp(8) })
-                }, lp(MATCH, dp(40)).apply { topMargin = dp(12) })
+                }, lp(MATCH, dp(40)).apply { topMargin = dp(14) })
+            }
+            // A shop employee or deliverer: to the pages of the shop they work for.
+            com.healthplus.app.data.store.AppMode.role?.let { role ->
+                addView(ctx.horizontal {
+                    gravity = Gravity.CENTER_VERTICAL
+                    padDp(12, 0)
+                    background = ctx.pressable(UiColors.White, 12)
+                    onClick {
+                        frame.closeDrawer(animate = false)
+                        nav.switchToRole()
+                    }
+                    addView(ctx.icon(R.drawable.ic_tb_id_badge, UiColors.Blue, 18))
+                    addView(ctx.vertical {
+                        addView(ctx.text(getString(R.string.to_my_role_page), 14, UiColors.Blue, bold = true, maxLines = 1))
+                        addView(ctx.text("${ctx.roleLabel(role)} · ${role.shopName}", 11, UiColors.Grey, maxLines = 1) {
+                            ellipsize = android.text.TextUtils.TruncateAt.END
+                        })
+                    }, lp(0, WRAP, 1f).apply { leftMargin = dp(8) })
+                    addView(ctx.icon(R.drawable.ic_tb_chevron_right, UiColors.Blue, 16))
+                }, lp(MATCH, dp(48)).apply { topMargin = dp(10) })
+            }
+            // A consignor (a shop sells their goods): to their consignor page.
+            me?.consignments?.takeIf { it.isNotEmpty() }?.let { list ->
+                addView(ctx.horizontal {
+                    gravity = Gravity.CENTER_VERTICAL
+                    padDp(12, 0)
+                    background = ctx.pressable(UiColors.White, 12)
+                    onClick {
+                        frame.closeDrawer(animate = false)
+                        nav.openConsignorPage()
+                    }
+                    addView(ctx.icon(R.drawable.ic_tb_arrows_exchange, UiColors.Blue, 18))
+                    addView(ctx.vertical {
+                        addView(ctx.text(getString(R.string.to_my_consignor_page), 14, UiColors.Blue, bold = true, maxLines = 1))
+                        addView(ctx.text(list.joinToString(" · ") { it.shopName }, 11, UiColors.Grey, maxLines = 1) {
+                            ellipsize = android.text.TextUtils.TruncateAt.END
+                        })
+                    }, lp(0, WRAP, 1f).apply { leftMargin = dp(8) })
+                    addView(ctx.icon(R.drawable.ic_tb_chevron_right, UiColors.Blue, 16))
+                }, lp(MATCH, dp(48)).apply { topMargin = dp(10) })
             }
         })
-        frame.drawer.addView(ctx.divider())
+        frame.drawer.addView(ctx.space(heightDp = 8))
         val counts = me?.orderCounts.orEmpty()
         com.healthplus.app.ui.store.UserDrawerItem.entries.forEach { item ->
             val trailing = when (item) {
@@ -358,18 +443,19 @@ abstract class MainPageFragment : PageFragment() {
 
     private fun drawerRow(@DrawableRes icon: Int, @StringRes label: Int, selected: Boolean, trailing: String?, onClick: () -> Unit): View {
         val ctx = requireContext()
-        val color = if (selected) UiColors.Blue else UiColors.Title
+        val color = if (selected) UiColors.Blue else UiColors.Body
         return ctx.horizontal {
-            padDp(16, 0)
-            background = ctx.let { c ->
-                if (selected) com.healthplus.app.ui.kit.rounded(UiColors.SoftBlue, 0f) else com.healthplus.app.ui.kit.selectable(c)
-            }
+            padDp(12, 0)
+            background = if (selected) ctx.roundedDp(UiColors.SoftBlue, 12) else ctx.pressable(0, 12)
             onClick(onClick)
-            addView(ctx.icon(icon, color, 20))
-            addView(ctx.text(getString(label), 15, color, bold = selected), lp(0, WRAP, 1f).apply { leftMargin = dp(14) })
-            if (trailing != null) addView(ctx.text(trailing, 13, UiColors.Grey, maxLines = 1), lp(WRAP, WRAP).apply { rightMargin = dp(4) })
-            addView(ctx.icon(R.drawable.ic_tb_chevron_right, UiColors.Grey, 18))
-            layoutParams = lp(MATCH, dp(44))
+            addView(ctx.iconBadge(icon, color, if (selected) UiColors.White else UiColors.PageGrey, 32, 18, radiusDp = 10))
+            addView(ctx.text(getString(label), 14, if (selected) UiColors.Blue else UiColors.Title, bold = selected, maxLines = 1), lp(0, WRAP, 1f).apply { leftMargin = dp(12) })
+            if (trailing != null) addView(ctx.text(trailing, 11, UiColors.OnColor, bold = true, maxLines = 1) {
+                gravity = Gravity.CENTER; minWidth = dp(20); padDp(6, 0)
+                background = ctx.roundedDp(UiColors.Price, 10)
+            }, lp(WRAP, dp(20)).apply { rightMargin = dp(6) })
+            addView(ctx.icon(R.drawable.ic_tb_chevron_right, UiColors.Placeholder, 16))
+            layoutParams = lp(MATCH, dp(46)).apply { leftMargin = dp(8); rightMargin = dp(8); topMargin = dp(2) }
         }
     }
 
@@ -399,7 +485,7 @@ abstract class MainPageFragment : PageFragment() {
         lateinit var sheet: Dialog
         val content = ctx.vertical {
             padDp(0, 8, 0, 16)
-            DeliveryMenuItem.entries.forEachIndexed { i, item ->
+            DeliveryMenuItem.entries.filter(com.healthplus.app.data.store.RoleAccess::allowed).forEachIndexed { i, item ->
                 if (i > 0) addView(ctx.divider())
                 addView(ctx.sheetRow(item.icon, getString(item.label)) {
                     sheet.dismiss()
@@ -418,7 +504,7 @@ abstract class MainPageFragment : PageFragment() {
         lateinit var sheet: Dialog
         val content = ctx.vertical {
             padDp(0, 8, 0, 16)
-            ReduceMenuItem.entries.forEachIndexed { i, item ->
+            ReduceMenuItem.entries.filter(com.healthplus.app.data.store.RoleAccess::allowed).forEachIndexed { i, item ->
                 if (i > 0) addView(ctx.divider())
                 addView(ctx.sheetRow(item.icon, getString(item.label)) {
                     sheet.dismiss()
@@ -436,7 +522,7 @@ abstract class MainPageFragment : PageFragment() {
         lateinit var sheet: Dialog
         val content = ctx.vertical {
             padDp(0, 8, 0, 16)
-            AdMenuItem.entries.forEachIndexed { i, item ->
+            AdMenuItem.entries.filter(com.healthplus.app.data.store.RoleAccess::allowed).forEachIndexed { i, item ->
                 if (i > 0) addView(ctx.divider())
                 addView(ctx.sheetRow(item.icon, getString(item.label)) {
                     sheet.dismiss()
@@ -454,7 +540,7 @@ abstract class MainPageFragment : PageFragment() {
         lateinit var sheet: Dialog
         val content = ctx.vertical {
             padDp(0, 8, 0, 16)
-            CensorMenuItem.entries.forEachIndexed { i, item ->
+            CensorMenuItem.entries.filter(com.healthplus.app.data.store.RoleAccess::allowed).forEachIndexed { i, item ->
                 if (i > 0) addView(ctx.divider())
                 addView(ctx.sheetRow(item.icon, getString(item.label)) {
                     sheet.dismiss()
@@ -473,7 +559,7 @@ abstract class MainPageFragment : PageFragment() {
         lateinit var sheet: Dialog
         val content = ctx.vScroll(ctx.vertical {
             padDp(0, 8, 0, 16)
-            StatsMenuItem.entries.forEachIndexed { i, item ->
+            StatsMenuItem.entries.filter(com.healthplus.app.data.store.RoleAccess::allowed).forEachIndexed { i, item ->
                 if (i > 0) addView(ctx.divider())
                 addView(ctx.sheetRow(item.icon, getString(item.label)) {
                     sheet.dismiss()
@@ -492,7 +578,7 @@ abstract class MainPageFragment : PageFragment() {
         lateinit var sheet: Dialog
         val content = ctx.vertical {
             padDp(0, 8, 0, 16)
-            FinanceMenuItem.entries.forEachIndexed { i, item ->
+            FinanceMenuItem.entries.filter(com.healthplus.app.data.store.RoleAccess::allowed).forEachIndexed { i, item ->
                 if (i > 0) addView(ctx.divider())
                 addView(ctx.sheetRow(item.icon, getString(item.label)) {
                     sheet.dismiss()
@@ -511,7 +597,7 @@ abstract class MainPageFragment : PageFragment() {
         lateinit var sheet: Dialog
         val content = ctx.vertical {
             padDp(0, 8, 0, 16)
-            FeedbackMenuItem.entries.forEachIndexed { i, item ->
+            FeedbackMenuItem.entries.filter(com.healthplus.app.data.store.RoleAccess::allowed).forEachIndexed { i, item ->
                 if (i > 0) addView(ctx.divider())
                 addView(ctx.sheetRow(item.icon, getString(item.label)) {
                     sheet.dismiss()
@@ -530,7 +616,7 @@ abstract class MainPageFragment : PageFragment() {
         lateinit var sheet: Dialog
         val content = ctx.vertical {
             padDp(0, 8, 0, 16)
-            SuggestionBoxItem.entries.forEachIndexed { i, item ->
+            SuggestionBoxItem.entries.filter(com.healthplus.app.data.store.RoleAccess::allowed).forEachIndexed { i, item ->
                 if (i > 0) addView(ctx.divider())
                 addView(ctx.sheetRow(item.icon, getString(item.label)) {
                     sheet.dismiss()
@@ -603,4 +689,15 @@ class TabFragment : MainPageFragment() {
         /** Navigation argument: the [MainTab] name. */
         const val ARG_TAB = "tab"
     }
+}
+
+/** A staff role's name: the built-in roles in the app's language, a shop's own roles as the shop named them. */
+fun android.content.Context.roleLabel(role: com.healthplus.app.data.remote.shop.MembershipDto): String = when (role.builtIn) {
+    "MANAGER" -> getString(R.string.mg_emp_role_manager)
+    "PHARMACIST" -> getString(R.string.mg_emp_role_pharmacist)
+    "CASHIER" -> getString(R.string.mg_emp_role_cashier)
+    "WAREHOUSE" -> getString(R.string.mg_emp_role_warehouse)
+    "CUSTOMER_SERVICE" -> getString(R.string.mg_emp_role_service)
+    "DELIVERER" -> getString(R.string.mg_emp_role_deliverer)
+    else -> role.roleName
 }

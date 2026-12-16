@@ -70,6 +70,7 @@ import javax.inject.Inject
  */
 @AndroidEntryPoint
 class SalesReportFragment : MainPageFragment() {
+    private val csv = com.healthplus.app.ui.common.CsvDownload(this)
     private val vm: SalesReportViewModel by viewModels()
     override val selectedItem get() = DrawerItem.FINANCE
     private lateinit var lazy: LazyList
@@ -113,7 +114,13 @@ class SalesReportFragment : MainPageFragment() {
             return
         }
         val search = ctx.iconButton(R.drawable.ic_tb_search, UiColors.Title, getString(R.string.search)) { vm.setSearching(true) }
-        frame.setHeader(whiteHeader(getString(FinanceMenuItem.SALES_REPORT.label), actions = listOf(search)).view)
+        // Download: the products sold in the chosen period and type, as CSV (its own permission).
+        val download = if (com.healthplus.app.data.store.RoleAccess.downloadSales) ctx.iconButton(R.drawable.ic_tb_download, UiColors.Title,
+            getString(R.string.listing_download)) {
+            val st = vm.state.value
+            csv.offer("sales-${st.range.name.lowercase(java.util.Locale.US)}.csv", getString(R.string.sr_download)) { vm.export() }
+        } else null
+        frame.setHeader(whiteHeader(getString(FinanceMenuItem.SALES_REPORT.label), actions = listOfNotNull(download, search)).view)
     }
 
     private fun render(s: SalesReportViewModel.State) {
@@ -139,7 +146,7 @@ class SalesReportFragment : MainPageFragment() {
         return ctx.frame { padDp(0, 10, 0, 0) }.apply {
             addView(ctx.horizontal {
                 gravity = Gravity.CENTER_VERTICAL
-                background = ctx.roundedDp(UiColors.White, 12)
+                background = ctx.roundedDp(UiColors.White, 16)
                 padDp(16, 14, 12, 14)
                 addView(ctx.vertical {
                     addView(ctx.text(getString(R.string.sr_total), 13, UiColors.Grey, maxLines = 1))
@@ -177,7 +184,7 @@ class SalesReportFragment : MainPageFragment() {
         return ctx.frame { padDp(0, 10, 0, 0) }.apply {
             addView(ctx.horizontal {
                 gravity = Gravity.CENTER_VERTICAL
-                background = ctx.pressable(UiColors.White, 10)
+                background = ctx.pressable(UiColors.White, 14)
                 padDp(12, 12)
                 onClick { nav.openSalesProduct(product.id, vm.state.value.range) }
                 addView(ctx.productImage(product, 64), lp(ctx.dp(64), ctx.dp(64)))
@@ -210,7 +217,7 @@ class SalesReportFragment : MainPageFragment() {
                 gravity = Gravity.CENTER_VERTICAL
                 minimumHeight = ctx.dp(44)
                 padDp(12, 0)
-                background = ctx.pressable(UiColors.White, 6, UiColors.Border)
+                background = ctx.pressable(UiColors.White, 12, UiColors.Border)
                 onClick(onTap)
                 addView(value, lp(0, WRAP, 1f))
                 addView(ctx.icon(R.drawable.ic_tb_chevron_down, UiColors.Grey, 18))
@@ -277,7 +284,11 @@ class SalesReportFragment : MainPageFragment() {
 class SalesReportViewModel @Inject constructor(
     private val saved: SavedStateHandle,
     stats: StatsRepository,
+    private val analysis: com.healthplus.app.data.stats.AnalysisRepository,
 ) : ViewModel() {
+    /** Sales report download: the chosen period and type. */
+    suspend fun export() = _state.value.let { analysis.salesExport(it.range.name, it.kind?.name) }
+
     private val repo = stats.session()
     /** Offline strip / failure box for the figures this page shows. */
     val sync = repo.status

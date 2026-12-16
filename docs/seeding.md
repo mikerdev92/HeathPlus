@@ -33,6 +33,17 @@ The data hangs together:
 - Moderation actions are written to `audit_log`.
 - Product sales, shop ratings and balances are computed from the orders.
 
+## Real products and pictures
+
+Listings use real pharmacy products from `backend/tools/seeder/src/main/resources/catalog/catalog.json`
+(64 products: brand, name, description, usual price in RMB; shops price them within ±12%).
+
+22 of them (vitamins and medicines) have a photo of the real package in `catalog/images/` (800 × 800 JPEG on
+white, from Open Food Facts / Open Products Facts, CC BY-SA 3.0; see `catalog/CREDITS.md`). The seeder uploads
+these into shop-service's `media_files` table, and those products' `image_url` is `/api/shop/media/<file>`.
+Products without a photo show their kind's icon in the app. To add a photo, put the JPEG in `catalog/images/`,
+set the product's `image` in `catalog.json` and seed again.
+
 ## Run it
 
 Prerequisites:

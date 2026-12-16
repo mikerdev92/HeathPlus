@@ -10,6 +10,7 @@ import android.widget.LinearLayout
 import android.widget.Toast
 import androidx.annotation.StringRes
 import com.healthplus.app.R
+import com.healthplus.app.data.store.RoleAccess
 import com.healthplus.app.data.order.OrderRepository
 import com.healthplus.app.domain.DeliveryInfo
 import com.healthplus.app.domain.DeliveryMethod
@@ -153,22 +154,36 @@ class OrderDetailFragment : PageFragment() {
                 padDp(16, 16, 16, 8)
                 addView(customerCard(o))
                 addView(section(R.string.order_details) { detailsSection(o) }, lp().apply { topMargin = dp(12) })
-                addView(section(R.string.order_history) { historySection(o) }, lp().apply { topMargin = dp(12) })
+                // The history only for roles with Order history (the server leaves it out otherwise).
+                if (RoleAccess.orderHistory) addView(section(R.string.order_history) { historySection(o) }, lp().apply { topMargin = dp(12) })
                 addView(section(R.string.order_products) { productsSection(o) }, lp().apply { topMargin = dp(12) })
                 addView(priceCard(o), lp().apply { topMargin = dp(12) })
             }).also { scroll = it }, lp(MATCH, 0, 1f))
             // Bottom buttons, with no strip behind them.
-            addView(ctx.horizontal {
+            // The actions that fit the order now and that the role allows (an owner sees all); none → no bar.
+            //   new / paid: Cancel · Accept · Awaiting service;  accepted: Cancel · Awaiting service;
+            //   being delivered: Cancel · Complete delivery;  delivered: nothing (canceled orders leave the lists).
+            val isNew = o.status == OrderStatus.NOT_PROCESSED || o.status == OrderStatus.PAID
+            val delivering = o.status == OrderStatus.PROGRESSING && o.arrivedAt == null
+            val actions = buildList<Triple<Int, Boolean, () -> Unit>> {
+                if (RoleAccess.cancelOrders && o.arrivedAt == null) add(Triple(R.string.order_cancel, false) { confirmCancel(o) })
+                if (RoleAccess.acceptOrders && isNew) add(Triple(R.string.order_accept, false) { confirmAccept(o) })
+                if (RoleAccess.startDelivery && canAwait) add(Triple(R.string.order_awaiting_service, true) { confirmAwait(o) })
+                if (RoleAccess.completeDelivery && delivering) add(Triple(R.string.order_complete, true) { confirmArrive(o) })
+            }
+            if (actions.isNotEmpty()) addView(ctx.horizontal {
                 padDp(16, 8, 16, 12)
-                addView(ctx.outlineButton(getString(R.string.order_cancel), UiColors.Price, heightDp = 44) { confirmCancel(o) }.apply {
-                    background = ctx.pressable(UiColors.White, 8, UiColors.Price)
-                }, lp(0, dp(44), 1f))
-                addView(ctx.text(getString(R.string.order_awaiting_service), 15, UiColors.White, bold = true, maxLines = 1) {
-                    gravity = Gravity.CENTER
-                    background = ctx.pressable(if (canAwait) UiColors.Blue else UiColors.Disabled, 8)
-                    isEnabled = canAwait
-                    setOnClickListener { confirmAwait(o) }
-                }, lp(0, dp(44), 1f).apply { leftMargin = dp(8) })
+                val size = if (actions.size > 2) 13 else 15
+                actions.forEachIndexed { i, (label, primary, onTap) ->
+                    val cancel = label == R.string.order_cancel
+                    val color = if (cancel) UiColors.Price else UiColors.Blue
+                    addView(ctx.text(getString(label), size, if (primary) UiColors.OnColor else color, bold = true, maxLines = 2) {
+                        gravity = Gravity.CENTER
+                        padDp(4, 0)
+                        background = if (primary) ctx.pressable(UiColors.Blue, 8) else ctx.pressable(UiColors.White, 8, color)
+                        setOnClickListener { onTap() }
+                    }, lp(0, dp(44), 1f).apply { if (i > 0) leftMargin = dp(8) })
+                }
             })
         })
     }
@@ -182,11 +197,11 @@ class OrderDetailFragment : PageFragment() {
         val ctx = requireContext()
         val arrived = o.arrivedAt != null
         return ctx.vertical {
-            background = ctx.roundedDp(UiColors.White, 10)
+            background = ctx.roundedDp(UiColors.White, 14)
             padDp(16, 14)
             addView(ctx.horizontal {
                 gravity = Gravity.TOP
-                addView(ctx.text(o.contactName.firstOrNull()?.uppercase() ?: "?", 20, UiColors.White, bold = true) {
+                addView(ctx.text(o.contactName.firstOrNull()?.uppercase() ?: "?", 20, UiColors.OnColor, bold = true) {
                     gravity = Gravity.CENTER
                     background = circle(UiColors.Blue)
                 }, lp(dp(52), dp(52)))
@@ -198,7 +213,7 @@ class OrderDetailFragment : PageFragment() {
                             row.forEachIndexed { i, c -> addView(c, lp(WRAP, WRAP).apply { if (i > 0) leftMargin = dp(4) }) }
                         }, lp().apply { topMargin = dp(6) })
                     }
-                    addView(textButton(getString(R.string.order_edit)) { nav.openOrderEdit(o.id) }, lp(WRAP, WRAP).apply { topMargin = dp(8) })
+                    if (RoleAccess.editOrderItems) addView(textButton(getString(R.string.order_edit)) { nav.openOrderEdit(o.id) }, lp(WRAP, WRAP).apply { topMargin = dp(8) })
                 }, lp(0, WRAP, 1f).apply { leftMargin = dp(12) })
             })
             addView(ctx.divider(), lp(MATCH, 1).apply { topMargin = dp(14); bottomMargin = dp(8) })
@@ -211,9 +226,8 @@ class OrderDetailFragment : PageFragment() {
             o.building?.let { addView(line(R.string.order_building, it, maxLines = Int.MAX_VALUE)) }
             addView(line(R.string.order_additional_info, o.additionalInfo ?: "—", maxLines = Int.MAX_VALUE))
             o.adminInfo?.let { addView(line(R.string.order_admin_info, it, UiColors.Amber, maxLines = Int.MAX_VALUE)) }
-            addView(
-                if (arrived) ctx.text(getString(R.string.order_delivery_arrived_locked), 13, UiColors.Grey)
-                else textButton(getString(R.string.order_edit_delivery)) { showDeliveryEdit(o) },
+            if (arrived) addView(ctx.text(getString(R.string.order_delivery_arrived_locked), 13, UiColors.Grey), lp(WRAP, WRAP).apply { topMargin = dp(8); bottomMargin = dp(6) })
+            else if (RoleAccess.editDeliveryInfo) addView(textButton(getString(R.string.order_edit_delivery)) { showDeliveryEdit(o) },
                 lp(WRAP, WRAP).apply { topMargin = dp(8); bottomMargin = dp(6) })
             addView(line(R.string.order_created, o.createdAt))
             addView(line(R.string.order_client, o.clientName))
@@ -224,7 +238,7 @@ class OrderDetailFragment : PageFragment() {
                 gravity = Gravity.CENTER_VERTICAL
                 addView(line(R.string.order_arrived, o.arrivedAt ?: getString(R.string.order_not_arrived),
                     if (arrived) UiColors.Title else UiColors.Grey), lp(0, WRAP, 1f))
-                if (!arrived) {
+                if (!arrived && RoleAccess.editDeliveryTime) {
                     addView(textButton(getString(R.string.order_edit_time)) { pickDeliveryTime(o) }, lp(WRAP, WRAP).apply { leftMargin = dp(8) })
                 }
             }, lp().apply { topMargin = dp(4) })
@@ -426,7 +440,7 @@ class OrderDetailFragment : PageFragment() {
     private fun section(@StringRes title: Int, content: LinearLayout.() -> Unit): View {
         val ctx = requireContext()
         return ctx.vertical {
-            background = ctx.roundedDp(UiColors.White, 10)
+            background = ctx.roundedDp(UiColors.White, 14)
             padDp(16, 14)
             addView(ctx.text(getString(title), 16, UiColors.Title, bold = true), lp().apply { bottomMargin = dp(8) })
             content()
@@ -442,6 +456,12 @@ class OrderDetailFragment : PageFragment() {
         addView(line(R.string.order_price, money(o.price), UiColors.Price, bold = true))
         addView(line(R.string.order_delivery_request, o.deliveryRequestAt))
         addView(line(R.string.order_reason, o.reason ?: "—", maxLines = Int.MAX_VALUE))
+        // Order processing: printed, packed, shipped together, refunded (only what applies).
+        o.printedAt?.let { addView(line(R.string.op_printed_line, if (o.printCount > 1) getString(R.string.op_printed_times, it, o.printCount) else it)) }
+        o.packedAt?.let { addView(line(R.string.op_packed_line, o.packedBy?.let { by -> "$it · $by" } ?: it)) }
+        o.shipmentNo?.let { addView(line(R.string.op_shipment_line, it, UiColors.Blue)) }
+        delivererRow(o)
+        if (o.refundedAmount > 0) addView(line(R.string.op_refunded_line, money(o.refundedAmount), UiColors.Price, bold = true))
     }
 
     /**
@@ -478,7 +498,7 @@ class OrderDetailFragment : PageFragment() {
             else getString(R.string.order_history_more, events.size - HISTORY_SHOWN)
             addView(ctx.horizontal {
                 gravity = Gravity.CENTER
-                background = ctx.pressable(UiColors.White, 6, UiColors.Border)
+                background = ctx.pressable(UiColors.White, 12, UiColors.Border)
                 addView(ctx.text(label, 13, UiColors.Blue, bold = true))
                 addView(ctx.icon(R.drawable.ic_tb_chevron_down, UiColors.Blue, 16).apply {
                     rotation = if (historyOpen) 180f else 0f
@@ -504,6 +524,7 @@ class OrderDetailFragment : PageFragment() {
                     addView(line(R.string.order_item_number, item.product.number, labelDp = 84))
                     addView(line(R.string.order_item_inventory_id, item.inventoryId, labelDp = 84))
                     addView(line(R.string.order_item_amount, item.quantity.toString(), labelDp = 84))
+                    if (item.returnedQuantity > 0) addView(line(R.string.op_returned_line, item.returnedQuantity.toString(), UiColors.Price, labelDp = 84))
                     addView(line(R.string.order_item_unit_price, money(item.unitPrice), labelDp = 84))
                     addView(line(R.string.order_item_price, money(item.price), UiColors.Price, bold = true, labelDp = 84))
                 }, lp(0, WRAP, 1f).apply { leftMargin = dp(12) })
@@ -519,13 +540,87 @@ class OrderDetailFragment : PageFragment() {
             addView(ctx.text(value, if (total) 18 else 14, if (total) UiColors.Price else UiColors.Title, bold = true))
         }
         return ctx.vertical {
-            background = ctx.roundedDp(UiColors.White, 10)
+            background = ctx.roundedDp(UiColors.White, 14)
             padDp(16, 14)
             addView(row(R.string.order_sales_price, money(o.salesPrice)))
             addView(row(R.string.order_delivery_fee, if (o.deliveryFee == 0.0) getString(R.string.order_fee_free) else money(o.deliveryFee)),
                 lp().apply { topMargin = dp(8) })
             addView(ctx.divider(), lp(MATCH, 1).apply { topMargin = dp(12); bottomMargin = dp(12) })
             addView(row(R.string.order_total_price, money(o.price), total = true))
+        }
+    }
+
+    /**
+     * Deliverer: the name (or "Not assigned") with Assign / Change at the end. Before delivery Assign delivery allows it,
+     * during delivery Change deliverer; once delivered the name stays and nothing can change it.
+     */
+    private fun LinearLayout.delivererRow(o: Order) {
+        val ctx = requireContext()
+        val delivering = o.status == OrderStatus.PROGRESSING && o.arrivedAt == null
+        val editable = o.arrivedAt == null && (if (delivering) RoleAccess.changeDeliverer else RoleAccess.assignDeliverer)
+        if (o.delivererName == null && !editable) return
+        addView(ctx.horizontal {
+            gravity = Gravity.CENTER_VERTICAL
+            addView(ctx.text(getString(R.string.order_deliverer), 13, UiColors.Grey), lp(ctx.dp(112), WRAP))
+            addView(ctx.text(o.delivererName ?: getString(R.string.order_deliverer_none), 13,
+                if (o.delivererName == null) UiColors.Amber else UiColors.Title, maxLines = 1), lp(0, WRAP, 1f))
+            if (editable) addView(ctx.text(getString(if (o.delivererName == null) R.string.order_deliverer_assign else R.string.order_deliverer_change),
+                13, UiColors.Blue, bold = true, maxLines = 1) {
+                padDp(8, 4)
+                background = com.healthplus.app.ui.kit.selectableBorderless(ctx)
+                setOnClickListener { pickDeliverer(o) }
+            })
+            layoutParams = lp().apply { topMargin = ctx.dp(2) }
+        })
+    }
+
+    /** Sheet of the shop's deliverers (with how many orders each is delivering now); the current one is ticked. */
+    private fun pickDeliverer(o: Order) {
+        viewLifecycleOwner.lifecycleScope.launch {
+            val r = repo.delivererOptions()
+            val ctx = context ?: return@launch
+            if (view == null) return@launch
+            val list = when (r) {
+                is ApiResult.Failure -> { Toast.makeText(ctx, r.messageRes(), Toast.LENGTH_LONG).show(); return@launch }
+                is ApiResult.Success -> r.data
+            }
+            var sheet: android.app.Dialog? = null
+            val content = ctx.vertical {
+                padDp(0, 12, 0, 16)
+                addView(ctx.text(getString(R.string.order_deliverer_pick), 17, UiColors.Title, bold = true) { padDp(16, 4, 16, 8) })
+                if (list.isEmpty()) addView(ctx.text(getString(R.string.order_deliverer_empty), 14, UiColors.Grey, maxLines = 4) { padDp(16, 8) })
+                list.forEach { d ->
+                    val current = d.id == o.delivererId
+                    addView(ctx.horizontal {
+                        gravity = Gravity.CENTER_VERTICAL
+                        padDp(16, 10)
+                        background = com.healthplus.app.ui.kit.selectable(ctx)
+                        addView(ctx.vertical {
+                            addView(ctx.text("${d.name} (${d.username})", 15, UiColors.Title, bold = current, maxLines = 1))
+                            addView(ctx.text(listOfNotNull(d.phone, resources.getQuantityString(R.plurals.order_deliverer_busy, d.delivering, d.delivering))
+                                .joinToString(" · "), 12, UiColors.Grey, maxLines = 1))
+                        }, lp(0, WRAP, 1f))
+                        if (current) addView(ctx.icon(R.drawable.ic_tb_check, UiColors.Blue, 20), lp(ctx.dp(20), ctx.dp(20)))
+                        setOnClickListener {
+                            sheet?.dismiss()
+                            if (!current) change({ repo.setDeliverer(o.id, d.id) }) {
+                                Toast.makeText(requireContext(), getString(R.string.order_deliverer_done, d.name), Toast.LENGTH_SHORT).show()
+                                render()
+                            }
+                        }
+                    })
+                }
+                // Take the assignment away (before delivery only: an order on its way needs someone).
+                if (o.delivererId != null && o.status != OrderStatus.PROGRESSING) addView(ctx.text(getString(R.string.order_deliverer_remove), 14, UiColors.Price, bold = true) {
+                    padDp(16, 12)
+                    background = com.healthplus.app.ui.kit.selectable(ctx)
+                    setOnClickListener {
+                        sheet?.dismiss()
+                        change({ repo.setDeliverer(o.id, null) }) { render() }
+                    }
+                })
+            }
+            sheet = track(ctx.bottomSheet(content))
         }
     }
 
@@ -551,6 +646,42 @@ class OrderDetailFragment : PageFragment() {
                 change({ repo.cancel(o.id) }) {
                     Toast.makeText(requireContext(), R.string.order_cancelled, Toast.LENGTH_SHORT).show()
                     nav.back()
+                }
+            },
+        ))
+    }
+
+    private fun confirmAccept(o: Order) {
+        track(requireContext().confirmPopup(
+            icon = R.drawable.ic_tb_circle_check,
+            message = getString(R.string.order_accept_confirm),
+            detail = getString(R.string.order_number, o.number),
+            confirmLabel = getString(R.string.order_accept),
+            cancelLabel = getString(R.string.cancel),
+            accent = UiColors.Blue,
+            onConfirm = {
+                change({ repo.accept(o.id) }) {
+                    Toast.makeText(requireContext(), R.string.order_accept_done, Toast.LENGTH_SHORT).show()
+                    render()
+                }
+            },
+        ))
+    }
+
+    /** Delivery completed; orders shipped together complete together (the server does it, the note says so). */
+    private fun confirmArrive(o: Order) {
+        track(requireContext().confirmPopup(
+            icon = R.drawable.ic_tb_circle_check,
+            message = getString(R.string.order_complete_confirm),
+            detail = getString(R.string.order_number, o.number) + (o.shipmentNo?.let { "\n" + getString(R.string.order_complete_shipment, it) } ?: "") +
+                (if (!o.payment.paid) "\n" + getString(R.string.order_complete_cash) else ""),
+            confirmLabel = getString(R.string.order_complete),
+            cancelLabel = getString(R.string.cancel),
+            accent = UiColors.Blue,
+            onConfirm = {
+                change({ repo.arrive(o.id) }) {
+                    Toast.makeText(requireContext(), R.string.order_complete_done, Toast.LENGTH_SHORT).show()
+                    render()
                 }
             },
         ))
@@ -602,6 +733,13 @@ private fun OrderEventType.label(): Int = when (this) {
     OrderEventType.ORDER_EDITED -> R.string.order_event_edited
     OrderEventType.DELIVERY_INFO_EDITED -> R.string.order_event_delivery_info
     OrderEventType.PRODUCTS_EDITED -> R.string.order_event_products
+    OrderEventType.ARRIVED -> R.string.order_event_arrived
+    OrderEventType.CANCELED -> R.string.order_event_canceled
+    OrderEventType.PRINTED -> R.string.order_event_printed
+    OrderEventType.PACKED -> R.string.order_event_packed
+    OrderEventType.SHIPMENT -> R.string.order_event_shipment
+    OrderEventType.RETURNED -> R.string.order_event_returned
+    OrderEventType.DELIVERER -> R.string.order_event_deliverer
 }
 
 @StringRes

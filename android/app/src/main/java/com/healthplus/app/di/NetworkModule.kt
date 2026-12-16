@@ -90,6 +90,11 @@ object NetworkModule {
 
     @Provides
     @Singleton
+    fun notificationApi(retrofit: Retrofit): com.healthplus.app.data.remote.shop.NotificationApi =
+        retrofit.create(com.healthplus.app.data.remote.shop.NotificationApi::class.java)
+
+    @Provides
+    @Singleton
     fun shopOrderApi(retrofit: Retrofit): ShopOrderApi = retrofit.create(ShopOrderApi::class.java)
 
     @Provides
@@ -111,4 +116,29 @@ object NetworkModule {
     @Provides
     @Singleton
     fun shopFeatureApi(retrofit: Retrofit): ShopFeatureApi = retrofit.create(ShopFeatureApi::class.java)
+
+    @Provides
+    @Singleton
+    fun warehouseApi(retrofit: Retrofit): com.healthplus.app.data.remote.shop.WarehouseApi =
+        retrofit.create(com.healthplus.app.data.remote.shop.WarehouseApi::class.java)
+
+    @Provides
+    @Singleton
+    fun orderProcessingApi(retrofit: Retrofit): com.healthplus.app.data.remote.shop.OrderProcessingApi =
+        retrofit.create(com.healthplus.app.data.remote.shop.OrderProcessingApi::class.java)
+
+    @Provides
+    @Singleton
+    fun filesApi(retrofit: Retrofit): com.healthplus.app.data.remote.shop.FilesApi =
+        retrofit.create(com.healthplus.app.data.remote.shop.FilesApi::class.java)
+
+    @Provides
+    @Singleton
+    fun analysisApi(retrofit: Retrofit): com.healthplus.app.data.remote.shop.AnalysisApi =
+        retrofit.create(com.healthplus.app.data.remote.shop.AnalysisApi::class.java)
+
+    @Provides
+    @Singleton
+    fun siteApi(retrofit: Retrofit): com.healthplus.app.data.remote.shop.SiteApi =
+        retrofit.create(com.healthplus.app.data.remote.shop.SiteApi::class.java)
 }

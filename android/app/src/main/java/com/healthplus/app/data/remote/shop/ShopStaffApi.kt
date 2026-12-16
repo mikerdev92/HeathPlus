@@ -37,6 +37,10 @@ interface ShopStaffApi {
     @DELETE("api/shop/staff/{id}")
     suspend fun delete(@Path("id") id: Long): ApiEnvelope<JsonElement>
 
+    /** Staff approval status: ban (DISABLED) or allow again (ACTIVE). */
+    @retrofit2.http.PATCH("api/shop/staff/{id}/status")
+    suspend fun setStatus(@Path("id") id: Long, @Body body: StaffStatusDto): ApiEnvelope<JsonElement>
+
     @GET("api/shop/roles")
     suspend fun roles(): ApiEnvelope<List<RoleDto>>
 
@@ -77,3 +81,6 @@ data class PasswordDto(val password: String)
 
 @Serializable
 data class RoleCreateDto(val name: String, val permissions: Set<String>)
+
+@kotlinx.serialization.Serializable
+data class StaffStatusDto(val status: String)

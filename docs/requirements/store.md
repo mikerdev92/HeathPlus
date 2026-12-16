@@ -45,7 +45,7 @@ they need, but cannot change other users, add or edit products, or manage a shop
 - **Addresses**: up to 20; recipient, mobile (11 digits starting with 199 or 197), address, building; one default
   (the first is the default). From checkout a tap chooses the address.
 - **My page** (Me tab): profile card (tap → My profile) with favourites / cart / addresses counts, My orders by
-  state with counts, My services, and what the Normal user role can and cannot do.
+  state with counts, My services, an ad banner (home health devices → Devices) and Popular products (the 4 best sellers).
 
 ## State mapping (buyer tab ← order status)
 

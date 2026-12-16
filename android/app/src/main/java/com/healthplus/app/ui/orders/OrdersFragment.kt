@@ -67,6 +67,7 @@ import com.healthplus.app.ui.kit.toastResult
 import com.healthplus.app.ui.messageRes
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.flow.combine
+import com.healthplus.app.ui.kit.tone
 
 /**
  * Orders (bottom navigation) = Delivery → Order list: header with the sidebar button, page name, reload and
@@ -196,8 +197,11 @@ class OrdersFragment : MainPageFragment() {
         val ctx = requireContext()
         return ctx.vertical {
             padDp(0, 12)
-            background = selectable(ctx)
-            onClick { nav.openOrder(o.id, vm.query.value) }
+            // Details only for roles that may open them (the list is open to every order permission).
+            if (com.healthplus.app.data.store.RoleAccess.orderDetails) {
+                background = selectable(ctx)
+                onClick { nav.openOrder(o.id, vm.query.value) }
+            }
             addView(ctx.horizontal {
                 gravity = Gravity.TOP
                 addView(ctx.text(getString(R.string.order_number, o.number), 15, UiColors.Title, bold = true, maxLines = 1),
@@ -339,7 +343,7 @@ class OrdersFragment : MainPageFragment() {
                         gravity = Gravity.CENTER_VERTICAL
                         minimumHeight = dp(44)
                         padDp(12, 0)
-                        background = ctx.pressable(UiColors.White, 6, UiColors.Border)
+                        background = ctx.pressable(UiColors.White, 12, UiColors.Border)
                         onClick {
                             optionSheet(getString(R.string.order_filter_created), OrderPeriod.entries.map { getString(it.label()) },
                                 OrderPeriod.entries.indexOf(period)) { period = OrderPeriod.entries[it]; refresh() }
@@ -409,8 +413,8 @@ class OrdersFragment : MainPageFragment() {
         val stopped = op != null && !op.running && !op.suspended
         val (bg, border, iconColor) = when {
             op?.suspended == true -> Triple(UiColors.PageGrey, UiColors.Border, UiColors.Grey)
-            stopped -> Triple(0xFFFDECEC.toInt(), 0xFFF3B9B7.toInt(), UiColors.Price)
-            else -> Triple(0xFFFFF6E5.toInt(), 0xFFF6D9A8.toInt(), UiColors.Amber)
+            stopped -> Triple(tone(0xFFFDECEC.toInt()), tone(0xFFF3B9B7.toInt()), UiColors.Price)
+            else -> Triple(tone(0xFFFFF6E5.toInt()), tone(0xFFF6D9A8.toInt()), UiColors.Amber)
         }
         val lines = mutableListOf<CharSequence>()
         val title: String
@@ -447,7 +451,7 @@ class OrdersFragment : MainPageFragment() {
                 }, lp(0, WRAP, 1f))
             })
             addView(ctx.horizontal {
-                if (op?.suspended != true) {
+                if (op?.suspended != true && com.healthplus.app.data.store.RoleAccess.resumeOperations) {
                     val busy = vm.resuming.value
                     val label = getString(if (busy) R.string.orders_returning else R.string.orders_return_operations)
                     addView(ctx.outlineButton(label, if (busy) UiColors.Grey else UiColors.Blue, heightDp = 34, sizeSp = 13) {
@@ -477,19 +481,19 @@ private fun TextView.wrapping(): TextView = apply {
 
 fun android.content.Context.statusChip(s: OrderStatus): View {
     val (fg, bg) = when (s) {
-        OrderStatus.NOT_PROCESSED -> UiColors.Amber to 0xFFFFF3E0.toInt()
+        OrderStatus.NOT_PROCESSED -> UiColors.Amber to tone(0xFFFFF3E0.toInt())
         OrderStatus.PAID -> UiColors.Blue to UiColors.SoftBlue
-        OrderStatus.ACCEPTED -> 0xFF0E8C8C.toInt() to 0xFFE0F4F4.toInt()
-        OrderStatus.PROGRESSING -> 0xFF2E9E5B.toInt() to 0xFFE6F6EC.toInt()
-        OrderStatus.REQUEST -> 0xFF7A4CD9.toInt() to 0xFFF0EAFC.toInt()
+        OrderStatus.ACCEPTED -> tone(0xFF0E8C8C.toInt()) to tone(0xFFE0F4F4.toInt())
+        OrderStatus.PROGRESSING -> tone(0xFF2E9E5B.toInt()) to tone(0xFFE6F6EC.toInt())
+        OrderStatus.REQUEST -> tone(0xFF7A4CD9.toInt()) to tone(0xFFF0EAFC.toInt())
     }
     return chip(getString(s.label()), fg, bg)
 }
 
 fun android.content.Context.badgeChip(b: OrderBadge): View {
     val (fg, bg) = when (b) {
-        OrderBadge.EXCEPTION, OrderBadge.URGENT, OrderBadge.OVERDUE -> 0xFFD9433F.toInt() to 0xFFFDECEC.toInt()
-        OrderBadge.CANCEL_REQUEST, OrderBadge.RETURN_REQUEST -> 0xFF7A4CD9.toInt() to 0xFFF0EAFC.toInt()
+        OrderBadge.EXCEPTION, OrderBadge.URGENT, OrderBadge.OVERDUE -> tone(0xFFD9433F.toInt()) to tone(0xFFFDECEC.toInt())
+        OrderBadge.CANCEL_REQUEST, OrderBadge.RETURN_REQUEST -> tone(0xFF7A4CD9.toInt()) to tone(0xFFF0EAFC.toInt())
         OrderBadge.CASH_ON_DELIVERY, OrderBadge.FIRST_ORDER -> UiColors.Grey to UiColors.PageGrey
     }
     return chip(getString(b.label()), fg, bg)

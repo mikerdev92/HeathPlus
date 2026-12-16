@@ -131,6 +131,14 @@ class ApprovedProductsViewModel @Inject constructor(
     fun setStock(productId: Long, stock: Int, reason: String) = run { products.setListingStock(productId, stock, reason) }
 
     fun moveToTrash(productId: Long) = run { products.moveToTrash(productId) }
+    fun delete(productId: Long) = run { products.deleteListing(productId) }
+    fun setFeatured(productId: Long, on: Boolean) = run { products.setFeatured(productId, on) }
+    fun resetChanges(productId: Long) = run { products.resetChanges(productId) }
+    fun setHints(productId: Long, hints: List<String>, done: (ApiResult<Unit>) -> Unit) {
+        viewModelScope.launch { done(products.setHints(productId, hints)) }
+    }
+    suspend fun exportProducts() = products.exportProducts()
+    suspend fun exportInventory() = products.exportInventory()
 
     /** Take a listing out of Trash: it sells again. */
     fun restore(productId: Long) = run { products.restoreFromTrash(productId) }

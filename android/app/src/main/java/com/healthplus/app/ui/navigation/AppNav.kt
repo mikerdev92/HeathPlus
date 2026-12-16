@@ -10,6 +10,8 @@ interface AppNav {
     fun openTab(tab: MainTab)
     fun openNotice(id: Long)
     fun openNoticeList()
+    /** The bell: the notification inbox, on top of the current page. */
+    fun openNotifications()
     fun openDrawerItem(item: DrawerItem)
     /** Shop sidebar → My page: the store side (Normal user role), on My page. */
     fun openUserPage()
@@ -21,7 +23,17 @@ interface AppNav {
     fun switchToShop()
     /** Shop sidebar → My page. */
     fun switchToUser()
+    /** To the pages of the shop the user works for (their staff role). */
+    fun switchToRole()
+    /** Store sidebar → To my consignor page (only for consignors). */
+    fun openConsignorPage()
     fun openStoreProduct(id: Long)
+
+    /** A listing as customers see it in the store (Preview; it cannot be bought from there). */
+    fun openProductPreview(id: Long)
+
+    /** Management information → About us (tab 0) or Team (tab 1). */
+    fun openSitePages(tab: Int)
     /** A category's products ([kind] null = all). */
     fun openStoreProducts(kind: String?)
     /** Checkout: [line] for Buy now, null for the cart's selected lines. */

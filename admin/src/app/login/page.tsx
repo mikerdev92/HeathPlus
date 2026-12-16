@@ -5,6 +5,7 @@ import { App, Button, Card, Form, Input, Typography } from "antd";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { LanguageSwitch } from "@/components/LanguageSwitch";
+import { ThemeSwitch } from "@/components/ThemeSwitch";
 import { useI18n } from "@/i18n/I18nProvider";
 import { useAuth } from "@/lib/auth";
 import { isStaff } from "@/lib/rbac";
@@ -34,9 +35,10 @@ export default function LoginPage() {
   }
 
   return (
-    <main style={{ minHeight: "100vh", display: "grid", placeItems: "center", background: "#f0f4f4" }}>
-      <div style={{ position: "absolute", top: 16, right: 16 }}>
+    <main style={{ minHeight: "100vh", display: "grid", placeItems: "center", background: "var(--hp-login-bg)" }}>
+      <div style={{ position: "absolute", top: 16, right: 16, display: "flex", gap: 8 }}>
         <LanguageSwitch />
+        <ThemeSwitch />
       </div>
       <Card style={{ width: 380 }}>
         <Typography.Title level={3} style={{ marginTop: 0 }}>

@@ -2,6 +2,10 @@
 <resources>
     <color name="ic_launcher_background">#FFFFFF</color>
     <color name="splash_background">#FFFFFF</color>
-    <color name="hp_blue">#1E5BD8</color>
-    <color name="hp_title">#1B1F24</color>
+    <color name="hp_blue">#2563EB</color>
+    <color name="hp_title">#0F172A</color>
+    <!-- Card / sheet surface and the status bar's icon colour; dark values in values-night. -->
+    <color name="hp_surface">#FFFFFF</color>
+    <color name="hp_auth_field">#E0FFFFFF</color>
+    <bool name="hp_light_status_bar">true</bool>
 </resources>

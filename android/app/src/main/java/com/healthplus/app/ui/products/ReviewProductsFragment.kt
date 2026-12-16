@@ -62,6 +62,7 @@ import android.widget.Toast
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.merge
+import com.healthplus.app.ui.kit.tone
 
 /**
  * Under review (Products sheet → Under review), in the Approved listings style. Header: sidebar button, title,
@@ -98,7 +99,7 @@ class ReviewProductsFragment : MainPageFragment() {
             // The list, with the round "+" (Create draft) button floating at its bottom right.
             addView(ctx.frame {
                 addView(lazy.view, flp())
-                addView(createDraftButton(), flp(dp(52), dp(52), Gravity.BOTTOM or Gravity.END) {
+                if (com.healthplus.app.data.store.RoleAccess.loadProducts) addView(createDraftButton(), flp(dp(52), dp(52), Gravity.BOTTOM or Gravity.END) {
                     rightMargin = dp(16); bottomMargin = dp(16)
                 })
             }, lp(MATCH, 0, 1f))
@@ -313,27 +314,35 @@ class ReviewProductsFragment : MainPageFragment() {
         val withdraw = getString(R.string.review_withdraw) to {
             confirm(R.drawable.ic_tb_refresh, R.string.review_withdraw_confirm, s, R.string.review_withdraw) { vm.withdraw(id) }
         }
+        // Only what the staff member's role allows: Product registration for edit / submit / withdraw.
+        val load = com.healthplus.app.data.store.RoleAccess.loadProducts
         val buttons: List<Pair<String, () -> Unit>> = when (s.status) {
-            ReviewStatus.DRAFT -> listOf(edit, submit(R.string.review_submit))
-            ReviewStatus.UPDATING -> listOf(edit, withdraw)
-            ReviewStatus.REVIEWING -> listOf(withdraw)
-            ReviewStatus.REJECTED -> listOf(edit, submit(R.string.review_resubmit))
-            ReviewStatus.TRASH -> listOf(getString(R.string.restore) to {
-                confirm(R.drawable.ic_tb_refresh, R.string.review_restore_confirm, s, R.string.restore) { vm.restore(id) }
-            })
+            ReviewStatus.DRAFT -> if (load) listOf(edit, submit(R.string.review_submit)) else emptyList()
+            ReviewStatus.UPDATING -> if (load) listOf(edit, withdraw) else emptyList()
+            ReviewStatus.REVIEWING -> if (load) listOf(withdraw) else emptyList()
+            ReviewStatus.REJECTED -> if (load) listOf(edit, submit(R.string.review_resubmit)) else emptyList()
+            // In Trash: Delete for good and Restore, each if the role allows it (Restore last: it is the blue one).
+            ReviewStatus.TRASH -> listOfNotNull(
+                if (com.healthplus.app.data.store.RoleAccess.deleteProducts) getString(R.string.delete) to {
+                    confirm(R.drawable.ic_tb_trash, R.string.listing_delete_confirm, s, R.string.delete) { vm.delete(id) }
+                } else null,
+                if (com.healthplus.app.data.store.RoleAccess.restoreProducts) getString(R.string.restore) to {
+                    confirm(R.drawable.ic_tb_refresh, R.string.review_restore_confirm, s, R.string.restore) { vm.restore(id) }
+                } else null,
+            )
         }
-        val canTrash = s.status == ReviewStatus.DRAFT || s.status == ReviewStatus.REJECTED
+        val canTrash = (s.status == ReviewStatus.DRAFT || s.status == ReviewStatus.REJECTED) && com.healthplus.app.data.store.RoleAccess.moveToTrash
         return ctx.horizontal {
             buttons.forEachIndexed { i, (label, action) ->
                 // The main action of the row (Submit, Resubmit, Withdraw, Restore) is blue.
-                val blue = i == buttons.lastIndex && label != getString(R.string.edit)
+                val blue = i == buttons.lastIndex && label != getString(R.string.edit) && label != getString(R.string.delete)
                 addView(lowButton(text = label, textColor = if (blue) UiColors.Blue else UiColors.Title, onClick = action),
                     lp(0, dp(30), 1f).apply { if (i > 0) leftMargin = dp(6) })
             }
             if (canTrash) addView(lowButton(icon = R.drawable.ic_tb_trash, tint = PriceColor,
                 description = getString(R.string.listing_move_to_trash)) {
                 confirm(R.drawable.ic_tb_trash, R.string.review_trash_confirm, s, R.string.listing_move_to_trash, UiColors.Price) { vm.trash(id) }
-            }, lp(0, dp(30), 1f).apply { leftMargin = dp(6) })
+            }, lp(0, dp(30), 1f).apply { if (buttons.isNotEmpty()) leftMargin = dp(6) })
         }
     }
 
@@ -348,7 +357,7 @@ class ReviewProductsFragment : MainPageFragment() {
             background = ctx.pressable(UiColors.Blue, 26)
             contentDescription = getString(R.string.draft_create)
             onClick { nav.openDraft(null) }
-            addView(ctx.icon(R.drawable.ic_tb_plus, UiColors.White, 24), flp(dp(24), dp(24), Gravity.CENTER))
+            addView(ctx.icon(R.drawable.ic_tb_plus, UiColors.OnColor, 24), flp(dp(24), dp(24), Gravity.CENTER))
             // A little lift above the list on Android 5+.
             if (android.os.Build.VERSION.SDK_INT >= 21) elevation = dp(4).toFloat()
         }
@@ -370,9 +379,9 @@ class ReviewProductsFragment : MainPageFragment() {
     private fun reviewChip(s: ReviewStatus): View {
         val (fg, bg) = when (s) {
             ReviewStatus.DRAFT -> UiColors.Grey to UiColors.PageGrey
-            ReviewStatus.UPDATING -> 0xFFE67700.toInt() to 0xFFFFF4E6.toInt()
+            ReviewStatus.UPDATING -> tone(0xFFE67700.toInt()) to tone(0xFFFFF4E6.toInt())
             ReviewStatus.REVIEWING -> UiColors.Blue to UiColors.SoftBlue
-            ReviewStatus.REJECTED -> 0xFFD9433F.toInt() to 0xFFFDECEC.toInt()
+            ReviewStatus.REJECTED -> tone(0xFFD9433F.toInt()) to tone(0xFFFDECEC.toInt())
             ReviewStatus.TRASH -> UiColors.Grey to UiColors.PageGrey
         }
         return requireContext().chip(getString(s.label()), fg, bg)
@@ -412,7 +421,7 @@ class ReviewProductsFragment : MainPageFragment() {
     ): View {
         val ctx = requireContext()
         return ctx.frame {
-            background = ctx.pressable(UiColors.White, 6, UiColors.Border)
+            background = ctx.pressable(UiColors.White, 12, UiColors.Border)
             contentDescription = description
             if (text != null) addView(ctx.text(text, 12, textColor, maxLines = 1), flp(WRAP, WRAP, Gravity.CENTER))
             else addView(ctx.icon(icon, tint, 16), flp(dp(16), dp(16), Gravity.CENTER))

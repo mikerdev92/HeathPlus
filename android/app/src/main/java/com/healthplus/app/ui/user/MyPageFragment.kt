@@ -12,6 +12,8 @@ import androidx.lifecycle.viewModelScope
 import com.healthplus.app.R
 import com.healthplus.app.data.remote.UserDto
 import com.healthplus.app.data.remote.shop.StoreMeDto
+import com.healthplus.app.data.remote.shop.StoreProductDto
+import com.healthplus.app.domain.ProductKind
 import com.healthplus.app.data.repository.UserRepository
 import com.healthplus.app.data.store.StoreRepository
 import com.healthplus.app.ui.kit.MATCH
@@ -22,6 +24,9 @@ import com.healthplus.app.ui.kit.circle
 import com.healthplus.app.ui.kit.clickableArea
 import com.healthplus.app.ui.kit.collect
 import com.healthplus.app.ui.kit.dp
+import com.healthplus.app.ui.kit.elevate
+import com.healthplus.app.ui.kit.gradient
+import com.healthplus.app.ui.kit.iconBadge
 import com.healthplus.app.ui.kit.flp
 import com.healthplus.app.ui.kit.frame
 import com.healthplus.app.ui.kit.horizontal
@@ -40,29 +45,34 @@ import com.healthplus.app.ui.navigation.nav
 import com.healthplus.app.ui.store.BuyerTab
 import com.healthplus.app.ui.store.UserDrawerItem
 import com.healthplus.app.ui.store.UserTab
+import com.healthplus.app.ui.store.productGrid
 import dagger.hilt.android.AndroidEntryPoint
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import javax.inject.Inject
+import com.healthplus.app.ui.kit.tone
 
 @HiltViewModel
 class MyPageViewModel @Inject constructor(private val users: UserRepository, private val store: StoreRepository) : ViewModel() {
     val profile: StateFlow<UserDto?> = users.profile
     val me: StateFlow<StoreMeDto?> = store.me
+    val popular = MutableStateFlow<List<StoreProductDto>>(emptyList())
 
     init { refresh() }
 
     fun refresh() {
         viewModelScope.launch { users.refresh() }
         viewModelScope.launch { store.refreshMe() }
+        viewModelScope.launch { store.products(null, null, "SALES", 1, 4).data?.let { popular.value = it.items.take(4) } }
     }
 }
 
 /**
  * My page (bottom tab on the store side): the user with the **Normal user** role — a shopper who joins the store,
  * orders and buys, but cannot change other users or add / edit products. Profile card, favourites / cart / addresses,
- * My orders by state, the store's services and what the role can and cannot do. Every figure is the user's own.
+ * My orders by state, the store's services, an ad banner and popular products. Every figure is the user's own.
  */
 @AndroidEntryPoint
 class MyPageFragment : MainPageFragment() {
@@ -71,19 +81,22 @@ class MyPageFragment : MainPageFragment() {
     override val selectedUserItem get() = UserDrawerItem.MY
     private lateinit var profileBox: LinearLayout
     private lateinit var ordersBox: LinearLayout
+    private lateinit var popularBox: LinearLayout
 
     override fun build(frame: PageFrame, savedInstanceState: Bundle?) {
         val ctx = requireContext()
         frame.setHeader(whiteHeader(getString(R.string.user_page)).view)
         profileBox = ctx.vertical()
         ordersBox = ctx.vertical()
+        popularBox = ctx.vertical()
         val page = ctx.vertical {
             setBackgroundColor(UiColors.PageGrey)
             padDp(12)
             addView(profileBox, lp())
             addView(ordersBox, lp().apply { topMargin = ctx.dp(12) })
             addView(servicesCard(), lp().apply { topMargin = ctx.dp(12) })
-            addView(roleCard(), lp().apply { topMargin = ctx.dp(12) })
+            addView(adBanner(), lp().apply { topMargin = ctx.dp(12) })
+            addView(popularBox, lp().apply { topMargin = ctx.dp(16) })
         }
         val scroll = ctx.vScroll(page).apply { setBackgroundColor(UiColors.PageGrey) }
         frame.hideNavWhileScrolling(scroll)
@@ -92,6 +105,7 @@ class MyPageFragment : MainPageFragment() {
             renderProfile(p, m)
             renderOrders(m)
         }
+        collect(vm.popular) { renderPopular(it) }
     }
 
     override fun onResume() {
@@ -114,7 +128,7 @@ class MyPageFragment : MainPageFragment() {
                     background = circle(UiColors.White)
                 }, lp(ctx.dp(52), ctx.dp(52)))
                 addView(ctx.vertical {
-                    addView(ctx.text(name ?: "-", 17, UiColors.White, bold = true, maxLines = 1))
+                    addView(ctx.text(name ?: "-", 17, UiColors.OnColor, bold = true, maxLines = 1))
                     if (p != null) {
                         addView(ctx.text(listOfNotNull(p.cid, p.netId).joinToString(" · "), 12, 0xDDFFFFFF.toInt(), maxLines = 1),
                             lp(WRAP, WRAP).apply { topMargin = ctx.dp(2) })
@@ -122,8 +136,8 @@ class MyPageFragment : MainPageFragment() {
                     addView(ctx.chip(getString(R.string.mp_role_normal), UiColors.Blue, UiColors.White, sizeSp = 11),
                         lp(WRAP, WRAP).apply { topMargin = ctx.dp(6) })
                 }, lp(0, WRAP, 1f).apply { leftMargin = ctx.dp(12) })
-                addView(ctx.text(getString(R.string.mp_profile), 12, UiColors.White, maxLines = 1))
-                addView(ctx.icon(R.drawable.ic_tb_chevron_right, UiColors.White, 18))
+                addView(ctx.text(getString(R.string.mp_profile), 12, UiColors.OnColor, maxLines = 1))
+                addView(ctx.icon(R.drawable.ic_tb_chevron_right, UiColors.OnColor, 18))
             })
             addView(View(ctx).apply { setBackgroundColor(0x33FFFFFF) }, lp(MATCH, maxOf(1, ctx.dp(1))).apply {
                 leftMargin = ctx.dp(16); rightMargin = ctx.dp(16)
@@ -139,7 +153,7 @@ class MyPageFragment : MainPageFragment() {
                         gravity = Gravity.CENTER_HORIZONTAL
                         padDp(2, 4)
                         clickableArea(open)
-                        addView(ctx.text(value?.toString() ?: "-", 17, UiColors.White, bold = true, maxLines = 1), lp(WRAP, WRAP))
+                        addView(ctx.text(value?.toString() ?: "-", 17, UiColors.OnColor, bold = true, maxLines = 1), lp(WRAP, WRAP))
                         addView(ctx.text(getString(label), 11, 0xDDFFFFFF.toInt(), maxLines = 1), lp(WRAP, WRAP))
                     }, lp(0, WRAP, 1f))
                 }
@@ -193,35 +207,51 @@ class MyPageFragment : MainPageFragment() {
         }
     }
 
-    /** The Normal user role: what it can and cannot do in the store. */
-    private fun roleCard(): View {
+    /** Ad banner: home health devices (opens the Devices category). */
+    private fun adBanner(): View {
         val ctx = requireContext()
-        return card(R.string.mp_role_title) {
-            addView(ctx.text(getString(R.string.mp_role_desc), 13, UiColors.Grey), lp().apply { bottomMargin = ctx.dp(8) })
-            listOf(R.string.mp_can_browse, R.string.mp_can_order, R.string.mp_can_track, R.string.mp_can_review)
-                .forEach { addView(permissionRow(it, allowed = true)) }
-            listOf(R.string.mp_cannot_products, R.string.mp_cannot_users, R.string.mp_cannot_shop)
-                .forEach { addView(permissionRow(it, allowed = false)) }
+        return ctx.horizontal {
+            background = ctx.gradient(intArrayOf(tone(0xFF6366F1.toInt()), tone(0xFF4338CA.toInt())), 18)
+            elevate(3)
+            padDp(18, 16, 14, 16)
+            onClick { nav.openStoreProducts(ProductKind.DEVICE.name) }
+            addView(ctx.vertical {
+                addView(ctx.text(getString(R.string.mp_ad_title), 17, UiColors.OnColor, bold = true, maxLines = 1))
+                addView(ctx.text(getString(R.string.mp_ad_text), 12, 0xE6FFFFFF.toInt(), maxLines = 3), lp().apply { topMargin = ctx.dp(2) })
+                addView(ctx.text(getString(R.string.mp_ad_action), 12, tone(0xFF4338CA.toInt()), bold = true, maxLines = 1) {
+                    padDp(12, 6)
+                    background = ctx.pressable(UiColors.White, 20)
+                    onClick { nav.openStoreProducts(ProductKind.DEVICE.name) }
+                }, lp(WRAP, WRAP).apply { topMargin = ctx.dp(10) })
+            }, lp(0, WRAP, 1f))
+            addView(ctx.iconBadge(R.drawable.ic_tb_device_mobile, UiColors.OnColor, 0x33FFFFFF, 64, 34), lp(ctx.dp(64), ctx.dp(64)).apply { leftMargin = ctx.dp(10) })
         }
     }
 
-    private fun permissionRow(@StringRes label: Int, allowed: Boolean): View {
+    /** Popular products: the store's best sellers (hidden while there are none, e.g. offline with no cache). */
+    private fun renderPopular(items: List<StoreProductDto>) {
         val ctx = requireContext()
-        return ctx.horizontal {
-            gravity = Gravity.TOP
-            padDp(0, 5)
-            addView(ctx.icon(if (allowed) R.drawable.ic_tb_circle_check else R.drawable.ic_tb_x,
-                if (allowed) UiColors.Blue else UiColors.Price, 18), lp(ctx.dp(18), ctx.dp(18)).apply { topMargin = ctx.dp(1) })
-            addView(ctx.text(getString(label), 13, if (allowed) UiColors.Title else UiColors.Grey),
-                lp(0, WRAP, 1f).apply { leftMargin = ctx.dp(8) })
-        }
+        popularBox.removeAllViews()
+        if (items.isEmpty()) return
+        popularBox.addView(ctx.horizontal {
+            gravity = Gravity.CENTER_VERTICAL
+            padDp(4, 0, 0, 0)
+            addView(ctx.text(getString(R.string.mp_popular), 16, UiColors.Title, bold = true, maxLines = 1), lp(0, WRAP, 1f))
+            addView(ctx.horizontal {
+                padDp(6, 4, 0, 4)
+                clickableArea { nav.openStoreProducts(null) }
+                addView(ctx.text(getString(R.string.mp_view_all), 12, UiColors.Grey, maxLines = 1))
+                addView(ctx.icon(R.drawable.ic_tb_chevron_right, UiColors.Grey, 16))
+            })
+        }, lp().apply { bottomMargin = ctx.dp(10) })
+        popularBox.addView(ctx.productGrid(items) { nav.openStoreProduct(it.id) }, lp())
     }
 
     /** White section card with a title and an optional "View all >" on the right. */
     private fun card(@StringRes title: Int, onMore: (() -> Unit)? = null, content: LinearLayout.() -> Unit): View {
         val ctx = requireContext()
         return ctx.vertical {
-            background = ctx.roundedDp(UiColors.White, 8)
+            background = ctx.roundedDp(UiColors.White, 14)
             padDp(14, 12)
             addView(ctx.horizontal {
                 addView(ctx.text(getString(title), 15, UiColors.Title, bold = true, maxLines = 1), lp(0, WRAP, 1f))
@@ -246,7 +276,7 @@ class MyPageFragment : MainPageFragment() {
             onClick(onClick)
             addView(ctx.frame {
                 addView(ctx.icon(icon, UiColors.Title, 26), flp(ctx.dp(26), ctx.dp(26), Gravity.CENTER))
-                if (count > 0) addView(ctx.text(if (count > 99) "99+" else count.toString(), 9, UiColors.White, bold = true, maxLines = 1) {
+                if (count > 0) addView(ctx.text(if (count > 99) "99+" else count.toString(), 9, UiColors.OnColor, bold = true, maxLines = 1) {
                     gravity = Gravity.CENTER
                     minWidth = ctx.dp(16)
                     padDp(4, 0)

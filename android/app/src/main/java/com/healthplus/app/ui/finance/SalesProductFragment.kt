@@ -159,7 +159,7 @@ class SalesProductFragment : PageFragment() {
         totalAmount = ctx.text("", 14, UiColors.Title, bold = true, maxLines = 1)
         totalPrice = ctx.text("", 14, UiColors.Price, bold = true, maxLines = 1)
         return ctx.horizontal {
-            background = ctx.roundedDp(UiColors.White, 12)
+            background = ctx.roundedDp(UiColors.White, 16)
             padDp(12, 12)
             addView(ctx.productImage(l.product, 80), lp(ctx.dp(80), ctx.dp(80)))
             addView(ctx.vertical {
@@ -201,7 +201,7 @@ class SalesProductFragment : PageFragment() {
         val product = vm.listing!!.product
         return ctx.frame { padDp(0, 10, 0, 0) }.apply {
             addView(ctx.vertical {
-                background = ctx.roundedDp(UiColors.White, 10)
+                background = ctx.roundedDp(UiColors.White, 14)
                 padDp(14, 12)
                 addView(line(R.string.sp_order_no, o.number, bold = true))
                 addView(line(R.string.sp_inventory_id, o.inventoryId))

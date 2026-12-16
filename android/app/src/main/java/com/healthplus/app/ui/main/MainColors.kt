@@ -4,9 +4,9 @@ import com.healthplus.app.ui.kit.UiColors
 
 /** Header / panel / navigation colours (kept for existing references; see [UiColors]). */
 object MainColors {
-    const val HeaderBlue = UiColors.Blue
-    const val PanelRed = UiColors.PanelRed
-    const val TitleDark = UiColors.Title
-    const val NavSelected = UiColors.Blue
-    const val NavUnselected = UiColors.Grey
+    val HeaderBlue: Int get() = UiColors.Blue
+    val PanelRed: Int get() = UiColors.PanelRed
+    val TitleDark: Int get() = UiColors.Title
+    val NavSelected: Int get() = UiColors.Blue
+    val NavUnselected: Int get() = UiColors.Grey
 }

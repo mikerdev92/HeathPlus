@@ -56,6 +56,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import javax.inject.Inject
+import com.healthplus.app.ui.kit.tone
 
 @HiltViewModel
 class RegionServiceViewModel @Inject constructor(private val saved: SavedStateHandle) : ViewModel() {
@@ -86,8 +87,8 @@ class RegionServiceFragment : MainPageFragment() {
                 addView(searchBox(), lp().apply { setMargins(dp(16), dp(12), dp(16), dp(4)) })
                 addView(ctx.vScroll(list), lp(MATCH, 0, 1f))
             }, flp(MATCH, MATCH))
-            // Blue round + button, bottom right.
-            addView(ctx.frame {
+            // Blue round + button, bottom right (adding a region is Shipping region settings).
+            if (com.healthplus.app.data.store.AppMode.can("DELIVERY_REGION")) addView(ctx.frame {
                 // Round blue, darker while pressed; a shadow from API 21.
                 background = ctx.pressable(UiColors.Blue, 28)
                 androidx.core.view.ViewCompat.setElevation(this, dp(6).toFloat())
@@ -95,7 +96,7 @@ class RegionServiceFragment : MainPageFragment() {
                 isFocusable = true
                 contentDescription = getString(R.string.rs_add)
                 setOnClickListener { nav.openRegionEdit(null) }
-                addView(ctx.icon(R.drawable.ic_tb_plus, UiColors.White, 28), flp(dp(28), dp(28), Gravity.CENTER))
+                addView(ctx.icon(R.drawable.ic_tb_plus, UiColors.OnColor, 28), flp(dp(28), dp(28), Gravity.CENTER))
             }, flp(dp(56), dp(56), Gravity.BOTTOM or Gravity.END).apply { setMargins(0, 0, dp(20), dp(20)) })
         })
         repo.regionSync.ensure()
@@ -155,7 +156,7 @@ class RegionServiceFragment : MainPageFragment() {
             if (o == null) {
                 addView(ctx.text(getString(R.string.rs_no_paid), 13, UiColors.Grey))
             } else {
-                addView(ctx.text(fee(o.fee, sym), 13, if (o.fee < 0.005) 0xFF2E9E5B.toInt() else UiColors.Price, bold = true))
+                addView(ctx.text(fee(o.fee, sym), 13, if (o.fee < 0.005) tone(0xFF2E9E5B.toInt()) else UiColors.Price, bold = true))
                 addView(ctx.text("  " + getString(o.days.label()) + " · " + getString(R.string.re_by, o.by), 13, UiColors.Title, maxLines = 1), lp(0, WRAP, 1f))
             }
             layoutParams = lp().apply { topMargin = dp(4) }
@@ -169,7 +170,7 @@ class RegionServiceFragment : MainPageFragment() {
                 addView(ctx.horizontal {
                     gravity = Gravity.CENTER_VERTICAL
                     addView(ctx.text(s.name, 16, UiColors.Title, bold = true, maxLines = 1), lp(0, WRAP, 1f).apply { weight = 0f; width = WRAP })
-                    if (s.noDelivery) addView(ctx.chip(getString(R.string.rs_no_delivery), UiColors.Price, 0xFFFDECEC.toInt(), 11),
+                    if (s.noDelivery) addView(ctx.chip(getString(R.string.rs_no_delivery), UiColors.Price, tone(0xFFFDECEC.toInt()), 11),
                         lp(WRAP, WRAP).apply { leftMargin = dp(8) })
                 })
                 addView(ctx.text(DeliveryRepository.REGIONS.filter { it in s.places }.joinToString(", "), 13, UiColors.Grey, maxLines = 2) {

@@ -16,6 +16,7 @@ import org.springframework.test.context.ActiveProfiles
 import org.springframework.boot.test.mock.mockito.MockBean
 import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.post
+import org.springframework.test.web.servlet.put
 import java.time.LocalDate
 import java.util.concurrent.atomic.AtomicLong
 import kotlin.test.assertEquals
@@ -127,6 +128,39 @@ class AuthControllerTests {
     @Test
     fun `password confirmation must match`() {
         register(registerBody("A100006", "pwuser", confirm = "Different1")).andExpect { status { isBadRequest() } }
+    }
+
+    private fun changeNetId(userId: Long, from: String, to: String) = mvc.put("/internal/credentials/$userId/net-id") {
+        contentType = MediaType.APPLICATION_JSON
+        content = """{"from":"$from","to":"$to"}"""
+    }
+
+    @Test
+    fun `after an admin changes the Net ID only the new one signs in`() {
+        register(registerBody("A100010", "oldnet")).andExpect { status { isCreated() } }
+        val userId = ids.get()
+
+        changeNetId(userId, "oldnet", "NewNet").andExpect { status { isOk() } }
+        changeNetId(userId, "oldnet", "newnet").andExpect { status { isOk() } } // repeated: already done
+
+        login("""{"cid":"A100010","netId":"newnet","password":"Secret123"}""").andExpect { status { isOk() } }
+        login("""{"cid":"A100010","netId":"oldnet","password":"Secret123"}""").andExpect { status { isUnauthorized() } }
+    }
+
+    @Test
+    fun `a Net ID used by another account is refused`() {
+        register(registerBody("A100011", "takenid")).andExpect { status { isCreated() } }
+        register(registerBody("A100012", "otherid")).andExpect { status { isCreated() } }
+
+        changeNetId(ids.get(), "otherid", "TAKENID").andExpect {
+            status { isConflict() }
+            jsonPath("$.error.code") { value("NET_ID_TAKEN") }
+        }
+        changeNetId(ids.get(), "wrongold", "fresh01").andExpect {
+            status { isConflict() }
+            jsonPath("$.error.code") { value("NET_ID_CHANGED") }
+        }
+        login("""{"cid":"A100012","netId":"otherid","password":"Secret123"}""").andExpect { status { isOk() } }
     }
 
     private companion object {

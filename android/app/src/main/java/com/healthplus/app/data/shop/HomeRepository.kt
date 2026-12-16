@@ -36,7 +36,11 @@ class HomeRepository @Inject constructor(
     /** Shop header/info and the newest product questions, fetched together. */
     suspend fun overview(): Loaded<ShopOverview> = coroutineScope {
         val me = async { cached.get("shop.me", ShopOverviewDto.serializer()) { api.me(tz) } }
-        val asks = async { cached.get("shop.questions", PageDto.serializer(QuestionDto.serializer())) { api.questions(1, QUESTIONS) } }
+        // A staff role without Q&A access gets an empty list instead of a refusal.
+        val asks = async {
+            if (com.healthplus.app.data.store.RoleAccess.homeQuestions) cached.get("shop.questions", PageDto.serializer(QuestionDto.serializer())) { api.questions(1, QUESTIONS) }
+            else Loaded<PageDto<QuestionDto>>(null, false, 0L, null)
+        }
         val m = me.await()
         val q = asks.await()
         Loaded(

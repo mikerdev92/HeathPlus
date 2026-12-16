@@ -50,6 +50,12 @@ data class ProductView(
     /** Trash classification of a listing; null = "Other". */
     val trashClassId: Long? = null,
     val costPrice: BigDecimal? = null,
+    /** Featured (recommended) in the store. */
+    val featured: Boolean = false,
+    /** Hints customers see on the product. */
+    val hints: List<String> = emptyList(),
+    /** When the last edit was, while it can still be reset; null = nothing to reset. */
+    val resettableSince: Instant? = null,
 ) : java.io.Serializable
 
 data class ListingDetailsView(
@@ -142,8 +148,11 @@ fun Product.view(withVariants: Boolean = true) = ProductView(
     id!!, shopId, productNo, name, description.orEmpty(), kind, imageUrl, inventoryId, listingStatus, reviewStatus, price, minPrice,
     stock, sales, currency, submittedAt, approvedAt, banReason, rejectReason, scheduledShipment,
     if (withVariants) variants.map { it.view() } else emptyList(),
-    priceApprovalNo, trashClassId, costPrice,
+    priceApprovalNo, trashClassId, costPrice, recommended, hintList(), editBackupAt,
 )
+
+/** The product's hints, one per line in the column. */
+fun Product.hintList(): List<String> = hints?.lines()?.map { it.trim() }?.filter { it.isNotEmpty() }.orEmpty()
 
 fun Product.details() = ListingDetailsView(
     currency, priceNo, priceApprovalNo, priceApprovalDate, additionalInfo, recommended, noDuplication, collateralDate, minBuyCount, searchWords,

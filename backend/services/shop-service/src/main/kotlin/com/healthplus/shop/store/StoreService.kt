@@ -26,6 +26,7 @@ import com.healthplus.shop.domain.ShopRepository
 import com.healthplus.shop.domain.ShopStatus
 import com.healthplus.shop.order.OrderService
 import com.healthplus.shop.product.ListingService
+import com.healthplus.shop.product.hintList
 import com.healthplus.shop.score.ScoreService
 import com.healthplus.shop.shop.UserClient
 import com.healthplus.shop.support.Auditor
@@ -67,6 +68,10 @@ data class StoreMeView(
     val addressCount: Long,
     /** Order count per [BuyerTab] (ALL excluded). */
     val orderCounts: Map<String, Long>,
+    /** Shops the user works for ("To my role page"); null when it could not be checked right now. */
+    val roles: List<com.healthplus.shop.staff.MembershipView>? = null,
+    /** Shops the user consigns goods to ("To my consignor page"); null when it could not be checked right now. */
+    val consignments: List<com.healthplus.shop.consign.ConsignorMembershipView>? = null,
 )
 
 data class StoreProductView(
@@ -98,6 +103,8 @@ data class StoreProductDetailView(
     val latestReviews: List<ReviewView>,
     /** True when the product is in the caller's own shop (they cannot buy it). */
     val ownShop: Boolean,
+    /** Hints the shop gives with the product. */
+    val hints: List<String> = emptyList(),
 )
 
 data class CartLineView(
@@ -246,6 +253,8 @@ class StoreService(
     private val queries: Queries,
     private val audit: Auditor,
     private val clock: Clock,
+    private val memberships: com.healthplus.shop.staff.StaffMemberships,
+    private val consignment: com.healthplus.shop.consign.ConsignmentService,
 ) {
     private val log = LoggerFactory.getLogger(javaClass)
 
@@ -258,6 +267,8 @@ class StoreService(
         return StoreMeView(
             userId, shop != null, shop?.name, shop?.status,
             cart.countByUserId(userId), favorites.countByUserId(userId), addresses.countByUserId(userId), orderCounts(userId),
+            try { memberships.of(userId) } catch (e: Exception) { null },
+            try { consignment.memberships(userId) } catch (e: Exception) { null },
         )
     }
 
@@ -302,6 +313,25 @@ class StoreService(
         return StoreProductDetailView(
             view, p.description, p.additionalInfo, p.minBuyCount.coerceAtLeast(1),
             p.variants.map { VariantView(it.id!!, it.spec, it.price ?: p.price!!, variantStock(p, it.stock)) }, reviews, own,
+            p.hintList(),
+        )
+    }
+
+    /**
+     * Preview: the shop's own listing as customers see it in the store, whatever its state (it cannot be bought from
+     * here). It needs a price, as the store shows one.
+     */
+    @Transactional(readOnly = true)
+    fun preview(caller: Caller, shopId: Long, id: Long): StoreProductDetailView {
+        val userId = caller.requireUser()
+        val p = products.findWithVariants(listOf(id)).firstOrNull()?.takeIf { it.shopId == shopId && it.listingStatus != null }
+            ?: throw ApiException.notFound("Listing")
+        if (p.price == null) throw ApiException.conflict("NO_PRICE", "Set a price before previewing the product")
+        val view = views(userId, listOf(p)).first()
+        val reviews = feedback.latest(id, PageRequest.of(0, 3)).map { ReviewView(maskName(it.userName), it.rating, it.content, it.createdAt) }
+        return StoreProductDetailView(
+            view, p.description, p.additionalInfo, p.minBuyCount.coerceAtLeast(1),
+            p.variants.map { VariantView(it.id!!, it.spec, it.price ?: p.price!!, variantStock(p, it.stock)) }, reviews, true, p.hintList(),
         )
     }
 

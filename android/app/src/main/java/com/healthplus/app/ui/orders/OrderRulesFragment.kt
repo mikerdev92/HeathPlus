@@ -17,6 +17,7 @@ import com.healthplus.app.ui.main.PageFrame
 import com.healthplus.app.ui.main.whiteHeader
 import com.healthplus.app.ui.navigation.nav
 import dagger.hilt.android.AndroidEntryPoint
+import com.healthplus.app.ui.kit.tone
 
 /** Orders → See specifically: the order processing rules. Back button in the header, no bottom navigation bar. */
 @AndroidEntryPoint
@@ -30,7 +31,7 @@ class OrderRulesFragment : PageFragment() {
         frame.setBody(ctx.vScroll(ctx.vertical {
             padDp(16)
             addView(ctx.text(getString(R.string.orders_notice), 14, UiColors.Title) {
-                background = ctx.roundedDp(0xFFFFF6E5.toInt(), 8, 0xFFF6D9A8.toInt())
+                background = ctx.roundedDp(tone(0xFFFFF6E5.toInt()), 8, tone(0xFFF6D9A8.toInt()))
                 padDp(14, 12)
                 setLineSpacing(0f, 1.2f)
             })

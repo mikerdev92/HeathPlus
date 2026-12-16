@@ -36,6 +36,7 @@ import dagger.hilt.android.AndroidEntryPoint
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.util.Locale
 import javax.inject.Inject
+import com.healthplus.app.ui.kit.tone
 
 /**
  * Shop wallet → History: every deposit request, newest first. Back button in the header, no sidebar and no bottom
@@ -82,13 +83,13 @@ class DepositHistoryFragment : PageFragment() {
             addView(ctx.text(value, 13, UiColors.Title, maxLines = 1))
         }
         val (fg, bg) = when (d.status) {
-            DepositStatus.PENDING -> UiColors.Amber to 0xFFFFF4E0.toInt()
-            DepositStatus.COMPLETED -> 0xFF1E8E3E.toInt() to 0xFFE6F4EA.toInt()
-            DepositStatus.FAILED -> UiColors.Price to 0xFFFDECEC.toInt()
+            DepositStatus.PENDING -> UiColors.Amber to tone(0xFFFFF4E0.toInt())
+            DepositStatus.COMPLETED -> tone(0xFF1E8E3E.toInt()) to tone(0xFFE6F4EA.toInt())
+            DepositStatus.FAILED -> UiColors.Price to tone(0xFFFDECEC.toInt())
         }
         return ctx.frame { padDp(0, 10, 0, 0) }.apply {
             addView(ctx.vertical {
-                background = ctx.roundedDp(UiColors.White, 10)
+                background = ctx.roundedDp(UiColors.White, 14)
                 padDp(14, 12)
                 addView(ctx.horizontal {
                     gravity = Gravity.CENTER_VERTICAL
@@ -108,8 +109,8 @@ class DepositHistoryFragment : PageFragment() {
                 addView(line(R.string.dh_number, d.number))
                 addView(line(R.string.dep_method, getString(d.method.label())))
                 addView(line(R.string.dh_time, d.requestedAt))
-                if (d.collateral) addView(ctx.text(getString(R.string.dh_collateral), 12, 0xFF9A6100.toInt()) {
-                    background = ctx.roundedDp(0xFFFFF7E6.toInt(), 4)
+                if (d.collateral) addView(ctx.text(getString(R.string.dh_collateral), 12, tone(0xFF9A6100.toInt())) {
+                    background = ctx.roundedDp(tone(0xFFFFF7E6.toInt()), 4)
                     padDp(8, 3)
                 }, lp(WRAP, WRAP).apply { topMargin = ctx.dp(6) })
             }, flp(MATCH, FrameLayout.LayoutParams.WRAP_CONTENT))

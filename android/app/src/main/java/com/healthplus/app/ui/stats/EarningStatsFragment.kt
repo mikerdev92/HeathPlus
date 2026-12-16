@@ -65,6 +65,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import java.text.NumberFormat
 import java.util.Locale
 import javax.inject.Inject
+import com.healthplus.app.ui.kit.tone
 
 /**
  * Analytical statistics → Earning ("Analyze / Earning", tabs Analyze data / Earning list) and → Orders ("Analyze /
@@ -237,7 +238,7 @@ class EarningStatsFragment : MainPageFragment() {
         }
         return ctx.frame { padDp(0, 10, 0, 0) }.apply {
             addView(ctx.vertical {
-                background = ctx.roundedDp(UiColors.White, 10)
+                background = ctx.roundedDp(UiColors.White, 14)
                 padDp(14, 12)
                 addView(ctx.text(getString(R.string.ern_date), 12, UiColors.Grey))
                 addView(ctx.text(d.date, 16, UiColors.Title, bold = true, maxLines = 1))
@@ -317,7 +318,7 @@ class EarningStatsFragment : MainPageFragment() {
                 if (o.deliveryFee == 0.0) getString(R.string.ern_free_delivery) else money(o.currency, o.deliveryFee))
         return ctx.frame { padDp(0, 10, 0, 0) }.apply {
             addView(ctx.vertical {
-                background = ctx.roundedDp(UiColors.White, 10)
+                background = ctx.roundedDp(UiColors.White, 14)
                 padDp(14, 12)
                 addView(ctx.horizontal {
                     gravity = Gravity.CENTER_VERTICAL
@@ -395,7 +396,7 @@ class EarningStatsFragment : MainPageFragment() {
         }
         return ctx.frame { padDp(0, 10, 0, 0) }.apply {
             addView(ctx.vertical {
-                background = ctx.roundedDp(UiColors.White, 10)
+                background = ctx.roundedDp(UiColors.White, 14)
                 padDp(14, 12)
                 addView(ctx.text(getString(R.string.ord_client), 12, UiColors.Grey))
                 addView(ctx.horizontal {
@@ -445,7 +446,7 @@ class EarningStatsFragment : MainPageFragment() {
         val ctx = requireContext()
         val e: Earnings = s.data
         return ctx.vertical {
-            background = ctx.roundedDp(UiColors.White, 12)
+            background = ctx.roundedDp(UiColors.White, 16)
             padDp(16)
             addView(ctx.horizontal {
                 gravity = Gravity.CENTER_VERTICAL
@@ -453,7 +454,7 @@ class EarningStatsFragment : MainPageFragment() {
                 addView(ctx.horizontal {
                     metrics.forEachIndexed { i, m ->
                         val on = m == metric
-                        addView(ctx.text(getString(m.label()), 13, if (on) UiColors.White else UiColors.Title, bold = on, maxLines = 1) {
+                        addView(ctx.text(getString(m.label()), 13, if (on) UiColors.OnColor else UiColors.Title, bold = on, maxLines = 1) {
                             gravity = Gravity.CENTER
                             background = ctx.roundedDp(if (on) UiColors.Blue else UiColors.White, 16, if (on) UiColors.Blue else UiColors.Border)
                             padDp(12, 6)
@@ -464,7 +465,7 @@ class EarningStatsFragment : MainPageFragment() {
                 }, lp(0, WRAP, 1f))
                 // Currency setting.
                 addView(ctx.text(e.currency.name, 13, UiColors.Title, maxLines = 1) {
-                    background = ctx.roundedDp(UiColors.White, 6, 0xFFD5D9E0.toInt())
+                    background = ctx.roundedDp(UiColors.White, 6, tone(0xFFD5D9E0.toInt()))
                     padDp(10, 5, 4, 5)
                     gravity = Gravity.CENTER_VERTICAL
                     setCompoundDrawables(null, null, ctx.tinted(R.drawable.ic_tb_chevron_down, UiColors.Grey, 18), null)
@@ -503,7 +504,7 @@ class EarningStatsFragment : MainPageFragment() {
             padDp(0, 8)
             addView(ctx.frame {
                 background = ctx.roundedDp(if (on) color else UiColors.White, 4, color, 1.5f)
-                if (on) addView(ctx.icon(R.drawable.ic_tb_check, UiColors.White, 14), flp(ctx.dp(14), ctx.dp(14), Gravity.CENTER))
+                if (on) addView(ctx.icon(R.drawable.ic_tb_check, UiColors.OnColor, 14), flp(ctx.dp(14), ctx.dp(14), Gravity.CENTER))
             }, lp(ctx.dp(18), ctx.dp(18)))
             addView(ctx.text(getString(label), 14, UiColors.Title), lp(WRAP, WRAP).apply { leftMargin = ctx.dp(6) })
             contentDescription = getString(label)
@@ -538,7 +539,7 @@ class EarningStatsFragment : MainPageFragment() {
         val c = e.current
         val p = e.previous
         return ctx.vertical {
-            background = ctx.roundedDp(UiColors.White, 12)
+            background = ctx.roundedDp(UiColors.White, 16)
             padDp(16, 14, 16, 6)
             addView(ctx.text(getString(R.string.ern_data_analyze), 16, UiColors.Title, bold = true))
             addView(row(R.string.ern_days, getString(R.string.ern_days_n, c.days), getString(R.string.ern_days_n, p.days), null))
@@ -576,7 +577,7 @@ class EarningStatsFragment : MainPageFragment() {
         fun triple(r: EarningRound) = "${r.orders} / ${r.completed} / ${r.cancelled}"
         fun ch(a: Int, b: Int) = change(a.toDouble(), b.toDouble())
         return ctx.vertical {
-            background = ctx.roundedDp(UiColors.White, 12)
+            background = ctx.roundedDp(UiColors.White, 16)
             padDp(16, 14, 16, 6)
             addView(ctx.text(getString(R.string.ern_data_analyze), 16, UiColors.Title, bold = true))
             addView(row(R.string.ord_count, triple(c), triple(p), ch(c.orders, p.orders), getString(R.string.ord_count_parts)))
@@ -621,7 +622,7 @@ class EarningStatsFragment : MainPageFragment() {
         fun triple(f: Figures) = "${f.orders} / ${f.completed} / ${f.cancelled}"
         fun avg(v: Double) = "%.2f".format(Locale.US, v)
         return ctx.vertical {
-            background = ctx.roundedDp(UiColors.White, 12)
+            background = ctx.roundedDp(UiColors.White, 16)
             padDp(16, 14, 16, 6)
             addView(ctx.text(getString(R.string.ern_data_analyze), 16, UiColors.Title, bold = true))
             addView(row(R.string.ord_count, triple(c), triple(p), change(c.orders.toDouble(), p.orders.toDouble()), getString(R.string.ord_count_parts)))
@@ -680,7 +681,7 @@ class EarningStatsFragment : MainPageFragment() {
         private const val SHEET_CURRENCY = 3
         private const val SHEET_STATUS = 4
         private const val SHEET_REGION = 5
-        private val PREVIOUS_COLOR = 0xFFA0A7B1.toInt()
+        private val PREVIOUS_COLOR get() = tone(0xFFA0A7B1.toInt())
         /** In the order asked for: RMB, USD. */
         private val CURRENCIES = listOf(SaleCurrency.RMB, SaleCurrency.USD)
     }
@@ -699,10 +700,10 @@ private fun StatsOrderStatus.label(): Int = when (this) {
 /** Badge (text, background) colours. */
 private fun StatsOrderStatus.colors(): Pair<Int, Int> = when (this) {
     StatsOrderStatus.SUBMITTED -> UiColors.Blue to UiColors.SoftBlue
-    StatsOrderStatus.ACCEPTED -> 0xFF6D28D9.toInt() to 0xFFF1EAFE.toInt()
-    StatsOrderStatus.WAITING -> 0xFFB26A00.toInt() to 0xFFFFF4E0.toInt()
-    StatsOrderStatus.DELIVERING -> 0xFF0E7490.toInt() to 0xFFE0F5F9.toInt()
-    StatsOrderStatus.COMPLETED -> 0xFF15803D.toInt() to 0xFFE7F6EC.toInt()
+    StatsOrderStatus.ACCEPTED -> tone(0xFF6D28D9.toInt()) to tone(0xFFF1EAFE.toInt())
+    StatsOrderStatus.WAITING -> tone(0xFFB26A00.toInt()) to tone(0xFFFFF4E0.toInt())
+    StatsOrderStatus.DELIVERING -> tone(0xFF0E7490.toInt()) to tone(0xFFE0F5F9.toInt())
+    StatsOrderStatus.COMPLETED -> tone(0xFF15803D.toInt()) to tone(0xFFE7F6EC.toInt())
     StatsOrderStatus.CANCELED -> UiColors.Grey to UiColors.PageGrey
 }
 

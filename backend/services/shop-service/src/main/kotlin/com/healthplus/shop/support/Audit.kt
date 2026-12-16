@@ -31,7 +31,7 @@ class Auditor(private val events: ApplicationEventPublisher) {
  * request. On Azure the same events can be forwarded to Service Bus for central retention.
  */
 @Component
-class AuditWriter(private val repository: AuditRepository) {
+class AuditWriter(private val repository: AuditRepository, private val names: com.healthplus.shop.staff.ActorNames) {
     private val log = LoggerFactory.getLogger(javaClass)
 
     @Async("auditExecutor")
@@ -39,7 +39,10 @@ class AuditWriter(private val repository: AuditRepository) {
     fun write(e: AuditEvent) {
         try {
             repository.save(
-                AuditEntry(e.actor.userId, e.actor.rolesHeader.ifEmpty { null }, e.action, e.entityType, e.entityId?.toString(), e.shopId, e.detail, e.requestId),
+                AuditEntry(
+                    e.actor.userId, e.actor.rolesHeader.ifEmpty { null }, e.action, e.entityType, e.entityId?.toString(), e.shopId, e.detail, e.requestId,
+                    actorName = if (e.actor.isStaff) null else names.of(e.actor.userId, e.shopId),
+                ),
             )
         } catch (ex: Exception) {
             log.error("Audit write failed: {} {} {}", e.action, e.entityType, e.entityId, ex)

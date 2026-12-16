@@ -57,6 +57,20 @@ public final class UserDtos {
             @Size(max = 100) String job) {
     }
 
+    /**
+     * Admin edit of a user. Null keeps a field; an empty {@code job} clears it. A new {@code netId} (app users only)
+     * also changes the Net ID used to sign in and the shop staff records linked to it.
+     */
+    public record AdminUpdateUserRequest(
+            @Size(min = 1, max = 100) String displayName,
+            @Pattern(regexp = Patterns.MOBILE) String mobile,
+            @Pattern(regexp = Patterns.GENDER) String gender,
+            @Past LocalDate birthday,
+            @Size(max = 100) String job,
+            @Pattern(regexp = "en|zh-CN") String locale,
+            @Pattern(regexp = Patterns.NET_ID) String netId) {
+    }
+
     public record CidStatusRequest(@NotBlank @Pattern(regexp = "AVAILABLE|REVOKED") String status) {
     }
 

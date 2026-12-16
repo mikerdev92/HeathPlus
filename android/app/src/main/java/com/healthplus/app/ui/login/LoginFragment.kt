@@ -43,7 +43,7 @@ class LoginFragment : Fragment() {
         val netId = FormField(ctx, getString(R.string.net_id), onChange = vm::onNetId)
         val password = FormField(ctx, getString(R.string.password), password = true, last = true, onChange = vm::onPassword)
         val error = ctx.text("", 14, UiColors.Price).apply { visibility = View.GONE }
-        val buttonLabel = ctx.text(getString(R.string.sign_in), 15, UiColors.White, bold = true) { gravity = Gravity.CENTER }
+        val buttonLabel = ctx.text(getString(R.string.sign_in), 15, UiColors.OnColor, bold = true) { gravity = Gravity.CENTER }
         val spinner = ProgressBar(ctx).apply { visibility = View.GONE }
         val button = ctx.frame {
             background = ctx.roundedDp(UiColors.Blue, 20)

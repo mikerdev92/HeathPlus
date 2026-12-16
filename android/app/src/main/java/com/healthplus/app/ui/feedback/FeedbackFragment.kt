@@ -81,6 +81,7 @@ import kotlinx.coroutines.launch
 import java.util.Calendar
 import java.util.Locale
 import javax.inject.Inject
+import com.healthplus.app.ui.kit.tone
 
 /**
  * Feedback → Product feedback and Company feedback (the same page; [ARG_ITEM] picks which, each with its own reviews).
@@ -292,7 +293,7 @@ class FeedbackFragment : MainPageFragment() {
         val ctx = requireContext()
         return ctx.horizontal {
             gravity = Gravity.TOP
-            addView(ctx.text(f.userName.firstOrNull()?.uppercase() ?: "?", 17, UiColors.White, bold = true) {
+            addView(ctx.text(f.userName.firstOrNull()?.uppercase() ?: "?", 17, UiColors.OnColor, bold = true) {
                 gravity = Gravity.CENTER
                 background = circle(AVATAR_COLORS[(f.userName.hashCode() and 0x7fffffff) % AVATAR_COLORS.size])
             }, lp(ctx.dp(42), ctx.dp(42)))
@@ -311,9 +312,9 @@ class FeedbackFragment : MainPageFragment() {
     private fun statusBadge(f: ProductFeedback): View {
         val ctx = requireContext()
         val (fg, bg) = when (f.status) {
-            FeedbackStatus.APPROVED -> 0xFF1E8E3E.toInt() to 0xFFE6F4EA.toInt()
-            FeedbackStatus.UNDER_REVIEW -> UiColors.Amber to 0xFFFFF4E0.toInt()
-            FeedbackStatus.REJECTED -> UiColors.Price to 0xFFFDECEC.toInt()
+            FeedbackStatus.APPROVED -> tone(0xFF1E8E3E.toInt()) to tone(0xFFE6F4EA.toInt())
+            FeedbackStatus.UNDER_REVIEW -> UiColors.Amber to tone(0xFFFFF4E0.toInt())
+            FeedbackStatus.REJECTED -> UiColors.Price to tone(0xFFFDECEC.toInt())
         }
         return ctx.text(getString(f.status.label()), 11, fg, bold = true, maxLines = 1) {
             background = ctx.roundedDp(bg, 4)
@@ -336,7 +337,7 @@ class FeedbackFragment : MainPageFragment() {
         return ctx.vertical {
             addView(ctx.horizontal {
                 gravity = Gravity.TOP
-                addView(ctx.text(f.userName.firstOrNull()?.uppercase() ?: "?", 17, UiColors.White, bold = true) {
+                addView(ctx.text(f.userName.firstOrNull()?.uppercase() ?: "?", 17, UiColors.OnColor, bold = true) {
                     gravity = Gravity.CENTER
                     background = circle(AVATAR_COLORS[(f.userName.hashCode() and 0x7fffffff) % AVATAR_COLORS.size])
                 }, lp(ctx.dp(42), ctx.dp(42)))
@@ -399,7 +400,7 @@ class FeedbackFragment : MainPageFragment() {
     private fun rejectBox(f: ProductFeedback, maxLines: Int = Int.MAX_VALUE): View {
         val ctx = requireContext()
         return ctx.text(getString(R.string.fb_reject_reason, f.rejectReason.orEmpty()), 12, UiColors.Price, maxLines = maxLines) {
-            background = ctx.roundedDp(0xFFFDECEC.toInt(), 6)
+            background = ctx.roundedDp(tone(0xFFFDECEC.toInt()), 6)
             padDp(10, 6)
         }
     }
@@ -408,7 +409,7 @@ class FeedbackFragment : MainPageFragment() {
         val ctx = requireContext()
         return ctx.frame { padDp(0, 10, 0, 0) }.apply {
             addView(ctx.vertical {
-                background = ctx.pressable(UiColors.White, 10)
+                background = ctx.pressable(UiColors.White, 14)
                 padDp(14, 12)
                 onClick { openFeedback(f.id) }
                 addView(reviewTop(f))
@@ -486,7 +487,7 @@ class FeedbackFragment : MainPageFragment() {
             gravity = Gravity.CENTER_VERTICAL
             minimumHeight = ctx.dp(44)
             padDp(12, 0)
-            background = ctx.pressable(UiColors.White, 6, UiColors.Border)
+            background = ctx.pressable(UiColors.White, 12, UiColors.Border)
             onClick(onTap)
             addView(value, lp(0, WRAP, 1f))
             addView(ctx.icon(icon, UiColors.Grey, 18), lp(ctx.dp(18), ctx.dp(18)).apply { leftMargin = ctx.dp(4) })
@@ -601,8 +602,8 @@ class FeedbackFragment : MainPageFragment() {
         /** Messages longer than this get a Read more link (three lines hold about this much). */
         private const val READ_MORE_AT = 110
         /** Avatar backgrounds, picked from the user name. */
-        private val AVATAR_COLORS = intArrayOf(0xFF1E5BD8.toInt(), 0xFF1F9D6B.toInt(), 0xFFF08C00.toInt(), 0xFF7B4FD6.toInt(),
-            0xFFD9433F.toInt(), 0xFF1A8FBF.toInt())
+        private val AVATAR_COLORS get() = intArrayOf(tone(0xFF2563EB.toInt()), tone(0xFF1F9D6B.toInt()), tone(0xFFF08C00.toInt()), tone(0xFF7B4FD6.toInt()),
+            tone(0xFFD9433F.toInt()), tone(0xFF1A8FBF.toInt()))
     }
 }
 

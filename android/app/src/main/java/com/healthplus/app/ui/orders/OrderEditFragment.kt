@@ -52,6 +52,7 @@ import androidx.lifecycle.lifecycleScope
 import com.healthplus.app.ui.messageRes
 import kotlinx.coroutines.launch
 import dagger.hilt.android.AndroidEntryPoint
+import com.healthplus.app.ui.kit.tone
 
 /**
  * Edit Order Product (from Order edit): back button, no bottom navigation bar. From the top: "Set to an exception
@@ -123,7 +124,7 @@ class OrderEditFragment : PageFragment() {
     private fun card(@StringRes title: Int? = null, content: LinearLayout.() -> Unit): View {
         val ctx = requireContext()
         return ctx.vertical {
-            background = ctx.roundedDp(UiColors.White, 10)
+            background = ctx.roundedDp(UiColors.White, 14)
             padDp(16, 14)
             title?.let { addView(ctx.text(getString(it), 16, UiColors.Title, bold = true), lp().apply { bottomMargin = dp(10) }) }
             content()
@@ -164,7 +165,7 @@ class OrderEditFragment : PageFragment() {
         status.addView(row(R.string.order_edit_new_total, money(vm.newTotal()), UiColors.Title, bold = true))
         status.addView(when {
             diff > 0.005 -> row(R.string.order_edit_extra, "+" + money(diff), UiColors.Price, bold = true)
-            diff < -0.005 -> row(R.string.order_edit_refund, "−" + money(-diff), 0xFF2E9E5B.toInt(), bold = true)
+            diff < -0.005 -> row(R.string.order_edit_refund, "−" + money(-diff), tone(0xFF2E9E5B.toInt()), bold = true)
             else -> row(R.string.order_edit_difference, getString(R.string.order_edit_no_change), UiColors.Grey)
         })
         if (vm.exception) status.addView(ctx.text(getString(R.string.order_exception_on), 12, UiColors.Price) { padDp(0, 6, 0, 0) })
@@ -199,7 +200,7 @@ class OrderEditFragment : PageFragment() {
         }
         fun stepButton(label: String, step: Int) = ctx.text(label, 18, UiColors.Title, bold = true) {
             gravity = Gravity.CENTER
-            background = ctx.pressable(UiColors.White, 6, UiColors.Border)
+            background = ctx.pressable(UiColors.White, 12, UiColors.Border)
             contentDescription = getString(if (step < 0) R.string.order_amount_less else R.string.order_amount_more)
             setOnClickListener { setAmount(vm.amount(id) + step) }
         }

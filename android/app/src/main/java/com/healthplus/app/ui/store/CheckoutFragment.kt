@@ -160,7 +160,7 @@ class CheckoutFragment : MainPageFragment() {
         // Address
         val a = vm.address()
         body.addView(ctx.horizontal {
-            background = ctx.pressable(UiColors.White, 8)
+            background = ctx.pressable(UiColors.White, 14)
             padDp(14, 14)
             onClick { nav.openAddresses(pick = true) }
             addView(ctx.icon(R.drawable.ic_tb_map_pin, UiColors.Blue, 22))
@@ -257,7 +257,7 @@ class CheckoutFragment : MainPageFragment() {
         })
         bar.addView(ctx.spring())
         val can = quote != null && vm.address() != null && !vm.placing.value
-        bar.addView(ctx.text(getString(if (vm.placing.value) R.string.co_placing else R.string.co_place), 15, UiColors.White, bold = true, maxLines = 1) {
+        bar.addView(ctx.text(getString(if (vm.placing.value) R.string.co_placing else R.string.co_place), 15, UiColors.OnColor, bold = true, maxLines = 1) {
             gravity = Gravity.CENTER; padDp(22, 0)
             background = if (can) ctx.pressable(UiColors.Blue, 20) else ctx.roundedDp(UiColors.Disabled, 20)
             if (can) onClick(::place)

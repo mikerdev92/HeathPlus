@@ -230,8 +230,8 @@ function ChatDrawer({ thread, onClose, onChanged }: { thread: Thread | null; onC
             const mine = m.sender === "SHOP";
             return (
               <div key={m.id} style={{ display: "flex", justifyContent: mine ? "flex-end" : "flex-start", marginBottom: 10 }}>
-                <div style={{ maxWidth: "80%", background: mine ? "#e6f4f3" : "#f5f5f5", borderRadius: 8, padding: "8px 12px" }}>
-                  <div style={{ fontSize: 12, color: "#8c8c8c" }}>
+                <div style={{ maxWidth: "80%", background: mine ? "var(--hp-bubble-mine)" : "var(--hp-bubble)", borderRadius: 8, padding: "8px 12px" }}>
+                  <div style={{ fontSize: 12, color: "var(--hp-text-3)" }}>
                     {mine ? t("threads.me") : m.senderName} · {dateTime(m.at)}
                   </div>
                   <div style={{ whiteSpace: "pre-wrap", wordBreak: "break-word" }}>{m.text}</div>

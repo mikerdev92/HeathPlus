@@ -21,6 +21,8 @@ import com.healthplus.shop.feedback.FeedbackPageView
 import com.healthplus.shop.feedback.FeedbackQuery
 import com.healthplus.shop.feedback.FeedbackService
 import com.healthplus.shop.order.CancelRequest
+import com.healthplus.shop.order.DelivererOptionView
+import com.healthplus.shop.order.DelivererRequest
 import com.healthplus.shop.order.DeliveryFeeRequest
 import com.healthplus.shop.order.DeliveryInfoRequest
 import com.healthplus.shop.order.DeliveryStage
@@ -116,6 +118,7 @@ class ShopController(
     private val threads: ThreadService,
     private val settings: com.healthplus.shop.settings.SettingsService,
     private val operations: com.healthplus.shop.shop.ShopOperationService,
+    private val jdbc: org.springframework.jdbc.core.JdbcTemplate,
 ) {
     // ---- Home ----
 
@@ -133,13 +136,25 @@ class ShopController(
 
     @GetMapping("/dashboard/orders")
     @Operation(summary = "Order status section: chart points and totals for a date range")
-    fun orderStats(caller: Caller, @RequestParam range: DateRange, @RequestParam(defaultValue = TZ) tz: String): ApiResponse<OrderStatsView> =
-        ApiResponse.ok(dashboard.orderStats(context.of(caller).id, range, tz))
+    fun orderStats(
+        caller: Caller,
+        @RequestParam range: DateRange,
+        @RequestParam(defaultValue = TZ) tz: String,
+        @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) from: java.time.LocalDate?,
+        @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) to: java.time.LocalDate?,
+    ): ApiResponse<OrderStatsView> =
+        ApiResponse.ok(dashboard.orderStats(context.of(caller).id, range, tz, from, to))
 
     @GetMapping("/dashboard/sales")
     @Operation(summary = "Sales status section: sales chart, period and turnover")
-    fun salesStats(caller: Caller, @RequestParam range: DateRange, @RequestParam(defaultValue = TZ) tz: String): ApiResponse<SalesStatsView> =
-        ApiResponse.ok(dashboard.salesStats(context.of(caller).id, range, tz))
+    fun salesStats(
+        caller: Caller,
+        @RequestParam range: DateRange,
+        @RequestParam(defaultValue = TZ) tz: String,
+        @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) from: java.time.LocalDate?,
+        @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) to: java.time.LocalDate?,
+    ): ApiResponse<SalesStatsView> =
+        ApiResponse.ok(dashboard.salesStats(context.of(caller).id, range, tz, from, to))
 
     @GetMapping("/questions")
     @Operation(summary = "Product questions (Products ask), newest first")
@@ -310,6 +325,13 @@ class ShopController(
     @PostMapping("/orders/{id:\\d+}/await-service")
     fun awaitService(caller: Caller, @PathVariable id: Long): ApiResponse<OrderView> = ApiResponse.ok(orders.awaitService(caller, context.writable(caller).id, id))
 
+    @PutMapping("/orders/{id:\\d+}/deliverer")
+    fun deliverer(caller: Caller, @PathVariable id: Long, @RequestBody req: DelivererRequest): ApiResponse<OrderView> =
+        ApiResponse.ok(orders.setDeliverer(caller, context.writable(caller).id, id, req.delivererId))
+
+    @GetMapping("/orders/deliverer-options")
+    fun delivererOptions(caller: Caller): ApiResponse<List<DelivererOptionView>> = ApiResponse.ok(orders.delivererOptions(context.of(caller).id))
+
     @PostMapping("/orders/{id:\\d+}/arrive")
     fun arrive(caller: Caller, @PathVariable id: Long): ApiResponse<OrderView> = ApiResponse.ok(orders.arrive(caller, context.writable(caller).id, id))
 
@@ -451,6 +473,11 @@ class ShopController(
     @Operation(summary = "New conversation (default: with the Administration Department; Users / Petition boxes await approval)")
     fun newThread(caller: Caller, @Valid @RequestBody req: NewThreadRequest): ApiResponse<ThreadView> =
         ApiResponse.ok(threads.create(caller, context.writable(caller).id, req))
+
+    @GetMapping("/threads/{id:\\d+}/items")
+    @Operation(summary = "Show more items: the products the conversation's customer ordered here (Users conversations)")
+    fun threadItems(caller: Caller, @PathVariable id: Long): ApiResponse<List<com.healthplus.shop.thread.CustomerItemView>> =
+        ApiResponse.ok(threads.customerItems(context.of(caller).id, id, jdbc))
 
     @PostMapping("/threads/{id:\\d+}/messages")
     @ResponseStatus(HttpStatus.CREATED)

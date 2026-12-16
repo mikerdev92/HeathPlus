@@ -42,6 +42,18 @@ data class Order(
     /** When the delivery arrived; null until then. */
     val arrivedAt: String?,
     val deliveryFee: Double,
+    /** Order processing: when the document was last printed and how often; packed (by whom, null = owner); shipment; refunds. */
+    val printedAt: String? = null,
+    val printCount: Int = 0,
+    val packedAt: String? = null,
+    val packedBy: String? = null,
+    val shipmentNo: String? = null,
+    val refundedAmount: Double = 0.0,
+    /** The assigned deliverer; null = none yet. */
+    val delivererId: Long? = null,
+    val delivererName: String? = null,
+    /** What delivering it cost the shop (Total shipping cost); null until delivered. */
+    val shippingCost: Double? = null,
 ) {
     /** The products' price, before the delivery fee. */
     val salesPrice: Double get() = items.sumOf { it.price }
@@ -73,7 +85,10 @@ enum class DeliveryMethod { EXPRESS, SAME_DAY, PICKUP }
 /** A step in an order's history, oldest first. [note] is e.g. the reason of a request. */
 data class OrderEvent(val type: OrderEventType, val at: String, val note: String? = null)
 
-enum class OrderEventType { CREATED, PAID, ACCEPTED, AWAITING_SERVICE, REQUESTED, MESSAGE, DELIVERY_CHANGED, ORDER_EDITED, DELIVERY_INFO_EDITED, PRODUCTS_EDITED }
+enum class OrderEventType {
+    CREATED, PAID, ACCEPTED, AWAITING_SERVICE, REQUESTED, MESSAGE, DELIVERY_CHANGED, ORDER_EDITED, DELIVERY_INFO_EDITED, PRODUCTS_EDITED,
+    ARRIVED, CANCELED, PRINTED, PACKED, SHIPMENT, RETURNED, DELIVERER,
+}
 
 /** One product line of an order: the product, its inventory ID, the amount ordered and the price of one. */
 data class OrderItem(
@@ -83,6 +98,8 @@ data class OrderItem(
     val unitPrice: Double,
     /** Sold at a preferential (discounted) price. */
     val preferential: Boolean = false,
+    /** Taken back after delivery. */
+    val returnedQuantity: Int = 0,
 ) {
     val name: String get() = product.name
     val price: Double get() = unitPrice * quantity

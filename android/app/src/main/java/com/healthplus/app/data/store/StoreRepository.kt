@@ -56,8 +56,15 @@ class StoreRepository @Inject constructor(private val api: StoreApi, private val
         l.data?.let {
             _me.value = it
             AppMode.hasShop = it.hasShop
+            // Fresh from the server only: a saved copy may predate a change of role.
+            if (!l.fromCache && it.roles != null) AppMode.role = it.roles.firstOrNull()
         }
         return l
+    }
+
+    /** Records that the user opened their role page (best effort; nothing depends on it). */
+    suspend fun joinRole(shopId: Long) {
+        safeApiCall { api.joinRole(shopId) }
     }
 
     suspend fun products(q: String?, kind: String?, sort: String, page: Int, size: Int = 20): Loaded<PageDto<StoreProductDto>> =

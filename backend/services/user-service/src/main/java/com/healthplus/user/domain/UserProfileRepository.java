@@ -11,4 +11,6 @@ public interface UserProfileRepository extends JpaRepository<UserProfile, Long>,
 
     boolean existsByNetIdIgnoreCase(String netId);
 
+    boolean existsByNetIdIgnoreCaseAndIdNot(String netId, long id);
+
 }

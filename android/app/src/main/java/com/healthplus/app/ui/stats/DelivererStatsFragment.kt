@@ -57,6 +57,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import java.util.Locale
 import javax.inject.Inject
+import com.healthplus.app.ui.kit.tone
 
 /**
  * Analytical statistics → Deliverers ("Analyze / Deliverers"). Tabs: Analyze data, Deliverer list. Both tabs share
@@ -216,7 +217,7 @@ class DelivererStatsFragment : MainPageFragment() {
         val free = records.sumOf { it.free }
         return ctx.frame { padDp(0, 8, 0, 0) }.apply {
             addView(ctx.vertical {
-                background = ctx.roundedDp(UiColors.White, 12)
+                background = ctx.roundedDp(UiColors.White, 16)
                 padDp(16, 14, 16, 4)
                 addView(ctx.text(getString(R.string.ern_data_analyze), 16, UiColors.Title, bold = true))
                 addView(row(R.string.dlv_deliverers_count, records.map { it.deliverer.id }.distinct().size.toString()))
@@ -240,7 +241,7 @@ class DelivererStatsFragment : MainPageFragment() {
         }
         return ctx.frame { padDp(0, 10, 0, 0) }.apply {
             addView(ctx.vertical {
-                background = ctx.roundedDp(UiColors.White, 10)
+                background = ctx.roundedDp(UiColors.White, 14)
                 padDp(14, 12)
                 addView(ctx.horizontal {
                     gravity = Gravity.CENTER_VERTICAL
@@ -268,7 +269,7 @@ class DelivererStatsFragment : MainPageFragment() {
         }
         return ctx.frame { padDp(0, 8, 0, 0) }.apply {
             addView(ctx.vertical {
-                background = ctx.roundedDp(UiColors.White, 12)
+                background = ctx.roundedDp(UiColors.White, 16)
                 padDp(16, 14, 16, 4)
                 addView(ctx.text(getString(R.string.ern_data_analyze), 16, UiColors.Title, bold = true))
                 addView(row(R.string.dlv_total_deliveries, all.sumOf { it.total }.toString()))
@@ -290,7 +291,7 @@ class DelivererStatsFragment : MainPageFragment() {
         val (fg, bg) = r.status.colors()
         return ctx.frame { padDp(0, 10, 0, 0) }.apply {
             addView(ctx.vertical {
-                background = ctx.roundedDp(UiColors.White, 10)
+                background = ctx.roundedDp(UiColors.White, 14)
                 padDp(14, 12)
                 addView(ctx.horizontal {
                     gravity = Gravity.CENTER_VERTICAL
@@ -376,8 +377,8 @@ private fun DeliveryState.label(): Int = when (this) {
 }
 
 private fun DeliveryState.colors(): Pair<Int, Int> = when (this) {
-    DeliveryState.IN_PROGRESS -> 0xFF0E7490.toInt() to 0xFFE0F5F9.toInt()
-    DeliveryState.COMPLETED -> 0xFF15803D.toInt() to 0xFFE7F6EC.toInt()
+    DeliveryState.IN_PROGRESS -> tone(0xFF0E7490.toInt()) to tone(0xFFE0F5F9.toInt())
+    DeliveryState.COMPLETED -> tone(0xFF15803D.toInt()) to tone(0xFFE7F6EC.toInt())
     DeliveryState.CANCELED -> UiColors.Grey to UiColors.PageGrey
 }
 

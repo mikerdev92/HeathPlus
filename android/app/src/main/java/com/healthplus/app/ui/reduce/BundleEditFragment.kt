@@ -94,7 +94,7 @@ class BundleEditFragment : PageFragment() {
                 padDp(12, 12, 12, 16)
                 // Bundle name
                 addView(ctx.vertical {
-                    background = ctx.roundedDp(UiColors.White, 10)
+                    background = ctx.roundedDp(UiColors.White, 14)
                     padDp(14, 12)
                     if (!vm.isNew) addView(ctx.text(vm.number, 12, UiColors.Grey, maxLines = 1) { padDp(0, 0, 0, 8) })
                     addView(ctx.text(getString(R.string.bundle_name), 13, UiColors.Grey) { padDp(0, 0, 0, 6) })
@@ -145,7 +145,7 @@ class BundleEditFragment : PageFragment() {
         if (vm.items.isEmpty()) {
             listHolder.addView(ctx.text(getString(R.string.bundle_no_products), 14, UiColors.Grey) {
                 gravity = Gravity.CENTER
-                background = ctx.roundedDp(UiColors.White, 10)
+                background = ctx.roundedDp(UiColors.White, 14)
                 padDp(0, 32)
             })
             return
@@ -161,7 +161,7 @@ class BundleEditFragment : PageFragment() {
         val reduced = ctx.text(money(item.reducedPrice), 13, UiColors.Price, bold = true, maxLines = 1)
         return ctx.horizontal {
             gravity = Gravity.TOP
-            background = ctx.roundedDp(UiColors.White, 10)
+            background = ctx.roundedDp(UiColors.White, 14)
             padDp(12, 12, 8, 6)
             addView(ctx.productImage(item.product, 72), lp(dp(72), dp(72)))
             addView(ctx.vertical {
@@ -223,7 +223,7 @@ class BundleEditFragment : PageFragment() {
         }
         return ctx.horizontal {
             gravity = Gravity.CENTER_VERTICAL
-            background = ctx.roundedDp(UiColors.White, 6, UiColors.Border)
+            background = ctx.roundedDp(UiColors.White, 12, UiColors.Border)
             padDp(8, 4)
             addView(field, lp(dp(12 + digits * 9), WRAP))
             if (unit != null) addView(ctx.text(unit, 13, UiColors.Grey), lp(WRAP, WRAP).apply { leftMargin = dp(2) })

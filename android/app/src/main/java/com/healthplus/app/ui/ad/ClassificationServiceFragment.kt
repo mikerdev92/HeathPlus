@@ -77,6 +77,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import java.util.Locale
 import javax.inject.Inject
+import com.healthplus.app.ui.kit.tone
 
 /**
  * Ad manage → Classification service, first page: a search box, then the themes (For holiday, For farmers, For
@@ -186,7 +187,7 @@ class ClassificationListFragment : PageFragment() {
                     }, lp(0, WRAP, 1f).apply { leftMargin = dp(12) })
                     addView(ctx.vertical {
                         gravity = Gravity.END
-                        val (fg, bg) = if (c.inService) 0xFF15803D.toInt() to 0xFFE7F6EC.toInt() else UiColors.Grey to UiColors.PageGrey
+                        val (fg, bg) = if (c.inService) tone(0xFF15803D.toInt()) to tone(0xFFE7F6EC.toInt()) else UiColors.Grey to UiColors.PageGrey
                         addView(ctx.text(getString(if (c.inService) R.string.cls_in_service else R.string.cls_not_in_service), 11, fg,
                             bold = true, maxLines = 1) {
                             background = ctx.roundedDp(bg, 10)
@@ -389,9 +390,9 @@ class ClassificationProductsFragment : PageFragment() {
     private fun statusBadge(s: ClassProductStatus): View {
         val ctx = requireContext()
         val (fg, bg) = when (s) {
-            ClassProductStatus.APPROVED -> 0xFF15803D.toInt() to 0xFFE7F6EC.toInt()
+            ClassProductStatus.APPROVED -> tone(0xFF15803D.toInt()) to tone(0xFFE7F6EC.toInt())
             ClassProductStatus.SUBMITTED -> UiColors.Blue to UiColors.SoftBlue
-            ClassProductStatus.REJECTED -> UiColors.Price to 0xFFFDECEC.toInt()
+            ClassProductStatus.REJECTED -> UiColors.Price to tone(0xFFFDECEC.toInt())
         }
         return ctx.text(getString(s.label()), 11, fg, bold = true, maxLines = 1) {
             background = ctx.roundedDp(bg, 10)
@@ -460,7 +461,7 @@ class ClassificationProductsFragment : PageFragment() {
             ViewCompat.setElevation(this, dp(6).toFloat())
             isClickable = true
             onClick { nav.openBundleSelect(vm.productIds()) }
-            addView(ctx.text("+", 30, UiColors.White) { gravity = Gravity.CENTER; includeFontPadding = false },
+            addView(ctx.text("+", 30, UiColors.OnColor) { gravity = Gravity.CENTER; includeFontPadding = false },
                 FrameLayout.LayoutParams(MATCH, MATCH))
         }
     }

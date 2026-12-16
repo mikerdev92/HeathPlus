@@ -129,7 +129,7 @@ class CartFragment : MainPageFragment() {
                 padDp(0, 60)
                 addView(ctx.icon(R.drawable.ic_tb_shopping_cart, UiColors.Disabled, 56))
                 addView(ctx.text(getString(R.string.cart_empty), 15, UiColors.Grey), lp(WRAP, WRAP).apply { topMargin = ctx.dp(12) })
-                addView(ctx.text(getString(R.string.cart_go_shopping), 14, UiColors.White, bold = true) {
+                addView(ctx.text(getString(R.string.cart_go_shopping), 14, UiColors.OnColor, bold = true) {
                     gravity = Gravity.CENTER; padDp(24, 0)
                     background = ctx.pressable(UiColors.Blue, 20)
                     onClick { nav.openUserTab(UserTab.HOME) }
@@ -164,7 +164,7 @@ class CartFragment : MainPageFragment() {
             addView(ctx.text(money(c.selectedTotal), 17, UiColors.Price, bold = true, maxLines = 1), lp(WRAP, WRAP))
         })
         val can = c.selectedCount > 0
-        bar.addView(ctx.text(getString(R.string.cart_checkout, c.selectedCount), 15, UiColors.White, bold = true, maxLines = 1) {
+        bar.addView(ctx.text(getString(R.string.cart_checkout, c.selectedCount), 15, UiColors.OnColor, bold = true, maxLines = 1) {
             gravity = Gravity.CENTER; padDp(18, 0)
             background = if (can) ctx.pressable(UiColors.Blue, 20) else ctx.roundedDp(UiColors.Disabled, 20)
             if (can) onClick { nav.openCheckout(null) }

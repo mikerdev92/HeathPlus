@@ -19,6 +19,7 @@ enum class DeliveryMenuItem(@StringRes val label: Int, @DrawableRes val icon: In
     METHOD(R.string.delivery_method, R.drawable.ic_tb_truck),
     REGION(R.string.delivery_region, R.drawable.ic_tb_map_pin),
     ORDER_SERVICE(R.string.delivery_order_service, R.drawable.ic_tb_package),
+    COSTS(R.string.delivery_costs, R.drawable.ic_tb_receipt),
 }
 
 /** Bottom sheet from the sidebar's Reduce service item. */
@@ -57,12 +58,19 @@ enum class StatsMenuItem(@StringRes val label: Int, @DrawableRes val icon: Int) 
     DELIVERERS(R.string.stats_deliverers, R.drawable.ic_tb_truck_delivery),
     DELIVERY_REGIONS(R.string.stats_regions, R.drawable.ic_tb_map_pin),
     EMPLOYEES(R.string.stats_employees, R.drawable.ic_tb_id_badge),
+    MONTHLY(R.string.stats_monthly, R.drawable.ic_tb_calendar),
+    INVENTORY(R.string.stats_inventory, R.drawable.ic_tb_box_multiple),
+    PRICE_COMPARE(R.string.stats_price_compare, R.drawable.ic_tb_tag),
+    DOWNLOAD(R.string.stats_download, R.drawable.ic_tb_download),
 }
 
 /** Sidebar list, top to bottom. */
 enum class DrawerItem(@StringRes val label: Int, @DrawableRes val icon: Int) {
     HOME(R.string.menu_home, R.drawable.ic_tb_home),
     PRODUCTS(R.string.menu_products, R.drawable.ic_tb_package),
+    ORDER_PROCESSING(R.string.menu_order_processing, R.drawable.ic_tb_printer),
+    WAREHOUSE(R.string.menu_warehouse, R.drawable.ic_tb_building_warehouse),
+    CONSIGNMENT(R.string.menu_consignment, R.drawable.ic_tb_arrows_exchange),
     DELIVERY(R.string.menu_delivery, R.drawable.ic_tb_truck_delivery),
     REDUCE(R.string.menu_reduce, R.drawable.ic_tb_trending_down),
     AD(R.string.menu_ad, R.drawable.ic_tb_ad),
@@ -73,6 +81,8 @@ enum class DrawerItem(@StringRes val label: Int, @DrawableRes val icon: Int) {
     EMPLOYEES(R.string.menu_employees, R.drawable.ic_tb_id_badge),
     SUGGESTION_BOX(R.string.menu_suggestion_box, R.drawable.ic_tb_mailbox),
     MANAGEMENT_INFO(R.string.menu_management_info, R.drawable.ic_tb_adjustments),
+    HISTORY(R.string.menu_history, R.drawable.ic_tb_clock),
+    FILES(R.string.menu_files, R.drawable.ic_tb_file_text),
     SCORE_HISTORY(R.string.menu_score_history, R.drawable.ic_tb_history),
     FAQ(R.string.menu_faq, R.drawable.ic_tb_help_circle),
     NOTICES(R.string.menu_notices, R.drawable.ic_tb_bell),

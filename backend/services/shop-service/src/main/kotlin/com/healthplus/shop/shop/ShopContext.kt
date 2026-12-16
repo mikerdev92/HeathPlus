@@ -29,16 +29,29 @@ class ShopContext(
     private val users: UserClient,
     private val clock: Clock,
     private val settings: com.healthplus.shop.settings.SettingsService,
+    /** This bean through its proxy, so [owned]'s cache applies when [of] calls it. */
+    @org.springframework.context.annotation.Lazy private val self: ShopContext,
 ) {
     private val log = LoggerFactory.getLogger(javaClass)
 
     /**
-     * The signed-in user's shop. A user who has none yet gets one (named after their profile, fetched from
+     * The shop this call acts on: the one a staff member works for while on their role page (X-Shop-Id, checked by
+     * StaffAccessInterceptor), otherwise the caller's own shop.
+     */
+    fun of(caller: Caller): ShopRef {
+        val acting = org.springframework.web.context.request.RequestContextHolder.getRequestAttributes()
+            ?.getAttribute(com.healthplus.shop.staff.StaffAccessInterceptor.ACTING_SHOP, org.springframework.web.context.request.RequestAttributes.SCOPE_REQUEST)
+        if (acting is ShopRef) return acting
+        return self.owned(caller)
+    }
+
+    /**
+     * The signed-in user's own shop. A user who has none yet gets one (named after their profile, fetched from
      * user-service over Feign), so a newly registered account opens on an empty dashboard instead of an error.
      */
     @Cacheable(cacheNames = [CACHE], key = "#caller.requireUser()")
     @Transactional(propagation = Propagation.REQUIRES_NEW)
-    fun of(caller: Caller): ShopRef {
+    fun owned(caller: Caller): ShopRef {
         val userId = caller.requireUser()
         val shop = shops.findByOwnerUserId(userId) ?: provision(userId)
         if (shop.status == ShopStatus.CLOSED) throw ApiException(403, "SHOP_CLOSED", "This shop has been closed")

@@ -98,14 +98,14 @@ class SearchCountFragment : MainPageFragment() {
         // Total for the recent 30 days (all words, whatever the search).
         content.addView(ctx.horizontal {
             gravity = Gravity.CENTER_VERTICAL
-            background = ctx.roundedDp(UiColors.White, 12)
+            background = ctx.roundedDp(UiColors.White, 16)
             padDp(16, 14)
             addView(ctx.text(getString(R.string.sc_total), 14, UiColors.Title), lp(0, WRAP, 1f))
             addView(ctx.text(number(s.total), 20, UiColors.Blue, bold = true, maxLines = 1))
         })
         // Table.
         content.addView(ctx.vertical {
-            background = ctx.roundedDp(UiColors.White, 12)
+            background = ctx.roundedDp(UiColors.White, 16)
             padDp(0, 4, 0, 4)
             addView(ctx.horizontal {
                 gravity = Gravity.CENTER_VERTICAL

@@ -107,6 +107,13 @@ object Routes {
     const val EMPLOYEE_ROLES = "employee_roles"
     const val MANAGEMENT_INFO = "management_info"
     const val SCORE_HISTORY = "score_history"
+    const val SHOP_HISTORY = "shop_history"
+    const val FILES = "files"
+    const val ORDER_PROCESSING = "order_processing"
+    const val WAREHOUSE = "warehouse"
+    const val CONSIGNMENT = "consignment"
+    /** Store side: the consignor's own page. */
+    const val CONSIGNOR_PAGE = "consignor_page"
     const val FAQ = "faq"
     const val FAQ_TYPE = "faq/{${com.healthplus.app.ui.faq.FaqFragment.ARG_TYPE}}"
     fun faq(type: com.healthplus.app.domain.FaqType): String = "faq/${type.name}"
@@ -123,8 +130,8 @@ object Routes {
     fun storeOrders(tab: String): String = "store_orders?tab=$tab"
     const val STORE_PRODUCTS = "store_products?kind={kind}"
     fun storeProducts(kind: String?): String = if (kind == null) "store_products" else "store_products?kind=$kind"
-    const val STORE_PRODUCT = "store_product/{id}"
-    fun storeProduct(id: Long): String = "store_product/$id"
+    const val STORE_PRODUCT = "store_product/{id}?preview={preview}"
+    fun storeProduct(id: Long, preview: Boolean = false): String = if (preview) "store_product/$id?preview=true" else "store_product/$id"
     const val STORE_CHECKOUT = "store_checkout?product={product}&variant={variant}&qty={qty}"
     fun storeCheckout(productId: Long, variantId: Long?, qty: Int): String = "store_checkout?product=$productId&variant=${variantId ?: 0}&qty=$qty"
     const val STORE_CHECKOUT_CART = "store_checkout"
@@ -133,6 +140,8 @@ object Routes {
     const val STORE_ADDRESSES = "store_addresses?pick={pick}"
     fun storeAddresses(pick: Boolean): String = "store_addresses?pick=$pick"
     const val STORE_FAVORITES = "store_favorites"
+    /** The bell's inbox (both sides). */
+    const val NOTIFICATIONS = "notifications"
     const val DUPLICATES = "duplicates"
     const val UNDER_REVIEW = "under_review"
     const val PHOTOGRAPHY = "photography"
@@ -216,6 +225,12 @@ fun NavController.buildAppGraph(): NavGraph = createGraph(startDestination = Rou
     }
     fragment<com.healthplus.app.ui.management.ManagementInfoFragment>(Routes.MANAGEMENT_INFO)
     fragment<com.healthplus.app.ui.score.ScoreHistoryFragment>(Routes.SCORE_HISTORY)
+    fragment<com.healthplus.app.ui.history.HistoryFragment>(Routes.SHOP_HISTORY)
+    fragment<com.healthplus.app.ui.files.FilesFragment>(Routes.FILES)
+    fragment<com.healthplus.app.ui.orders.processing.OrderProcessingFragment>(Routes.ORDER_PROCESSING)
+    fragment<com.healthplus.app.ui.warehouse.WarehouseFragment>(Routes.WAREHOUSE)
+    fragment<com.healthplus.app.ui.warehouse.ConsignmentFragment>(Routes.CONSIGNMENT)
+    fragment<com.healthplus.app.ui.warehouse.ConsignorPageFragment>(Routes.CONSIGNOR_PAGE)
     fragment<com.healthplus.app.ui.faq.FaqTypesFragment>(Routes.FAQ)
     fragment<com.healthplus.app.ui.faq.FaqFragment>(Routes.FAQ_TYPE) {
         argument(com.healthplus.app.ui.faq.FaqFragment.ARG_TYPE) { type = NavType.StringType }
@@ -258,6 +273,7 @@ fun NavController.buildAppGraph(): NavGraph = createGraph(startDestination = Rou
     }
     fragment<com.healthplus.app.ui.store.StoreProductFragment>(Routes.STORE_PRODUCT) {
         argument("id") { type = NavType.LongType }
+        argument("preview") { type = NavType.BoolType; defaultValue = false }
     }
     fragment<com.healthplus.app.ui.store.CheckoutFragment>(Routes.STORE_CHECKOUT) {
         argument("product") { type = NavType.LongType; defaultValue = 0L }
@@ -272,6 +288,7 @@ fun NavController.buildAppGraph(): NavGraph = createGraph(startDestination = Rou
         argument("pick") { type = NavType.BoolType; defaultValue = false }
     }
     fragment<com.healthplus.app.ui.store.FavoritesFragment>(Routes.STORE_FAVORITES)
+    fragment<com.healthplus.app.ui.notify.NotificationsFragment>(Routes.NOTIFICATIONS)
 
     fragment<DuplicateProductsFragment>(Routes.DUPLICATES)
     fragment<ReviewProductsFragment>(Routes.UNDER_REVIEW)
@@ -281,6 +298,7 @@ fun NavController.buildAppGraph(): NavGraph = createGraph(startDestination = Rou
     fragment<DeliveryMethodFragment>(Routes.delivery(DeliveryMenuItem.METHOD))
     fragment<RegionServiceFragment>(Routes.delivery(DeliveryMenuItem.REGION))
     fragment<OrderServiceFragment>(Routes.delivery(DeliveryMenuItem.ORDER_SERVICE))
+    fragment<com.healthplus.app.ui.stats.ShippingCostsFragment>(Routes.delivery(DeliveryMenuItem.COSTS))
 
     fragment<NormalReduceFragment>(Routes.reduce(ReduceMenuItem.NORMAL))
     fragment<AddReductionFragment>(Routes.ADD_REDUCTION)
@@ -320,6 +338,13 @@ fun NavController.buildAppGraph(): NavGraph = createGraph(startDestination = Rou
         }
     }
     fragment<SearchCountFragment>(Routes.stats(StatsMenuItem.SEARCH_COUNT))
+    fragment<com.healthplus.app.ui.management.SitePagesFragment>("site_pages?tab={tab}") {
+        argument("tab") { type = NavType.StringType; defaultValue = "0" }
+    }
+    fragment<com.healthplus.app.ui.stats.MonthlyTotalFragment>(Routes.stats(StatsMenuItem.MONTHLY))
+    fragment<com.healthplus.app.ui.stats.InventoryAnalysisFragment>(Routes.stats(StatsMenuItem.INVENTORY))
+    fragment<com.healthplus.app.ui.stats.PriceCompareFragment>(Routes.stats(StatsMenuItem.PRICE_COMPARE))
+    fragment<com.healthplus.app.ui.stats.AnalysisDownloadFragment>(Routes.stats(StatsMenuItem.DOWNLOAD))
     fragment<EmployeeStatsFragment>(Routes.stats(StatsMenuItem.EMPLOYEES))
     listOf(StatsMenuItem.DELIVERERS, StatsMenuItem.DELIVERY_REGIONS).forEach { item ->
         fragment<DelivererStatsFragment>(Routes.stats(item)) {
@@ -338,7 +363,7 @@ fun NavController.buildAppGraph(): NavGraph = createGraph(startDestination = Rou
     StatsMenuItem.entries.filter { it !in listOf(StatsMenuItem.SUMMARY, StatsMenuItem.PRODUCTS, StatsMenuItem.EARNING, StatsMenuItem.ORDERS,
         StatsMenuItem.SEARCH_COUNT, StatsMenuItem.PRODUCT_TYPES, StatsMenuItem.CLIENTS,
         StatsMenuItem.VISITORS, StatsMenuItem.DELIVERERS, StatsMenuItem.DELIVERY_REGIONS,
-        StatsMenuItem.EMPLOYEES) }.forEach { item ->
+        StatsMenuItem.EMPLOYEES, StatsMenuItem.MONTHLY, StatsMenuItem.INVENTORY, StatsMenuItem.PRICE_COMPARE, StatsMenuItem.DOWNLOAD) }.forEach { item ->
         fragment<StatsPlaceholderFragment>(Routes.stats(item)) {
             argument(StatsPlaceholderFragment.ARG_ITEM) { type = NavType.StringType; defaultValue = item.name }
         }

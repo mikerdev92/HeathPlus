@@ -13,6 +13,8 @@ import com.healthplus.app.ui.kit.lp
 import com.healthplus.app.ui.kit.onClick
 import com.healthplus.app.ui.kit.padDp
 import com.healthplus.app.ui.kit.text
+import com.healthplus.app.ui.kit.primaryBackground
+import com.healthplus.app.ui.kit.roundedDp
 
 /**
  * Numbered page bar for product lists: ‹ 1 2 3 4 5 ›. Shows at most [window] page numbers around the current
@@ -28,10 +30,11 @@ fun Context.pagination(page: Int, totalPages: Int, onPage: (Int) -> Unit, window
         addView(arrow(left = true, enabled = page > 1) { onPage(page - 1) })
         for (p in first..last) {
             val current = p == page
-            addView(text(p.toString(), 14, if (current) UiColors.White else UiColors.Title, bold = current) {
+            addView(text(p.toString(), 14, if (current) UiColors.OnColor else UiColors.Title, bold = current) {
                 gravity = Gravity.CENTER
-                if (current) background = circle(UiColors.Blue) else onClick { onPage(p) }
-            }, lp(dp(34), dp(34)).apply { leftMargin = dp(2); rightMargin = dp(2) })
+                background = if (current) primaryBackground(context) else roundedDp(UiColors.White, 10, UiColors.Border)
+                if (!current) onClick { onPage(p) }
+            }, lp(dp(36), dp(36)).apply { leftMargin = dp(3); rightMargin = dp(3) })
         }
         addView(arrow(left = false, enabled = page < totalPages) { onPage(page + 1) })
     }

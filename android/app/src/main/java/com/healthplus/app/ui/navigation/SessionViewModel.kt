@@ -16,7 +16,11 @@ class SessionViewModel @Inject constructor(
     auth: AuthRepository,
     notices: NoticeRepository,
     private val store: com.healthplus.app.data.store.StoreRepository,
+    private val notifications: com.healthplus.app.data.notify.NotificationRepository,
 ) : ViewModel() {
+    /** One check of the bell's unread count (MainActivity repeats it while the app is in front and signed in). */
+    suspend fun pollNotifications() = notifications.refreshUnread()
+
     /**
      * Makes sure the user's role is known before the pages open: whether they own a shop (shop side) or are only a
      * Normal user (store side). Asks the store when it is not known yet; refreshes it in the background otherwise.
@@ -27,6 +31,11 @@ class SessionViewModel @Inject constructor(
         } else {
             viewModelScope.launch { store.refreshMe() }
         }
+    }
+
+    /** Tells the shop the user opened their role page (Employee management shows it as their last sign-in). */
+    fun joinRole(shopId: Long) {
+        viewModelScope.launch { store.joinRole(shopId) }
     }
 
     /** null until the stored session has been read. */

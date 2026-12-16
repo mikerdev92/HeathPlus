@@ -33,6 +33,8 @@ fun Context.authBackground(content: View): View = frame {
         setImageResource(R.drawable.auth_background)
         scaleType = ImageView.ScaleType.CENTER_CROP
     }, flp())
+    // Dark theme: dim the bright picture so the page's light text reads on it.
+    if (UiColors.dark) addView(android.view.View(context).apply { setBackgroundColor(0xE00B1220.toInt()) }, flp())
     addView(content, flp())
 }
 
@@ -41,7 +43,7 @@ class FormField(context: Context, label: String, hint: String? = null, password:
                 inputType: Int = InputType.TYPE_CLASS_TEXT, last: Boolean = false, onChange: (String) -> Unit) {
     val layout = TextInputLayout(context, null, com.google.android.material.R.attr.textInputOutlinedStyle).apply {
         boxBackgroundMode = TextInputLayout.BOX_BACKGROUND_OUTLINE
-        setBoxBackgroundColor(0xE0FFFFFF.toInt())
+        setBoxBackgroundColor(ContextCompat.getColor(context, R.color.hp_auth_field))
         this.hint = label
         if (hint != null) helperText = hint
         if (password) endIconMode = TextInputLayout.END_ICON_PASSWORD_TOGGLE
@@ -80,6 +82,25 @@ class FormField(context: Context, label: String, hint: String? = null, password:
         if (edit.text?.toString() == value) return
         edit.setText(value)
         edit.setSelection(value.length)
+    }
+}
+
+/** Theme: System / Light / Dark chips; choosing one recreates the screen in that theme. */
+fun Context.themeSwitcher(): View = horizontal {
+    val current = com.healthplus.app.domain.AppTheme.current(context)
+    addView(text(getString(R.string.theme), 14, UiColors.Title))
+    listOf(
+        com.healthplus.app.domain.AppTheme.SYSTEM to R.string.theme_system,
+        com.healthplus.app.domain.AppTheme.LIGHT to R.string.theme_light,
+        com.healthplus.app.domain.AppTheme.DARK to R.string.theme_dark,
+    ).forEach { (theme, label) ->
+        addView(Chip(context).apply {
+            text = getString(label)
+            isCheckable = true
+            isChecked = current == theme
+            setTextColor(ContextCompat.getColor(context, R.color.hp_title))
+            setOnClickListener { if (theme != current) com.healthplus.app.domain.AppTheme.apply(context, theme) else isChecked = true }
+        }, lp(WRAP, WRAP).apply { leftMargin = dp(8) })
     }
 }
 

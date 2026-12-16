@@ -51,11 +51,12 @@ private fun ManagementInfoDto.toDomain() = ManagementInfo(
     exceedDeliveryCapacity = exceedDeliveryCapacity,
     storageManaged = storageManaged,
     returnsManaged = returnsManaged,
+    packingRequired = packingRequired,
 )
 
 private fun ManagementInfo.toDto() = ManagementInfoDto(
     productKinds = productKinds.map { it.name }, customTypes = customTypes, selectedCustom = selectedCustom.toList(), currency = currency.name,
     contactNumbers = contactNumbers, orderStatuses = orderStatuses.map { it.name }, payMethods = payMethods.map { it.name },
     maxInventoryValue = maxInventoryValue, priceDiscussion = priceDiscussion, exceedDeliveryCapacity = exceedDeliveryCapacity,
-    storageManaged = storageManaged, returnsManaged = returnsManaged,
+    storageManaged = storageManaged, returnsManaged = returnsManaged, packingRequired = packingRequired,
 )

@@ -85,6 +85,9 @@ data class MessageRequest(@field:NotBlank @field:Size(max = 500) val text: Strin
 
 data class ThreadStatusRequest(@field:NotNull val status: ThreadStatus?)
 
+/** A product the customer of a conversation ordered: how many in all, in how many orders, and when last. */
+data class CustomerItemView(val productId: Long?, val productNo: String, val name: String, val quantity: Int, val lastOrderedAt: java.time.Instant, val orders: Int)
+
 @Service
 class ThreadService(
     private val threads: ThreadRepository,
@@ -141,6 +144,7 @@ class ThreadService(
     fun create(caller: Caller, shopId: Long, req: NewThreadRequest): ThreadView {
         val now = Instant.now(clock)
         val channel = req.channel ?: ThreadChannel.ADMIN
+        requireWrite(channel)
         val t = threads.save(
             SuggestionThread(
                 shopId = shopId, channel = channel,
@@ -163,6 +167,7 @@ class ThreadService(
     @Transactional
     fun send(caller: Caller, shopId: Long, id: Long, text: String): MessageView {
         val t = thread(shopId, id)
+        requireWrite(t.channel)
         if (t.status == ThreadStatus.COMPLETED) throw ApiException.conflict("THREAD_COMPLETED", "This conversation is completed. You can no longer send messages.")
         val now = Instant.now(clock)
         val review = if (t.channel.reviewed) MessageReview.PENDING else MessageReview.APPROVED
@@ -268,6 +273,33 @@ class ThreadService(
         t.lastAt = now
         t.summary = summary(text)
         t.messageCount += 1
+    }
+
+    /**
+     * Writing to the Administration Department or the Petition box is "Write feedback for management department";
+     * answering customers (Users) is "Respond". An owner may do both.
+     */
+    private fun requireWrite(channel: ThreadChannel) =
+        com.healthplus.shop.staff.ActingPermissions.require(if (channel == ThreadChannel.USERS) "SERVICE_RESPOND" else "SERVICE_WRITE_FEEDBACK")
+
+    /**
+     * Show more items: the products the customer of a Users conversation ordered from the shop (by the customer's
+     * name, as orders carry it), most recent first. Other conversations have none.
+     */
+    @Transactional(readOnly = true)
+    fun customerItems(shopId: Long, id: Long, jdbc: org.springframework.jdbc.core.JdbcTemplate): List<CustomerItemView> {
+        val t = thread(shopId, id)
+        if (t.channel != ThreadChannel.USERS) return emptyList()
+        return jdbc.query(
+            "SELECT i.product_id, i.product_no, i.product_name, SUM(i.quantity), MAX(o.created_at), COUNT(DISTINCT o.id) " +
+                "FROM order_items i JOIN orders o ON o.id = i.order_id WHERE o.shop_id = ? AND o.client_name = ? AND o.status <> 'CANCELED' " +
+                "GROUP BY i.product_id, i.product_no, i.product_name ORDER BY MAX(o.created_at) DESC FETCH FIRST 30 ROWS ONLY",
+            { rs, _ ->
+                CustomerItemView(rs.getLong(1).takeIf { !rs.wasNull() }, rs.getString(2), rs.getString(3), rs.getInt(4),
+                    rs.getTimestamp(5).toLocalDateTime().toInstant(java.time.ZoneOffset.UTC), rs.getInt(6))
+            },
+            shopId, t.counterpartName,
+        )
     }
 
     private fun thread(shopId: Long?, id: Long): SuggestionThread =

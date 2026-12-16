@@ -85,6 +85,7 @@ class AdService(
     private val ads: AdRepository,
     private val notices: ShopNoticeRepository,
     private val finance: FinanceService,
+    private val bills: com.healthplus.shop.domain.BillRepository,
     private val queries: Queries,
     private val audit: Auditor,
     private val clock: Clock,
@@ -120,6 +121,7 @@ class AdService(
 
     @Transactional
     fun remove(caller: Caller, shopId: Long, id: Long) {
+        com.healthplus.shop.staff.ActingPermissions.require("AD_PRIORITY")
         val a = ads.findByIdAndShopId(id, shopId) ?: throw ApiException.notFound("Ad")
         if (a.view(today()).status == AdStatus.DISPLAYING) throw ApiException.conflict("AD_DISPLAYING", "An ad being displayed cannot be removed")
         ads.delete(a)
@@ -134,6 +136,9 @@ class AdService(
     @Transactional
     fun request(caller: Caller, shopId: Long, req: AdRequest): AdView {
         val kind = req.kind!!
+        // Placing an ad is Priority product management; paying it from the shop's points is Shop Wallet management.
+        if (!kind.censorship) com.healthplus.shop.staff.ActingPermissions.require("AD_PRIORITY")
+        if (req.byPoints) com.healthplus.shop.staff.ActingPermissions.require("AD_WALLET")
         val n = notices.findByIdAndShopId(req.noticeId!!, shopId)?.takeIf { it.image == kind.isImage } ?: throw ApiException.notFound("Shop notice")
         checkPeriod(req.from!!, req.to!!)
         val position = req.position?.trim()?.takeIf { it.isNotEmpty() }
@@ -203,6 +208,20 @@ class AdService(
         a.status = to
         a.rejectReason = if (to == AdStatus.REJECTED) req.reason!!.trim() else null
         audit.record(caller, "AD_$to", "Ad", id, a.shopId, req.reason)
+        return a.view(today())
+    }
+
+    /**
+     * Shop Wallet management: pays an ad's waiting bill from the shop wallet (the ad then waits for its display
+     * period). NOTHING_TO_PAY when it has no unpaid bill; INSUFFICIENT_BALANCE when the wallet is short.
+     */
+    @Transactional
+    fun payFromWallet(caller: Caller, shopId: Long, id: Long): AdView {
+        val a = ads.findByIdAndShopId(id, shopId) ?: throw ApiException.notFound("Ad")
+        val bill = bills.findFirstByShopIdAndSourceTypeAndSourceIdOrderByIdDesc(shopId, SOURCE, id)
+            ?.takeIf { a.status == AdStatus.PAY_CONFIRM && it.status == com.healthplus.shop.domain.BillStatus.WAITING_PAYMENT }
+            ?: throw ApiException.conflict("NOTHING_TO_PAY", "This ad has no bill waiting for payment")
+        finance.pay(caller, shopId, bill.billNo, com.healthplus.shop.domain.BillPayMethod.SHOP_WALLET)
         return a.view(today())
     }
 

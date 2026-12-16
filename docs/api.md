@@ -62,7 +62,7 @@ Tabbed lists (listings, submissions, feedback, threads) return `{ "page": <PageR
 
 | Area | Endpoints |
 |---|---|
-| Shop | `GET config`, `GET me`, `GET dashboard/orders`, `GET dashboard/sales`, `GET questions` |
+| Shop | `GET config`, `GET me`, `GET dashboard/orders`, `GET dashboard/sales` (range; `CUSTOM` takes `from`/`to`, see *Date ranges*), `GET questions` |
 | Approved listings | `GET listings`, `GET/PUT listings/{id}`, `PATCH listings/{id}/price`, `PATCH listings/{id}/inventory`, `POST listings/{id}/trash|restore`, `DELETE listings/{id}`, `GET listings/{id}/inventory-history|price-history` |
 | Under review | `GET submissions` (status, kind, q, scheduledOnly, sort, asc, outOfStock, noInventory, noPrice), `GET/PUT/DELETE submissions/{id}`, `POST submissions`, `POST submissions/{id}/submit|withdraw|trash|restore` |
 | Orders | `GET orders`, `GET orders/{id}`, `GET orders/{id}/neighbours`, `GET deliveries`, `POST orders/{id}/accept|await-service|arrive|cancel`, `PUT orders/{id}`, `PUT orders/{id}/delivery-info|products|delivery-time`, `PATCH orders/delivery-fee`; `GET operations` (running or stopped, overdue and soon-overdue orders), `POST operations/resume` (Return to Operations; `ORDERS_OVERDUE` while overdue orders are left, `SHOP_SUSPENDED` for a suspended shop) |
@@ -70,6 +70,7 @@ Tabbed lists (listings, submissions, feedback, threads) return `{ "page": <PageR
 | Staff | `GET employees`, `GET deliverers`, `POST staff`, `PUT/DELETE staff/{id}`, `POST staff/{id}/password`, `PATCH staff/{id}/status`, `GET/POST roles`, `PUT/DELETE roles/{roleId}`, `GET permissions` |
 | Suggestion Box | `GET threads` (channel required), `GET threads/{id}`, `GET threads/{id}/messages` (`before` / `after` message id, `limit`), `POST threads` (purpose, content, optional channel), `POST threads/{id}/messages` |
 | Products menu extras | `GET product-menu` (counts); `GET/POST trash-classes`, `PUT/DELETE trash-classes/{id}` (409 `TRASH_CLASS_NAME_TAKEN`; deleting moves listings to "Other", id 0), `PUT listings/{id}/trash-class`; `GET/POST photo-requests`, `PUT/DELETE photo-requests/{id}` (only while Submitted: `PHOTO_REQUEST_ACCEPTED`); `GET lowest-price` (requestsOnly, kind, requestStatus, q, sort, asc), `GET lowest-price/{productId}`, `POST lowest-price/requests`, `PUT lowest-price/requests/reason`; minimum-price history is `GET listings/{id}/price-history?kind=MIN_PRICE`; `GET catalogue` (q), `GET catalogue/by-ids`, `POST duplicates` (`NOT_DUPLICABLE`, `UNKNOWN_VARIANTS`, `PRICE_ABOVE_ORIGINAL`; unset stock becomes 1) |
+| Pictures | `GET media/{key}` (public: no token needed, so image loaders can fetch it; cached 7 days), `POST media` (multipart `file`, JPEG or PNG under 2 MB, signed-in user; returns `key` and `url` for `imageUrl`). Product `imageUrl` values are these paths (`/api/shop/media/…`); the app prefixes its API base URL |
 | Finance | `GET wallet`; `GET bills` (status), `GET bills/{number}`, `POST bills/{number}/pay` (`INSUFFICIENT_BALANCE`); `GET/POST deposits` |
 | Ads | `GET ads` (kind required, status, q, sort), `GET/DELETE ads/{id}` (`AD_DISPLAYING`), `GET ads/notices`, `POST ads/requests` (charged once, as a bill), `POST ads/censor-news`, `POST ads/censor-images` |
 | Classification services | `GET classification/themes`, `GET classification/themes/{id}/services`, `GET classification/services/{id}`, `GET/POST classification/services/{id}/products`, `POST classification/services/{id}/products/remove` |
@@ -82,4 +83,126 @@ Lists are paged (`page`, `size` at most 100). Writes are audited and need a writ
 
 **Shop operations.** An order still Not processed or Paid (not accepted) longer than the platform's order processing time (admin Settings, `orderProcessHours`, default 24 h) is overdue. Every 5 minutes (`healthplus.operations.check-every`) the shop-service stops each running, active shop that has overdue orders (one conditional update per shop, so several instances can run it; audited as `SHOP_AUTO_STOP`). A stopped shop keeps working on its orders; once none is overdue, `POST operations/resume` runs it again (`SHOP_RESUME`). Admins see stopped shops on the Shops page (`GET /api/admin/shops?stopped=true`).
 
+**Date ranges.** Dashboard endpoints take `range`: `TODAY`, `YESTERDAY`, `LAST_7_DAYS`, `THIS_WEEK`, `THIS_MONTH`, `LAST_30_DAYS`, `LAST_90_DAYS` or `CUSTOM` with `from` and `to` (`yyyy-MM-dd`, inclusive, in `tz`). A custom end after today is cut to today; at most 731 days (`RANGE_TOO_LONG`); a missing date, a start after the end or a start in the future is `INVALID_RANGE`. Chart points are hours for a single day, days for up to 92 days and months beyond; the admin dashboard says which in `granularity` (`HOUR`, `DAY`, `MONTH`).
+
+**Per-shop statistics (admin).** `GET /api/admin/dashboard` also takes `shopId`: every count and chart is then that shop's (`shop` names it; no top-shops list). `GET /api/admin/stats/shops` (range, from, to, tz, q, status, sort `TURNOVER`/`SUBMITTED`/`COMPLETED`/`CANCELED`/`CANCEL_RATE`/`AVG_ORDER`/`ITEMS`/`DELIVERY_FEES`/`NAME`, asc, page, size ≤ 500) returns one row per shop (shops without orders included) for orders created in the period: submitted, items, completed, canceled, cancel rate, turnover and average order (orders not canceled), delivery fees, plus `totals` over all the filtered shops. Both are staff-only and cached for a minute.
+
 The admin side (`/api/admin/...`) covers the dashboard, shops (edit, suspend/close with a reason), listings and submissions moderation (single and bulk), products, orders, reviews, the message approval queue and threads, the audit log, the permission catalogue and platform settings, and the queues of the features above: `bills` (+ `confirm`, ADMIN), `deposits` (+ `decide`, ADMIN), `ads` (+ `decide`), `classification-products` (+ `decide`), `preferentials` (+ `decide`), `min-price-requests` (+ `decide`), `photo-requests` (+ `move`) and `faq` (CRUD; delete is ADMIN). The admin website's **Shop services** pages (Bills & deposits, Ads review, Classification products, Preferential review, Minimum price requests, Photography requests, Shop FAQ) use these queues; see [architecture.md](architecture.md#admin-panel). See the shop-service OpenAPI document for parameters and bodies.
+
+## Notifications (in-app inbox)
+
+Notifications are created by the shop-service itself when something happens (an order is placed, accepted or canceled; the platform approves or rejects a request; a shop asks for a review). There is no push service: the app polls the unread count every minute while it is open, and the admin panel every 30 seconds and whenever its tab becomes visible.
+
+| Who | Base path | Sees |
+|---|---|---|
+| App users | `/api/shop/notifications` | their own buyer notifications (`USER`) and, if they own a shop, the shop's (`SHOP`) |
+| Platform staff | `/api/admin/notifications` | requests waiting for the platform (`STAFF`) |
+
+Endpoints (same under both paths):
+
+- `GET ?audience=USER|SHOP&unread=true&page=1&size=20` — newest first; `NotificationPage{items, total, page, size, unread}`. Each item: `id, audience, type, params` (a JSON object such as `orderNo`, `shopName`, `reason`), `linkId, createdAt, read`.
+- `GET /unread` — `{count, latestId}`.
+- `POST /{id}/read`, `POST /read {ids:[…]}` — mark some read. Reading one twice is fine; an id the caller cannot see is `NOT_FOUND`.
+- `POST /read-all?upTo=<id>` — mark everything read, or only up to `upTo` (the newest id the user saw, used when "Read all" was tapped offline so newer ones stay unread).
+
+The client turns `type` + `params` into text in its own language; an unknown `type` shows a generic "update the app" line. Read state is kept per reader (`U:<userId>` or `S:<staffId>`); notifications older than 90 days are deleted every 6 hours. Marks made offline in the app are kept on the phone and sent on the next poll.
+
+## Shop staff (employees and deliverers in the app)
+
+Every app account is a Normal user. A shop adds an employee or deliverer in Employee management with a **username equal to that person's Net ID** (Net IDs are unique). When that person signs in to the app with their own CID + Net ID, the store's sidebar shows **To my role page** (role · shop); it opens that shop's pages, limited to the role's permissions. The shop can switch a staff member off (Disabled) at any time; the role disappears at once.
+
+- `GET /api/shop/me/roles` — the shops the caller works for: `shopId, shopName, shopStatus, staffId, kind, roleId, roleName, builtIn, permissions`. Also returned as `roles` in `GET /api/shop/store/me` (null there when it could not be checked).
+- `POST /api/shop/me/roles/{shopId}/join` — the app calls it when the role page opens: records the last sign-in and device, and an Inactive (never signed in) member becomes Active.
+- Any `/api/shop/**` call (except `store`, `notifications`, `me/roles`) with **`X-Shop-Id: <shopId>`** acts on that shop. The owner passes unchecked; an active member must hold one of the permissions the endpoint needs (`StaffRules` in `staff/StaffAccess.kt`), else `403 PERMISSION_DENIED`; someone who does not work there gets `403 NOT_STAFF`. Endpoints not listed in `StaffRules` are refused to staff, and a test checks that every shop endpoint is listed.
+
+The app mirrors the rules in `RoleAccess.kt` so its menus, tabs and Home sections only show what the role can open; the server's check is the one that counts.
+
+## Warehouse and consignment
+
+Shop side (owner, or staff with the permissions in brackets; `X-Shop-Id` for staff):
+
+- **Stock** [`STORAGE_*`, `PRODUCT_INVENTORY`]: `GET /api/shop/storage/summary?low=10` (listings, units, low / out counts, receipts and returns waiting, whether returns are managed); `GET /storage/items?filter=ALL|LOW|OUT&low&q&page&size` (fewest in stock first). Stock is set with the existing `PATCH /listings/{id}/inventory`.
+- **Goods received** [`STORAGE_MANAGEMENT` / `STORAGE_VERIFICATION`]: `GET|POST /receipts` `{productId, quantity, batchNo?, expiryDate?, supplier?, note?}` (a past expiry is `EXPIRED`); `POST /receipts/{id}/verify` adds the quantity to stock (inventory history: product add, "Receipt #id"); `POST /receipts/{id}/reject {reason}`. Only `STORAGE_VERIFICATION` decides.
+- **Returns** [`STORAGE_RETURNS`]: with Manage returns on (Management Information), canceling an order puts its products here instead of straight back into stock. `GET /returns`, `POST /returns/{id}/restock|discard {reason?}`.
+- **Consignors** [`CONSIGN_CONSIGNORS`]: a consignor is an app account, added by Net ID (`CONSIGNOR_EXISTS` if already one), with a commission rate 0–100 %. `GET|POST /consignors`, `PUT /consignors/{id}` (Net ID cannot change: `USERNAME_FIXED`), `PATCH /consignors/{id}/status {active}`.
+- **Products** [`CONSIGN_PRODUCTS`]: `GET /consignment/products?consignorId=` (0 = the shop's own), `PUT /consignment/products/{id} {consignorId|null}`.
+- **Requests** [`CONSIGN_INVENTORY_REQUESTS` / `CONSIGN_PRICE_REQUESTS` / `CONSIGN_PAYMENT_REQUESTS`]: `GET /consignment/{inventory|price|payment}-requests?status`, `POST …/{id}/approve`, `POST …/{id}/reject {reason}`. Approving applies it: stock ± quantity (`NOT_ENOUGH_STOCK`), the new price (`HAS_OPTIONS` for products with variants), or a payout **from the shop wallet** (`MORE_THAN_OWED`, `INSUFFICIENT_BALANCE`).
+- **Finance** [`CONSIGN_FINANCE`]: `GET /consignment/finance?from&to&tz` per consignor: sales, commission, refunds, paid out, owed now; `GET /consignment/entries`. **Refunds** [`CONSIGN_REFUNDS`]: `GET /consignment/refunds`.
+
+Money: when an order with consigned products arrives, each line is a SALE entry (commission = amount × rate; the rest is owed to the consignor). Canceled orders are REFUND entries (no balance effect: nothing was owed yet). Payouts are PAYOUT entries.
+
+Consignor side (open to any signed-in user; checked by Net ID, else `NOT_CONSIGNOR`): `GET /api/shop/consignor/shops` (also `consignments` in `GET /store/me`), `GET /consignor/{cid}/products|requests|entries`, `POST /consignor/{cid}/requests {kind: INVENTORY|PRICE|PAYMENT, productId?, quantity? (negative withdraws), price?, amount?, note?}` (`CONSIGNOR_DISABLED` when paused, `PAYMENT_PENDING` when one is waiting), `POST /consignor/{cid}/requests/{id}/cancel`. The shop gets a `CONSIGN_REQUEST` notification; the consignor gets `CONSIGN_DECIDED` with `{shop, kind, status, reason}`.
+
+Admin (read only): `GET /api/admin/shops/{id}/warehouse` — stock and consignment summaries and the consignors (shop page → Warehouse & consignment tab).
+
+## Order processing
+
+App sidebar → **Order processing** (owner, or staff with the permissions in brackets). All under `/api/shop`.
+
+- **Summary** [any of the below]: `GET /order-processing/summary` → `toPrint, toPack, toShipTogether, returnable, packingRequired`, and `shopName, shopPhone, shopAddress` for the printed document.
+- **Print** [`ORDER_PRINT` / `ORDER_PRINT_STATUS`]: `GET /orders/print-queue?filter=NOT_PRINTED|PRINTED` (accepted and on-the-way orders with their products, earliest delivery first). The app prints through the phone's print service (one delivery note with a packing list per order) and, once the job is sent, calls `POST /orders/print {ids}` [`ORDER_PRINT`] (sets `printedAt`, `printCount`+1, history `PRINTED`). `PATCH /orders/print-status {ids, printed}` [`ORDER_PRINT_STATUS`] sets or clears the mark by hand.
+- **Packing** [`ORDER_PACKING`]: `GET /orders/packing?filter=TO_PACK|PACKED` (accepted orders); `POST /orders/{id}/pack`, `POST /orders/{id}/unpack` (only before delivery). `packedBy` is the staff member's name (null = the owner). With Management information → `packingRequired`, Awaiting Service refuses an unpacked order: `409 NOT_PACKED`.
+- **Ship together** [`ORDER_CONSOLIDATE`]: `GET /orders/shipments` lists open orders (Not processed, Paid, Accepted) to the same phone, address and delivery method (groups of 2+) and the shipments already made; `POST /orders/shipments {ids}` puts them in one shipment (`shipmentNo` = "S" + the oldest order's number; `NOT_SAME_ADDRESS`, `OTHER_SHIPMENT`); `POST /orders/{id}/leave-shipment`. Orders in a shipment go to Progressing together and arrive together; cancelling one, or changing its phone or address, takes it out (a shipment left with one order ends).
+- **Returns** [`ORDER_RETURNS`]: `GET /orders/returnable` (delivered orders with something left to take back); `POST /orders/{id}/return {lines: [{itemId, quantity}], refund, reason}`. Each line at most what is left (`TOO_MANY_RETURNED`), the refund at most the lines' price (`REFUND_TOO_HIGH`). The goods go back into stock (inventory history: Cancel, "Return of order …") or, with Manage returns on, wait in Warehouse → Returns; consigned products give back what the sale owed the consignor (a REFUND entry with negative payable); `refundedAmount` and the items' `returnedQuantity` grow; the buyer gets `ORDER_RETURNED {shop, orderNo, amount}`. `GET /orders/refunds` lists the returns made. Payments are not moved by the server (as with cancellation, the refund is recorded).
+- **Download** [`ORDER_DOWNLOAD`]: `GET /orders/export?from=YYYY-MM-DD&to=YYYY-MM-DD&tz&status=` → `text/csv` (UTF-8 with BOM, every field quoted, formula-like text prefixed with `'`), orders created in those shop days, at most a year and 10,000 rows.
+
+`OrderView` carries `printedAt, printCount, packedAt, packedBy, shipmentNo, refundedAmount`; its items carry `returnedQuantity`. New history types: `PRINTED, PACKED, SHIPMENT, RETURNED`.
+
+## History
+
+App sidebar → **History** (owner, or staff with the `HISTORY_*` permission of each type; Score history keeps its own page, `GET /score`).
+
+`GET /api/shop/history/{type}?from=YYYY-MM-DD&to=YYYY-MM-DD&tz=&q=&page=&size=` → `PageResult<HistoryEntryView>`, newest first, shop days `from..to` (default the last 30 days; `END_BEFORE_START`), `q` searches subject, ref, detail, actor and kind; pages past 100 are not served.
+
+`HistoryEntryView {id, at, kind, subject, ref, detail, extra, actor, amount}`:
+
+| type | permission | source | kind | subject / ref | extra / amount |
+|---|---|---|---|---|---|
+| `account` | HISTORY_ACCOUNT | audit: Staff, ShopRole | action (`STAFF_CREATE`…) | staff name | |
+| `company` | HISTORY_COMPANY | audit: Shop, Settings, ManagementInfo, DeliverySettings, DeliveryRegion, FaqItem | action | | |
+| `product` | HISTORY_PRODUCT | audit: Product (not stock, consignor or waste class changes) | action | product name / No. | |
+| `inventory` | HISTORY_INVENTORY | inventory changes | reason | product name / No. | `before>after` |
+| `order-item` | HISTORY_ORDER_ITEM | order items | order status | product / order No. | `quantity/returned`, line amount; actor = client |
+| `shipping` | HISTORY_SHIPPING | order events (accepted … arrived, canceled, returned) | event type | contact / order No. | shipment No.; actor = deliverer |
+| `deliverer` | HISTORY_DELIVERER | orders with a deliverer | `DELIVERED`, `CANCELED`, `DELIVERING` | deliverer / order No. | region, delivery fee |
+| `review` | HISTORY_REVIEW | reviews | `PRODUCT`, `COMPANY` | product / order No. | status, rating; actor = customer |
+| `comment` | HISTORY_COMMENT | product questions | `QUESTION` | product | status; actor = customer |
+| `file` | HISTORY_FILE | uploaded pictures | `UPLOAD` | file name / media key | content type, bytes |
+| `consignor` | HISTORY_CONSIGNOR | audit: Consignor, ConsignRequest, consignor assignment | action | | |
+| `classification` | HISTORY_CLASSIFICATION | audit: Classification, ClassificationProduct, Ad | action | | |
+| `financial` | HISTORY_FINANCIAL | bills, wallet deposits, order refunds | `BILL_<kind>`, `DEPOSIT`, `REFUND` | (refund items) / bill or order No. | status, amount |
+| `discount` | HISTORY_DISCOUNT | audit: Preferential, PriceReduction, Bundle | action | | |
+| `waste` | HISTORY_WASTE | audit: TrashClass, waste class set on a product | action | product name / No. | |
+
+Audit entries now keep the actor's name (`audit_log.actor_name`: the owner or the staff member at the time); HealthPlus staff show as `actor = "@platform"`. Uploads (`POST /media`) record the shop (X-Shop-Id or the uploader's own shop), the original file name and the uploader's name.
+
+## Files
+
+App sidebar → **Files** (owner, or staff with `FILES_VIEW`). Under `/api/shop`.
+
+- `GET /files/summary` → `files, images, pdfs, idle, bytes, limitBytes` (200 MB per shop).
+- `GET /files?kind=IMAGE|PDF&idle=true&q=&page&size` → `ShopFileView {key, name, kind, contentType, size, uploadedAt, uploader, url, usedBy}`, newest first. `usedBy` = products showing the picture; 0 = idle.
+- `POST /files` (multipart `file`): JPEG/PNG ≤ 2 MB or PDF ≤ 5 MB (checked to start with `%PDF-`); `BAD_TYPE`, `BAD_SIZE`, `STORAGE_FULL`.
+- `GET /files/{key}/content`: the file with the shop's sign-in. PDFs are never served by the public `GET /media/{key}` (pictures only).
+- `GET /files/{key}/products`: the products showing a picture.
+- `PATCH /files/{key} {name}`: rename. `DELETE /files/{key}`: idle files only (`FILE_IN_USE`).
+- `PUT /listings/{id}/picture {key}` / `DELETE /listings/{id}/picture` [`PRODUCT_EDIT`]: set or take off a listing's picture (pictures only).
+
+Audit actions `FILE_UPLOAD`, `FILE_RENAME`, `FILE_DELETE`, `LISTING_PICTURE`; History → Files lists uploads, renames and deletes.
+
+## Role features
+
+The features behind single permissions (owner, or staff with the permission in brackets). Under `/api/shop`. When a page holds several permissions, the server checks each part of a change against the acting member's permissions (`403 PERMISSION_DENIED`).
+
+- **Deliverer** [`ORDER_ASSIGN` before delivery, `ORDER_CHANGE_DELIVERER` while delivering]: `GET /orders/deliverer-options` → `{id, name, username, phone, delivering}`; `PUT /orders/{id}/deliverer {delivererId|null}` (the shop's active deliverers only: `UNKNOWN_DELIVERER`; delivered or canceled: `409`). Applies to the whole shipment; history `DELIVERER`. `OrderView` gains `delivererId, delivererName, shippingCost`; its `history` is empty without `ORDER_HISTORY`.
+- **Products**: `PUT /listings/{id}/featured {featured}` [`PRODUCT_FEATURED`] (also needed to change `recommended` in `PUT /listings/{id}`); `PUT /listings/{id}/hints {hints}` [`PRODUCT_HINTS`] (≤ 5, ≤ 60 characters each, shown to customers); `POST /listings/{id}/reset` [`PRODUCT_RESET`] puts back the details and price from before the last edit (`NOTHING_TO_RESET`; stock is kept); `GET /listings/{id}/preview` [`PRODUCT_PREVIEW`] → the store product page for any listing status (`NO_PRICE`). `ProductView` gains `featured, hints, resettableSince`.
+- **Downloads** (CSV as in Order processing): `GET /listings/export` [`PRODUCT_DOWNLOAD`], `GET /listings/inventory-export` [`PRODUCT_INVENTORY_DOWNLOAD`], `GET /sales-report/export?range` [`FINANCE_SALES_DOWNLOAD`], `GET /stats/export/{MONTHLY|INVENTORY|PRICE_COMPARE|PRODUCTS}?year&range&tz` [`ANALYZE_DOWNLOAD`].
+- **Analyze**: `GET /stats/monthly?year&tz` [`ANALYZE_MONTHLY`] (12 months: orders, canceled, sales, delivery fees, refunds, net; last year's net); `GET /stats/inventory?lowAt` [`ANALYZE_INVENTORY`] (levels `OUT, LOW, SLOW, OK`, 30-day sales, days of cover); `GET /stats/price-compare` [`ANALYZE_PRICE_COMPARE`] (other shops' selling products with the same name: min, average, max and the shop's position). `GET /stats/products` (and `/stats/products/{id}`) also answers `ANALYZE_PRODUCT_TYPES`, `ANALYZE_VISITORS`, `FINANCE_SALES_VIEW` and `FINANCE_SALES_DOWNLOAD`. The summary (`/stats/sale-status`, `/stats/credit`) and `/stats/search-words` need `ANALYZE_COMPREHENSIVE`.
+- **Site** (Management information): `GET /site/about`, `GET /site/team` [any `SITE_*`]; `PUT /site/about {content}` [`SITE_ABOUT`] (≤ 2000); `POST /site/team`, `PUT /site/team/{id}` `{name, position, intro}` (≤ 40 / 40 / 300), `DELETE /site/team/{id}`, `PUT /site/team/order {ids}` [`SITE_TEAM`] (≤ 30 members: `TEAM_FULL`). Audit actions `SITE_ABOUT`, `TEAM_*` (History → Company).
+- **Total shipping cost** [`DELIVERY_TOTAL_COST`]: on delivery an order's `shippingCost` is set from the delivery settings' company fee (a region service's own first; store pickup 0). `GET /shipping-costs?from&to&tz&q&page&size` → totals (`orders, charged, cost, balance, averageCost`), per delivery method, and the orders (`estimated` = not entered yet); `PUT /shipping-costs/{orderId} {cost}` enters the real cost (`NOT_DELIVERED`).
+- **Delivery method** `PUT /delivery-settings`: currency, regions, paid delivery on/off and delivery times need `DELIVERY_METHOD`; fees `DELIVERY_FEE`; free shipping `DELIVERY_FREE`. **Service of region**: adding, deleting, name, places and "no delivery" need `DELIVERY_REGION`; an existing region's fees and times `DELIVERY_REGION_SHIPPING`.
+- **Suggestion Box**: writing to Users needs `SERVICE_RESPOND`, to the Administration Department or the Petition box `SERVICE_WRITE_FEEDBACK`. `GET /threads/{id}/items` [`SERVICE_MORE_ITEMS`]: the products a Users conversation's customer ordered here (by customer name), most recent first, ≤ 30.
+- **Ads**: requesting or removing an ad needs `AD_PRIORITY`; paying with points also `AD_WALLET`. `POST /ads/{id}/pay-wallet` [`AD_WALLET`] pays an approved ad's bill (`PAY_CONFIRM`, bill `WAITING_PAYMENT`, else `409 NOTHING_TO_PAY`) from the shop wallet; `GET /wallet` also answers `AD_WALLET`.
+- **Staff approval** [`EMPLOYEE_APPROVAL`]: `PATCH /staff/{id}/status {status: ACTIVE|DISABLED}` (the app's Ban / Allow again).
+- **Lists for action permissions**: any `ORDER_*` permission reads `GET /orders`; an order's details (`GET /orders/{id}`, …) need one of `ORDER_PROGRESS, ORDER_DETAILS, ORDER_HISTORY` or an action on a single order (`ORDER_CANCEL, ORDER_ACCEPT, ORDER_ASSIGN, ORDER_CHANGE_DELIVERER, ORDER_START_DELIVERY, ORDER_COMPLETE, ORDER_DELIVERY_TIME, ORDER_DELIVERY_INFO, ORDER_ITEMS`). Any `PRODUCT_*` permission reads `GET /listings` and `/listings/{id}`; any `EMPLOYEE_*` permission reads `GET /employees`, `/deliverers` and `/roles`.
+- **Built-in roles**: Pharmacist includes `ORDER_HISTORY` (migration V14 adds it to existing shops' Pharmacist role).

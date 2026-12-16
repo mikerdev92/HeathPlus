@@ -83,6 +83,7 @@ import kotlinx.coroutines.flow.stateIn
 import java.util.Calendar
 import java.util.Locale
 import javax.inject.Inject
+import com.healthplus.app.ui.kit.tone
 
 /**
  * Reduce service → By preferential points: the preferential product list. Header with the sidebar button, page
@@ -304,7 +305,7 @@ class PreferentialFragment : MainPageFragment() {
             ViewCompat.setElevation(this, dp(6).toFloat())
             isClickable = true
             onClick { vm.startModal(PreferentialViewModel.MODAL_ADD); openModal() }
-            addView(ctx.text("+", 30, UiColors.White) { gravity = Gravity.CENTER; includeFontPadding = false },
+            addView(ctx.text("+", 30, UiColors.OnColor) { gravity = Gravity.CENTER; includeFontPadding = false },
                 FrameLayout.LayoutParams(MATCH, MATCH))
         }
     }
@@ -469,8 +470,8 @@ class PreferentialFragment : MainPageFragment() {
         val content = ctx.vScroll(ctx.vertical {
             padDp(16, 18, 16, 8)
             addView(ctx.text(getString(R.string.pref_add_title), 18, UiColors.Title, bold = true))
-            addView(ctx.text(getString(R.string.pref_notice), 13, 0xFF9A6100.toInt()) {
-                background = ctx.roundedDp(0xFFFFF7E6.toInt(), 8, 0xFFF5C26B.toInt())
+            addView(ctx.text(getString(R.string.pref_notice), 13, tone(0xFF9A6100.toInt())) {
+                background = ctx.roundedDp(tone(0xFFFFF7E6.toInt()), 8, tone(0xFFF5C26B.toInt()))
                 padDp(12, 10)
             }, lp().apply { topMargin = dp(12) })
             if (adding) {
@@ -524,7 +525,7 @@ class PreferentialFragment : MainPageFragment() {
             gravity = Gravity.CENTER_VERTICAL
             minimumHeight = dp(44)
             padDp(10, 0)
-            background = ctx.roundedDp(UiColors.White, 6, UiColors.Border)
+            background = ctx.roundedDp(UiColors.White, 12, UiColors.Border)
             onClick(onClick)
             addView(value, lp(0, WRAP, 1f))
             addView(ctx.icon(icon, UiColors.Grey, 18))

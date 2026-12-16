@@ -1,0 +1,644 @@
+[
+ {
+  "kind": "VITAMIN",
+  "brand": "Centrum",
+  "name": "Centrum Fruity Chewables Multivitamin",
+  "price": 128,
+  "description": "Chewable multivitamin with 24 vitamins and minerals in a fruity flavour. One tablet a day.",
+  "barcode": "5000309008276",
+  "image": "product-vitamin-centrum-fruity-chewables-multivitamin.jpg",
+  "source": "https://world.openfoodfacts.org/product/5000309008276",
+  "license": "CC BY-SA 3.0",
+  "author": "Open Food Facts contributors"
+ },
+ {
+  "kind": "VITAMIN",
+  "brand": "Centrum",
+  "name": "Centrum Multi Gummies for Adults",
+  "price": 118,
+  "description": "Multivitamin gummies with vitamins A, C, D, E and B group. Two gummies a day.",
+  "barcode": "50309627",
+  "image": "product-vitamin-centrum-multi-gummies-for-adults.jpg",
+  "source": "https://world.openfoodfacts.org/product/50309627",
+  "license": "CC BY-SA 3.0",
+  "author": "Open Food Facts contributors"
+ },
+ {
+  "kind": "VITAMIN",
+  "brand": "Nature Made",
+  "name": "Nature Made Fish Oil 1200 mg",
+  "price": 139,
+  "description": "Omega-3 fish oil softgels with EPA and DHA to support heart health.",
+  "barcode": "0031604013288",
+  "image": "product-vitamin-nature-made-fish-oil-1200-mg.jpg",
+  "source": "https://world.openfoodfacts.org/product/0031604013288",
+  "license": "CC BY-SA 3.0",
+  "author": "Open Food Facts contributors"
+ },
+ {
+  "kind": "VITAMIN",
+  "brand": "Nature Made",
+  "name": "Nature Made Vitamin D3 Gummies",
+  "price": 109,
+  "description": "Vitamin D3 gummies to support bones, teeth and the immune system.",
+  "barcode": "0031604029203",
+  "image": "product-vitamin-nature-made-vitamin-d3-gummies.jpg",
+  "source": "https://world.openfoodfacts.org/product/0031604029203",
+  "license": "CC BY-SA 3.0",
+  "author": "Open Food Facts contributors"
+ },
+ {
+  "kind": "VITAMIN",
+  "brand": "Nature Made",
+  "name": "Nature Made Calcium with Vitamin D",
+  "price": 89,
+  "description": "Calcium 600 mg with vitamin D3 for better absorption and stronger bones.",
+  "barcode": "0031604025175",
+  "image": "product-vitamin-nature-made-calcium-with-vitamin-d.jpg",
+  "source": "https://world.openfoodfacts.org/product/0031604025175",
+  "license": "CC BY-SA 3.0",
+  "author": "Open Food Facts contributors"
+ },
+ {
+  "kind": "VITAMIN",
+  "brand": "Nature Made",
+  "name": "Nature Made Magnesium Glycinate",
+  "price": 129,
+  "description": "Gentle, well-absorbed magnesium for muscles, nerves and restful sleep.",
+  "barcode": "0031604043186",
+  "image": "product-vitamin-nature-made-magnesium-glycinate.jpg",
+  "source": "https://world.openfoodfacts.org/product/0031604043186",
+  "license": "CC BY-SA 3.0",
+  "author": "Open Food Facts contributors"
+ },
+ {
+  "kind": "VITAMIN",
+  "brand": "Nature's Bounty",
+  "name": "Nature's Bounty Chewable Vitamin C 500 mg",
+  "price": 79,
+  "description": "Chewable vitamin C with rose hips. Supports the immune system.",
+  "barcode": "0074312038808",
+  "image": "product-vitamin-nature-s-bounty-chewable-vitamin-c-500-mg.jpg",
+  "source": "https://world.openfoodfacts.org/product/0074312038808",
+  "license": "CC BY-SA 3.0",
+  "author": "Open Food Facts contributors"
+ },
+ {
+  "kind": "VITAMIN",
+  "brand": "Nature's Bounty",
+  "name": "Nature's Bounty Iron 65 mg",
+  "price": 69,
+  "description": "Iron tablets that help form red blood cells and carry oxygen.",
+  "barcode": "0074312413834",
+  "image": "product-vitamin-nature-s-bounty-iron-65-mg.jpg",
+  "source": "https://world.openfoodfacts.org/product/0074312413834",
+  "license": "CC BY-SA 3.0",
+  "author": "Open Food Facts contributors"
+ },
+ {
+  "kind": "VITAMIN",
+  "brand": "Nature's Bounty",
+  "name": "Nature's Bounty CoQ-10",
+  "price": 219,
+  "description": "Coenzyme Q10 softgels to support heart health and cell energy.",
+  "barcode": "0074312011269",
+  "image": "product-vitamin-nature-s-bounty-coq-10.jpg",
+  "source": "https://world.openfoodfacts.org/product/0074312011269",
+  "license": "CC BY-SA 3.0",
+  "author": "Open Food Facts contributors"
+ },
+ {
+  "kind": "VITAMIN",
+  "brand": "Solgar",
+  "name": "Solgar Vitamin D3 1000 IU",
+  "price": 119,
+  "description": "Vitamin D3 softgels for healthy bones, teeth and immune function.",
+  "barcode": "0033984033108",
+  "image": "product-vitamin-solgar-vitamin-d3-1000-iu.jpg",
+  "source": "https://world.openfoodfacts.org/product/0033984033108",
+  "license": "CC BY-SA 3.0",
+  "author": "Open Food Facts contributors"
+ },
+ {
+  "kind": "VITAMIN",
+  "brand": "Swisse",
+  "name": "Swisse Men's Multivitamin",
+  "price": 189,
+  "description": "Daily multivitamin for men with 50+ vitamins, minerals and herbs.",
+  "barcode": "9311770612241",
+  "image": "product-vitamin-swisse-men-s-multivitamin.jpg",
+  "source": "https://world.openfoodfacts.org/product/9311770612241",
+  "license": "CC BY-SA 3.0",
+  "author": "Open Food Facts contributors"
+ },
+ {
+  "kind": "VITAMIN",
+  "brand": "Boots",
+  "name": "Boots Vitamin B Complex",
+  "price": 49,
+  "description": "B vitamins that help release energy from food and reduce tiredness.",
+  "barcode": "5045092851500",
+  "image": "product-vitamin-boots-vitamin-b-complex.jpg",
+  "source": "https://world.openfoodfacts.org/product/5045092851500",
+  "license": "CC BY-SA 3.0",
+  "author": "Open Food Facts contributors"
+ },
+ {
+  "kind": "VITAMIN",
+  "brand": "Boots",
+  "name": "Boots Folic Acid 400 mcg",
+  "price": 39,
+  "description": "Folic acid for women planning a baby and during early pregnancy.",
+  "barcode": "5045098578883",
+  "image": "product-vitamin-boots-folic-acid-400-mcg.jpg",
+  "source": "https://world.openfoodfacts.org/product/5045098578883",
+  "license": "CC BY-SA 3.0",
+  "author": "Open Food Facts contributors"
+ },
+ {
+  "kind": "VITAMIN",
+  "brand": "Boots",
+  "name": "Boots Good Gut Probiotic",
+  "price": 99,
+  "description": "Live friendly bacteria with vitamin D to support digestion.",
+  "barcode": "5045098592308",
+  "image": "product-vitamin-boots-good-gut-probiotic.jpg",
+  "source": "https://world.openfoodfacts.org/product/5045098592308",
+  "license": "CC BY-SA 3.0",
+  "author": "Open Food Facts contributors"
+ },
+ {
+  "kind": "VITAMIN",
+  "brand": "NOW Foods",
+  "name": "NOW DHA-500 Fish Oil",
+  "price": 199,
+  "description": "Molecularly distilled fish oil with 500 mg DHA per serving.",
+  "barcode": "0733739016133",
+  "image": "product-vitamin-now-dha-500-fish-oil.jpg",
+  "source": "https://world.openfoodfacts.org/product/0733739016133",
+  "license": "CC BY-SA 3.0",
+  "author": "Open Food Facts contributors"
+ },
+ {
+  "kind": "VITAMIN",
+  "brand": "Haliborange",
+  "name": "Haliborange Kids Softies Multivitamins",
+  "price": 59,
+  "description": "Soft, chewable multivitamins for children aged 3 to 12.",
+  "barcode": "5012335113503",
+  "image": "product-vitamin-haliborange-kids-softies-multivitamins.jpg",
+  "source": "https://world.openfoodfacts.org/product/5012335113503",
+  "license": "CC BY-SA 3.0",
+  "author": "Open Food Facts contributors"
+ },
+ {
+  "kind": "MEDICINE",
+  "brand": "Nurofen",
+  "name": "Nurofen Ibuprofen 200 mg Caplets",
+  "price": 32,
+  "description": "Fast pain relief for headache, toothache, period pain and fever.",
+  "barcode": "5000167056488",
+  "image": "product-medicine-nurofen-ibuprofen-200-mg-caplets.jpg",
+  "source": "https://world.openproductsfacts.org/product/5000167056488",
+  "license": "CC BY-SA 3.0",
+  "author": "Open Products Facts contributors"
+ },
+ {
+  "kind": "MEDICINE",
+  "brand": "Bayer",
+  "name": "Bayer Aspirin 500 mg Tablets",
+  "price": 28,
+  "description": "Relief from headache, toothache, period pain and fever.",
+  "barcode": "10203595",
+  "image": "product-medicine-bayer-aspirin-500-mg-tablets.jpg",
+  "source": "https://world.openproductsfacts.org/product/10203595",
+  "license": "CC BY-SA 3.0",
+  "author": "Open Products Facts contributors"
+ },
+ {
+  "kind": "MEDICINE",
+  "brand": "Tesco",
+  "name": "Paracetamol 500 mg Tablets",
+  "price": 9,
+  "description": "Relief from mild to moderate pain and fever. 16 tablets.",
+  "barcode": "5031021971579",
+  "image": "product-medicine-paracetamol-500-mg-tablets.jpg",
+  "source": "https://world.openproductsfacts.org/product/5031021971579",
+  "license": "CC BY-SA 3.0",
+  "author": "Open Products Facts contributors"
+ },
+ {
+  "kind": "MEDICINE",
+  "brand": "Anadin",
+  "name": "Anadin Extra Tablets",
+  "price": 29,
+  "description": "Aspirin, paracetamol and caffeine for fast headache relief.",
+  "barcode": "5000309007682",
+  "image": "product-medicine-anadin-extra-tablets.jpg",
+  "source": "https://world.openproductsfacts.org/product/5000309007682",
+  "license": "CC BY-SA 3.0",
+  "author": "Open Products Facts contributors"
+ },
+ {
+  "kind": "MEDICINE",
+  "brand": "Strepsils",
+  "name": "Strepsils Original Lozenges",
+  "price": 26,
+  "description": "Antiseptic lozenges that relieve sore throat discomfort.",
+  "barcode": "5000158100541",
+  "image": "product-medicine-strepsils-original-lozenges.jpg",
+  "source": "https://world.openproductsfacts.org/product/5000158100541",
+  "license": "CC BY-SA 3.0",
+  "author": "Open Products Facts contributors"
+ },
+ {
+  "kind": "MEDICINE",
+  "brand": "Halls",
+  "name": "Halls Cough & Throat Relief Drops",
+  "price": 19,
+  "description": "Menthol drops that soothe sore throats and calm coughs.",
+  "barcode": "0924765963915",
+  "image": "product-medicine-halls-cough-throat-relief-drops.jpg",
+  "source": "https://world.openfoodfacts.org/product/0924765963915",
+  "license": "CC BY-SA 3.0",
+  "author": "Open Food Facts contributors"
+ },
+ {
+  "kind": "MEDICINE",
+  "brand": "Vicks",
+  "name": "Vicks Cough Drops",
+  "price": 15,
+  "description": "Menthol cough drops for the temporary relief of coughs.",
+  "barcode": "4987176170347",
+  "image": null
+ },
+ {
+  "kind": "MEDICINE",
+  "brand": "Ricola",
+  "name": "Ricola Swiss Herb Cough Drops",
+  "price": 22,
+  "description": "Swiss herb drops made with 13 herbs to soothe the throat.",
+  "barcode": "0036602001015",
+  "image": null
+ },
+ {
+  "kind": "MEDICINE",
+  "brand": "Tesco",
+  "name": "Heartburn & Indigestion Relief Tablets",
+  "price": 18,
+  "description": "Orange-flavour chewable tablets for heartburn and indigestion.",
+  "barcode": "5063446500881",
+  "image": null
+ },
+ {
+  "kind": "MEDICINE",
+  "brand": "Brown & Burk",
+  "name": "Levocetirizine 5 mg Allergy Tablets",
+  "price": 35,
+  "description": "Once-a-day antihistamine for hay fever and skin allergies.",
+  "barcode": "5060124641089",
+  "image": null
+ },
+ {
+  "kind": "MEDICINE",
+  "brand": "Equate",
+  "name": "Equate Daytime & Nighttime Cold & Cough",
+  "price": 45,
+  "description": "Multi-symptom relief from colds, coughs and congestion, day and night.",
+  "barcode": "0674931277222",
+  "image": null
+ },
+ {
+  "kind": "MEDICINE",
+  "brand": "Woodward's",
+  "name": "Woodward's Gripe Water 200 ml",
+  "price": 25,
+  "description": "Relief from infant colic, wind and teething discomfort.",
+  "barcode": "8902618000026",
+  "image": null
+ },
+ {
+  "kind": "MEDICINE",
+  "brand": "Himalaya",
+  "name": "Himalaya Gasex Ginger-Lemon",
+  "price": 19,
+  "description": "Herbal digestive granules for bloating and indigestion.",
+  "barcode": "8901138820978",
+  "image": null
+ },
+ {
+  "kind": "MEDICINE",
+  "brand": "HAB",
+  "name": "Mupirocin Ointment 5 g",
+  "price": 24,
+  "description": "Antibiotic ointment for minor skin infections.",
+  "barcode": "8904306412791",
+  "image": null
+ },
+ {
+  "kind": "CARE",
+  "brand": "Aquafresh",
+  "name": "Aquafresh Fresh Mint Toothpaste",
+  "price": 15,
+  "description": "Triple protection toothpaste for cavities, healthy gums and fresh breath.",
+  "barcode": "5054563199539",
+  "image": null
+ },
+ {
+  "kind": "CARE",
+  "brand": "Sensodyne",
+  "name": "Sensodyne Expert Repair Deep Clean",
+  "price": 42,
+  "description": "Toothpaste for sensitive teeth that repairs and whitens.",
+  "barcode": "9300673902863",
+  "image": null
+ },
+ {
+  "kind": "CARE",
+  "brand": "Oral-B",
+  "name": "Oral-B Pro-Health Whitening Toothpaste",
+  "price": 29,
+  "description": "Complete defence for teeth and gums with gentle whitening.",
+  "barcode": "4902430670265",
+  "image": null
+ },
+ {
+  "kind": "CARE",
+  "brand": "Colgate",
+  "name": "Colgate MaxFresh Cool Mint Toothpaste",
+  "price": 19,
+  "description": "Cooling crystals for long-lasting fresh breath and cavity protection.",
+  "barcode": "8850006943519",
+  "image": null
+ },
+ {
+  "kind": "CARE",
+  "brand": "La Roche-Posay",
+  "name": "La Roche-Posay Anthelios SPF50+",
+  "price": 189,
+  "description": "Very high protection sunscreen for sensitive skin.",
+  "barcode": "3337875883184",
+  "image": null
+ },
+ {
+  "kind": "CARE",
+  "brand": "CeraVe",
+  "name": "CeraVe Mineral Sunscreen SPF 50 Face",
+  "price": 139,
+  "description": "Mineral face sunscreen with ceramides and niacinamide.",
+  "barcode": "3606000642669",
+  "image": null
+ },
+ {
+  "kind": "CARE",
+  "brand": "NIVEA",
+  "name": "NIVEA Sun Kids Sensitive Protect SPF50+",
+  "price": 99,
+  "description": "Gentle, water-resistant sun lotion for children's sensitive skin.",
+  "barcode": "4006000132242",
+  "image": null
+ },
+ {
+  "kind": "CARE",
+  "brand": "Cetaphil",
+  "name": "Cetaphil Sun SPF 40 Everyday Sunscreen",
+  "price": 129,
+  "description": "Light, everyday sunscreen for face and body.",
+  "barcode": "0302994145003",
+  "image": null
+ },
+ {
+  "kind": "CARE",
+  "brand": "NIVEA",
+  "name": "NIVEA Soft Moisturising Cream",
+  "price": 35,
+  "description": "Light moisturising cream with jojoba oil and vitamin E.",
+  "barcode": "4005900009135",
+  "image": null
+ },
+ {
+  "kind": "CARE",
+  "brand": "Aveeno",
+  "name": "Aveeno Daily Moisturizing Lotion",
+  "price": 79,
+  "description": "Oat lotion that moisturises dry skin for 24 hours.",
+  "barcode": "0381370038443",
+  "image": null
+ },
+ {
+  "kind": "CARE",
+  "brand": "Neutrogena",
+  "name": "Neutrogena Hand Cream Unscented",
+  "price": 49,
+  "description": "Norwegian formula hand cream for very dry, chapped hands.",
+  "barcode": "3574660600124",
+  "image": null
+ },
+ {
+  "kind": "CARE",
+  "brand": "Eucerin",
+  "name": "Eucerin pH5 Hand Cream",
+  "price": 69,
+  "description": "Hand cream for sensitive skin that restores the skin's barrier.",
+  "barcode": "4005800383519",
+  "image": null
+ },
+ {
+  "kind": "CARE",
+  "brand": "Dettol",
+  "name": "Dettol Instant Hand Sanitizer 500 ml",
+  "price": 39,
+  "description": "Kills 99.9% of germs without water.",
+  "barcode": "9300631893615",
+  "image": null
+ },
+ {
+  "kind": "CARE",
+  "brand": "Carex",
+  "name": "Carex Moisture Plus Hand Gel",
+  "price": 15,
+  "description": "Antibacterial hand gel with moisturisers.",
+  "barcode": "5000101032905",
+  "image": null
+ },
+ {
+  "kind": "CARE",
+  "brand": "Burt's Bees",
+  "name": "Burt's Bees Vanilla Bean Lip Balm",
+  "price": 35,
+  "description": "Beeswax lip balm with vanilla.",
+  "barcode": "0792850892309",
+  "image": null
+ },
+ {
+  "kind": "CARE",
+  "brand": "Vaseline",
+  "name": "Vaseline Lip Therapy Original",
+  "price": 19,
+  "description": "Pure petroleum jelly that heals dry, chapped lips.",
+  "barcode": "50064861",
+  "image": null
+ },
+ {
+  "kind": "CARE",
+  "brand": "WaterWipes",
+  "name": "WaterWipes Baby Wipes (60 pcs)",
+  "price": 29,
+  "description": "Baby wipes made of 99.9% water and a drop of fruit extract.",
+  "barcode": "5099514005026",
+  "image": null
+ },
+ {
+  "kind": "CARE",
+  "brand": "Listerine",
+  "name": "Listerine Cool Mint Mouthwash",
+  "price": 25,
+  "description": "Antiseptic mouthwash that kills germs that cause bad breath.",
+  "barcode": "0312547427951",
+  "image": null
+ },
+ {
+  "kind": "DEVICE",
+  "brand": "Omron",
+  "name": "Omron HEM-7322 Blood Pressure Monitor",
+  "price": 399,
+  "description": "Upper arm monitor with Intellisense technology and cuff wrapping guide.",
+  "barcode": "9345207000363",
+  "image": null
+ },
+ {
+  "kind": "DEVICE",
+  "brand": "Withings",
+  "name": "Withings BPM Core",
+  "price": 1899,
+  "description": "Blood pressure monitor with ECG and digital stethoscope.",
+  "barcode": "3700546705915",
+  "image": null
+ },
+ {
+  "kind": "DEVICE",
+  "brand": "Withings",
+  "name": "Withings BPM Connect",
+  "price": 699,
+  "description": "Wi-Fi blood pressure monitor with app sync.",
+  "barcode": "3700546705984",
+  "image": null
+ },
+ {
+  "kind": "DEVICE",
+  "brand": "iHealth",
+  "name": "iHealth Track Blood Pressure Monitor",
+  "price": 299,
+  "description": "Connected upper arm monitor with colour-coded readings.",
+  "barcode": "0856362005005",
+  "image": null
+ },
+ {
+  "kind": "DEVICE",
+  "brand": "Beurer",
+  "name": "Beurer BM 26 Blood Pressure Monitor",
+  "price": 259,
+  "description": "Fully automatic upper arm monitor with arrhythmia detection.",
+  "barcode": null,
+  "image": null
+ },
+ {
+  "kind": "DEVICE",
+  "brand": "ChoiceMMed",
+  "name": "ChoiceMMed Fingertip Pulse Oximeter",
+  "price": 159,
+  "description": "Measures blood oxygen (SpO2) and pulse rate in seconds.",
+  "barcode": null,
+  "image": null
+ },
+ {
+  "kind": "DEVICE",
+  "brand": "HealthPlus",
+  "name": "Digital Clinical Thermometer",
+  "price": 29,
+  "description": "Fast, accurate oral and underarm readings with fever alarm.",
+  "barcode": null,
+  "image": null
+ },
+ {
+  "kind": "DEVICE",
+  "brand": "HealthPlus",
+  "name": "Blood Glucose Meter Kit",
+  "price": 199,
+  "description": "Blood glucose meter with test strips and lancets.",
+  "barcode": null,
+  "image": null
+ },
+ {
+  "kind": "DEVICE",
+  "brand": "HealthPlus",
+  "name": "Jet Nebuliser Kit",
+  "price": 89,
+  "description": "Nebuliser cup and mask for compressor nebulisers.",
+  "barcode": null,
+  "image": null
+ },
+ {
+  "kind": "DEVICE",
+  "brand": "HealthPlus",
+  "name": "Electric Heating Pad",
+  "price": 129,
+  "description": "Soft heating pad with adjustable heat for muscle and back pain.",
+  "barcode": null,
+  "image": null
+ },
+ {
+  "kind": "DEVICE",
+  "brand": "Oticon",
+  "name": "Oticon Behind-the-Ear Hearing Aid",
+  "price": 2999,
+  "description": "Digital behind-the-ear hearing aid with clear, natural sound.",
+  "barcode": null,
+  "image": null
+ },
+ {
+  "kind": "DEVICE",
+  "brand": "HealthPlus",
+  "name": "TENS Pain Relief Unit",
+  "price": 239,
+  "description": "Electronic nerve stimulator for drug-free pain relief.",
+  "barcode": null,
+  "image": null
+ },
+ {
+  "kind": "MASK",
+  "brand": "3M",
+  "name": "3M 9132 N95 Respirator",
+  "price": 79,
+  "description": "Flat-fold N95 respirator with 95% filtration efficiency.",
+  "barcode": null,
+  "image": null
+ },
+ {
+  "kind": "MASK",
+  "brand": "3M",
+  "name": "N95 Particulate Respirator (20 pcs)",
+  "price": 69,
+  "description": "Cup-shaped N95 respirators with adjustable nose clip.",
+  "barcode": null,
+  "image": null
+ },
+ {
+  "kind": "MASK",
+  "brand": "Kimberly-Clark",
+  "name": "Kimberly-Clark N95 Duckbill Respirator",
+  "price": 99,
+  "description": "Duckbill N95 respirator with a large breathing chamber.",
+  "barcode": null,
+  "image": null
+ },
+ {
+  "kind": "MASK",
+  "brand": "HealthPlus",
+  "name": "Disposable Surgical Masks (50 pcs)",
+  "price": 29,
+  "description": "Three-layer surgical masks with ear loops.",
+  "barcode": null,
+  "image": null
+ }
+]

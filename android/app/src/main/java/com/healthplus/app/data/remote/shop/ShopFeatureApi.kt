@@ -58,6 +58,8 @@ interface ShopFeatureApi {
     @GET("api/shop/ads")
     suspend fun ads(@Query("kind") kind: String, @Query("page") page: Int, @Query("size") size: Int): ApiEnvelope<TabbedPageDto<AdDto>>
     @DELETE("api/shop/ads/{id}") suspend fun removeAd(@Path("id") id: Long): ApiEnvelope<JsonElement>
+    /** Shop Wallet management: pays the ad's waiting bill from the shop wallet. */
+    @POST("api/shop/ads/{id}/pay-wallet") suspend fun payAdFromWallet(@Path("id") id: Long): ApiEnvelope<AdDto>
     @GET("api/shop/ads/notices") suspend fun adNotices(@Query("kind") kind: String): ApiEnvelope<List<ShopNoticeDto>>
     @POST("api/shop/ads/requests") suspend fun requestAd(@Body body: AdRequestBody): ApiEnvelope<AdDto>
     @POST("api/shop/ads/censor-news") suspend fun censorNews(@Body body: CensorNewsBody): ApiEnvelope<AdDto>
@@ -100,6 +102,13 @@ interface ShopFeatureApi {
     @GET("api/shop/management-info") suspend fun managementInfo(): ApiEnvelope<ManagementInfoDto>
     @PUT("api/shop/management-info") suspend fun saveManagementInfo(@Body body: ManagementInfoDto): ApiEnvelope<ManagementInfoDto>
     @GET("api/shop/faq") suspend fun faq(): ApiEnvelope<List<FaqDto>>
+
+    /** History (sidebar): [type] is account, company, product, inventory, order-item, shipping, deliverer, review, comment, file, consignor, classification, financial, discount or waste. */
+    @GET("api/shop/history/{type}")
+    suspend fun history(
+        @Path("type") type: String, @Query("from") from: String, @Query("to") to: String, @Query("tz") tz: String,
+        @Query("page") page: Int, @Query("size") size: Int,
+    ): ApiEnvelope<PageDto<HistoryEntryDto>>
 
     @GET("api/shop/score")
     suspend fun score(@Query("from") from: String, @Query("to") to: String, @Query("page") page: Int, @Query("size") size: Int): ApiEnvelope<PageDto<ScoreEntryDto>>
@@ -236,10 +245,18 @@ data class ManagementInfoDto(
     val currency: String? = null, val contactNumbers: List<String> = emptyList(), val orderStatuses: List<String> = emptyList(),
     val payMethods: List<String> = emptyList(), val maxInventoryValue: Long? = null, val priceDiscussion: Boolean = false,
     val exceedDeliveryCapacity: Boolean = false, val storageManaged: Boolean = false, val returnsManaged: Boolean = false,
+    val packingRequired: Boolean = false,
 )
 @Serializable data class FaqDto(val id: Long, val type: String, val question: String, val answer: String, val link: String)
 @Serializable
 data class ScoreEntryDto(val id: Long, val reason: String, val product: String, val orderNo: String, val amount: Double, val change: Int, val total: Int, val at: String)
+
+/** One History entry; see HistoryService on the server for what each field holds per type. */
+@Serializable
+data class HistoryEntryDto(
+    val id: String, val at: String, val kind: String, val subject: String? = null, val ref: String? = null, val detail: String? = null,
+    val extra: String? = null, val actor: String? = null, val amount: Double? = null,
+)
 
 // ---- Analyze ----
 @Serializable data class SaleTotalDto(val orders: Int = 0, val products: Int = 0, val amount: Double = 0.0)

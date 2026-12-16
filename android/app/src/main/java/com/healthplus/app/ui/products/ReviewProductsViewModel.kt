@@ -112,6 +112,7 @@ class ReviewProductsViewModel @Inject constructor(
     fun withdraw(productId: Long) = act { repo.withdrawReview(productId) }
     fun trash(productId: Long) = act { repo.trashSubmission(productId) }
     fun restore(productId: Long) = act { repo.restoreSubmission(productId) }
+    fun delete(productId: Long) = act { repo.deleteSubmission(productId) }
 
     /** Fetch the page again from the server (the spinner shows until it arrives). */
     fun reload() {

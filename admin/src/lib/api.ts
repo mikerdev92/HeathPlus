@@ -1,5 +1,9 @@
 /** Client for the HealthPLUS gateway. Mirrors the backend ApiResponse envelope; every admin page goes through it. */
 import type {
+  ShopWarehouse,
+  ShopPeople,
+  UserShopLink,
+  UserUpdate,
   Ad,
   AdKind,
   AdStatus,
@@ -20,7 +24,11 @@ import type {
   PriceRequestStatus,
   BulkResult,
   CidStatus,
-  DateRange,
+  RangeQuery,
+  NotificationPage,
+  UnreadCount,
+  ShopStatsPage,
+  ShopStatsSort,
   FeedbackSource,
   FeedbackStatus,
   IssuedCid,
@@ -172,8 +180,11 @@ export const authApi = {
 };
 
 export const usersApi = {
-  list: (q: { q?: string; status?: UserStatus; page: number; size: number }) => get<PageResult<User>>("/api/admin/users", q),
+  /** ids / netIds keep only those users (one shop's owner and staff); both empty = nobody. */
+  list: (q: { q?: string; status?: UserStatus; ids?: number[]; netIds?: string[]; page: number; size: number }) =>
+    get<PageResult<User>>("/api/admin/users", { ...q, ids: q.ids?.join(","), netIds: q.netIds?.join(",") }),
   get: (id: number) => get<User>(`/api/admin/users/${id}`),
+  update: (id: number, u: UserUpdate) => send<User>("PATCH", `/api/admin/users/${id}`, u),
   setStatus: (id: number, status: UserStatus) => send<User>("PATCH", `/api/admin/users/${id}/status`, { status }),
 };
 
@@ -191,13 +202,32 @@ export const noticesApi = {
 };
 
 export const dashboardApi = {
-  get: (range: DateRange) => get<PlatformDashboard>("/api/admin/dashboard", { range }),
+  get: (r: RangeQuery, shopId?: number | null) => get<PlatformDashboard>("/api/admin/dashboard", { ...r, shopId }),
+};
+
+export const notificationsApi = {
+  list: (q: { unread?: boolean; page: number; size: number }) => get<NotificationPage>("/api/admin/notifications", q),
+  unread: () => get<UnreadCount>("/api/admin/notifications/unread"),
+  read: (id: number) => send<UnreadCount>("POST", `/api/admin/notifications/${id}/read`),
+  readAll: () => send<UnreadCount>("POST", "/api/admin/notifications/read-all"),
+};
+
+export const statsApi = {
+  shops: (q: RangeQuery & { q?: string; status?: ShopStatus; sort: ShopStatsSort; asc: boolean; page: number; size: number }) =>
+    get<ShopStatsPage>("/api/admin/stats/shops", q),
 };
 
 export const shopsApi = {
   list: (q: { q?: string; status?: ShopStatus; stopped?: boolean; sort?: string; asc?: boolean; page: number; size: number }) =>
     get<PageResult<Shop>>("/api/admin/shops", q),
   get: (id: number) => get<Shop>(`/api/admin/shops/${id}`),
+  /** Shops the given users own (userIds) or work for as staff (netIds). */
+  userLinks: (userIds: number[], netIds: string[]) =>
+    get<UserShopLink[]>("/api/admin/shops/user-links", { userIds: userIds.join(","), netIds: netIds.join(",") }),
+  /** A shop's owner and staff Net IDs. */
+  people: (id: number) => get<ShopPeople>(`/api/admin/shops/${id}/people`),
+  /** A shop's stock figures and consignors (read only). */
+  warehouse: (id: number) => get<ShopWarehouse>(`/api/admin/shops/${id}/warehouse`),
   update: (id: number, s: ShopUpdate) => send<Shop>("PUT", `/api/admin/shops/${id}`, s),
   setStatus: (id: number, status: ShopStatus, reason?: string) => send<Shop>("PATCH", `/api/admin/shops/${id}/status`, { status, reason }),
 };

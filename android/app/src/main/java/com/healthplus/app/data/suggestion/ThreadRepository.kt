@@ -103,6 +103,9 @@ class ThreadRepository @Inject constructor(
     suspend fun newer(id: Long, afterId: Long?): ApiResult<List<ChatMessage>> =
         map(safeApiCall { if (afterId == null) api.messages(id, null, null, CHAT_PAGE) else api.messages(id, null, afterId, 100) })
 
+    /** The products the conversation's customer ordered here (empty for other conversations). */
+    suspend fun customerItems(id: Long) = safeApiCall { api.items(id) }
+
     /** Sends [text] (refused by the server for a completed conversation: CONVERSATION_COMPLETED). */
     suspend fun send(id: Long, text: String): ApiResult<ChatMessage> =
         when (val r = safeApiCall { api.send(id, MessageTextDto(text.trim())) }) {

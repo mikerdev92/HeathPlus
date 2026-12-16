@@ -37,6 +37,7 @@ import javax.validation.constraints.DecimalMin
 import javax.validation.constraints.Digits
 import javax.validation.constraints.Max
 import javax.validation.constraints.Min
+import com.healthplus.shop.staff.ActingPermissions
 import javax.validation.constraints.NotBlank
 import javax.validation.constraints.NotNull
 import javax.validation.constraints.Pattern
@@ -91,6 +92,8 @@ data class ManagementInfoBody(
     val exceedDeliveryCapacity: Boolean = false,
     val storageManaged: Boolean = false,
     val returnsManaged: Boolean = false,
+    /** Orders go out for delivery only once packed. */
+    val packingRequired: Boolean = false,
 )
 
 // ---- FAQ ----
@@ -124,6 +127,7 @@ class ShopSettingsService(
         if (b.freeShipping == FreeShipping.CONDITIONAL && b.freeFrom == null) throw ApiException.badRequest("VALIDATION_FAILED", "freeFrom: required for conditional free shipping")
         val unknown = b.regions - REGIONS.toSet()
         if (unknown.isNotEmpty()) throw ApiException.badRequest("UNKNOWN_REGIONS", "Unknown regions: ${unknown.joinToString(",")}")
+        checkDeliveryPermissions(delivery(shopId), b)
         val now = Instant.now(clock)
         val row = delivery.findById(shopId).orElse(null)
         val n = b.normal!!
@@ -144,6 +148,37 @@ class ShopSettingsService(
         return b
     }
 
+    /**
+     * The delivery method page holds three permissions: Shipping method management (currency, regions, paid delivery,
+     * delivery days and times), Shipping fee settings (the fees) and Free shipping conditions. A role may only change
+     * the parts it holds (an owner all).
+     */
+    private fun checkDeliveryPermissions(old: DeliverySettingsBody, b: DeliverySettingsBody) {
+        val on = old.normal!!; val op = old.paid!!; val nn = b.normal!!; val np = b.paid!!
+        val method = old.currency != b.currency || old.regions != b.regions || old.usePaid != b.usePaid ||
+            on.days != nn.days || on.by != nn.by || op.days != np.days || op.by != np.by
+        val fees = !same(on.fee, nn.fee) || !same(on.companyFee, nn.companyFee) || !same(old.outFee, b.outFee) ||
+            !same(op.fee, np.fee) || !same(op.companyFee, np.companyFee)
+        val free = old.freeShipping != b.freeShipping || !same(old.freeFrom, b.freeFrom)
+        if (method) ActingPermissions.require("DELIVERY_METHOD")
+        if (fees) ActingPermissions.require("DELIVERY_FEE")
+        if (free) ActingPermissions.require("DELIVERY_FREE")
+    }
+
+    /**
+     * Service of region: adding or removing a region, or changing its places or "no delivery", is Shipping region
+     * settings; its fees and delivery times are Region-based shipping management.
+     */
+    private fun checkRegionPermissions(old: RegionServiceView?, b: RegionServiceBody) {
+        if (old == null) { ActingPermissions.require("DELIVERY_REGION"); return }
+        if (old.name != b.name.trim() || old.places.toSet() != b.places || old.noDelivery != b.noDelivery) ActingPermissions.require("DELIVERY_REGION")
+        fun differs(a: DeliveryOptionBody?, c: DeliveryOptionBody?) = (a == null) != (c == null) || (a != null && c != null &&
+            (!same(a.fee, c.fee) || !same(a.companyFee, c.companyFee) || a.days != c.days || a.by != c.by))
+        if (differs(old.normal, b.normal) || differs(old.paid, b.paid)) ActingPermissions.require("DELIVERY_REGION_SHIPPING")
+    }
+
+    private fun same(a: BigDecimal?, b: BigDecimal?) = if (a == null || b == null) a == b else a.compareTo(b) == 0
+
     @Transactional(readOnly = true)
     fun regionServices(shopId: Long): List<RegionServiceView> = regions.findByShopIdOrderById(shopId).map { it.view() }
 
@@ -153,6 +188,7 @@ class ShopSettingsService(
         if (unknown.isNotEmpty()) throw ApiException.badRequest("UNKNOWN_REGIONS", "Unknown regions: ${unknown.joinToString(",")}")
         val n = b.normal!!
         val p = b.paid
+        checkRegionPermissions(id?.let { regions.findByIdAndShopId(it, shopId)?.view() }, b)
         val r = if (id == null) regions.save(
             DeliveryRegion(shopId, b.name.trim(), b.places.joinToString(","), n.fee!!, n.companyFee, n.days!!, n.by!!, p?.fee, p?.companyFee, p?.days, p?.by, b.noDelivery),
         ) else (regions.findByIdAndShopId(id, shopId) ?: throw ApiException.notFound("Region service")).apply {
@@ -197,13 +233,13 @@ class ShopSettingsService(
                     shopId, b.productKinds.joinCsv(), b.customTypes.map { it.trim() }.joinCsv(), b.selectedCustom.joinCsv(), currency, b.contactNumbers.joinCsv(),
                     b.orderStatuses.joinCsv(), b.payMethods.joinCsv(), b.maxInventoryValue, b.priceDiscussion, b.exceedDeliveryCapacity, b.storageManaged,
                     b.returnsManaged, now,
-                ),
+                ).apply { packingRequired = b.packingRequired },
             )
         } else row.apply {
             productKinds = b.productKinds.joinCsv(); customTypes = b.customTypes.map { it.trim() }.joinCsv(); selectedCustom = b.selectedCustom.joinCsv()
             contactNumbers = b.contactNumbers.joinCsv(); orderStatuses = b.orderStatuses.joinCsv(); payMethods = b.payMethods.joinCsv()
             maxInventory = b.maxInventoryValue; priceDiscussion = b.priceDiscussion; exceedCapacity = b.exceedDeliveryCapacity
-            storageManaged = b.storageManaged; returnsManaged = b.returnsManaged; updatedAt = now
+            storageManaged = b.storageManaged; returnsManaged = b.returnsManaged; packingRequired = b.packingRequired; updatedAt = now
         }
         audit.record(caller, "MANAGEMENT_INFO_SAVE", "ManagementInfo", shopId, shopId, null)
         return b.copy(currency = currency)
@@ -241,7 +277,7 @@ private fun ManagementInfoRow.body() = ManagementInfoBody(
     productKinds.csv().mapNotNull { runCatching { ProductKind.valueOf(it) }.getOrNull() }.toSet(), customTypes.csv(), selectedCustom.csv().toSet(), currency,
     contactNumbers.csv(), orderStatuses.csv().mapNotNull { runCatching { ShopOrderStatus.valueOf(it) }.getOrNull() }.toSet(),
     payMethods.csv().mapNotNull { runCatching { ShopPayMethod.valueOf(it) }.getOrNull() }.toSet(), maxInventory, priceDiscussion, exceedCapacity,
-    storageManaged, returnsManaged,
+    storageManaged, returnsManaged, packingRequired,
 )
 
 /** Help centre questions; the same for every shop, cached and edited by the platform. */

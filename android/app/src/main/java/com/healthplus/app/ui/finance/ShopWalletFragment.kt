@@ -54,6 +54,7 @@ import dagger.hilt.android.AndroidEntryPoint
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.util.Locale
 import javax.inject.Inject
+import com.healthplus.app.ui.kit.tone
 
 /**
  * Financial â†’ Shop wallet. Two coloured balance cards (Foreign currency, RMB currency), then the Deposit and
@@ -83,8 +84,8 @@ class ShopWalletFragment : MainPageFragment() {
         cards.addView(ctx.vertical {
             setBackgroundColor(UiColors.PageGrey)
             padDp(16, 16, 16, 24)
-            addView(balanceCard(R.string.fin_foreign, "USD", "$", w.foreign, 0xFF2563EB.toInt(), 0xFF1E3A8A.toInt()))
-            addView(balanceCard(R.string.fin_rmb, "CNY", "Â¥", w.rmb, 0xFFF97316.toInt(), 0xFFDC2626.toInt()),
+            addView(balanceCard(R.string.fin_foreign, "USD", "$", w.foreign, tone(0xFF2563EB.toInt()), tone(0xFF1E3A8A.toInt())))
+            addView(balanceCard(R.string.fin_rmb, "CNY", "Â¥", w.rmb, tone(0xFFF97316.toInt()), tone(0xFFDC2626.toInt())),
                 lp().apply { topMargin = ctx.dp(12) })
             addView(ctx.horizontal {
                 addView(actionButton(R.string.fin_deposit, R.drawable.ic_tb_plus, filled = true) { openDeposit() }, lp(0, WRAP, 1f))
@@ -131,8 +132,8 @@ class ShopWalletFragment : MainPageFragment() {
         val content = ctx.vScroll(ctx.vertical {
             padDp(16, 18, 16, 8)
             addView(ctx.text(getString(R.string.dep_title), 18, UiColors.Title, bold = true) { gravity = Gravity.CENTER })
-            addView(ctx.text(getString(R.string.dep_note), 13, 0xFF9A6100.toInt()) {
-                background = ctx.roundedDp(0xFFFFF7E6.toInt(), 8, 0xFFF5C26B.toInt())
+            addView(ctx.text(getString(R.string.dep_note), 13, tone(0xFF9A6100.toInt())) {
+                background = ctx.roundedDp(tone(0xFFFFF7E6.toInt()), 8, tone(0xFFF5C26B.toInt()))
                 padDp(12, 10)
                 setLineSpacing(0f, 1.2f)
             }, lp().apply { topMargin = ctx.dp(14) })
@@ -178,7 +179,7 @@ class ShopWalletFragment : MainPageFragment() {
             gravity = Gravity.CENTER_VERTICAL
             minimumHeight = ctx.dp(44)
             padDp(10, 0)
-            background = ctx.roundedDp(UiColors.White, 6, UiColors.Border)
+            background = ctx.roundedDp(UiColors.White, 12, UiColors.Border)
             onClick(onClick)
             addView(value, lp(0, WRAP, 1f))
             addView(ctx.icon(R.drawable.ic_tb_chevron_down, UiColors.Grey, 18), lp(ctx.dp(18), ctx.dp(18)).apply { leftMargin = ctx.dp(4) })
@@ -224,22 +225,22 @@ class ShopWalletFragment : MainPageFragment() {
             padDp(20, 18, 20, 22)
             addView(ctx.horizontal {
                 gravity = Gravity.CENTER_VERTICAL
-                addView(ctx.icon(R.drawable.ic_tb_wallet, UiColors.White, 20), lp(ctx.dp(20), ctx.dp(20)))
-                addView(ctx.text(getString(name), 15, UiColors.White, bold = true, maxLines = 1),
+                addView(ctx.icon(R.drawable.ic_tb_wallet, UiColors.OnColor, 20), lp(ctx.dp(20), ctx.dp(20)))
+                addView(ctx.text(getString(name), 15, UiColors.OnColor, bold = true, maxLines = 1),
                     lp(0, WRAP, 1f).apply { leftMargin = ctx.dp(8) })
-                addView(ctx.text(code, 12, UiColors.White, bold = true) {
+                addView(ctx.text(code, 12, UiColors.OnColor, bold = true) {
                     background = ctx.roundedDp(0x33FFFFFF, 10)
                     padDp(8, 2)
                 })
             })
             addView(ctx.text(getString(R.string.fin_balance), 12, 0xCCFFFFFF.toInt()), lp().apply { topMargin = ctx.dp(18) })
-            addView(ctx.text(symbol + "%,.2f".format(Locale.US, amount), 28, UiColors.White, bold = true, maxLines = 1))
+            addView(ctx.text(symbol + "%,.2f".format(Locale.US, amount), 28, UiColors.OnColor, bold = true, maxLines = 1))
         }
     }
 
     private fun actionButton(@StringRes label: Int, @DrawableRes icon: Int, filled: Boolean, onTap: () -> Unit): View {
         val ctx = requireContext()
-        val fg = if (filled) UiColors.White else UiColors.Blue
+        val fg = if (filled) UiColors.OnColor else UiColors.Blue
         return ctx.horizontal {
             gravity = Gravity.CENTER
             background = if (filled) ctx.roundedDp(UiColors.Blue, 10) else ctx.roundedDp(UiColors.White, 10, UiColors.Blue)

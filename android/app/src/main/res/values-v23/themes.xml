@@ -2,7 +2,7 @@
 <resources>
     <!-- API 23+: white status bar with dark icons (pages with a blue header switch it while shown). -->
     <style name="Theme.HealthPlus" parent="Base.Theme.HealthPlus">
-        <item name="android:statusBarColor">@android:color/white</item>
-        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:statusBarColor">@color/hp_surface</item>
+        <item name="android:windowLightStatusBar">@bool/hp_light_status_bar</item>
     </style>
 </resources>

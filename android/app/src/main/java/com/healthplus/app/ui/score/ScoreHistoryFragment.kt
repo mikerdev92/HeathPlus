@@ -58,6 +58,7 @@ import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 import javax.inject.Inject
+import com.healthplus.app.ui.kit.tone
 
 /**
  * Sidebar → Score history: every change of the shop's score.
@@ -139,7 +140,7 @@ class ScoreHistoryFragment : MainPageFragment() {
             gravity = Gravity.CENTER_VERTICAL
             minimumHeight = ctx.dp(40)
             padDp(10, 0)
-            background = ctx.pressable(UiColors.White, 6, UiColors.Border)
+            background = ctx.pressable(UiColors.White, 12, UiColors.Border)
             onClick(onTap)
             addView(ctx.icon(R.drawable.ic_tb_calendar, UiColors.Grey, 16), lp(ctx.dp(16), ctx.dp(16)).apply { rightMargin = ctx.dp(6) })
             addView(value, lp(0, WRAP, 1f))
@@ -207,7 +208,7 @@ class ScoreHistoryFragment : MainPageFragment() {
     private fun money(v: Double): String = (if (v < 0) "−¥" else "¥") + String.format(Locale.US, "%,.2f", kotlin.math.abs(v))
 
     private companion object {
-        val GREEN = 0xFF1E8E3E.toInt()
+        val GREEN get() = tone(0xFF1E8E3E.toInt())
     }
 }
 

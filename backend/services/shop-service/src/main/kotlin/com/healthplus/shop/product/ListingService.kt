@@ -54,6 +54,7 @@ class ListingService(
     private val queries: Queries,
     private val audit: Auditor,
     private val clock: Clock,
+    private val json: com.fasterxml.jackson.databind.ObjectMapper,
 ) {
     /** One page of the shop's approved listings, plus the count of each status tab (All excludes Trash). */
     @Transactional(readOnly = true)
@@ -136,6 +137,11 @@ class ListingService(
     @Transactional
     fun saveDetails(caller: Caller, shopId: Long, id: Long, req: ListingDetailsRequest): ListingDetailView {
         val p = listing(shopId, id)
+        // Featured has its own permission: a role without it keeps the product's current setting.
+        if (req.recommended != p.recommended) com.healthplus.shop.staff.ActingPermissions.require("PRODUCT_FEATURED")
+        // Keep the details as they were, for Reset product changes.
+        p.editBackup = json.writeValueAsString(EditBackup.of(p))
+        p.editBackupAt = Instant.now(clock)
         p.currency = req.currency!!
         p.priceNo = req.priceNumber?.trim()?.ifEmpty { null }
         p.priceApprovalNo = req.priceApprovalNumber?.trim()?.ifEmpty { null }

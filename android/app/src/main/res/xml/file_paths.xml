@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Files the app shares with other apps (Order processing → Download → Share; Files → Open / Share). -->
+<paths>
+    <cache-path name="exports" path="exports/" />
+    <cache-path name="shared" path="shared/" />
+</paths>

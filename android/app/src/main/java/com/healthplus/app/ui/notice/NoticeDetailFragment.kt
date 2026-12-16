@@ -25,6 +25,7 @@ import com.healthplus.app.ui.main.arrowIconButton
 import com.healthplus.app.ui.main.blueHeader
 import com.healthplus.app.ui.navigation.nav
 import dagger.hilt.android.AndroidEntryPoint
+import com.healthplus.app.ui.kit.tone
 
 /** One notice. Header: back, "Notice Detail", and Previous / Next notice buttons on the right. */
 @AndroidEntryPoint
@@ -42,7 +43,7 @@ class NoticeDetailFragment : PageFragment() {
         val title = ctx.text("", 22, UiColors.Title, bold = true)
         val date = ctx.text("", 12, UiColors.Grey)
         val badge = NoticeCornerBadge(ctx)
-        val body = ctx.text("", 16, 0xFF30343A.toInt()) { padDp(16); setLineSpacing(0f, 1.25f) }
+        val body = ctx.text("", 16, tone(0xFF30343A.toInt())) { padDp(16); setLineSpacing(0f, 1.25f) }
         val content = ctx.vertical {
             addView(ctx.frame {
                 addView(ctx.vertical {

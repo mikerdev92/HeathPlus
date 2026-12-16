@@ -62,7 +62,7 @@ export function ProductDrawer({ id, onClose, extra }: { id: number | null; onClo
                               width: 12,
                               height: 12,
                               marginRight: 6,
-                              border: "1px solid #d9d9d9",
+                              border: "1px solid var(--hp-border)",
                               background: `#${r.swatch.toString(16).padStart(6, "0")}`,
                             }}
                           />

@@ -37,6 +37,10 @@ import com.healthplus.app.ui.kit.showOffline
 import com.healthplus.app.ui.kit.onClick
 import com.healthplus.app.ui.kit.padDp
 import com.healthplus.app.ui.kit.roundedDp
+import com.healthplus.app.ui.kit.asCard
+import com.healthplus.app.ui.kit.brandGradient
+import com.healthplus.app.ui.kit.elevate
+import com.healthplus.app.ui.kit.iconBadge
 import com.healthplus.app.ui.kit.spring
 import com.healthplus.app.ui.kit.text
 import com.healthplus.app.ui.kit.tinted
@@ -47,6 +51,7 @@ import com.healthplus.app.ui.main.MainPageFragment
 import com.healthplus.app.ui.main.MainTab
 import com.healthplus.app.ui.main.PageFrame
 import dagger.hilt.android.AndroidEntryPoint
+import com.healthplus.app.ui.kit.tone
 
 /**
  * Home: the white header shows the shop name and shop balance; the page shows order status,
@@ -59,6 +64,7 @@ class HomeFragment : MainPageFragment() {
     override val selectedItem get() = DrawerItem.HOME
 
     private lateinit var balance: android.widget.TextView
+    private lateinit var heroBox: android.widget.FrameLayout
     private lateinit var title: android.widget.TextView
     private lateinit var orderBox: FrameLayout
     private lateinit var salesBox: FrameLayout
@@ -80,20 +86,24 @@ class HomeFragment : MainPageFragment() {
             addView(ctx.text(getString(R.string.shop_balance), 11, UiColors.Grey), lp(WRAP, WRAP))
             addView(balance, lp(WRAP, WRAP))
         }
-        val header = whiteHeader(getString(R.string.tab_home), actions = listOf(balanceBox))
+        // Staff whose role has no wallet access do not see the balance.
+        val access = com.healthplus.app.data.store.RoleAccess
+        val header = whiteHeader(getString(R.string.tab_home), actions = if (access.balance) listOf(balanceBox) else emptyList())
         title = header.title!!
         frame.setHeader(header.view)
 
         orderBox = ctx.frame(); salesBox = ctx.frame(); shopBox = ctx.frame(); questionsBox = ctx.frame()
         orderRange = rangeSelector(vm::setRange)
         salesRange = rangeSelector(vm::setSalesRange)
+        heroBox = ctx.frame()
         val page = ctx.vertical {
             setBackgroundColor(UiColors.PageGrey)
-            padDp(12)
-            addView(section(R.string.order_status, orderRange, orderBox))
-            addView(section(R.string.sales_status, salesRange, salesBox), lp().apply { topMargin = ctx.dp(12) })
-            addView(section(R.string.shop_info, null, shopBox), lp().apply { topMargin = ctx.dp(12) })
-            addView(section(R.string.product_questions, null, questionsBox), lp().apply { topMargin = ctx.dp(12) })
+            padDp(16, 14, 16, 16)
+            addView(heroBox, lp())
+            if (access.homeOrders) addView(section(R.string.order_status, orderRange, orderBox), lp().apply { topMargin = ctx.dp(16) })
+            if (access.homeSales) addView(section(R.string.sales_status, salesRange, salesBox), lp().apply { topMargin = ctx.dp(14) })
+            addView(section(R.string.shop_info, null, shopBox), lp().apply { topMargin = ctx.dp(14) })
+            if (access.homeQuestions) addView(section(R.string.product_questions, null, questionsBox), lp().apply { topMargin = ctx.dp(14) })
         }
         val offline = ctx.offlineStrip(vm::retry)
         val scroll = ctx.vScroll(ctx.vertical {
@@ -141,6 +151,8 @@ class HomeFragment : MainPageFragment() {
     private fun renderShop(shop: ShopOverview) {
         title.text = shop.info.name
         balance.text = shop.balance
+        heroBox.removeAllViews()
+        heroBox.addView(hero(shop), com.healthplus.app.ui.kit.flp(MATCH, WRAP))
         shopBox.removeAllViews()
         shopBox.addView(shopInfo(shop.info))
         questionsBox.removeAllViews()
@@ -148,13 +160,44 @@ class HomeFragment : MainPageFragment() {
         shop.questions.firstOrNull { it.id == openMessageId }?.let { openMessage(it) }
     }
 
+    /** Gradient card at the top: shop name, balance, rating, products and today's visitors. */
+    private fun hero(shop: ShopOverview): View {
+        val ctx = requireContext()
+        val info = shop.info
+        return ctx.vertical {
+            background = ctx.brandGradient(22)
+            elevate(4)
+            padDp(20, 18, 20, 18)
+            addView(ctx.horizontal {
+                addView(ctx.iconBadge(R.drawable.ic_tb_building_store, UiColors.OnColor, 0x33FFFFFF, 40, 22, radiusDp = 12))
+                addView(ctx.text(info.name, 16, UiColors.OnColor, bold = true, maxLines = 2), lp(0, WRAP, 1f).apply { leftMargin = ctx.dp(12) })
+            })
+            if (com.healthplus.app.data.store.RoleAccess.balance) {
+                addView(ctx.text(getString(R.string.shop_balance), 12, 0xCCFFFFFF.toInt()), lp().apply { topMargin = ctx.dp(16) })
+                addView(ctx.text(shop.balance, 28, UiColors.OnColor, bold = true, maxLines = 1))
+            }
+            addView(ctx.horizontal {
+                fun stat(label: Int, value: String) = ctx.vertical {
+                    padDp(12, 8)
+                    background = ctx.roundedDp(0x26FFFFFF, 14)
+                    addView(ctx.text(value, 15, UiColors.OnColor, bold = true, maxLines = 1))
+                    addView(ctx.text(getString(label), 11, 0xCCFFFFFF.toInt(), maxLines = 1))
+                }
+                addView(stat(R.string.shop_rating, "★ ${info.rating}"), lp(0, WRAP, 1f))
+                addView(stat(R.string.shop_products, info.productsCurrent.toString()), lp(0, WRAP, 1f).apply { leftMargin = ctx.dp(8) })
+                addView(stat(R.string.visitors_today, (info.visitorsWired + info.visitorsMobile).toString()), lp(0, WRAP, 1f).apply { leftMargin = ctx.dp(8) })
+            }, lp().apply { topMargin = ctx.dp(14) })
+        }
+    }
+
     /** White rounded card: title on the left, an optional control (date range) at the right, then [content]. */
     private fun section(@StringRes title: Int, trailing: View?, content: View): View {
         val ctx = requireContext()
         return ctx.vertical {
-            background = ctx.roundedDp(UiColors.White, 12)
-            padDp(16)
+            asCard(18, 1)
+            padDp(18, 16, 18, 18)
             addView(ctx.horizontal {
+                addView(View(ctx).apply { background = ctx.roundedDp(UiColors.Blue, 2) }, lp(ctx.dp(4), ctx.dp(18)).apply { rightMargin = ctx.dp(10) })
                 addView(ctx.text(getString(title), 16, UiColors.Title, bold = true), lp(0, WRAP, 1f))
                 trailing?.let { addView(it) }
             })
@@ -166,9 +209,10 @@ class HomeFragment : MainPageFragment() {
     private fun rangeSelector(onSelect: (DateRange) -> Unit): android.widget.TextView {
         val ctx = requireContext()
         return ctx.text("", 12, UiColors.Title, maxLines = 1) {
-            background = ctx.roundedDp(UiColors.White, 6, 0xFFD5D9E0.toInt())
-            padDp(8, 3, 2, 3)
-            setCompoundDrawables(null, null, ctx.tinted(R.drawable.ic_tb_chevron_down, UiColors.Grey, 18), null)
+            background = ctx.roundedDp(UiColors.SoftBlue, 20)
+            setTextColor(UiColors.Blue)
+            padDp(12, 5, 6, 5)
+            setCompoundDrawables(null, null, ctx.tinted(R.drawable.ic_tb_chevron_down, UiColors.Blue, 16), null)
             onClick {
                 PopupMenu(ctx, this).apply {
                     DateRange.entries.forEachIndexed { i, r -> menu.add(0, i, i, getString(r.label)) }
@@ -192,7 +236,7 @@ class HomeFragment : MainPageFragment() {
                         // Square check (18 dp) in the series colour, right next to its label.
                         addView(ctx.frame {
                             background = ctx.roundedDp(if (on) s.color else UiColors.White, 4, s.color, 1.5f)
-                            if (on) addView(ctx.icon(R.drawable.ic_tb_check, UiColors.White, 14), flp(dp(14), dp(14), Gravity.CENTER))
+                            if (on) addView(ctx.icon(R.drawable.ic_tb_check, UiColors.OnColor, 14), flp(dp(14), dp(14), Gravity.CENTER))
                         }, lp(ctx.dp(18), ctx.dp(18)))
                         addView(ctx.text(getString(s.label), 14), lp(WRAP, WRAP).apply { leftMargin = ctx.dp(6) })
                         contentDescription = getString(s.label)
@@ -299,7 +343,7 @@ class HomeFragment : MainPageFragment() {
     /** Shop info: contacts, products (permitted / current, in use), stock status and today's visitors. */
     private fun shopInfo(info: ShopInfo): View {
         val ctx = requireContext()
-        val green = 0xFF2E9E5B.toInt()
+        val green = tone(0xFF2E9E5B.toInt())
         return ctx.vertical {
             listOf(
                 R.string.shop_owner to info.owner, R.string.shop_phone to info.phone, R.string.shop_address to info.address,
@@ -326,7 +370,7 @@ class HomeFragment : MainPageFragment() {
             })
             addView(subHeading(R.string.stock_status))
             addView(ctx.horizontal {
-                addView(figure(R.drawable.ic_tb_trending_down, 0xFFE09A2B.toInt(), R.string.stock_low, info.lowStock), lp(0, WRAP, 1f))
+                addView(figure(R.drawable.ic_tb_trending_down, tone(0xFFE09A2B.toInt()), R.string.stock_low, info.lowStock), lp(0, WRAP, 1f))
                 addView(figure(R.drawable.ic_tb_shopping_cart_off, UiColors.PanelRed, R.string.stock_out, info.outOfStock), lp(0, WRAP, 1f))
             })
             addView(subHeading(R.string.visitors_today, info.visitorsWired + info.visitorsMobile))
@@ -351,8 +395,9 @@ class HomeFragment : MainPageFragment() {
     private fun figure(@DrawableRes icon: Int, tint: Int, @StringRes label: Int, value: Int): View {
         val ctx = requireContext()
         return ctx.horizontal {
-            addView(ctx.icon(icon, tint, 20))
-            addView(ctx.text(getString(label), 13, UiColors.Grey), lp(0, WRAP, 1f).apply { leftMargin = ctx.dp(6) })
+            val soft = android.graphics.Color.argb(28, android.graphics.Color.red(tint), android.graphics.Color.green(tint), android.graphics.Color.blue(tint))
+            addView(ctx.iconBadge(icon, tint, soft, 34, 18, radiusDp = 10))
+            addView(ctx.text(getString(label), 13, UiColors.Grey), lp(0, WRAP, 1f).apply { leftMargin = ctx.dp(10) })
             addView(ctx.text(value.toString(), 15, UiColors.Title, bold = true) { padDp(0, 0, 12, 0) })
         }
     }
@@ -457,9 +502,9 @@ private val OrderSeries.tip: Int
 
 private val OrderSeries.color: Int
     get() = when (this) {
-        OrderSeries.SUBMITTED -> 0xFF1E5BD8.toInt()
-        OrderSeries.COMPLETED -> 0xFF2E9E5B.toInt()
-        OrderSeries.CANCELED -> 0xFFE57373.toInt()
+        OrderSeries.SUBMITTED -> tone(0xFF2563EB.toInt())
+        OrderSeries.COMPLETED -> tone(0xFF2E9E5B.toInt())
+        OrderSeries.CANCELED -> tone(0xFFE57373.toInt())
     }
 
 @get:StringRes
@@ -474,9 +519,9 @@ private val QuestionStatus.label: Int
 /** Chip colours: text and background. */
 private val QuestionStatus.colors: Pair<Int, Int>
     get() = when (this) {
-        QuestionStatus.PENDING -> 0xFFB26A00.toInt() to 0xFFFFF3E0.toInt()
-        QuestionStatus.ACCEPTED -> 0xFF1E5BD8.toInt() to 0xFFE8F0FE.toInt()
-        QuestionStatus.DISCUSSING -> 0xFF7B3FC4.toInt() to 0xFFF3EAFD.toInt()
-        QuestionStatus.RESOLVED -> 0xFF2E7D4F.toInt() to 0xFFE6F4EC.toInt()
+        QuestionStatus.PENDING -> tone(0xFFB26A00.toInt()) to tone(0xFFFFF3E0.toInt())
+        QuestionStatus.ACCEPTED -> tone(0xFF2563EB.toInt()) to tone(0xFFE8F0FE.toInt())
+        QuestionStatus.DISCUSSING -> tone(0xFF7B3FC4.toInt()) to tone(0xFFF3EAFD.toInt())
+        QuestionStatus.RESOLVED -> tone(0xFF2E7D4F.toInt()) to tone(0xFFE6F4EC.toInt())
     }
 

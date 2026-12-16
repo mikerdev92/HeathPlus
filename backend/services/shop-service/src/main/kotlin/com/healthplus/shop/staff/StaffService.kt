@@ -117,6 +117,7 @@ class StaffService(
         return queries.page(Staff::class.java, where, listOf(SortBy("name", true), SortBy("id", true)), pageRequest(page, size)).toResult { it.view() }
     }
 
+    @org.springframework.cache.annotation.CacheEvict(cacheNames = [StaffMemberships.CACHE], allEntries = true)
     @Transactional
     fun create(caller: Caller, shopId: Long, req: StaffCreateRequest): StaffView {
         checkPhones(req.phones)
@@ -138,6 +139,7 @@ class StaffService(
         return s.view()
     }
 
+    @org.springframework.cache.annotation.CacheEvict(cacheNames = [StaffMemberships.CACHE], allEntries = true)
     @Transactional
     fun update(caller: Caller, shopId: Long, id: Long, req: StaffUpdateRequest): StaffView {
         checkPhones(req.phones)
@@ -157,6 +159,7 @@ class StaffService(
     }
 
     /** Ban (DISABLED) or allow again. */
+    @org.springframework.cache.annotation.CacheEvict(cacheNames = [StaffMemberships.CACHE], allEntries = true)
     @Transactional
     fun setStatus(caller: Caller, shopId: Long, id: Long, status: StaffStatus): StaffView {
         val s = member(shopId, id)
@@ -165,6 +168,7 @@ class StaffService(
         return s.view()
     }
 
+    @org.springframework.cache.annotation.CacheEvict(cacheNames = [StaffMemberships.CACHE], allEntries = true)
     @Transactional
     fun delete(caller: Caller, shopId: Long, id: Long) {
         val s = member(shopId, id)
@@ -191,6 +195,7 @@ class StaffService(
         return RoleView(role.roleNo, role.name, null, role.permissionSet.sorted(), 0)
     }
 
+    @org.springframework.cache.annotation.CacheEvict(cacheNames = [StaffMemberships.CACHE], allEntries = true)
     @Transactional
     fun updateRole(caller: Caller, shopId: Long, roleNo: Long, req: RoleRequest): RoleView {
         val role = role(shopId, roleNo)
@@ -206,6 +211,7 @@ class StaffService(
     }
 
     /** A role still given to someone cannot be deleted. */
+    @org.springframework.cache.annotation.CacheEvict(cacheNames = [StaffMemberships.CACHE], allEntries = true)
     @Transactional
     fun deleteRole(caller: Caller, shopId: Long, roleNo: Long) {
         val role = role(shopId, roleNo)

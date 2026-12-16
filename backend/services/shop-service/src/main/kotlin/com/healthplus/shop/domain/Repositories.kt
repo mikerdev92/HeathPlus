@@ -17,6 +17,7 @@ interface KeyCount {
 
 interface ShopRepository : JpaRepository<Shop, Long>, JpaSpecificationExecutor<Shop> {
     fun findByOwnerUserId(ownerUserId: Long): Shop?
+    fun findByOwnerUserIdIn(ownerUserIds: Collection<Long>): List<Shop>
 
     /** Stops a running, active shop; 0 when another instance already did, or the shop is not active. */
     @org.springframework.data.jpa.repository.Modifying
@@ -29,6 +30,13 @@ interface ShopRepository : JpaRepository<Shop, Long>, JpaSpecificationExecutor<S
 
 interface ProductRepository : JpaRepository<Product, Long>, JpaSpecificationExecutor<Product> {
     fun findByIdAndShopId(id: Long, shopId: Long): Product?
+
+    /** Files: the products showing this picture. */
+    fun findByShopIdAndImageUrl(shopId: Long, imageUrl: String): List<Product>
+
+    /** Units in stock over the shop's listings (Warehouse). */
+    @Query("select coalesce(sum(p.stock), 0) from Product p where p.shopId = :shopId and p.listingStatus is not null")
+    fun stockUnits(@Param("shopId") shopId: Long): Long
 
     @EntityGraph(attributePaths = ["variants"])
     @Query("select p from Product p where p.id in :ids")
@@ -66,6 +74,12 @@ interface ProductRepository : JpaRepository<Product, Long>, JpaSpecificationExec
 
     @Query("select p.listingStatus as key, count(p) as count from Product p where p.listingStatus is not null group by p.listingStatus")
     fun countAllListings(): List<KeyCount>
+
+    @Query("select p.reviewStatus as key, count(p) as count from Product p where p.shopId = :shopId and p.reviewStatus is not null group by p.reviewStatus")
+    fun countSubmissionsOf(@Param("shopId") shopId: Long): List<KeyCount>
+
+    @Query("select p.listingStatus as key, count(p) as count from Product p where p.shopId = :shopId and p.listingStatus is not null group by p.listingStatus")
+    fun countListingsOf(@Param("shopId") shopId: Long): List<KeyCount>
 }
 
 interface InventoryChangeRepository : JpaRepository<InventoryChange, Long>, JpaSpecificationExecutor<InventoryChange>
@@ -74,6 +88,8 @@ interface PriceChangeRepository : JpaRepository<PriceChange, Long>, JpaSpecifica
 
 interface OrderRepository : JpaRepository<Order, Long>, JpaSpecificationExecutor<Order> {
     fun findByIdAndShopId(id: Long, shopId: Long): Order?
+
+    fun findByShopIdAndShipmentNo(shopId: Long, shipmentNo: String): List<Order>
 
     /** Orders still waiting to be accepted (Not processed or Paid) that were placed before [before]. */
     @Query(
@@ -132,6 +148,9 @@ interface OrderChartRow {
 interface FeedbackRepository : JpaRepository<Feedback, Long>, JpaSpecificationExecutor<Feedback> {
     @Query("select f.status as key, count(f) as count from Feedback f group by f.status")
     fun countAllByStatus(): List<KeyCount>
+
+    @Query("select f.status as key, count(f) as count from Feedback f where f.shopId = :shopId group by f.status")
+    fun countByStatusOf(@Param("shopId") shopId: Long): List<KeyCount>
 }
 
 interface ProductQuestionRepository : JpaRepository<ProductQuestion, Long> {
@@ -147,6 +166,11 @@ interface ShopRoleRepository : JpaRepository<ShopRole, Long> {
 interface StaffRepository : JpaRepository<Staff, Long>, JpaSpecificationExecutor<Staff> {
     fun findByIdAndShopId(id: Long, shopId: Long): Staff?
     fun existsByUsernameIgnoreCase(username: String): Boolean
+    fun findByUsernameIgnoreCase(username: String): List<Staff>
+    fun findByShopId(shopId: Long): List<Staff>
+
+    @Query("select s from Staff s where lower(s.username) in :usernames")
+    fun findByUsernamesIgnoreCase(@Param("usernames") usernames: Collection<String>): List<Staff>
 
     @Query("select s.roleNo as key, count(s) as count from Staff s where s.shopId = :shopId group by s.roleNo")
     fun countByRole(@Param("shopId") shopId: Long): List<RoleCount>
@@ -171,6 +195,9 @@ interface ThreadMessageRepository : JpaRepository<ThreadMessage, Long>, JpaSpeci
 
     @Query("select count(m) from ThreadMessage m where m.review = 'PENDING'")
     fun countPending(): Long
+
+    @Query("select count(m) from ThreadMessage m where m.review = 'PENDING' and m.shopId = :shopId")
+    fun countPendingOf(@Param("shopId") shopId: Long): Long
 }
 
 interface AuditRepository : JpaRepository<AuditEntry, Long>, JpaSpecificationExecutor<AuditEntry>

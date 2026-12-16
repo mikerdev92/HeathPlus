@@ -365,6 +365,9 @@ class ManagementInfoRow(
     @Column(name = "updated_at") var updatedAt: Instant,
 ) {
     @Version var version: Long = 0
+
+    /** Orders go out for delivery only once packed (Order processing → Packing). */
+    @Column(name = "packing_required") var packingRequired: Boolean = false
 }
 
 @Entity

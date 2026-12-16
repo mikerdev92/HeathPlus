@@ -20,6 +20,14 @@ import com.healthplus.app.domain.ProductKind
 import com.healthplus.app.ui.kit.MATCH
 import com.healthplus.app.ui.kit.UiColors
 import com.healthplus.app.ui.kit.WRAP
+import com.healthplus.app.ui.kit.brandGradient
+import com.healthplus.app.ui.kit.elevate
+import com.healthplus.app.ui.kit.emptyState
+import com.healthplus.app.ui.kit.gradient
+import com.healthplus.app.ui.kit.iconBadge
+import com.healthplus.app.ui.kit.onClick
+import com.healthplus.app.ui.kit.pressable
+import com.healthplus.app.ui.kit.sectionTitle
 import com.healthplus.app.ui.kit.collect
 import com.healthplus.app.ui.kit.dp
 import com.healthplus.app.ui.kit.hScroll
@@ -51,6 +59,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import javax.inject.Inject
+import com.healthplus.app.ui.kit.tone
 
 enum class StoreSort(val label: Int) {
     LATEST(R.string.sp_sort_latest), SALES(R.string.sp_sort_sales), PRICE_ASC(R.string.sp_sort_price_asc), PRICE_DESC(R.string.sp_sort_price_desc)
@@ -140,30 +149,40 @@ class StoreProductsFragment : MainPageFragment() {
             imeOptions = EditorInfo.IME_ACTION_SEARCH
             setOnEditorActionListener { v, _, _ -> v.hideKeyboard(); vm.search(); true }
         }
-        val search = ctx.inputBox(field) {
-            background = ctx.roundedDp(UiColors.PageGrey, 20)
+        val search = ctx.inputBox(field, 48) {
+            background = ctx.roundedDp(UiColors.White, 14, if (isHome) null else UiColors.Border)
             padDp(14, 6)
-            addView(ctx.icon(R.drawable.ic_tb_search, UiColors.Grey, 18), lp(ctx.dp(18), ctx.dp(18)).apply { rightMargin = ctx.dp(8) })
+            addView(ctx.icon(R.drawable.ic_tb_search, UiColors.Blue, 20), lp(ctx.dp(20), ctx.dp(20)).apply { rightMargin = ctx.dp(10) })
         }
-        chips = ctx.horizontal { padDp(12, 0) }
-        sorts = ctx.horizontal { padDp(12, 0) }
+        chips = ctx.horizontal { padDp(16, 0) }
+        sorts = ctx.horizontal { padDp(16, 0) }
         countText = ctx.text("", 12, UiColors.Grey, maxLines = 1)
         grid = ctx.vertical()
-        footer = ctx.vertical { gravity = Gravity.CENTER_HORIZONTAL; padDp(0, 12) }
+        footer = ctx.vertical { gravity = Gravity.CENTER_HORIZONTAL; padDp(0, 16) }
         val offline = ctx.offlineStrip(vm::reload)
 
         val page = ctx.vertical {
             setBackgroundColor(UiColors.PageGrey)
             addView(offline, lp())
-            addView(ctx.vertical {
-                setBackgroundColor(UiColors.White)
-                padDp(0, 10, 0, 10)
-                addView(search, lp(MATCH, ctx.dp(40)).apply { leftMargin = ctx.dp(12); rightMargin = ctx.dp(12) })
-                addView(ctx.hScroll(chips), lp().apply { topMargin = ctx.dp(10) })
-                addView(ctx.hScroll(sorts), lp().apply { topMargin = ctx.dp(8) })
-            })
-            addView(countText, lp().apply { leftMargin = ctx.dp(12); topMargin = ctx.dp(10) })
-            addView(grid, lp().apply { leftMargin = ctx.dp(12); rightMargin = ctx.dp(12); topMargin = ctx.dp(8) })
+            if (isHome) {
+                addView(hero(search), lp().apply { leftMargin = ctx.dp(16); rightMargin = ctx.dp(16); topMargin = ctx.dp(14) })
+                addView(banner(), lp().apply { leftMargin = ctx.dp(16); rightMargin = ctx.dp(16); topMargin = ctx.dp(16) })
+                addView(ctx.sectionTitle(getString(R.string.store_categories)), lp().apply { leftMargin = ctx.dp(16); rightMargin = ctx.dp(16); topMargin = ctx.dp(22) })
+                addView(ctx.hScroll(categoryTiles()), lp().apply { topMargin = ctx.dp(12) })
+                addView(ctx.sectionTitle(getString(R.string.sp_all_products), action = getString(R.string.store_see_all)) {
+                    nav.openStoreProducts(null)
+                }, lp().apply { leftMargin = ctx.dp(16); rightMargin = ctx.dp(16); topMargin = ctx.dp(22) })
+            } else {
+                addView(ctx.vertical {
+                    setBackgroundColor(UiColors.White)
+                    padDp(0, 12, 0, 14)
+                    addView(search, lp(MATCH, ctx.dp(48)).apply { leftMargin = ctx.dp(16); rightMargin = ctx.dp(16) })
+                    addView(ctx.hScroll(chips), lp().apply { topMargin = ctx.dp(12) })
+                })
+            }
+            addView(ctx.hScroll(sorts), lp().apply { topMargin = ctx.dp(12) })
+            addView(countText, lp().apply { leftMargin = ctx.dp(16); topMargin = ctx.dp(10) })
+            addView(grid, lp().apply { leftMargin = ctx.dp(16); rightMargin = ctx.dp(16); topMargin = ctx.dp(8) })
             addView(footer, lp())
         }
         val scroll = ctx.vScroll(page).apply { setBackgroundColor(UiColors.PageGrey) }
@@ -197,10 +216,68 @@ class StoreProductsFragment : MainPageFragment() {
         }
         sorts.removeAllViews()
         StoreSort.entries.forEachIndexed { i, sort ->
-            sorts.addView(ctx.text(getString(sort.label), 13, if (s.sort == sort) UiColors.Blue else UiColors.Grey, bold = s.sort == sort, maxLines = 1) {
-                padDp(8, 4)
+            val on = s.sort == sort
+            sorts.addView(ctx.text(getString(sort.label), 12, if (on) UiColors.Blue else UiColors.Grey, bold = on, maxLines = 1) {
+                gravity = Gravity.CENTER
+                padDp(12, 6)
+                background = ctx.roundedDp(if (on) UiColors.SoftBlue else UiColors.White, 20, if (on) UiColors.SoftBlue else UiColors.Border)
                 setOnClickListener { vm.setSort(sort) }
-            }, lp(WRAP, WRAP).apply { if (i > 0) leftMargin = ctx.dp(4) })
+            }, lp(WRAP, WRAP).apply { if (i > 0) leftMargin = ctx.dp(8) })
+        }
+    }
+
+    /** Home: blue gradient hero card with the greeting and the search box. */
+    private fun hero(search: View): View {
+        val ctx = requireContext()
+        return ctx.vertical {
+            background = ctx.brandGradient(24)
+            elevate(4)
+            padDp(20, 20, 20, 20)
+            addView(ctx.text(getString(R.string.store_hero_title), 22, UiColors.OnColor, bold = true, maxLines = 2))
+            addView(ctx.text(getString(R.string.store_hero_subtitle), 13, 0xD9FFFFFF.toInt(), maxLines = 2), lp().apply { topMargin = ctx.dp(2) })
+            search.elevate(4)
+            addView(search, lp(MATCH, ctx.dp(48)).apply { topMargin = ctx.dp(16) })
+        }
+    }
+
+    /** Home: teal promise card with a shortcut to vitamins. */
+    private fun banner(): View {
+        val ctx = requireContext()
+        return ctx.horizontal {
+            background = ctx.gradient(intArrayOf(tone(0xFF14B8A6.toInt()), tone(0xFF0F766E.toInt())), 20)
+            elevate(3)
+            padDp(18, 16, 14, 16)
+            addView(ctx.vertical {
+                addView(ctx.text(getString(R.string.store_banner_title), 17, UiColors.OnColor, bold = true, maxLines = 1))
+                addView(ctx.text(getString(R.string.store_banner_text), 12, 0xE6FFFFFF.toInt(), maxLines = 3), lp().apply { topMargin = ctx.dp(2) })
+                addView(ctx.text(getString(R.string.store_banner_action), 12, tone(0xFF0F766E.toInt()), bold = true, maxLines = 1) {
+                    padDp(12, 6)
+                    background = ctx.pressable(UiColors.White, 20)
+                    onClick { nav.openStoreProducts(ProductKind.VITAMIN.name) }
+                }, lp(WRAP, WRAP).apply { topMargin = ctx.dp(10) })
+            }, lp(0, WRAP, 1f))
+            addView(ctx.iconBadge(R.drawable.ic_tb_shield_check, UiColors.OnColor, 0x33FFFFFF, 64, 34), lp(ctx.dp(64), ctx.dp(64)).apply { leftMargin = ctx.dp(10) })
+        }
+    }
+
+    /** Home: one round tile per product kind, and All. */
+    private fun categoryTiles(): View {
+        val ctx = requireContext()
+        return ctx.horizontal {
+            padDp(10, 0)
+            (ProductKind.entries.map { it.name } + listOf<String?>(null)).forEach { kind ->
+                val (bg, fg, icon) = if (kind == null) Triple(UiColors.SoftBlue, UiColors.Blue, R.drawable.ic_tb_category) else kindStyle(kind)
+                addView(ctx.vertical {
+                    gravity = Gravity.CENTER_HORIZONTAL
+                    padDp(6, 4)
+                    background = ctx.pressable(0, 14)
+                    onClick { nav.openStoreProducts(kind) }
+                    addView(ctx.iconBadge(icon, fg, bg, 58, 28, radiusDp = 18))
+                    addView(ctx.text(getString(if (kind == null) R.string.sp_all else kindLabel(kind)), 12, UiColors.Body, maxLines = 1) {
+                        gravity = Gravity.CENTER
+                    }, lp(ctx.dp(70), WRAP).apply { topMargin = ctx.dp(6) })
+                })
+            }
         }
     }
 
@@ -211,12 +288,7 @@ class StoreProductsFragment : MainPageFragment() {
         when {
             s.loading -> footer.addView(ProgressBar(ctx), lp(ctx.dp(32), ctx.dp(32)))
             failure != null && s.items.isEmpty() -> footer.addView(ctx.loadFailedBox(getString(failure.messageRes()), vm::reload), lp(MATCH, WRAP))
-            s.page > 0 && s.items.isEmpty() -> footer.addView(ctx.vertical {
-                gravity = Gravity.CENTER_HORIZONTAL
-                padDp(0, 40)
-                addView(ctx.icon(R.drawable.ic_tb_search, UiColors.Disabled, 40))
-                addView(ctx.text(getString(R.string.store_empty), 14, UiColors.Grey) { gravity = Gravity.CENTER }, lp(WRAP, WRAP).apply { topMargin = ctx.dp(8) })
-            })
+            s.page > 0 && s.items.isEmpty() -> footer.addView(ctx.emptyState(R.drawable.ic_tb_search, getString(R.string.store_empty)))
             s.page > 0 && s.items.size >= s.total -> footer.addView(ctx.text(getString(R.string.sp_end), 12, UiColors.Grey), lp(WRAP, WRAP))
             // A short page that does not fill the screen: load on until it scrolls.
             else -> scroll.post { if (view != null && !scroll.canScrollVertically(1)) vm.loadMore() }

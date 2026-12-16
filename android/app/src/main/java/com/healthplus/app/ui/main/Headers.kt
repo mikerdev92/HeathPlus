@@ -14,6 +14,7 @@ import com.healthplus.app.R
 import com.healthplus.app.ui.kit.MATCH
 import com.healthplus.app.ui.kit.UiColors
 import com.healthplus.app.ui.kit.WRAP
+import com.healthplus.app.ui.kit.brandGradient
 import com.healthplus.app.ui.kit.circle
 import com.healthplus.app.ui.kit.divider
 import com.healthplus.app.ui.kit.dp
@@ -49,10 +50,10 @@ fun Context.whiteHeader(title: String, onMenu: () -> Unit, actions: List<View> =
             } else {
                 addView(iconButton(R.drawable.ic_tb_menu_2, UiColors.Title, getString(R.string.open_menu), onClick = onMenu))
             }
-            titleView = text(title, 18, UiColors.Title, bold = true, maxLines = 1)
-            addView(titleView, lp(0, WRAP, 1f).apply { leftMargin = dp(4); rightMargin = dp(4) })
+            titleView = text(title, 19, UiColors.Title, bold = true, maxLines = 1)
+            addView(titleView, lp(0, WRAP, 1f).apply { leftMargin = dp(6); rightMargin = dp(4) })
             actions.forEach { addView(it) }
-        }, lp(MATCH, dp(56)))
+        }, lp(MATCH, dp(60)))
         addView(divider())
     }
     return Header(view, titleView)
@@ -86,10 +87,10 @@ fun Context.whiteSearchHeader(
 fun Context.blueHeader(title: String, onBack: () -> Unit, actions: List<View> = emptyList()): Header {
     lateinit var titleView: TextView
     val view = horizontal {
-        setBackgroundColor(UiColors.Blue)
+        background = brandGradient(orientation = android.graphics.drawable.GradientDrawable.Orientation.LEFT_RIGHT)
         padDp(8, 0)
         addView(circleArrowButton(left = true, description = getString(R.string.back), onClick = onBack))
-        titleView = text(title, 18, UiColors.White, bold = true, maxLines = 1) { gravity = Gravity.CENTER }
+        titleView = text(title, 18, UiColors.OnColor, bold = true, maxLines = 1) { gravity = Gravity.CENTER }
         addView(titleView, lp(0, WRAP, 1f).apply { leftMargin = dp(8); rightMargin = dp(8) })
         actions.forEach { addView(it) }
         // Balance the back button so the title stays centred when there are no actions.
@@ -102,13 +103,13 @@ fun Context.blueHeader(title: String, onBack: () -> Unit, actions: List<View> = 
 
 /** Blue header in search mode: back (closes search) and a search field in the header colour. */
 fun Context.blueSearchHeader(query: String, onQueryChange: (String) -> Unit, onClose: () -> Unit, placeholder: String): Header {
-    val field = searchField(placeholder, UiColors.White, 0xB3FFFFFF.toInt(), onQueryChange, onSearch = {})
+    val field = searchField(placeholder, UiColors.OnColor, 0xB3FFFFFF.toInt(), onQueryChange, onSearch = {})
     field.setTextKeepCursor(query)
     val view = horizontal {
-        setBackgroundColor(UiColors.Blue)
+        background = brandGradient(orientation = android.graphics.drawable.GradientDrawable.Orientation.LEFT_RIGHT)
         padDp(8, 0, 12, 0)
         addView(circleArrowButton(left = true, description = getString(R.string.close_search), onClick = onClose))
-        addView(icon(R.drawable.ic_tb_search, UiColors.White, 20), lp(dp(20), dp(20)).apply { leftMargin = dp(4) })
+        addView(icon(R.drawable.ic_tb_search, UiColors.OnColor, 20), lp(dp(20), dp(20)).apply { leftMargin = dp(4) })
         addView(field, lp(0, WRAP, 1f).apply { leftMargin = dp(10) })
     }
     view.layoutParams = LinearLayout.LayoutParams(MATCH, dp(56))
@@ -133,27 +134,27 @@ private fun Context.searchField(
     }
 }
 
-/** "<" or ">" inside a circle: every back button (white on the blue header, dark on white headers). */
-fun Context.circleArrowButton(left: Boolean, description: String, color: Int = UiColors.White, onClick: () -> Unit): View = frame {
+/** "<" or ">" on a soft round button: every back button (translucent white on blue headers, light grey on white). */
+fun Context.circleArrowButton(left: Boolean, description: String, color: Int = UiColors.OnColor, onClick: () -> Unit): View = frame {
     layoutParams = LinearLayout.LayoutParams(dp(48), dp(48))
     background = selectableBorderless(context)
     isClickable = true
     contentDescription = description
     setOnClickListener { onClick() }
     addView(frame {
-        background = circle(0, color, dp(1.5f))
+        background = circle(if (color == UiColors.OnColor) 0x2EFFFFFF else UiColors.PageGrey)
         addView(
-            icon(if (left) R.drawable.ic_tb_chevron_left else R.drawable.ic_tb_chevron_right, color, 24),
-            flp(dp(24), dp(24), Gravity.CENTER),
+            icon(if (left) R.drawable.ic_tb_chevron_left else R.drawable.ic_tb_chevron_right, color, 22),
+            flp(dp(22), dp(22), Gravity.CENTER),
         )
-    }, FrameLayout.LayoutParams(dp(32), dp(32), Gravity.CENTER))
+    }, FrameLayout.LayoutParams(dp(38), dp(38), Gravity.CENTER))
 }
 
 /** Plain white "<" or ">" (previous / next notice); faded while disabled. */
 fun Context.arrowIconButton(left: Boolean, description: String, onClick: () -> Unit): View =
     iconButton(
         if (left) R.drawable.ic_tb_chevron_left else R.drawable.ic_tb_chevron_right,
-        UiColors.White, description, 28, onClick,
+        UiColors.OnColor, description, 28, onClick,
     )
 
 /** Header icon button that opens a header search field. */

@@ -35,6 +35,7 @@ import com.healthplus.app.ui.main.blueSearchHeader
 import com.healthplus.app.ui.main.headerSearchButton
 import com.healthplus.app.ui.navigation.nav
 import dagger.hilt.android.AndroidEntryPoint
+import com.healthplus.app.ui.kit.tone
 
 /** Notice board: full-width rows with no outer padding or gaps between notices, only dividers. */
 @AndroidEntryPoint
@@ -103,7 +104,7 @@ class NoticeListFragment : PageFragment() {
                 ctx.blueSearchHeader(vm.state.value.query, vm::onQuery, ::closeSearch, getString(R.string.search)).view
             } else {
                 ctx.blueHeader(getString(R.string.notice_title), onBack = { nav.back() },
-                    actions = listOf(ctx.headerSearchButton(UiColors.White) { searching = true; showHeader() })).view
+                    actions = listOf(ctx.headerSearchButton(UiColors.OnColor) { searching = true; showHeader() })).view
             },
         )
     }
@@ -174,13 +175,13 @@ private class NoticeAdapter(private val onOpen: (Long) -> Unit) : RecyclerView.A
             title.setTextColor(if (n.read) READ else UiColors.Title)
             title.typeface = com.healthplus.app.ui.kit.AppFonts.of(title.context, !n.read)
             date.text = n.publishedLabel
-            date.setTextColor(if (n.read) READ else 0xFF5F6670.toInt())
+            date.setTextColor(if (n.read) READ else tone(0xFF5F6670.toInt()))
             badge.bind(n)
             root.onClick { onOpen(n.id) }
         }
     }
 
     private companion object {
-        const val READ = 0xFF9AA0A8.toInt()
+        val READ get() = tone(0xFF9AA0A8.toInt())
     }
 }

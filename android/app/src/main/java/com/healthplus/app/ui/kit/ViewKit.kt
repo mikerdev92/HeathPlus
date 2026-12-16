@@ -35,22 +35,63 @@ import androidx.core.widget.ImageViewCompat
  * Sizes are in dp / sp like the Compose version, so the screens keep the same look.
  */
 
-/** App colours (same values as the Compose version). */
+/**
+ * App colours: a vivid royal blue on soft cool greys (slate text), with red prices and teal accents. Every page is built in code from these, so each has a light and a dark value; [dark] is set by
+ * the activity from its configuration (Light / Dark / System, see AppTheme) before any view is built, and a theme
+ * change recreates the activity. [White] is the card / header surface (dark grey in dark mode); text and icons
+ * drawn on coloured backgrounds use [OnColor], which stays white.
+ */
 object UiColors {
-    const val Blue = 0xFF1E5BD8.toInt()
-    const val PanelRed = 0xFFE57373.toInt()
-    const val Title = 0xFF1B1F24.toInt()
-    const val Grey = 0xFF8A8F98.toInt()
-    const val Divider = 0xFFE6E8EC.toInt()
-    const val Border = 0xFFD0D5DC.toInt()
-    const val PageGrey = 0xFFF2F4F7.toInt()
-    const val SoftBlue = 0xFFEAF0FC.toInt()
-    const val Price = 0xFFE5484D.toInt()
-    const val Amber = 0xFFF08C00.toInt()
-    const val Black = 0xFF111111.toInt()
-    const val Disabled = 0xFFC6CBD1.toInt()
-    const val Placeholder = 0xFFB8BEC6.toInt()
-    const val White = Color.WHITE
+    @Volatile
+    @JvmStatic
+    var dark: Boolean = false
+
+    val Blue: Int get() = if (dark) 0xFF3B82F6.toInt() else 0xFF2563EB.toInt()
+    val BlueDark: Int get() = if (dark) 0xFF1E40AF.toInt() else 0xFF1E40AF.toInt()
+    val BlueLight: Int get() = if (dark) 0xFF60A5FA.toInt() else 0xFF3B82F6.toInt()
+    val PanelRed: Int get() = if (dark) 0xFFDC4A47.toInt() else 0xFFEF5350.toInt()
+    val Title: Int get() = if (dark) 0xFFF1F5F9.toInt() else 0xFF0F172A.toInt()
+    val Body: Int get() = if (dark) 0xFFCBD5E1.toInt() else 0xFF334155.toInt()
+    val Grey: Int get() = if (dark) 0xFF94A3B8.toInt() else 0xFF64748B.toInt()
+    val Divider: Int get() = if (dark) 0xFF1F2A3C.toInt() else 0xFFEEF2F7.toInt()
+    val Border: Int get() = if (dark) 0xFF2B384D.toInt() else 0xFFE2E8F0.toInt()
+    val PageGrey: Int get() = if (dark) 0xFF0B1220.toInt() else 0xFFF4F6FB.toInt()
+    val Field: Int get() = if (dark) 0xFF1A2436.toInt() else 0xFFF6F8FC.toInt()
+    val SoftBlue: Int get() = if (dark) 0xFF1A2A4A.toInt() else 0xFFEAF1FF.toInt()
+    val Price: Int get() = if (dark) 0xFFF87171.toInt() else 0xFFEF4444.toInt()
+    val SoftRed: Int get() = if (dark) 0xFF3A1E24.toInt() else 0xFFFEECEC.toInt()
+    val Amber: Int get() = if (dark) 0xFFFBBF24.toInt() else 0xFFF59E0B.toInt()
+    val SoftAmber: Int get() = if (dark) 0xFF372B14.toInt() else 0xFFFFF5E1.toInt()
+    val Teal: Int get() = if (dark) 0xFF2DD4BF.toInt() else 0xFF0D9488.toInt()
+    val SoftTeal: Int get() = if (dark) 0xFF10302E.toInt() else 0xFFE3F7F4.toInt()
+    val Green: Int get() = if (dark) 0xFF4ADE80.toInt() else 0xFF16A34A.toInt()
+    val SoftGreen: Int get() = if (dark) 0xFF12301F.toInt() else 0xFFE7F7EC.toInt()
+    val Black: Int get() = if (dark) 0xFFF8FAFC.toInt() else 0xFF111827.toInt()
+    val Disabled: Int get() = if (dark) 0xFF3A4659.toInt() else 0xFFCBD5E1.toInt()
+    val Placeholder: Int get() = if (dark) 0xFF64748B.toInt() else 0xFF94A3B8.toInt()
+    /** Surface of cards, headers and sheets. */
+    val White: Int get() = if (dark) 0xFF141D2C.toInt() else 0xFFFFFFFF.toInt()
+
+    /** Text and icons on coloured (blue, red, green…) backgrounds: white in both themes. */
+    const val OnColor: Int = Color.WHITE
+}
+
+/**
+ * A fixed colour written in a page (pastel tags, status colours…) adjusted for the dark theme: pale backgrounds
+ * become a dark tint of the same hue, near-black text becomes light, and strong accents are lightened so they read
+ * on dark surfaces. Translucent colours (overlays, white on blue) are left as they are.
+ */
+fun tone(color: Int): Int {
+    if (!UiColors.dark || Color.alpha(color) != 0xFF) return color
+    val hsl = FloatArray(3)
+    androidx.core.graphics.ColorUtils.colorToHSL(color, hsl)
+    val l = hsl[2]
+    when {
+        l >= 0.85f -> { hsl[1] = minOf(hsl[1], 0.45f); hsl[2] = 0.15f + (1f - l) * 0.5f }
+        l <= 0.25f -> { hsl[1] = minOf(hsl[1], 0.3f); hsl[2] = 0.92f - l * 0.4f }
+        l < 0.55f -> hsl[2] = l + (0.55f - l) * 0.3f
+    }
+    return androidx.core.graphics.ColorUtils.HSLToColor(hsl)
 }
 
 const val MATCH = ViewGroup.LayoutParams.MATCH_PARENT
@@ -212,25 +253,37 @@ fun Context.hScroll(child: View) = HorizontalScrollView(this).apply {
     addView(child, FrameLayout.LayoutParams(WRAP, WRAP))
 }
 
-/** Black 40 dp button (Done, Duplicate, OK …); grey while disabled. */
-fun Context.blackButton(label: String, onClick: () -> Unit): TextView = text(label, 15, UiColors.White, bold = true, maxLines = 1) {
+/**
+ * Primary button (Done, Duplicate, OK, Save …): blue gradient pill with white bold text; grey while disabled.
+ * The name is kept from the first design, when primary buttons were black.
+ */
+fun Context.blackButton(label: String, onClick: () -> Unit): TextView = text(label, 15, UiColors.OnColor, bold = true, maxLines = 1) {
     gravity = Gravity.CENTER
-    padDp(12, 0)
-    background = StateListDrawable().apply {
-        addState(intArrayOf(-android.R.attr.state_enabled), roundedDp(UiColors.Disabled, 6))
-        addState(intArrayOf(android.R.attr.state_pressed), roundedDp(0xFF333333.toInt(), 6))
-        addState(intArrayOf(), roundedDp(UiColors.Black, 6))
-    }
-    layoutParams = lp(MATCH, dp(40))
+    padDp(14, 0)
+    background = primaryBackground(this@blackButton)
+    layoutParams = lp(MATCH, dp(44))
     onClick(onClick)
 }
 
-/** Outlined 40 dp button (Cancel, Reset). */
-fun Context.outlineButton(label: String, color: Int = UiColors.Title, heightDp: Number = 40, sizeSp: Number = 15, onClick: () -> Unit) =
-    text(label, sizeSp, color, maxLines = 1) {
+/** Same as [blackButton]. */
+fun Context.primaryButton(label: String, onClick: () -> Unit): TextView = blackButton(label, onClick)
+
+/** Outlined button (Cancel, Reset): white with a light border, dark text. */
+fun Context.outlineButton(label: String, color: Int = UiColors.Title, heightDp: Number = 44, sizeSp: Number = 15, onClick: () -> Unit) =
+    text(label, sizeSp, color, bold = color != UiColors.Title, maxLines = 1) {
         gravity = Gravity.CENTER
-        padDp(8, 0)
-        background = pressable(UiColors.White, 6, UiColors.Border)
+        padDp(10, 0)
+        background = pressable(UiColors.White, BUTTON_RADIUS, if (color == UiColors.Title) UiColors.Border else color, 1.2f)
+        layoutParams = lp(MATCH, dp(heightDp))
+        onClick(onClick)
+    }
+
+/** Soft button: tinted fill (light blue by default) with coloured bold text, for secondary actions. */
+fun Context.softButton(label: String, fg: Int = UiColors.Blue, bg: Int = UiColors.SoftBlue, heightDp: Number = 44, sizeSp: Number = 15, onClick: () -> Unit) =
+    text(label, sizeSp, fg, bold = true, maxLines = 1) {
+        gravity = Gravity.CENTER
+        padDp(12, 0)
+        background = pressable(bg, BUTTON_RADIUS)
         layoutParams = lp(MATCH, dp(heightDp))
         onClick(onClick)
     }
@@ -240,10 +293,10 @@ fun Context.footerButtons(cancel: String, ok: String, onCancel: () -> Unit, onOk
     lateinit var okButton: TextView
     val row = horizontal {
         padDp(12, 8)
-        addView(outlineButton(cancel, onClick = onCancel), lp(0, dp(40), 1f))
-        addView(space(widthDp = 8))
+        addView(outlineButton(cancel, onClick = onCancel), lp(0, dp(44), 1f))
+        addView(space(widthDp = 10))
         okButton = blackButton(ok, onOk)
-        addView(okButton, lp(0, dp(40), 1f))
+        addView(okButton, lp(0, dp(44), 1f))
     }
     return row to okButton
 }
@@ -272,17 +325,17 @@ fun Context.plainField(
     })
 }
 
-/** Bordered box holding an input (turns red on error). */
-fun Context.inputBox(field: View, minHeightDp: Number = 40, block: LinearLayout.() -> Unit = {}): LinearLayout = horizontal {
+/** Soft filled box holding an input (turns red on error). */
+fun Context.inputBox(field: View, minHeightDp: Number = 44, block: LinearLayout.() -> Unit = {}): LinearLayout = horizontal {
     minimumHeight = dp(minHeightDp)
-    padDp(10, 6)
-    background = roundedDp(UiColors.White, 6, UiColors.Border)
+    padDp(12, 6)
+    background = roundedDp(UiColors.Field, 12, UiColors.Border)
     block()
     addView(field, lp(0, WRAP, 1f))
 }
 
 fun LinearLayout.setError(error: Boolean) {
-    background = context.roundedDp(UiColors.White, 6, if (error) UiColors.Price else UiColors.Border)
+    background = context.roundedDp(if (error) UiColors.SoftRed else UiColors.Field, 12, if (error) UiColors.Price else UiColors.Border)
 }
 
 /** Replaces the field's text without moving the cursor to the start when nothing changed. */
@@ -304,8 +357,8 @@ fun View.showKeyboard() {
 }
 
 /** Small pill label (status chips). */
-fun Context.chip(label: String, fg: Int, bg: Int, sizeSp: Number = 10, radiusDp: Number = 4): TextView =
+fun Context.chip(label: String, fg: Int, bg: Int, sizeSp: Number = 10, radiusDp: Number = 20): TextView =
     text(label, sizeSp, fg, bold = true, maxLines = 1) {
-        padDp(6, 2)
+        padDp(8, 2)
         background = roundedDp(bg, radiusDp)
     }

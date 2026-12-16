@@ -20,6 +20,31 @@ export type User = {
   status: UserStatus;
   createdAt: string;
 };
+/** Admin edit of a user: omitted fields keep their value; an empty job clears it. netId: app users only. */
+export type UserUpdate = {
+  displayName?: string;
+  mobile?: string;
+  gender?: "MALE" | "FEMALE";
+  birthday?: string;
+  job?: string;
+  locale?: string;
+  netId?: string;
+};
+/** A user's shop ("company"): the shop they own (userId set) or one whose staff uses their Net ID (netId set). */
+export type UserShopLink = {
+  userId: number | null;
+  netId: string | null;
+  shopId: number;
+  shopName: string;
+  shopStatus: string;
+  kind: "OWNER" | "STAFF";
+  staffKind: "EMPLOYEE" | "DELIVERER" | null;
+  roleName: string | null;
+  staffStatus: "ACTIVE" | "INACTIVE" | "DISABLED" | null;
+  /** Set for a built-in role: its name is shown translated. */
+  builtinRole: "MANAGER" | "PHARMACIST" | "CASHIER" | "WAREHOUSE" | "CUSTOMER_SERVICE" | "DELIVERER" | null;
+};
+export type ShopPeople = { shopId: number; ownerUserId: number; staffNetIds: string[] };
 export type CidStatus = "AVAILABLE" | "REGISTERED" | "REVOKED";
 export type IssuedCid = { cid: string; status: CidStatus; issuedAt: string; registeredAt: string | null; userId: number | null };
 
@@ -37,7 +62,9 @@ export type Notice = {
 export type NoticeRequest = { title: string; body: string; important: boolean; publishedAt: string | null };
 
 // ---- Commerce (shop-service) ----
-export type DateRange = "TODAY" | "LAST_7_DAYS" | "THIS_WEEK" | "THIS_MONTH" | "LAST_30_DAYS";
+export type DateRange = "TODAY" | "YESTERDAY" | "LAST_7_DAYS" | "THIS_WEEK" | "THIS_MONTH" | "LAST_30_DAYS" | "LAST_90_DAYS" | "CUSTOM";
+/** A preset range, or CUSTOM with from / to dates (YYYY-MM-DD, inclusive). */
+export type RangeQuery = { range: DateRange; from?: string; to?: string };
 export type ShopStatus = "ACTIVE" | "SUSPENDED" | "CLOSED";
 export type ProductKind = "VITAMIN" | "DEVICE" | "MASK" | "CARE" | "MEDICINE";
 export type ListingStatus = "SELLING" | "BANNED" | "TRASH";
@@ -74,6 +101,44 @@ export type PlatformDashboard = {
   salesStats: SalesStats;
   topShops: TopShop[];
   generatedAt: string;
+  /** Set when the dashboard is narrowed to one shop. */
+  shop?: { id: number; name: string; status: ShopStatus } | null;
+  /** What one chart point covers. */
+  granularity: "HOUR" | "DAY" | "MONTH";
+};
+
+export type ShopStatsSort = "TURNOVER" | "SUBMITTED" | "COMPLETED" | "CANCELED" | "CANCEL_RATE" | "AVG_ORDER" | "ITEMS" | "DELIVERY_FEES" | "NAME";
+export type ShopStatsRow = {
+  shopId: number;
+  name: string;
+  status: ShopStatus;
+  submitted: number;
+  items: number;
+  completed: number;
+  canceled: number;
+  cancelRate: number;
+  turnover: number;
+  avgOrder: number;
+  deliveryFees: number;
+};
+export type ShopStatsTotals = {
+  shops: number;
+  activeShops: number;
+  submitted: number;
+  items: number;
+  completed: number;
+  canceled: number;
+  turnover: number;
+  deliveryFees: number;
+};
+export type ShopStatsPage = {
+  items: ShopStatsRow[];
+  total: number;
+  page: number;
+  size: number;
+  totals: ShopStatsTotals;
+  periodStart: string;
+  periodEnd: string;
 };
 
 export type Shop = {
@@ -165,6 +230,13 @@ export type Order = {
   itemCount: number;
   items: OrderItem[];
   history: OrderEvent[] | null;
+  /** Order processing: document printed, packed, shipped together, refunded after delivery. */
+  printedAt?: string | null;
+  printCount?: number;
+  packedAt?: string | null;
+  packedBy?: string | null;
+  shipmentNo?: string | null;
+  refundedAmount?: number;
 };
 export type OrderPage = { page: PageResult<Order>; counts: Counts; notProcessed: number };
 
@@ -400,3 +472,42 @@ export const FAQ_LINKS = [
 export type FaqLink = (typeof FAQ_LINKS)[number];
 export type Faq = { id: number; type: FaqType; question: string; answer: string; link: FaqLink; position: number };
 export type FaqBody = { type: FaqType; question: string; answer: string; link: FaqLink; position: number };
+
+export type AppNotification = {
+  id: number;
+  audience: "USER" | "SHOP" | "STAFF";
+  type: string;
+  params: Record<string, string>;
+  linkId: string | null;
+  shopId: number | null;
+  createdAt: string;
+  read: boolean;
+};
+export type NotificationPage = { items: AppNotification[]; total: number; page: number; size: number; unread: number };
+export type UnreadCount = { count: number; latestId: number | null };
+
+export type StorageSummary = {
+  products: number;
+  totalUnits: number;
+  lowStock: number;
+  outOfStock: number;
+  lowThreshold: number;
+  pendingReceipts: number;
+  pendingReturns: number;
+  returnsManaged: boolean;
+};
+export type ConsignSummary = { consignors: number; products: number; pendingInventory: number; pendingPrice: number; pendingPayment: number; owed: number };
+export type ShopConsignor = {
+  id: number;
+  shopId: number;
+  username: string;
+  name: string;
+  phone: string | null;
+  commissionRate: number;
+  status: "ACTIVE" | "DISABLED";
+  note: string | null;
+  products: number;
+  balance: number;
+  createdAt: string;
+};
+export type ShopWarehouse = { storage: StorageSummary; consignment: ConsignSummary; consignors: ShopConsignor[] };

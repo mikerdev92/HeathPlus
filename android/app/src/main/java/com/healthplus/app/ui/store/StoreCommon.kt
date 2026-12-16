@@ -11,14 +11,20 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.annotation.StringRes
 import androidx.appcompat.app.AppCompatDialog
-import com.bumptech.glide.Glide
-import com.bumptech.glide.load.resource.bitmap.CenterCrop
-import com.bumptech.glide.load.resource.bitmap.RoundedCorners
 import com.healthplus.app.R
 import com.healthplus.app.core.ApiResult
 import com.healthplus.app.data.remote.shop.StoreProductDto
 import com.healthplus.app.domain.ProductKind
+import com.healthplus.app.ui.kit.BUTTON_RADIUS
 import com.healthplus.app.ui.kit.MATCH
+import com.healthplus.app.ui.kit.asCard
+import com.healthplus.app.ui.kit.asPressableCard
+import com.healthplus.app.ui.kit.circle
+import com.healthplus.app.ui.kit.elevate
+import com.healthplus.app.ui.kit.mediaUrl
+import com.healthplus.app.ui.kit.primaryBackground
+import com.healthplus.app.ui.kit.productPhoto
+import com.healthplus.app.ui.kit.tag
 import com.healthplus.app.ui.kit.UiColors
 import com.healthplus.app.ui.kit.WRAP
 import com.healthplus.app.ui.kit.dp
@@ -41,6 +47,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
+import com.healthplus.app.ui.kit.tone
 
 internal fun money(v: Double): String = "¥" + String.format(Locale.ROOT, "%,.2f", v)
 
@@ -58,18 +65,16 @@ internal fun kindLabel(name: String): Int = when (kindOf(name)) {
 
 /** Background, foreground and icon of a product kind (the placeholder when a product has no photo). */
 internal fun kindStyle(name: String): Triple<Int, Int, Int> = when (kindOf(name)) {
-    ProductKind.VITAMIN -> Triple(0xFFFFF3E0.toInt(), 0xFFF08C00.toInt(), R.drawable.ic_tb_pill)
-    ProductKind.DEVICE -> Triple(0xFFE7F0FF.toInt(), 0xFF1C6DD0.toInt(), R.drawable.ic_tb_device_mobile)
-    ProductKind.MASK -> Triple(0xFFE6F7F1.toInt(), 0xFF1F9D6B.toInt(), R.drawable.ic_tb_mask)
-    ProductKind.CARE -> Triple(0xFFEAF6FB.toInt(), 0xFF1A8FBF.toInt(), R.drawable.ic_tb_droplet)
-    ProductKind.MEDICINE, null -> Triple(0xFFFDECEC.toInt(), 0xFFD9433F.toInt(), R.drawable.ic_tb_vaccine)
+    ProductKind.VITAMIN -> Triple(tone(0xFFFFF4E0.toInt()), tone(0xFFEA8A00.toInt()), R.drawable.ic_tb_pill)
+    ProductKind.DEVICE -> Triple(tone(0xFFE8F0FF.toInt()), tone(0xFF2563EB.toInt()), R.drawable.ic_tb_device_mobile)
+    ProductKind.MASK -> Triple(tone(0xFFE3F7EF.toInt()), tone(0xFF12A26E.toInt()), R.drawable.ic_tb_mask)
+    ProductKind.CARE -> Triple(tone(0xFFE6F5FB.toInt()), tone(0xFF0891B2.toInt()), R.drawable.ic_tb_droplet)
+    ProductKind.MEDICINE, null -> Triple(tone(0xFFFDECEE.toInt()), tone(0xFFE11D48.toInt()), R.drawable.ic_tb_vaccine)
 }
 
-/** The product photo, or a soft-coloured placeholder with its kind's icon. */
-internal fun Context.storeImage(kind: String, imageUrl: String?, iconDp: Int = 36, radiusDp: Int = 8): View {
-    if (imageUrl != null) {
-        return ImageView(this).also { Glide.with(it).load(imageUrl).transform(CenterCrop(), RoundedCorners(dp(radiusDp))).into(it) }
-    }
+/** The product photo (whole package on white), or a soft-coloured placeholder with its kind's icon. */
+internal fun Context.storeImage(kind: String, imageUrl: String?, iconDp: Int = 36, radiusDp: Int = 12): View {
+    if (mediaUrl(imageUrl) != null) return productPhoto(imageUrl, radiusDp)
     val (bg, fg, icon) = kindStyle(kind)
     return frame {
         background = roundedDp(bg, radiusDp)
@@ -77,27 +82,54 @@ internal fun Context.storeImage(kind: String, imageUrl: String?, iconDp: Int = 3
     }
 }
 
-/** Grid card: picture, name (2 lines), price, sold count and shop. */
+/**
+ * Grid card: square picture with the kind tag (and a heart when saved), name (2 lines), price with the sold count,
+ * rating and shop. Sold-out products are dimmed with a tag.
+ */
 internal fun Context.productCard(p: StoreProductDto, onClick: () -> Unit): View = vertical {
-    background = pressable(UiColors.White, 8)
+    asPressableCard(16, 3)
     onClick(onClick)
-    addView(storeImage(p.kind, p.imageUrl, 44), lp(MATCH, dp(132)))
+    val (kindBg, kindFg, _) = kindStyle(p.kind)
+    addView(frame {
+        addView(storeImage(p.kind, p.imageUrl, 48, 14), flp())
+        addView(tag(context.getString(kindLabel(p.kind)), kindFg, kindBg), flp(WRAP, WRAP, Gravity.TOP or Gravity.START) { leftMargin = dp(8); topMargin = dp(8) })
+        if (p.favorite) addView(frame {
+            background = circle(UiColors.White)
+            elevate(2)
+            addView(icon(R.drawable.ic_tb_heart_filled, UiColors.Price, 14), flp(dp(14), dp(14), Gravity.CENTER))
+        }, flp(dp(26), dp(26), Gravity.TOP or Gravity.END) { rightMargin = dp(8); topMargin = dp(8) })
+        if (p.stock <= 0) {
+            addView(View(context).apply { background = roundedDp(0x99FFFFFF.toInt(), 14) }, flp())
+            addView(tag(context.getString(R.string.sp_out_of_stock), UiColors.OnColor, 0xCC0F172A.toInt()), flp(WRAP, WRAP, Gravity.CENTER))
+        }
+    }, lp(MATCH, dp(150)).apply { leftMargin = dp(6); rightMargin = dp(6); topMargin = dp(6) })
     addView(vertical {
-        padDp(10, 8, 10, 10)
-        addView(text(p.name, 13, UiColors.Title, maxLines = 2) { minLines = 2 })
+        padDp(12, 8, 12, 12)
+        addView(text(p.name, 13, UiColors.Title, bold = true, maxLines = 2) { minLines = 2; setLineSpacing(0f, 1.05f) })
         addView(horizontal {
-            addView(text(money(p.price), 15, UiColors.Price, bold = true, maxLines = 1), lp(0, WRAP, 1f))
-            if (p.favorite) addView(icon(R.drawable.ic_tb_heart_filled, UiColors.Price, 14))
+            gravity = Gravity.BOTTOM
+            addView(priceText(p.price, 17), lp(0, WRAP, 1f))
+            addView(text(context.getString(R.string.sp_sold, p.sales), 10, UiColors.Grey, maxLines = 1), lp(WRAP, WRAP).apply { bottomMargin = dp(3) })
+        }, lp().apply { topMargin = dp(6) })
+        addView(horizontal {
+            addView(icon(R.drawable.ic_tb_building_store, UiColors.Placeholder, 12))
+            addView(text(p.shopName, 11, UiColors.Grey, maxLines = 1), lp(0, WRAP, 1f).apply { leftMargin = dp(4) })
+            p.rating?.let { r ->
+                addView(text(String.format(Locale.ROOT, "★ %.1f", r), 11, UiColors.Amber, bold = true, maxLines = 1))
+            }
         }, lp().apply { topMargin = dp(4) })
-        addView(text(
-            listOfNotNull(
-                context.getString(R.string.sp_sold, p.sales),
-                p.rating?.let { String.format(Locale.ROOT, "★ %.1f", it) },
-            ).joinToString("  ·  "), 11, UiColors.Grey, maxLines = 1,
-        ))
-        addView(text(p.shopName, 11, UiColors.Grey, maxLines = 1), lp().apply { topMargin = dp(2) })
-        if (p.stock <= 0) addView(text(context.getString(R.string.sp_out_of_stock), 11, UiColors.Price, bold = true, maxLines = 1))
     })
+}
+
+/** "¥128.00" with a smaller currency sign and cents, in the price colour. */
+internal fun Context.priceText(v: Double, sizeSp: Int, color: Int = UiColors.Price): TextView {
+    val whole = String.format(Locale.ROOT, "%,d", v.toLong())
+    val cents = String.format(Locale.ROOT, ".%02d", Math.round((v - v.toLong()) * 100).coerceIn(0, 99))
+    val s = android.text.SpannableString("¥$whole$cents")
+    val small = android.text.style.RelativeSizeSpan(0.68f)
+    s.setSpan(small, 0, 1, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+    s.setSpan(android.text.style.RelativeSizeSpan(0.68f), 1 + whole.length, s.length, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+    return text(s, sizeSp, color, bold = true, maxLines = 1)
 }
 
 /** Two cards per row. */
@@ -106,38 +138,41 @@ internal fun Context.productGrid(items: List<StoreProductDto>, onOpen: (StorePro
         addView(horizontal {
             gravity = Gravity.TOP
             row.forEachIndexed { j, p ->
-                addView(productCard(p) { onOpen(p) }, lp(0, WRAP, 1f).apply { if (j == 1) leftMargin = dp(10) })
+                addView(productCard(p) { onOpen(p) }, lp(0, WRAP, 1f).apply { if (j == 1) leftMargin = dp(12) })
             }
-            if (row.size == 1) addView(View(context), lp(0, 1, 1f).apply { leftMargin = dp(10) })
-        }, lp().apply { if (i > 0) topMargin = dp(10) })
+            if (row.size == 1) addView(View(context), lp(0, 1, 1f).apply { leftMargin = dp(12) })
+        }, lp().apply { if (i > 0) topMargin = dp(12) })
     }
 }
 
 /** − count + ; [onChange] gets the new count (kept between [min] and [max]). */
 internal fun Context.stepper(value: Int, min: Int, max: Int, enabled: Boolean = true, onChange: (Int) -> Unit): LinearLayout = horizontal {
-    background = roundedDp(UiColors.White, 6, UiColors.Border)
+    background = roundedDp(UiColors.PageGrey, 18)
+    padDp(3)
     fun button(icon: Int, active: Boolean, change: Int) = frame {
-        addView(icon(icon, if (active) UiColors.Title else UiColors.Disabled, 16), flp(dp(16), dp(16), Gravity.CENTER))
+        background = circle(if (active) UiColors.White else UiColors.PageGrey)
+        if (active) elevate(1)
+        addView(icon(icon, if (active) UiColors.Blue else UiColors.Disabled, 14), flp(dp(14), dp(14), Gravity.CENTER))
         if (active) onClick { onChange((value + change).coerceIn(min, max)) }
     }
-    addView(button(R.drawable.ic_tb_minus, enabled && value > min, -1), lp(dp(32), dp(30)))
-    addView(text(value.toString(), 14, UiColors.Title, bold = true, maxLines = 1) { gravity = Gravity.CENTER }, lp(dp(40), WRAP))
-    addView(button(R.drawable.ic_tb_plus, enabled && value < max, +1), lp(dp(32), dp(30)))
+    addView(button(R.drawable.ic_tb_minus, enabled && value > min, -1), lp(dp(30), dp(30)))
+    addView(text(value.toString(), 14, UiColors.Title, bold = true, maxLines = 1) { gravity = Gravity.CENTER }, lp(dp(38), WRAP))
+    addView(button(R.drawable.ic_tb_plus, enabled && value < max, +1), lp(dp(30), dp(30)))
 }
 
 /** White section card. */
 internal fun Context.card(block: LinearLayout.() -> Unit): LinearLayout = vertical {
-    background = roundedDp(UiColors.White, 8)
-    padDp(14, 12)
+    asCard(16, 1)
+    padDp(16, 14)
     block()
 }
 
 /** Pill-shaped choice (filters, delivery / payment method, options). */
 internal fun Context.choiceChip(label: String, selected: Boolean, enabled: Boolean = true, onClick: () -> Unit): TextView =
-    text(label, 13, if (!enabled) UiColors.Disabled else if (selected) UiColors.Blue else UiColors.Title, bold = selected, maxLines = 1) {
+    text(label, 13, if (!enabled) UiColors.Disabled else if (selected) UiColors.OnColor else UiColors.Body, bold = selected, maxLines = 1) {
         gravity = Gravity.CENTER
-        padDp(12, 6)
-        background = roundedDp(if (selected) UiColors.SoftBlue else UiColors.White, 16, if (selected) UiColors.Blue else UiColors.Border)
+        padDp(14, 7)
+        background = if (selected) primaryBackground(context) else roundedDp(if (enabled) UiColors.White else UiColors.PageGrey, BUTTON_RADIUS, UiColors.Border)
         if (enabled) onClick(onClick)
     }
 
@@ -176,8 +211,8 @@ internal fun Context.toast(@StringRes res: Int) = Toast.makeText(this, res, Toas
 internal fun Context.formDialog(title: String, content: View, okLabel: String, onOk: (Dialog) -> Unit): Dialog {
     val dialog = AppCompatDialog(this, R.style.HealthPlus_PopupDialog)
     val body = vertical {
-        background = roundedDp(UiColors.White, 16)
-        padDp(20, 20, 20, 12)
+        background = roundedDp(UiColors.White, 20)
+        padDp(20, 22, 20, 14)
         addView(text(title, 17, UiColors.Title, bold = true))
         addView(vScroll(content), lp(MATCH, WRAP).apply { topMargin = dp(12) })
         val (buttons, _) = footerButtons(getString(R.string.cancel), okLabel, onCancel = { dialog.dismiss() }, onOk = { onOk(dialog) })

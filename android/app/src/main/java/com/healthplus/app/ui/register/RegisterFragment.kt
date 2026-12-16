@@ -79,7 +79,7 @@ class RegisterFragment : Fragment() {
         }
         val genderError = ctx.text("", 12, UiColors.Price).apply { visibility = View.GONE }
         val serverError = ctx.text("", 14, UiColors.Price).apply { visibility = View.GONE }
-        val label = ctx.text(getString(R.string.register), 15, UiColors.White, bold = true) { gravity = Gravity.CENTER }
+        val label = ctx.text(getString(R.string.register), 15, UiColors.OnColor, bold = true) { gravity = Gravity.CENTER }
         val spinner = ProgressBar(ctx).apply { visibility = View.GONE }
         val button = ctx.frame {
             background = ctx.roundedDp(UiColors.Blue, 20)

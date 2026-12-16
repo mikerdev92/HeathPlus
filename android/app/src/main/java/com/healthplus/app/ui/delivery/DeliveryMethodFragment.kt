@@ -21,6 +21,7 @@ import androidx.annotation.StringRes
 import androidx.appcompat.widget.AppCompatCheckBox
 import androidx.fragment.app.viewModels
 import com.healthplus.app.R
+import com.healthplus.app.data.store.AppMode
 import javax.inject.Inject
 import com.healthplus.app.core.ApiResult
 import com.healthplus.app.ui.kit.collect
@@ -120,47 +121,61 @@ class DeliveryMethodFragment : MainPageFragment() {
             addView(syncStatusView(repo.settingsSync.status) { repo.settingsSync.refresh() })
             // Room below for the bottom navigation bar.
             padDp(16, 16, 16, 96)
+            // Three permissions share this page: a role changes only the parts it holds.
+            if (!canMethod || !canFee || !canFree) addView(ctx.text(getString(R.string.dm_partly_locked), 12, UiColors.Grey, maxLines = 4) {
+                background = ctx.roundedDp(UiColors.SoftAmber, 10)
+                padDp(12, 10)
+            }, lp().apply { bottomMargin = dp(12) })
             addView(card {
                 currencyValue = value()
-                addView(selectRow(R.string.dm_currency, currencyValue) { pickCurrency() })
+                locked(!canMethod) { addView(selectRow(R.string.dm_currency, currencyValue) { pickCurrency() }) }
             })
             addView(card {
                 regionValue = value()
                 regionNames = ctx.text("", 13, UiColors.Grey, maxLines = 2) { padDp(0, 4, 0, 0) }
-                addView(selectRow(R.string.dm_regions, regionValue) { pickRegions() }.also { boxes[P.REGIONS] = it })
+                locked(!canMethod) { addView(selectRow(R.string.dm_regions, regionValue) { pickRegions() }.also { boxes[P.REGIONS] = it }) }
                 addView(regionNames)
             }, gap())
             addView(note(), gap())
             // Normal delivery
             addView(card {
                 sectionTitle(R.string.re_normal)
-                label(R.string.dm_fee, top = false)
-                feeEdit = moneyField(vm.fee, P.FEE) { vm.fee = it }
-                hint(R.string.dm_fee_hint)
-                label(R.string.dm_company_fee)
-                moneyField(vm.company, P.COMPANY) { vm.company = it }
-                hint(R.string.dm_company_fee_hint)
-                label(R.string.dm_out_fee)
-                moneyField(vm.outFee, P.OUT_FEE) { vm.outFee = it }
-                label(R.string.re_normal_time)
-                timeRow({ vm.normalDays }, { vm.normalDays = it }, { vm.normalBy }, { vm.normalBy = it })
+                locked(!canFee) {
+                    label(R.string.dm_fee, top = false)
+                    feeEdit = moneyField(vm.fee, P.FEE) { vm.fee = it }
+                    hint(R.string.dm_fee_hint)
+                    label(R.string.dm_company_fee)
+                    moneyField(vm.company, P.COMPANY) { vm.company = it }
+                    hint(R.string.dm_company_fee_hint)
+                    label(R.string.dm_out_fee)
+                    moneyField(vm.outFee, P.OUT_FEE) { vm.outFee = it }
+                }
+                locked(!canMethod) {
+                    label(R.string.re_normal_time)
+                    timeRow({ vm.normalDays }, { vm.normalDays = it }, { vm.normalBy }, { vm.normalBy = it })
+                }
             }, gap())
             // Paid delivery
             addView(card {
-                switchRow(R.string.dm_use_paid, R.string.dm_use_paid_hint, vm.usePaid) { vm.usePaid = it; refresh() }
+                locked(!canMethod) { switchRow(R.string.dm_use_paid, R.string.dm_use_paid_hint, vm.usePaid) { vm.usePaid = it; refresh() } }
                 paidPart = ctx.vertical {
                     addView(ctx.divider(), lp(MATCH, 1).apply { topMargin = dp(12) })
-                    label(R.string.re_paid_fee)
-                    moneyField(vm.paidFee, P.PAID_FEE) { vm.paidFee = it }
-                    label(R.string.dm_company_fee)
-                    moneyField(vm.paidCompany, P.PAID_COMPANY) { vm.paidCompany = it }
-                    label(R.string.re_paid_time)
-                    timeRow({ vm.paidDays }, { vm.paidDays = it }, { vm.paidBy }, { vm.paidBy = it })
+                    locked(!canFee) {
+                        label(R.string.re_paid_fee)
+                        moneyField(vm.paidFee, P.PAID_FEE) { vm.paidFee = it }
+                        label(R.string.dm_company_fee)
+                        moneyField(vm.paidCompany, P.PAID_COMPANY) { vm.paidCompany = it }
+                    }
+                    locked(!canMethod) {
+                        label(R.string.re_paid_time)
+                        timeRow({ vm.paidDays }, { vm.paidDays = it }, { vm.paidBy }, { vm.paidBy = it })
+                    }
                 }
                 addView(paidPart)
             }, gap())
             // Free shipping notice
             addView(card {
+              locked(!canFree) {
                 sectionTitle(R.string.dm_free_title)
                 addView(ctx.text(getString(R.string.dm_free_desc), 12, UiColors.Grey), lp().apply { topMargin = -dp(6); bottomMargin = dp(6) })
                 radioRow(FreeShipping.ALWAYS, R.string.dm_free_always)
@@ -174,6 +189,7 @@ class DeliveryMethodFragment : MainPageFragment() {
                     addView(ctx.text(getString(R.string.dm_free_or_more), 14, UiColors.Title))
                 }
                 addView(freeFromRow)
+              }
             }, gap())
             addView(error, lp().apply { topMargin = dp(12) })
             addView(saveButton, lp(MATCH, dp(48)).apply { topMargin = dp(4) })
@@ -191,9 +207,21 @@ class DeliveryMethodFragment : MainPageFragment() {
 
     private fun gap() = lp().apply { topMargin = requireContext().dp(12) }
 
+    private val canMethod get() = AppMode.can("DELIVERY_METHOD")
+    private val canFee get() = AppMode.can("DELIVERY_FEE")
+    private val canFree get() = AppMode.can("DELIVERY_FREE")
+
+    /** Adds what [block] adds; when [lock], greyed out and not editable (the role lacks that permission). */
+    private fun LinearLayout.locked(lock: Boolean, block: LinearLayout.() -> Unit) {
+        val start = childCount
+        block()
+        if (lock) for (i in start until childCount) getChildAt(i).lockAll()
+    }
+
+
     private fun card(content: LinearLayout.() -> Unit): View {
         val ctx = requireContext()
-        return ctx.vertical { background = ctx.roundedDp(UiColors.White, 10); padDp(16, 12); content() }
+        return ctx.vertical { background = ctx.roundedDp(UiColors.White, 14); padDp(16, 12); content() }
     }
 
     private fun boldLabel(@StringRes res: Int) = requireContext().text(getString(res), 15, UiColors.Title, bold = true)
@@ -232,7 +260,7 @@ class DeliveryMethodFragment : MainPageFragment() {
             gravity = Gravity.CENTER_VERTICAL
             minimumHeight = dp(44)
             padDp(10, 0)
-            background = ctx.roundedDp(UiColors.White, 6, UiColors.Border)
+            background = ctx.roundedDp(UiColors.White, 12, UiColors.Border)
             addView(value, lp(0, WRAP, 1f))
             addView(ctx.icon(R.drawable.ic_tb_chevron_down, UiColors.Grey, 18))
             setOnClickListener { onClick() }

@@ -13,6 +13,7 @@ import android.util.TypedValue
 import android.view.View
 import kotlin.math.ceil
 import kotlin.math.max
+import com.healthplus.app.ui.kit.tone
 
 class ChartLine(val color: Int, val values: List<Double>)
 
@@ -26,11 +27,11 @@ class LineChartView(context: Context) : View(context) {
     private var yLabel: (Double) -> String = { it.toLong().toString() }
     private val d = resources.displayMetrics.density
     private val axis = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = 0xFF9AA0A8.toInt()
+        color = tone(0xFF9AA0A8.toInt())
         typeface = com.healthplus.app.ui.kit.AppFonts.regular(context)
         textSize = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 10f, resources.displayMetrics)
     }
-    private val grid = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFE6E8EC.toInt(); strokeWidth = d; style = Paint.Style.STROKE }
+    private val grid = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = tone(0xFFE6E8EC.toInt()); strokeWidth = d; style = Paint.Style.STROKE }
     private val dash = DashPathEffect(floatArrayOf(4 * d, 4 * d), 0f)
     private val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE; strokeWidth = 2.5f * d; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND

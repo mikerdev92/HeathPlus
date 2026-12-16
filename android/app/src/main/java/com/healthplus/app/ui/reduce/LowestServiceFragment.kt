@@ -108,7 +108,7 @@ class LowestServiceFragment : MainPageFragment() {
         }
         return ctx.frame { padDp(0, 10, 0, 0) }.apply {
             addView(ctx.vertical {
-                background = ctx.roundedDp(UiColors.White, 10)
+                background = ctx.roundedDp(UiColors.White, 14)
                 padDp(14, 12)
                 addView(ctx.horizontal {
                     gravity = Gravity.CENTER_VERTICAL
@@ -147,7 +147,7 @@ class LowestServiceFragment : MainPageFragment() {
             ViewCompat.setElevation(this, dp(6).toFloat())
             isClickable = true
             onClick { vm.start(); openRequest() }
-            addView(ctx.text("+", 30, UiColors.White) { gravity = Gravity.CENTER; includeFontPadding = false },
+            addView(ctx.text("+", 30, UiColors.OnColor) { gravity = Gravity.CENTER; includeFontPadding = false },
                 FrameLayout.LayoutParams(MATCH, MATCH))
         }
     }
@@ -268,7 +268,7 @@ class LowestServiceFragment : MainPageFragment() {
             gravity = Gravity.CENTER_VERTICAL
             minimumHeight = dp(44)
             padDp(10, 0)
-            background = ctx.roundedDp(UiColors.White, 6, UiColors.Border)
+            background = ctx.roundedDp(UiColors.White, 12, UiColors.Border)
             onClick(onClick)
             addView(value, lp(0, -2, 1f))
             addView(ctx.icon(icon, UiColors.Grey, 18))

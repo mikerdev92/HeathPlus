@@ -31,12 +31,12 @@ function Axes({ max, width, labels }: { max: number; width: number; labels: stri
   const step = Math.max(1, Math.ceil(labels.length / Math.max(1, Math.floor((width - PAD.left) / 48))));
   const slot = (width - PAD.left - PAD.right) / Math.max(labels.length, 1);
   return (
-    <g fontSize={11} fill="#8c8c8c">
+    <g fontSize={11} fill="var(--hp-text-3)">
       {ticks.map((f) => {
         const y = PAD.top + plotH * (1 - f);
         return (
           <g key={f}>
-            <line x1={PAD.left} x2={width - PAD.right} y1={y} y2={y} stroke="#f0f0f0" />
+            <line x1={PAD.left} x2={width - PAD.right} y1={y} y2={y} stroke="var(--hp-grid)" />
             <text x={PAD.left - 6} y={y + 4} textAnchor="end">
               {format(max * f)}
             </text>
@@ -67,7 +67,7 @@ export function BarChart({ labels, series, width = 640 }: { labels: string[]; se
         <Axes max={max} width={width} labels={labels} />
         {labels.map((_, i) => (
           <g key={i} onMouseEnter={() => setHover(i)}>
-            <rect x={PAD.left + slot * i} y={PAD.top} width={slot} height={plotH} fill={hover === i ? "#fafafa" : "transparent"} />
+            <rect x={PAD.left + slot * i} y={PAD.top} width={slot} height={plotH} fill={hover === i ? "var(--hp-hover)" : "transparent"} />
             {series.map((s, j) => {
               const h = (s.values[i] / max) * plotH;
               return (
@@ -119,7 +119,7 @@ export function LineChart({ labels, series, width = 640 }: { labels: string[]; s
 
 function Legend({ series, hover, labels }: { series: Series[]; hover: number | null; labels: string[] }) {
   return (
-    <div style={{ display: "flex", flexWrap: "wrap", gap: 16, fontSize: 12, color: "#595959", minHeight: 20 }}>
+    <div style={{ display: "flex", flexWrap: "wrap", gap: 16, fontSize: 12, color: "var(--hp-text-2)", minHeight: 20 }}>
       {hover !== null && <strong>{labels[hover]}</strong>}
       {series.map((s) => (
         <span key={s.name}>

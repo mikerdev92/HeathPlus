@@ -82,6 +82,9 @@ class NoticeNewsRepository @Inject constructor(private val api: ShopFeatureApi, 
     /** Removes an ad (not while it is displaying: AD_DISPLAYING). */
     suspend fun remove(kind: AdKind, id: Long): ApiResult<*> = sync(kind).write { api.removeAd(id) }
 
+    /** Pays the ad's waiting bill from the shop wallet (NOTHING_TO_PAY, INSUFFICIENT_BALANCE). */
+    suspend fun payFromWallet(kind: AdKind, id: Long): ApiResult<*> = sync(kind).write { api.payAdFromWallet(id) }
+
     /** The shop's notices (or images) that can be requested. */
     fun shopNotices(kind: AdKind): List<ShopNotice> = snapshot(kind).notices
 

@@ -122,7 +122,7 @@ class SaleHelpTopicFragment : PageFragment() {
             addView(ctx.vScroll(ctx.vertical {
                 padDp(16, 16, 16, 16)
                 addView(ctx.vertical {
-                    background = ctx.roundedDp(UiColors.White, 12)
+                    background = ctx.roundedDp(UiColors.White, 16)
                     padDp(16, 16)
                     gravity = Gravity.CENTER_HORIZONTAL
                     addView(ctx.frame {
@@ -149,14 +149,14 @@ class SaleHelpTopicFragment : PageFragment() {
     /** A white card: heading, then the lines (numbered 1, 2, 3… or with a bullet). */
     private fun section(@StringRes heading: Int, lines: List<String>, numbered: Boolean) = requireContext().let { ctx ->
         ctx.vertical {
-            background = ctx.roundedDp(UiColors.White, 12)
+            background = ctx.roundedDp(UiColors.White, 16)
             padDp(16, 14, 16, 8)
             addView(ctx.text(getString(heading), 15, UiColors.Title, bold = true))
             lines.forEachIndexed { i, line ->
                 addView(ctx.horizontal {
                     gravity = Gravity.TOP
                     padDp(0, 8)
-                    addView(ctx.text(if (numbered) "${i + 1}" else "•", 12, if (numbered) UiColors.White else UiColors.Blue, bold = true) {
+                    addView(ctx.text(if (numbered) "${i + 1}" else "•", 12, if (numbered) UiColors.OnColor else UiColors.Blue, bold = true) {
                         gravity = Gravity.CENTER
                         if (numbered) background = ctx.roundedDp(UiColors.Blue, 10)
                     }, lp(dp(20), dp(20)))

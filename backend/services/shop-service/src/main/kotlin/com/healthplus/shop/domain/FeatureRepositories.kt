@@ -11,6 +11,7 @@ import java.time.LocalDate
 interface BillRepository : JpaRepository<Bill, Long>, JpaSpecificationExecutor<Bill> {
     fun findByBillNoAndShopId(billNo: String, shopId: Long): Bill?
     fun findByBillNo(billNo: String): Bill?
+    fun findFirstByShopIdAndSourceTypeAndSourceIdOrderByIdDesc(shopId: Long, sourceType: String, sourceId: Long): Bill?
 
     @Query("select b.status as key, count(b) as count from Bill b where b.shopId = :shopId group by b.status")
     fun countByStatus(@Param("shopId") shopId: Long): List<KeyCount>

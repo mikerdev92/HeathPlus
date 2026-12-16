@@ -86,6 +86,10 @@ Every library is pinned to the last version that still supports API 19 — upgra
 
 Next.js App Router with Ant Design 5, TypeScript and a small built-in i18n layer (English / 简体中文) that also switches Ant Design's locale. RBAC: menu items and routes are filtered by the permissions in the JWT, and every action is enforced again on the backend. Every page reads and writes the real API (`admin/src/lib/api.ts`) and has loading, empty and error states.
 
+The **Analytics** group has the Dashboard and Shop statistics. Both take a preset period (Today, Yesterday, Last 7 days, This week, This month, Last 30 days, Last 90 days) or a custom from–to range of up to two years (charted by hour for one day, by day up to 92 days, by month beyond). The Dashboard can be narrowed to one shop (every count and chart becomes that shop's); Shop statistics lists every shop's orders, items, completed, canceled, cancel rate, turnover, average order and delivery fees for the period, with search, status filter, sorting and CSV export; each shop's page has a Statistics tab with its charts.
+
+**Notifications and theme.** Both the app and the panel have a bell with an unread count and an inbox (see "Notifications" in api.md). Both offer Light / Dark / System: in the panel it is the Theme selector in the header and on the sign-in page (Ant Design's dark algorithm plus the `--hp-*` CSS variables in `globals.css`, stored in localStorage); in the app it is Settings → Theme (AppCompat night mode; every `UiColors` colour has a dark value, fixed colours written in pages go through `tone()`, and text on coloured backgrounds uses `UiColors.OnColor`).
+
 The **Shop services** menu group holds the platform side of the app's shop features, all paged on the server:
 
 | Page | What staff do | Who |

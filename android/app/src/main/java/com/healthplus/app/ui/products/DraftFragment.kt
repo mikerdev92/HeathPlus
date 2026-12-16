@@ -152,12 +152,12 @@ class DraftFragment : PageFragment() {
         val ctx = requireContext()
         kindViews.forEach { (k, v) ->
             val on = k.name == f.kind
-            v.setTextColor(if (on) UiColors.White else UiColors.Title)
+            v.setTextColor(if (on) UiColors.OnColor else UiColors.Title)
             v.background = ctx.pressable(if (on) UiColors.Blue else UiColors.White, 16, if (on) UiColors.Blue else UiColors.Border)
         }
         currencyViews.forEach { (c, v) ->
             val on = c == f.currency
-            v.setTextColor(if (on) UiColors.White else UiColors.Title)
+            v.setTextColor(if (on) UiColors.OnColor else UiColors.Title)
             v.background = ctx.pressable(if (on) UiColors.Blue else UiColors.White, 6, if (on) UiColors.Blue else UiColors.Border)
         }
         pricePrefix.text = f.currency.symbol
@@ -198,7 +198,7 @@ class DraftFragment : PageFragment() {
     private fun card(@StringRes title: Int, block: LinearLayout.() -> Unit): View {
         val ctx = requireContext()
         return ctx.vertical {
-            background = ctx.roundedDp(UiColors.White, 12)
+            background = ctx.roundedDp(UiColors.White, 16)
             padDp(16, 14, 16, 8)
             addView(ctx.text(getString(title), 16, UiColors.Title, bold = true), lp().apply { bottomMargin = ctx.dp(6) })
             block()

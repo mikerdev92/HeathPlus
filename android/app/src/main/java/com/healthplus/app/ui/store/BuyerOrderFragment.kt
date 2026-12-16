@@ -98,7 +98,7 @@ class BuyerOrderFragment : MainPageFragment() {
         body.addView(ctx.vertical {
             background = ctx.roundedDp(o.tabColor(), 8)
             padDp(16, 14)
-            addView(ctx.text(getString(o.tabLabel()), 18, UiColors.White, bold = true))
+            addView(ctx.text(getString(o.tabLabel()), 18, UiColors.OnColor, bold = true))
             addView(ctx.text(getString(stateHint(o)), 13, 0xE6FFFFFF.toInt()), lp().apply { topMargin = ctx.dp(4) })
         })
 

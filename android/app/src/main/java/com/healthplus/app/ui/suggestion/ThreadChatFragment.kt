@@ -28,6 +28,9 @@ import com.healthplus.app.ui.kit.UiColors
 import com.healthplus.app.ui.kit.WRAP
 import com.healthplus.app.ui.kit.collect
 import com.healthplus.app.ui.kit.divider
+import com.healthplus.app.ui.kit.iconButton
+import com.healthplus.app.ui.kit.vScroll
+import com.healthplus.app.ui.common.bottomSheet
 import com.healthplus.app.ui.kit.dp
 import com.healthplus.app.ui.kit.flp
 import com.healthplus.app.ui.kit.frame
@@ -67,6 +70,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import javax.inject.Inject
+import com.healthplus.app.ui.kit.tone
 
 /**
  * Suggestion Box (Users ↔ Company or Company ↔ Administration Department) → a conversation's chat page.
@@ -142,7 +146,7 @@ class ThreadChatFragment : PageFragment() {
             isClickable = true
             isFocusable = true
             onClick { send() }
-            addView(ctx.icon(R.drawable.ic_tb_send, UiColors.White, 20), flp(ctx.dp(20), ctx.dp(20), Gravity.CENTER))
+            addView(ctx.icon(R.drawable.ic_tb_send, UiColors.OnColor, 20), flp(ctx.dp(20), ctx.dp(20), Gravity.CENTER))
         }
         bottomBar = ctx.vertical { setBackgroundColor(UiColors.White) }
         frame.setHeader(ctx.blueHeader("", onBack = { nav.back() }).view)
@@ -192,10 +196,13 @@ class ThreadChatFragment : PageFragment() {
         s.offlineSince?.let { offline.showOffline(it) }
         if (headerTitle != t.title) {
             headerTitle = t.title
-            frame.setHeader(ctx.blueHeader(t.title, onBack = { nav.back() }).view)
+            // Show more items: the customer's ordered products (Users conversations, with that permission).
+            val items = if (t.channel == ThreadChannel.USERS && com.healthplus.app.data.store.AppMode.can("SERVICE_MORE_ITEMS"))
+                listOf(ctx.iconButton(R.drawable.ic_tb_package, UiColors.OnColor, getString(R.string.sb_more_items)) { showItems() }) else emptyList()
+            frame.setHeader(ctx.blueHeader(t.title, onBack = { nav.back() }, actions = items).view)
         }
         notice.visibility = if (t.channel.reviewed) View.VISIBLE else View.GONE
-        renderBottom(t.status)
+        renderBottom(t.status, t.channel)
         val messages = s.messages
         val more = s.more
         val key = listOf(messages.map { it.id to it.approved }, more, checking)
@@ -256,12 +263,21 @@ class ThreadChatFragment : PageFragment() {
     }
 
     /** Message box and Send, or — for a completed conversation — a note that no more messages can be sent. */
-    private fun renderBottom(status: ThreadStatus) {
+    private fun renderBottom(status: ThreadStatus, channel: ThreadChannel) {
         if (bottomStatus == status) return
         bottomStatus = status
         val ctx = requireContext()
         bottomBar.removeAllViews()
         bottomBar.addView(ctx.divider())
+        // Answering customers is "Respond"; writing to management (Admin, Petition) is "Write feedback".
+        val canWrite = com.healthplus.app.data.store.AppMode.can(if (channel == ThreadChannel.USERS) "SERVICE_RESPOND" else "SERVICE_WRITE_FEEDBACK")
+        if (!canWrite && status != ThreadStatus.COMPLETED) {
+            bottomBar.addView(ctx.text(getString(R.string.sb_read_only_note), 14, UiColors.Grey, maxLines = 3) {
+                gravity = Gravity.CENTER
+                padDp(16, 16)
+            }, lp(MATCH, WRAP))
+            return
+        }
         if (status == ThreadStatus.COMPLETED) {
             bottomBar.addView(ctx.text(getString(R.string.sb_completed_note), 14, UiColors.Grey) {
                 gravity = Gravity.CENTER
@@ -294,6 +310,38 @@ class ThreadChatFragment : PageFragment() {
         sendButton.isEnabled = on
     }
 
+    private var itemsSheet: android.app.Dialog? = null
+
+    /** The customer's ordered products, most recent first. */
+    private fun showItems() {
+        val ctx = requireContext()
+        val body = ctx.vertical { padDp(16, 12, 16, 24) }
+        body.addView(ctx.text(getString(R.string.sb_more_items), 17, UiColors.Title, bold = true) { padDp(0, 0, 0, 4) })
+        body.addView(ctx.text(getString(R.string.sb_more_items_note), 12, UiColors.Grey, maxLines = 3) { padDp(0, 0, 0, 8) })
+        val rows = ctx.vertical()
+        rows.addView(ctx.text(getString(R.string.sb_more_items_loading), 13, UiColors.Grey) { padDp(0, 12) })
+        body.addView(ctx.vScroll(rows), lp(MATCH, ctx.dp(360)))
+        itemsSheet?.dismiss()
+        itemsSheet = ctx.bottomSheet(body).also { track(it) }
+        vm.customerItems { r ->
+            if (view == null) return@customerItems
+            rows.removeAllViews()
+            when (r) {
+                is ApiResult.Failure -> rows.addView(ctx.text(getString(r.messageRes()), 13, UiColors.Price, maxLines = 3) { padDp(0, 12) })
+                is ApiResult.Success -> if (r.data.isEmpty()) rows.addView(ctx.text(getString(R.string.sb_more_items_empty), 13, UiColors.Grey) { padDp(0, 12) })
+                else r.data.forEach { i ->
+                    rows.addView(ctx.vertical {
+                        padDp(0, 8)
+                        addView(ctx.text(i.name, 14, UiColors.Title, bold = true, maxLines = 2))
+                        addView(ctx.text(getString(R.string.sb_more_items_line, i.productNo, i.quantity, i.orders,
+                            com.healthplus.app.data.shop.IsoTime.localMinute(i.lastOrderedAt)), 12, UiColors.Grey, maxLines = 2))
+                    })
+                    rows.addView(ctx.divider())
+                }
+            }
+        }
+    }
+
     private fun send() {
         val text = field.text.toString().trim()
         if (text.isEmpty()) return
@@ -324,7 +372,7 @@ class ThreadChatFragment : PageFragment() {
             val pending = !m.approved
             addView(ctx.text(m.text, 15, when {
                 pending -> UiColors.Blue
-                mine -> UiColors.White
+                mine -> UiColors.OnColor
                 else -> UiColors.Title
             }) {
                 background = when {
@@ -339,8 +387,8 @@ class ThreadChatFragment : PageFragment() {
                 gravity = Gravity.CENTER_VERTICAL
                 padDp(4, 3, 4, 0)
                 if (pending) {
-                    addView(ctx.icon(R.drawable.ic_tb_clock, 0xFFC26A00.toInt(), 12), lp(ctx.dp(12), ctx.dp(12)))
-                    addView(ctx.text(getString(R.string.sb_waiting_approval), 11, 0xFFC26A00.toInt(), bold = true, maxLines = 1),
+                    addView(ctx.icon(R.drawable.ic_tb_clock, tone(0xFFC26A00.toInt()), 12), lp(ctx.dp(12), ctx.dp(12)))
+                    addView(ctx.text(getString(R.string.sb_waiting_approval), 11, tone(0xFFC26A00.toInt()), bold = true, maxLines = 1),
                         lp(WRAP, WRAP).apply { leftMargin = ctx.dp(3); rightMargin = ctx.dp(6) })
                 }
                 addView(ctx.text(m.at, 11, UiColors.Grey, maxLines = 1), lp(WRAP, WRAP))
@@ -454,6 +502,10 @@ class ThreadChatViewModel @Inject constructor(
     val reviewed: Boolean get() = _state.value?.thread?.channel?.reviewed == true
 
     /** Sends [text]; [done] gets null when sent, else the failure (e.g. THREAD_COMPLETED). */
+    fun customerItems(done: (ApiResult<List<com.healthplus.app.data.remote.shop.CustomerItemDto>>) -> Unit) {
+        viewModelScope.launch { done(repo.customerItems(id)) }
+    }
+
     fun send(text: String, done: (ApiResult.Failure?) -> Unit) {
         if (sending) return
         sending = true

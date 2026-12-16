@@ -25,6 +25,7 @@ import java.time.DayOfWeek
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
+import java.time.YearMonth
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
@@ -88,33 +89,73 @@ data class QuestionView(
     val content: String,
 )
 
-/** Chart buckets: hours of today, or days of the range, in the caller's time zone. */
-class Buckets(val start: ZonedDateTime, val end: ZonedDateTime, val hourly: Boolean, val labels: List<String>) {
+enum class Granularity { HOUR, DAY, MONTH }
+
+/**
+ * Chart buckets in the caller's time zone: hours for a single day, days for up to [MAX_DAILY_DAYS] days, months
+ * beyond. [CUSTOM][DateRange.CUSTOM] takes [from] and [to] (inclusive dates); the end is clamped to today and the
+ * span is limited to [MAX_DAYS].
+ */
+class Buckets(val start: ZonedDateTime, val end: ZonedDateTime, val granularity: Granularity, val labels: List<String>) {
+    val hourly: Boolean get() = granularity == Granularity.HOUR
+
     fun indexOf(t: Instant): Int {
         val z = t.atZone(start.zone)
-        val i = if (hourly) ChronoUnit.HOURS.between(start, z) else ChronoUnit.DAYS.between(start.toLocalDate(), z.toLocalDate())
+        val i = when (granularity) {
+            Granularity.HOUR -> ChronoUnit.HOURS.between(start, z)
+            Granularity.DAY -> ChronoUnit.DAYS.between(start.toLocalDate(), z.toLocalDate())
+            Granularity.MONTH -> ChronoUnit.MONTHS.between(YearMonth.from(start), YearMonth.from(z))
+        }
         return i.toInt()
     }
 
     companion object {
+        /** Longest custom range (two years). */
+        const val MAX_DAYS = 731L
+        /** Longest range charted by day; longer ones are charted by month. */
+        const val MAX_DAILY_DAYS = 92L
         private val DAY = DateTimeFormatter.ofPattern("MM-dd")
+        private val DAY_YEAR = DateTimeFormatter.ofPattern("yyyy-MM-dd")
+        private val MONTH = DateTimeFormatter.ofPattern("yyyy-MM")
 
-        fun of(range: DateRange, now: ZonedDateTime): Buckets {
+        fun of(range: DateRange, now: ZonedDateTime, from: LocalDate? = null, to: LocalDate? = null): Buckets {
             val today = now.toLocalDate()
-            val first: LocalDate = when (range) {
-                DateRange.TODAY -> today
-                DateRange.LAST_7_DAYS -> today.minusDays(6)
-                DateRange.THIS_WEEK -> today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
-                DateRange.THIS_MONTH -> today.withDayOfMonth(1)
-                DateRange.LAST_30_DAYS -> today.minusDays(29)
+            val (first, last) = when (range) {
+                DateRange.TODAY -> today to today
+                DateRange.YESTERDAY -> today.minusDays(1) to today.minusDays(1)
+                DateRange.LAST_7_DAYS -> today.minusDays(6) to today
+                DateRange.THIS_WEEK -> today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY)) to today
+                DateRange.THIS_MONTH -> today.withDayOfMonth(1) to today
+                DateRange.LAST_30_DAYS -> today.minusDays(29) to today
+                DateRange.LAST_90_DAYS -> today.minusDays(89) to today
+                DateRange.CUSTOM -> custom(from, to, today)
             }
             val start = first.atStartOfDay(now.zone)
-            val end = today.plusDays(1).atStartOfDay(now.zone)
-            return if (range == DateRange.TODAY) {
-                Buckets(start, end, true, (0..now.hour).map { "%02d".format(it) })
-            } else {
-                Buckets(start, end, false, generateSequence(first) { it.plusDays(1) }.takeWhile { !it.isAfter(today) }.map { DAY.format(it) }.toList())
+            val end = last.plusDays(1).atStartOfDay(now.zone)
+            val days = ChronoUnit.DAYS.between(first, last) + 1
+            return when {
+                days == 1L -> {
+                    val lastHour = if (last == today) now.hour else 23
+                    Buckets(start, end, Granularity.HOUR, (0..lastHour).map { "%02d".format(it) })
+                }
+                days <= MAX_DAILY_DAYS -> {
+                    val fmt = if (first.year == last.year) DAY else DAY_YEAR
+                    Buckets(start, end, Granularity.DAY, generateSequence(first) { it.plusDays(1) }.takeWhile { !it.isAfter(last) }.map { fmt.format(it) }.toList())
+                }
+                else -> Buckets(
+                    start, end, Granularity.MONTH,
+                    generateSequence(YearMonth.from(first)) { it.plusMonths(1) }.takeWhile { !it.isAfter(YearMonth.from(last)) }.map { MONTH.format(it) }.toList(),
+                )
             }
+        }
+
+        private fun custom(from: LocalDate?, to: LocalDate?, today: LocalDate): Pair<LocalDate, LocalDate> {
+            if (from == null || to == null) throw ApiException.badRequest("INVALID_RANGE", "A custom range needs from and to dates")
+            if (from.isAfter(to)) throw ApiException.badRequest("INVALID_RANGE", "The start date is after the end date")
+            if (from.isAfter(today)) throw ApiException.badRequest("INVALID_RANGE", "The range starts in the future")
+            val last = if (to.isAfter(today)) today else to
+            if (ChronoUnit.DAYS.between(from, last) + 1 > MAX_DAYS) throw ApiException.badRequest("RANGE_TOO_LONG", "A range can cover at most $MAX_DAYS days")
+            return from to last
         }
     }
 }
@@ -155,16 +196,16 @@ class DashboardService(
 
     /** Order status section. Short cache: the figures may lag new orders by up to the cache TTL. */
     @Transactional(readOnly = true)
-    @Cacheable(cacheNames = ["orderStats"], key = "#shopId + ':' + #range + ':' + #zone")
-    fun orderStats(shopId: Long, range: DateRange, zone: String): OrderStatsView {
-        val b = Buckets.of(range, ZonedDateTime.now(clock.withZone(zoneOf(zone))))
+    @Cacheable(cacheNames = ["orderStats"], key = "#shopId + ':' + #range + ':' + #zone + ':' + #from + ':' + #to")
+    fun orderStats(shopId: Long, range: DateRange, zone: String, from: LocalDate? = null, to: LocalDate? = null): OrderStatsView {
+        val b = Buckets.of(range, ZonedDateTime.now(clock.withZone(zoneOf(zone))), from, to)
         return orderStatsOf(range, b, orders.chartRows(shopId, b.start.toInstant(), b.end.toInstant()))
     }
 
     @Transactional(readOnly = true)
-    @Cacheable(cacheNames = ["salesStats"], key = "#shopId + ':' + #range + ':' + #zone")
-    fun salesStats(shopId: Long, range: DateRange, zone: String): SalesStatsView {
-        val b = Buckets.of(range, ZonedDateTime.now(clock.withZone(zoneOf(zone))))
+    @Cacheable(cacheNames = ["salesStats"], key = "#shopId + ':' + #range + ':' + #zone + ':' + #from + ':' + #to")
+    fun salesStats(shopId: Long, range: DateRange, zone: String, from: LocalDate? = null, to: LocalDate? = null): SalesStatsView {
+        val b = Buckets.of(range, ZonedDateTime.now(clock.withZone(zoneOf(zone))), from, to)
         return salesStatsOf(range, b, orders.chartRows(shopId, b.start.toInstant(), b.end.toInstant()))
     }
 

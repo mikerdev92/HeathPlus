@@ -73,7 +73,7 @@ internal class BuyerOrderActions(
     }
 
     private fun button(label: Int, primary: Boolean, action: () -> Unit): TextView = context.text(context.getString(label), 13,
-        if (primary) UiColors.White else UiColors.Title, bold = primary, maxLines = 1) {
+        if (primary) UiColors.OnColor else UiColors.Title, bold = primary, maxLines = 1) {
         gravity = Gravity.CENTER
         padDp(14, 0)
         background = if (primary) context.pressable(UiColors.Blue, 17) else context.pressable(UiColors.White, 17, UiColors.Border)

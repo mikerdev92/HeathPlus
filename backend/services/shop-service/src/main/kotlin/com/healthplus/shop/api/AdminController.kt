@@ -1,11 +1,15 @@
 package com.healthplus.shop.api
 
+import com.healthplus.shop.people.ShopPeople
+import com.healthplus.shop.people.UserShopLink
 import com.healthplus.common.api.ApiResponse
 import com.healthplus.common.api.PageResult
 import com.healthplus.shop.admin.AuditQueryService
 import com.healthplus.shop.admin.AuditView
 import com.healthplus.shop.admin.PlatformDashboardService
 import com.healthplus.shop.admin.PlatformDashboardView
+import com.healthplus.shop.admin.ShopStatsSort
+import com.healthplus.shop.admin.ShopStatsPage
 import com.healthplus.shop.admin.ProductAdminService
 import com.healthplus.shop.admin.ShopAdminService
 import com.healthplus.shop.admin.ShopAdminView
@@ -92,12 +96,39 @@ class AdminController(
     private val threads: ThreadService,
     private val audit: AuditQueryService,
     private val settings: com.healthplus.shop.settings.SettingsService,
+    private val userShops: com.healthplus.shop.people.UserShops,
 ) {
     @GetMapping("/dashboard")
-    @Operation(summary = "Platform KPIs, order and sales charts, top shops (cached ~1 min)")
-    fun dashboard(caller: Caller, @RequestParam(defaultValue = "LAST_30_DAYS") range: DateRange, @RequestParam(defaultValue = TZ) tz: String): ApiResponse<PlatformDashboardView> {
+    @Operation(summary = "Platform (or one shop's) KPIs, order and sales charts, top shops (cached ~1 min). range=CUSTOM takes from/to")
+    fun dashboard(
+        caller: Caller,
+        @RequestParam(defaultValue = "LAST_30_DAYS") range: DateRange,
+        @RequestParam(defaultValue = TZ) tz: String,
+        @RequestParam(required = false) shopId: Long?,
+        @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) from: java.time.LocalDate?,
+        @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) to: java.time.LocalDate?,
+    ): ApiResponse<PlatformDashboardView> {
         caller.requireStaff()
-        return ApiResponse.ok(dashboard.dashboard(range, tz))
+        return ApiResponse.ok(dashboard.dashboard(range, tz, shopId, from, to))
+    }
+
+    @GetMapping("/stats/shops")
+    @Operation(summary = "Per-shop figures for a period: orders, items, completed, canceled, cancel rate, turnover, average order, delivery fees")
+    fun shopStats(
+        caller: Caller,
+        @RequestParam(defaultValue = "LAST_30_DAYS") range: DateRange,
+        @RequestParam(defaultValue = TZ) tz: String,
+        @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) from: java.time.LocalDate?,
+        @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) to: java.time.LocalDate?,
+        @RequestParam(required = false) q: String?,
+        @RequestParam(required = false) status: ShopStatus?,
+        @RequestParam(defaultValue = "TURNOVER") sort: ShopStatsSort,
+        @RequestParam(defaultValue = "false") asc: Boolean,
+        @RequestParam(defaultValue = "1") page: Int,
+        @RequestParam(defaultValue = "20") size: Int,
+    ): ApiResponse<ShopStatsPage> {
+        caller.requireStaff()
+        return ApiResponse.ok(dashboard.shopStats(range, tz, from, to, q, status, sort, asc, page, size))
     }
 
     // ---- Shops ----
@@ -111,6 +142,24 @@ class AdminController(
     ): ApiResponse<PageResult<ShopAdminView>> {
         caller.requireStaff()
         return ApiResponse.ok(shops.page(q, status, sort, asc, page, size, stopped))
+    }
+
+    @GetMapping("/shops/user-links")
+    @Operation(summary = "Shops of the given users: shops they own (userIds) and shops whose staff use their Net ID (netIds)")
+    fun userShopLinks(
+        caller: Caller,
+        @RequestParam(required = false) userIds: List<Long>?,
+        @RequestParam(required = false) netIds: List<String>?,
+    ): ApiResponse<List<UserShopLink>> {
+        caller.requireStaff()
+        return ApiResponse.ok(userShops.links(userIds.orEmpty(), netIds.orEmpty()))
+    }
+
+    @GetMapping("/shops/{id:\\d+}/people")
+    @Operation(summary = "A shop's owner and staff Net IDs (the admin Users page's shop filter)")
+    fun shopPeople(caller: Caller, @PathVariable id: Long): ApiResponse<ShopPeople> {
+        caller.requireStaff()
+        return ApiResponse.ok(userShops.people(id))
     }
 
     @GetMapping("/shops/{id:\\d+}")

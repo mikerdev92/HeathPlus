@@ -66,6 +66,7 @@ import com.healthplus.app.ui.navigation.HistoryKind
 import com.healthplus.app.ui.navigation.nav
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.flow.merge
+import com.healthplus.app.ui.kit.tone
 
 /**
  * Lowest-price management (Products sheet → Lowest-price management). Header: sidebar button, title, search.
@@ -348,7 +349,7 @@ class LowestPriceFragment : MainPageFragment() {
         return ctx.text(label, 12, UiColors.Title, maxLines = 1) {
             gravity = Gravity.CENTER
             padDp(12, 0)
-            background = ctx.pressable(UiColors.White, 6, UiColors.Border)
+            background = ctx.pressable(UiColors.White, 12, UiColors.Border)
             onClick(onClick)
         }
     }
@@ -424,7 +425,7 @@ class LowestPriceFragment : MainPageFragment() {
     private fun requestChip(r: com.healthplus.app.domain.PriceRequest): View {
         val (fg, bg) = when (r.status) {
             PriceRequestStatus.SUBMITTED -> UiColors.Blue to UiColors.SoftBlue
-            PriceRequestStatus.REJECTED -> 0xFFD9433F.toInt() to 0xFFFDECEC.toInt()
+            PriceRequestStatus.REJECTED -> tone(0xFFD9433F.toInt()) to tone(0xFFFDECEC.toInt())
         }
         return requireContext().chip(getString(r.status.label()), fg, bg)
     }
@@ -633,8 +634,8 @@ class LowestPriceFragment : MainPageFragment() {
             padDp(20, 20, 20, 16)
             gravity = Gravity.CENTER_HORIZONTAL
             addView(ctx.frame {
-                background = circle(0xFFFFF4E6.toInt())
-                addView(ctx.icon(R.drawable.ic_tb_alert_circle, 0xFFE67700.toInt(), 28), flp(dp(28), dp(28), Gravity.CENTER))
+                background = circle(tone(0xFFFFF4E6.toInt()))
+                addView(ctx.icon(R.drawable.ic_tb_alert_circle, tone(0xFFE67700.toInt()), 28), flp(dp(28), dp(28), Gravity.CENTER))
             }, lp(dp(56), dp(56)))
             addView(ctx.text(getString(R.string.lowest_rules_title), 18, UiColors.Title, bold = true) { gravity = Gravity.CENTER },
                 lp(WRAP, WRAP).apply { topMargin = dp(12) })
@@ -702,7 +703,7 @@ class LowestPriceFragment : MainPageFragment() {
                 gravity = Gravity.CENTER_VERTICAL
                 minimumHeight = dp(44)
                 padDp(12, 0)
-                background = ctx.pressable(UiColors.White, 6, UiColors.Border)
+                background = ctx.pressable(UiColors.White, 12, UiColors.Border)
                 onClick(onOpen)
                 addView(value, lp(0, WRAP, 1f))
                 addView(ctx.icon(R.drawable.ic_tb_chevron_down, UiColors.Grey, 18))

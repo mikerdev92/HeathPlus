@@ -17,8 +17,8 @@ fun Context.loadFailedBox(message: String = getString(R.string.load_failed), onR
 }
 
 /** Thin amber strip: "Offline — showing data saved 5 minutes ago". Tapping it retries. */
-fun Context.offlineStrip(onRetry: () -> Unit): android.widget.TextView = text("", 12, 0xFF8A5A00.toInt(), maxLines = 2) {
-    setBackgroundColor(0xFFFFF4D6.toInt())
+fun Context.offlineStrip(onRetry: () -> Unit): android.widget.TextView = text("", 12, tone(0xFF8A5A00.toInt()), maxLines = 2) {
+    setBackgroundColor(tone(0xFFFFF4D6.toInt()))
     padDp(12, 6, 12, 6)
     visibility = View.GONE
     onClick { onRetry() }

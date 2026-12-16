@@ -285,6 +285,10 @@ class ShopFeatureController(
         return ApiResponse.ok(Unit)
     }
 
+    @org.springframework.web.bind.annotation.PostMapping("/ads/{id:\\d+}/pay-wallet")
+    @Operation(summary = "Pay an ad's waiting bill from the shop wallet (NOTHING_TO_PAY, INSUFFICIENT_BALANCE)")
+    fun payAdFromWallet(caller: Caller, @PathVariable id: Long): ApiResponse<AdView> = ApiResponse.ok(ads.payFromWallet(caller, write(caller), id))
+
     @GetMapping("/ads/notices")
     @Operation(summary = "The shop's notices (or pictures, for image kinds) an ad can be made from")
     fun adNotices(caller: Caller, @RequestParam kind: AdKind): ApiResponse<List<ShopNoticeView>> = ApiResponse.ok(ads.notices(read(caller), kind))

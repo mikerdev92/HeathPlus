@@ -65,7 +65,7 @@ spring:
         - id: shop
           uri: ${SHOP_SERVICE_URL:http://localhost:8085}
           predicates:
-            - "Path=/api/shop/**,/api/admin/dashboard/**,/api/admin/shops/**,/api/admin/listings/**,/api/admin/submissions/**,/api/admin/products/**,/api/admin/orders/**,/api/admin/reviews/**,/api/admin/messages/**,/api/admin/threads/**,/api/admin/audit/**,/api/admin/permissions/**,/api/admin/settings/**,/api/admin/bills/**,/api/admin/deposits/**,/api/admin/ads/**,/api/admin/classification-products/**,/api/admin/preferentials/**,/api/admin/min-price-requests/**,/api/admin/photo-requests/**,/api/admin/faq/**"
+            - "Path=/api/shop/**,/api/admin/dashboard/**,/api/admin/stats/**,/api/admin/notifications/**,/api/admin/shops/**,/api/admin/listings/**,/api/admin/submissions/**,/api/admin/products/**,/api/admin/orders/**,/api/admin/reviews/**,/api/admin/messages/**,/api/admin/threads/**,/api/admin/audit/**,/api/admin/permissions/**,/api/admin/settings/**,/api/admin/bills/**,/api/admin/deposits/**,/api/admin/ads/**,/api/admin/classification-products/**,/api/admin/preferentials/**,/api/admin/min-price-requests/**,/api/admin/photo-requests/**,/api/admin/faq/**"
           filters:
             - name: CircuitBreaker
               args: { name: shop, fallbackUri: "forward:/fallback" }

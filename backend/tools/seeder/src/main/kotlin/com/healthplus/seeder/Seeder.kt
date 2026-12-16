@@ -86,6 +86,7 @@ fun main(args: Array<String>) {
     db.connect("healthplus_auth").use { people.credentials(it) }
     db.connect("healthplus_notices").use { NoticeSeed(rng, now).seed(it) }
     val counts = db.connect("healthplus_shop").use { c ->
+        println("Uploading ${Catalog.upload(c)} product pictures…")
         val base = ShopSeed(cfg, people, hashes, rng, now).seed(c)
         println("Shop features…")
         base + FeatureSeed(rng, now).seed(c)

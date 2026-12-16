@@ -88,6 +88,8 @@ class Product(
     @Column(name = "trash_class_id") var trashClassId: Long? = null,
     /** The catalogue product this one was duplicated from (Product duplication), if any. */
     @Column(name = "duplicated_from") val duplicatedFrom: Long? = null,
+    /** The consignor whose goods this listing is (Consignment); null = the shop's own. */
+    @Column(name = "consignor_id") var consignorId: Long? = null,
     @Column(name = "submitted_at") var submittedAt: Instant = Instant.now(),
     @Column(name = "approved_at") var approvedAt: Instant? = null,
     @Column(name = "created_at") val createdAt: Instant = Instant.now(),
@@ -95,6 +97,12 @@ class Product(
     @Id @GeneratedValue(strategy = GenerationType.IDENTITY) val id: Long? = null,
 ) {
     @Version var version: Long = 0
+
+    /** Hints customers see on the product (Manage hints), one per line; null = none. */
+    @Column(name = "hints") var hints: String? = null
+    /** The details and price as they were before the last edit (JSON), and when that edit was; Reset puts them back. */
+    @Column(name = "edit_backup") var editBackup: String? = null
+    @Column(name = "edit_backup_at") var editBackupAt: Instant? = null
 
     @OneToMany(cascade = [CascadeType.ALL], orphanRemoval = true, fetch = FetchType.LAZY)
     @JoinColumn(name = "product_id", nullable = false)
@@ -186,6 +194,22 @@ class Order(
     /** When the buyer reviewed the order (its items' reviews are in feedback). */
     @Column(name = "reviewed_at") var reviewedAt: Instant? = null
 
+    /** Order processing: the document's last print and how many times; packing; shipped together; refunds after delivery. */
+    @Column(name = "printed_at") var printedAt: Instant? = null
+    @Column(name = "print_count") var printCount: Int = 0
+    @Column(name = "packed_at") var packedAt: Instant? = null
+    @Column(name = "packed_by") var packedBy: String? = null
+    @Column(name = "shipment_no") var shipmentNo: String? = null
+    @Column(name = "refunded_amount") var refundedAmount: BigDecimal = BigDecimal.ZERO
+
+    /** The deliverer's name when assigned (kept: the staff member may later leave); see [delivererId]. */
+    @Column(name = "deliverer_name") var delivererName: String? = null
+    /** Total shipping cost: what delivering this order cost the shop (set on delivery from the settings, editable). */
+    @Column(name = "shipping_cost") var shippingCost: BigDecimal? = null
+
+    /** True once the real cost was entered (Total shipping cost); false while it is the settings' fee. */
+    @Column(name = "shipping_cost_entered") var shippingCostEntered: Boolean = false
+
     @OneToMany(cascade = [CascadeType.ALL], orphanRemoval = true, fetch = FetchType.LAZY)
     @JoinColumn(name = "order_id", nullable = false)
     @OrderBy("id ASC")
@@ -215,7 +239,10 @@ class OrderItem(
     @Column(name = "unit_price") var unitPrice: BigDecimal,
     val preferential: Boolean = false,
     @Id @GeneratedValue(strategy = GenerationType.IDENTITY) val id: Long? = null,
-)
+) {
+    /** Taken back after delivery (Returns). */
+    @Column(name = "returned_quantity") var returnedQuantity: Int = 0
+}
 
 @Entity
 @Table(name = "order_events")
@@ -287,7 +314,7 @@ class Staff(
     @Column(name = "shop_id") val shopId: Long,
     @Enumerated(EnumType.STRING) val kind: StaffKind,
     var name: String,
-    val username: String,
+    var username: String,
     @Column(name = "role_no") var roleNo: Long,
     @Enumerated(EnumType.STRING) var status: StaffStatus = StaffStatus.ACTIVE,
     /** Comma-separated mobile numbers. */
@@ -357,6 +384,8 @@ class AuditEntry(
     @Column(name = "shop_id") val shopId: Long?,
     val detail: String?,
     @Column(name = "request_id") val requestId: String?,
+    /** The actor's name when written: the shop owner's or the staff member's (History shows it). */
+    @Column(name = "actor_name") val actorName: String? = null,
     @Column(name = "created_at") val createdAt: Instant = Instant.now(),
     @Id @GeneratedValue(strategy = GenerationType.IDENTITY) val id: Long? = null,
 )

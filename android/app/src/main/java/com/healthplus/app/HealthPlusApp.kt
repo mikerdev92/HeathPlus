@@ -7,6 +7,7 @@ import dagger.hilt.android.HiltAndroidApp
 class HealthPlusApp : Application() {
     override fun onCreate() {
         super.onCreate()
+        com.healthplus.app.domain.AppTheme.init(this)
         com.healthplus.app.data.store.AppMode.init(this)
     }
 }

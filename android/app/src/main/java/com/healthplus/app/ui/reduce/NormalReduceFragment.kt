@@ -310,7 +310,7 @@ class NormalReduceFragment : MainPageFragment() {
             addView(ctx.horizontal {
                 gravity = Gravity.CENTER_VERTICAL
                 padDp(8, 4)
-                background = ctx.roundedDp(UiColors.White, 6, UiColors.Border)
+                background = ctx.roundedDp(UiColors.White, 12, UiColors.Border)
                 addView(ctx.text("¥", 13, UiColors.Price, bold = true), lp(WRAP, WRAP).apply { rightMargin = dp(2) })
                 addView(field, lp(dp(72), WRAP))
                 addView(ctx.icon(R.drawable.ic_tb_pencil, UiColors.Grey, 14), lp(dp(14), dp(14)).apply { leftMargin = dp(4) })
@@ -353,7 +353,7 @@ class NormalReduceFragment : MainPageFragment() {
             ViewCompat.setElevation(this, dp(6).toFloat())
             isClickable = true
             onClick { nav.openAddReduction() }
-            addView(ctx.text("+", 30, UiColors.White) { gravity = Gravity.CENTER; includeFontPadding = false },
+            addView(ctx.text("+", 30, UiColors.OnColor) { gravity = Gravity.CENTER; includeFontPadding = false },
                 FrameLayout.LayoutParams(MATCH, MATCH))
         }
     }

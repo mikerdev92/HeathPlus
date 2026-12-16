@@ -84,7 +84,7 @@ class FaqTypesFragment : PageFragment() {
         FaqType.entries.forEach { t ->
             val n = s.counts[t] ?: 0
             box.addView(ctx.horizontal {
-                background = ctx.pressable(UiColors.White, 10)
+                background = ctx.pressable(UiColors.White, 14)
                 padDp(14, 12, 10, 12)
                 onClick { nav.openFaq(t) }
                 addView(ctx.frame {
@@ -199,9 +199,9 @@ class FaqFragment : PageFragment() {
             chevron.setImageResource(if (open) R.drawable.ic_tb_chevron_up else R.drawable.ic_tb_chevron_down)
         }
         val card = ctx.vertical {
-            background = ctx.roundedDp(UiColors.White, 10)
+            background = ctx.roundedDp(UiColors.White, 14)
             addView(ctx.horizontal {
-                background = ctx.pressable(UiColors.White, 10)
+                background = ctx.pressable(UiColors.White, 14)
                 padDp(14, 12)
                 onClick { vm.toggle(item.id); sync() }
                 addView(ctx.text("Q", 14, UiColors.Blue, bold = true), lp(ctx.dp(20), WRAP))

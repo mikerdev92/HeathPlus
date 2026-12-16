@@ -22,6 +22,7 @@ import com.healthplus.app.ui.kit.WRAP
 import com.healthplus.app.ui.kit.divider
 import com.healthplus.app.ui.kit.dp
 import com.healthplus.app.ui.kit.frame
+import com.healthplus.app.ui.kit.gradient
 import com.healthplus.app.ui.kit.horizontal
 import com.healthplus.app.ui.kit.icon
 import com.healthplus.app.ui.kit.iconButton
@@ -33,6 +34,7 @@ import com.healthplus.app.ui.kit.screenWidth
 import com.healthplus.app.ui.kit.selectable
 import com.healthplus.app.ui.kit.text
 import com.healthplus.app.ui.kit.vertical
+import com.healthplus.app.ui.kit.tone
 
 /**
  * Page frame shared by every signed-in page: [header], [body], then at the bottom the red notice panel (with X),
@@ -45,7 +47,7 @@ class PageFrame(context: Context, val withDrawer: Boolean) : DrawerLayout(contex
     private val panel: FrameLayout = context.frame()
     private val strip: FrameLayout = context.frame()
     private val navShadow = View(context).apply {
-        background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(0, 0x24000000))
+        background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(0, 0x18000000))
     }
     private val bottomNav: LinearLayout = context.horizontal { setBackgroundColor(UiColors.White) }
     private val bottomArea: LinearLayout
@@ -56,7 +58,7 @@ class PageFrame(context: Context, val withDrawer: Boolean) : DrawerLayout(contex
         setBackgroundColor(UiColors.White)
         bottomArea = context.vertical {
             addView(navShadow, lp(MATCH, dp(8)))
-            addView(bottomNav, lp(MATCH, dp(60)))
+            addView(bottomNav, lp(MATCH, dp(64)))
         }
         val content = context.vertical {
             setBackgroundColor(UiColors.White)
@@ -103,9 +105,11 @@ class PageFrame(context: Context, val withDrawer: Boolean) : DrawerLayout(contex
     fun openDrawer() = openDrawer(GravityCompat.START)
     fun closeDrawer(animate: Boolean = true) = closeDrawer(GravityCompat.START, animate)
 
-    /** The five bottom tabs; [selected] is highlighted. */
-    fun setTabs(selected: MainTab?, onTab: (MainTab) -> Unit) =
-        setTabItems(MainTab.entries.map { Triple(it.icon, it.label, it == selected) }) { onTab(MainTab.entries[it]) }
+    /** The shop's bottom tabs (those the user's role opens); [selected] is highlighted. */
+    fun setTabs(selected: MainTab?, onTab: (MainTab) -> Unit) {
+        val tabs = MainTab.entries.filter(com.healthplus.app.data.store.RoleAccess::allowed)
+        setTabItems(tabs.map { Triple(it.icon, it.label, it == selected) }) { onTab(tabs[it]) }
+    }
 
     /** Bottom tabs from (icon, label, selected) triples; [onTab] gets the tapped index. */
     fun setTabItems(tabs: List<Triple<Int, Int, Boolean>>, badges: Map<Int, Int> = emptyMap(), onTab: (Int) -> Unit) {
@@ -116,17 +120,21 @@ class PageFrame(context: Context, val withDrawer: Boolean) : DrawerLayout(contex
                 gravity = Gravity.CENTER
                 background = selectable(context)
                 onClick { onTab(i) }
+                // The selected tab's icon sits on a soft blue pill.
                 addView(context.frame {
-                    addView(context.icon(icon, color, 24), FrameLayout.LayoutParams(dp(24), dp(24), Gravity.CENTER))
+                    addView(context.frame {
+                        if (selected) background = context.roundedDp(UiColors.SoftBlue, 14)
+                        addView(context.icon(icon, color, 22), FrameLayout.LayoutParams(dp(22), dp(22), Gravity.CENTER))
+                    }, FrameLayout.LayoutParams(dp(52), dp(28), Gravity.CENTER))
                     val count = badges[i] ?: 0
-                    if (count > 0) addView(context.text(if (count > 99) "99+" else count.toString(), 9, UiColors.White, bold = true, maxLines = 1) {
+                    if (count > 0) addView(context.text(if (count > 99) "99+" else count.toString(), 9, UiColors.OnColor, bold = true, maxLines = 1) {
                         gravity = Gravity.CENTER
-                        minWidth = dp(16)
+                        minWidth = dp(17)
                         padDp(4, 0)
-                        background = context.roundedDp(UiColors.Price, 8)
-                    }, FrameLayout.LayoutParams(WRAP, dp(16), Gravity.TOP or Gravity.END))
-                }, lp(dp(40), dp(26)))
-                addView(context.text(context.getString(label), 11, color, maxLines = 1), lp(WRAP, WRAP))
+                        background = context.roundedDp(UiColors.Price, 9, UiColors.White, 1.5f)
+                    }, FrameLayout.LayoutParams(WRAP, dp(17), Gravity.TOP or Gravity.END))
+                }, lp(dp(60), dp(30)))
+                addView(context.text(context.getString(label), 11, color, bold = selected, maxLines = 1), lp(WRAP, WRAP).apply { topMargin = dp(2) })
             }, lp(0, MATCH, 1f))
         }
     }
@@ -136,19 +144,19 @@ class PageFrame(context: Context, val withDrawer: Boolean) : DrawerLayout(contex
         panel.removeAllViews()
         if (notice != null) {
             panel.addView(context.horizontal {
-                setBackgroundColor(UiColors.PanelRed)
+                background = context.gradient(intArrayOf(tone(0xFFF87171.toInt()), UiColors.PanelRed), orientation = GradientDrawable.Orientation.LEFT_RIGHT)
                 padDp(16, 0, 0, 0)
-                addView(context.icon(R.drawable.ic_tb_bell, UiColors.White, 18))
-                addView(context.text(notice.title, 14, UiColors.White, bold = true, maxLines = 1) {
+                addView(context.icon(R.drawable.ic_tb_bell, UiColors.OnColor, 18))
+                addView(context.text(notice.title, 14, UiColors.OnColor, bold = true, maxLines = 1) {
                     padDp(8, 12, 8, 12)
                     onClick { onOpen(notice.id) }
                 }, lp(0, WRAP, 1f))
                 addView(context.horizontal {
                     onClick(onAll)
-                    addView(context.text(context.getString(R.string.all_notices), 13, UiColors.White))
-                    addView(context.icon(R.drawable.ic_tb_chevron_right, UiColors.White, 18))
+                    addView(context.text(context.getString(R.string.all_notices), 13, UiColors.OnColor))
+                    addView(context.icon(R.drawable.ic_tb_chevron_right, UiColors.OnColor, 18))
                 })
-                addView(context.iconButton(R.drawable.ic_tb_x, UiColors.White, context.getString(R.string.close), onClick = onDismiss))
+                addView(context.iconButton(R.drawable.ic_tb_x, UiColors.OnColor, context.getString(R.string.close), onClick = onDismiss))
             }, FrameLayout.LayoutParams(MATCH, WRAP))
         }
         updateShadow()

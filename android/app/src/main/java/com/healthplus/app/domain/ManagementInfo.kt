@@ -36,4 +36,6 @@ data class ManagementInfo(
     val exceedDeliveryCapacity: Boolean,
     val storageManaged: Boolean,
     val returnsManaged: Boolean,
+    /** Orders go out for delivery only once packed (Order processing → Packing). */
+    val packingRequired: Boolean = false,
 )

@@ -79,6 +79,7 @@ import kotlinx.coroutines.flow.stateIn
 import java.util.Calendar
 import java.util.Locale
 import javax.inject.Inject
+import com.healthplus.app.ui.kit.tone
 
 /**
  * Ad manage → Notice news, and Image ad (the same page; [AdKind] from the route picks the list and wording). Header with search; Sort at the left and Filter at the right (status: All, Paid confirm
@@ -109,7 +110,8 @@ class NoticeNewsFragment : MainPageFragment() {
                 addView(bar)
                 addView(lazy.view, lp(MATCH, 0, 1f))
             }, flp())
-            addView(addButton(), flp(dp(56), dp(56), Gravity.BOTTOM or Gravity.END) { rightMargin = dp(16); bottomMargin = dp(16) })
+            // Placing or removing an ad is Priority product management (censorship requests go by their own pages).
+            if (mayPlace) addView(addButton(), flp(dp(56), dp(56), Gravity.BOTTOM or Gravity.END) { rightMargin = dp(16); bottomMargin = dp(16) })
         })
         onBack({ vm.headerSearch.value }) { vm.setHeaderSearch(false) }
         collect(vm.headerSearch) { renderHeader(it) }
@@ -243,7 +245,17 @@ class NoticeNewsFragment : MainPageFragment() {
             if (open) {
                 addView(ctx.horizontal {
                     gravity = Gravity.END
-                    addView(ctx.horizontal {
+                    // Shop Wallet management: pay the waiting bill from the shop wallet.
+                    if (n.status == NoticeNewsStatus.PAY_CONFIRM && !n.byPoints && com.healthplus.app.data.store.AppMode.can("AD_WALLET")) addView(ctx.horizontal {
+                        gravity = Gravity.CENTER_VERTICAL
+                        background = selectableBorderless(ctx)
+                        padDp(6, 8, 6, 6)
+                        contentDescription = getString(R.string.ad_pay_wallet)
+                        onClick { confirmPayFromWallet(n) }
+                        addView(ctx.icon(R.drawable.ic_tb_wallet, UiColors.Blue, 16), lp(dp(16), dp(16)))
+                        addView(ctx.text(getString(R.string.ad_pay_wallet), 13, UiColors.Blue, maxLines = 1), lp(WRAP, WRAP).apply { leftMargin = dp(4) })
+                    }, lp(WRAP, WRAP).apply { rightMargin = dp(8) })
+                    if (mayPlace) addView(ctx.horizontal {
                         gravity = Gravity.CENTER_VERTICAL
                         background = selectableBorderless(ctx)
                         padDp(6, 8, 0, 6)
@@ -272,7 +284,7 @@ class NoticeNewsFragment : MainPageFragment() {
                 addView(ctx.text(imagePosition(n), 13, 0xCCFFFFFF.toInt(), maxLines = 1) { padDp(0, 0, 0, 8) })
                 addView(bannerImage(n, large = true), lp(MATCH, (resources.displayMetrics.widthPixels - dp(32)) * 9 / 16))
             }, flp(MATCH, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.CENTER) { leftMargin = dp(16); rightMargin = dp(16) })
-            addView(ctx.iconButton(R.drawable.ic_tb_x, UiColors.White, getString(R.string.close)) { dialog.dismiss() },
+            addView(ctx.iconButton(R.drawable.ic_tb_x, UiColors.OnColor, getString(R.string.close)) { dialog.dismiss() },
                 flp(dp(48), dp(48), Gravity.TOP or Gravity.END) { topMargin = dp(8); rightMargin = dp(8) })
         })
         dialog.setOnDismissListener { vm.setDetail(0L) }
@@ -296,10 +308,10 @@ class NoticeNewsFragment : MainPageFragment() {
             padDp(16, 0)
             contentDescription = n.title
             val iconSize = if (large) 56 else 36
-            addView(ctx.icon(R.drawable.ic_tb_photo, UiColors.White, iconSize), lp(dp(iconSize), dp(iconSize)))
+            addView(ctx.icon(R.drawable.ic_tb_photo, UiColors.OnColor, iconSize), lp(dp(iconSize), dp(iconSize)))
             addView(ctx.vertical {
                 addView(ctx.text(imagePosition(n), if (large) 13 else 11, 0xCCFFFFFF.toInt(), maxLines = 1))
-                addView(ctx.text(n.title.substringAfter(":").trim(), if (large) 24 else 17, UiColors.White, bold = true, maxLines = 3))
+                addView(ctx.text(n.title.substringAfter(":").trim(), if (large) 24 else 17, UiColors.OnColor, bold = true, maxLines = 3))
             }, lp(0, WRAP, 1f).apply { leftMargin = dp(14) })
         }
     }
@@ -330,18 +342,34 @@ class NoticeNewsFragment : MainPageFragment() {
 
     private fun badge(s: NoticeNewsStatus): View {
         val (fg, bg) = when (s) {
-            NoticeNewsStatus.PAY_CONFIRM -> 0xFFB26A00.toInt() to 0xFFFFF4E0.toInt()
+            NoticeNewsStatus.PAY_CONFIRM -> tone(0xFFB26A00.toInt()) to tone(0xFFFFF4E0.toInt())
             NoticeNewsStatus.WAITING_DISPLAY -> UiColors.Blue to UiColors.SoftBlue
-            NoticeNewsStatus.DISPLAYING -> 0xFF15803D.toInt() to 0xFFE7F6EC.toInt()
-            NoticeNewsStatus.REJECTED -> UiColors.Price to 0xFFFDECEC.toInt()
+            NoticeNewsStatus.DISPLAYING -> tone(0xFF15803D.toInt()) to tone(0xFFE7F6EC.toInt())
+            NoticeNewsStatus.REJECTED -> UiColors.Price to tone(0xFFFDECEC.toInt())
             NoticeNewsStatus.SUBMITTED -> UiColors.Blue to UiColors.SoftBlue
-            NoticeNewsStatus.UNDER_REVIEW -> 0xFFB26A00.toInt() to 0xFFFFF4E0.toInt()
-            NoticeNewsStatus.APPROVED -> 0xFF15803D.toInt() to 0xFFE7F6EC.toInt()
+            NoticeNewsStatus.UNDER_REVIEW -> tone(0xFFB26A00.toInt()) to tone(0xFFFFF4E0.toInt())
+            NoticeNewsStatus.APPROVED -> tone(0xFF15803D.toInt()) to tone(0xFFE7F6EC.toInt())
         }
         val ctx = requireContext()
         return ctx.text(getString(s.label()), 11, fg, bold = true, maxLines = 1) {
             background = ctx.roundedDp(bg, 10)
             padDp(8, 2)
+        }
+    }
+
+    /** Shows the amount and the wallet balance, then pays (refused by the server when the balance is short). */
+    private fun confirmPayFromWallet(n: NoticeNews) {
+        vm.walletBalance { balance ->
+            val ctx = context ?: return@walletBalance
+            val money = { v: Double -> "¥" + String.format(java.util.Locale.US, "%,.2f", v) }
+            track(ctx.confirmPopup(
+                icon = R.drawable.ic_tb_wallet,
+                message = getString(R.string.ad_pay_wallet_confirm, money(n.paid)),
+                detail = getString(R.string.ad_pay_wallet_balance, money(balance)) + "\n" + n.title,
+                confirmLabel = getString(R.string.ad_pay_wallet),
+                cancelLabel = getString(R.string.cancel),
+                onConfirm = { vm.payFromWallet(n.id) { r -> context?.toastResult(r, R.string.ad_paid_wallet) } },
+            ))
         }
     }
 
@@ -380,7 +408,7 @@ class NoticeNewsFragment : MainPageFragment() {
                 if (n.withImages) addView(info(R.string.cn_images_short, getString(R.string.cn_included)))
                 n.rejectReason?.let {
                     addView(ctx.text(getString(R.string.pref_reason) + ": " + it, 13, UiColors.Price) {
-                        background = ctx.roundedDp(0xFFFDECEC.toInt(), 6)
+                        background = ctx.roundedDp(tone(0xFFFDECEC.toInt()), 6)
                         padDp(10, 8)
                     }, lp().apply { topMargin = dp(10) })
                 }
@@ -477,8 +505,8 @@ class NoticeNewsFragment : MainPageFragment() {
                 addView(approvedBox)
                 addView(ctx.text(getString(R.string.ci_approved), 14, UiColors.Title), lp(0, WRAP, 1f).apply { leftMargin = dp(2) })
             }, lp().apply { topMargin = dp(8) })
-            addView(ctx.text(getString(R.string.ci_note), 13, 0xFF9A6100.toInt()) {
-                background = ctx.roundedDp(0xFFFFF7E6.toInt(), 8, 0xFFF5C26B.toInt())
+            addView(ctx.text(getString(R.string.ci_note), 13, tone(0xFF9A6100.toInt())) {
+                background = ctx.roundedDp(tone(0xFFFFF7E6.toInt()), 8, tone(0xFFF5C26B.toInt()))
                 padDp(12, 10)
             }, lp().apply { topMargin = dp(8) })
             // Admin username: tap to copy.
@@ -518,7 +546,7 @@ class NoticeNewsFragment : MainPageFragment() {
         val body = ctx.vertical {
             background = ctx.roundedDp(0xF0222A35.toInt(), 8)
             padDp(12, 10)
-            addView(ctx.text(getString(R.string.ci_size_title), 13, UiColors.White, bold = true))
+            addView(ctx.text(getString(R.string.ci_size_title), 13, UiColors.OnColor, bold = true))
             CensorImagePosition.entries.forEach { p ->
                 addView(ctx.text(getString(p.label()) + "  ·  " + getString(R.string.ci_size_value, p.width, p.height), 12,
                     0xE6FFFFFF.toInt()) { padDp(0, 4, 0, 0) })
@@ -593,8 +621,8 @@ class NoticeNewsFragment : MainPageFragment() {
             addView(fieldLabel(R.string.cn_description))
             addView(ctx.inputBox(field(getString(R.string.cn_description_hint), vm.cDescription, 300, 2) { vm.cDescription = it }, 64))
             addView(check(R.string.cn_with_images, { vm.cImages }, { vm.cImages = it }), lp().apply { topMargin = dp(8) })
-            addView(ctx.text(getString(R.string.cn_note), 13, 0xFF9A6100.toInt()) {
-                background = ctx.roundedDp(0xFFFFF7E6.toInt(), 8, 0xFFF5C26B.toInt())
+            addView(ctx.text(getString(R.string.cn_note), 13, tone(0xFF9A6100.toInt())) {
+                background = ctx.roundedDp(tone(0xFFFFF7E6.toInt()), 8, tone(0xFFF5C26B.toInt()))
                 padDp(12, 10)
                 setLineSpacing(0f, 1.2f)
             }, lp().apply { topMargin = dp(12) })
@@ -734,7 +762,7 @@ class NoticeNewsFragment : MainPageFragment() {
             gravity = Gravity.CENTER_VERTICAL
             minimumHeight = dp(44)
             padDp(10, 0)
-            background = ctx.roundedDp(UiColors.White, 6, UiColors.Border)
+            background = ctx.roundedDp(UiColors.White, 12, UiColors.Border)
             onClick(onClick)
             addView(value, lp(0, WRAP, 1f))
             addView(ctx.icon(icon, UiColors.Grey, 18), lp(dp(18), dp(18)).apply { leftMargin = dp(4) })
@@ -786,6 +814,8 @@ class NoticeNewsFragment : MainPageFragment() {
         sheet = track(ctx.bottomSheet(content))
     }
 
+    private val mayPlace get() = kind.censorship || com.healthplus.app.data.store.AppMode.can("AD_PRIORITY")
+
     /** Round blue + at the bottom right: the News service request modal. */
     private fun addButton(): View {
         val ctx = requireContext()
@@ -795,7 +825,7 @@ class NoticeNewsFragment : MainPageFragment() {
             ViewCompat.setElevation(this, dp(6).toFloat())
             isClickable = true
             onClick { vm.startRequest(); openAnyRequest() }
-            addView(ctx.text("+", 30, UiColors.White) { gravity = Gravity.CENTER; includeFontPadding = false },
+            addView(ctx.text("+", 30, UiColors.OnColor) { gravity = Gravity.CENTER; includeFontPadding = false },
                 FrameLayout.LayoutParams(MATCH, MATCH))
         }
     }
@@ -856,6 +886,7 @@ private fun NoticeNewsSort.label(): Int = when (this) {
 class NoticeNewsViewModel @Inject constructor(
     private val saved: SavedStateHandle,
     private val repo: NoticeNewsRepository,
+    private val finance: com.healthplus.app.data.finance.FinanceRepository,
 ) : ViewModel() {
     private val kind: AdKind = AdKind.valueOf(saved.get<String>(NoticeNewsFragment.ARG_KIND) ?: AdKind.NEWS.name)
     val query: StateFlow<String> = saved.getStateFlow(KEY_QUERY, "")
@@ -902,6 +933,19 @@ class NoticeNewsViewModel @Inject constructor(
 
     fun item(id: Long): NoticeNews? = repo.item(kind, id)
     fun remove(id: Long, done: (ApiResult<*>) -> Unit) { viewModelScope.launch { done(repo.remove(kind, id)) } }
+
+    /** The shop wallet's RMB balance, fresh from the server when online. */
+    fun walletBalance(done: (Double) -> Unit) {
+        viewModelScope.launch { finance.walletSync.reload(); done(finance.wallet().rmb) }
+    }
+
+    fun payFromWallet(id: Long, done: (ApiResult<*>) -> Unit) {
+        viewModelScope.launch {
+            val r = repo.payFromWallet(kind, id)
+            if (r is ApiResult.Success) { finance.walletSync.refresh(quiet = true); finance.billSync.refresh(quiet = true) }
+            done(r)
+        }
+    }
 
     // News service request (kept in the saved state so the modal survives a rotation).
     var requestOpen: Boolean

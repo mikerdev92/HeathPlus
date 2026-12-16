@@ -7,6 +7,7 @@ dependencies {
     // Built-in role permissions and enums come from shop-service itself, so seeded roles match the API's.
     implementation(project(":services:shop-service"))
     implementation("org.flywaydb:flyway-core")
+    implementation("com.fasterxml.jackson.core:jackson-databind") // reads resources/catalog/catalog.json
     implementation("org.springframework.security:spring-security-crypto")
     implementation("com.oracle.database.jdbc:ojdbc8")
     implementation("org.slf4j:slf4j-simple:1.7.36")

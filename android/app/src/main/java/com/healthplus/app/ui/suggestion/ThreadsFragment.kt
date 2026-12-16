@@ -91,6 +91,7 @@ import kotlinx.coroutines.withContext
 import java.util.Calendar
 import java.util.Locale
 import javax.inject.Inject
+import com.healthplus.app.ui.kit.tone
 
 /**
  * Suggestion Box list page, one per box ([ARG_CHANNEL]): **Users ↔ Company** (also the bottom navigation's Suggestions
@@ -171,7 +172,7 @@ class ThreadsFragment : MainPageFragment() {
                     isFocusable = true
                     contentDescription = getString(R.string.sb_new_chat)
                     onClick { showNewChat() }
-                    addView(ctx.icon(R.drawable.ic_tb_phone, UiColors.White, 26), flp(ctx.dp(26), ctx.dp(26), Gravity.CENTER))
+                    addView(ctx.icon(R.drawable.ic_tb_phone, UiColors.OnColor, 26), flp(ctx.dp(26), ctx.dp(26), Gravity.CENTER))
                 }, flp(ctx.dp(56), ctx.dp(56), Gravity.BOTTOM or Gravity.END).apply { setMargins(0, 0, ctx.dp(20), ctx.dp(20)) })
             }, lp(MATCH, 0, 1f))
         })
@@ -290,10 +291,10 @@ class ThreadsFragment : MainPageFragment() {
     private fun statusBadge(status: ThreadStatus): View {
         val ctx = requireContext()
         val (fg, bg) = when (status) {
-            ThreadStatus.WAITING -> 0xFFC26A00.toInt() to 0xFFFFF1DC.toInt()
+            ThreadStatus.WAITING -> tone(0xFFC26A00.toInt()) to tone(0xFFFFF1DC.toInt())
             ThreadStatus.DISCUSSING -> UiColors.Blue to UiColors.SoftBlue
-            ThreadStatus.MEASURES -> 0xFFD93025.toInt() to 0xFFFDE7E5.toInt()
-            ThreadStatus.SOLVED -> 0xFF1E8E3E.toInt() to 0xFFE6F4EA.toInt()
+            ThreadStatus.MEASURES -> tone(0xFFD93025.toInt()) to tone(0xFFFDE7E5.toInt())
+            ThreadStatus.SOLVED -> tone(0xFF1E8E3E.toInt()) to tone(0xFFE6F4EA.toInt())
             ThreadStatus.COMPLETED -> UiColors.Grey to UiColors.PageGrey
         }
         return ctx.text(getString(status.label()), 12, fg, bold = true, maxLines = 1) {
@@ -307,7 +308,7 @@ class ThreadsFragment : MainPageFragment() {
         val ctx = requireContext()
         return ctx.frame { padDp(0, 10, 0, 0) }.apply {
             addView(ctx.vertical {
-                background = ctx.pressable(UiColors.White, 10)
+                background = ctx.pressable(UiColors.White, 14)
                 padDp(14, 12)
                 onClick { nav.openThreadChat(t.id) }
                 addView(ctx.horizontal {
@@ -410,7 +411,7 @@ class ThreadsFragment : MainPageFragment() {
             gravity = Gravity.CENTER_VERTICAL
             minimumHeight = ctx.dp(44)
             padDp(12, 0)
-            background = ctx.pressable(UiColors.White, 6, UiColors.Border)
+            background = ctx.pressable(UiColors.White, 12, UiColors.Border)
             onClick(onTap)
             addView(value, lp(0, WRAP, 1f))
             addView(ctx.icon(icon, UiColors.Grey, 18), lp(ctx.dp(18), ctx.dp(18)).apply { leftMargin = ctx.dp(4) })

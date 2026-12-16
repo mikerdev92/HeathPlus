@@ -16,6 +16,10 @@ import retrofit2.http.Query
  * Nothing here needs or creates a shop.
  */
 interface StoreApi {
+    /** Opening the role page: the shop sees the join (last sign-in) in Employee management. */
+    @POST("api/shop/me/roles/{shopId}/join")
+    suspend fun joinRole(@Path("shopId") shopId: Long): ApiEnvelope<MembershipDto>
+
     @GET("api/shop/store/me")
     suspend fun me(): ApiEnvelope<StoreMeDto>
 
@@ -103,6 +107,24 @@ data class StoreMeDto(
     val favoriteCount: Long = 0,
     val addressCount: Long = 0,
     val orderCounts: Map<String, Long> = emptyMap(),
+    /** Shops the user works for; null when the server could not check it (keep what we had). */
+    val roles: List<MembershipDto>? = null,
+    /** Shops the user consigns goods to ("To my consignor page"); null when the server could not check it. */
+    val consignments: List<ConsignorMembershipDto>? = null,
+)
+
+/** A shop the user works for: their role there and its permissions (server staff/StaffAccess.kt). */
+@Serializable
+data class MembershipDto(
+    val shopId: Long,
+    val shopName: String,
+    val shopStatus: String,
+    val staffId: Long,
+    val kind: String,
+    val roleId: Long,
+    val roleName: String,
+    val builtIn: String? = null,
+    val permissions: List<String> = emptyList(),
 )
 
 @Serializable
@@ -136,6 +158,8 @@ data class StoreProductDetailDto(
     val variants: List<StoreVariantDto> = emptyList(),
     val latestReviews: List<StoreReviewDto> = emptyList(),
     val ownShop: Boolean = false,
+    /** Hints the shop gives with the product. */
+    val hints: List<String> = emptyList(),
 )
 
 @Serializable

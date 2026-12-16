@@ -1,12 +1,13 @@
 "use client";
 
-import { App as AntApp, ConfigProvider } from "antd";
+import { App as AntApp, ConfigProvider, theme as antTheme } from "antd";
 import enUS from "antd/locale/en_US";
 import zhCN from "antd/locale/zh_CN";
 import dayjs from "dayjs";
 import "dayjs/locale/zh-cn";
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { messages, type Locale, type MessageKey } from "./messages";
+import { useTheme } from "@/theme/ThemeProvider";
 
 type Vars = Record<string, string | number>;
 type I18n = { locale: Locale; setLocale: (l: Locale) => void; t: (key: MessageKey, vars?: Vars) => string };
@@ -16,6 +17,7 @@ const STORAGE_KEY = "hp.locale";
 
 export function I18nProvider({ children }: { children: React.ReactNode }) {
   const [locale, setLocaleState] = useState<Locale>("en");
+  const { dark } = useTheme();
 
   useEffect(() => {
     const saved = localStorage.getItem(STORAGE_KEY) as Locale | null;
@@ -50,7 +52,10 @@ export function I18nProvider({ children }: { children: React.ReactNode }) {
     <I18nContext.Provider value={value}>
       <ConfigProvider
         locale={locale === "zh-CN" ? zhCN : enUS}
-        theme={{ token: { colorPrimary: "#0b7a75", borderRadius: 6 } }}
+        theme={{
+          algorithm: dark ? antTheme.darkAlgorithm : antTheme.defaultAlgorithm,
+          token: { colorPrimary: "#0b7a75", borderRadius: 6 },
+        }}
       >
         <AntApp>{children}</AntApp>
       </ConfigProvider>

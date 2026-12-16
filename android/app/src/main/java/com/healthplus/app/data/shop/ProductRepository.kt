@@ -5,6 +5,10 @@ import com.healthplus.app.data.remote.ApiEnvelope
 import com.healthplus.app.data.remote.CachedCall
 import com.healthplus.app.data.remote.Loaded
 import com.healthplus.app.data.remote.safeApiCall
+import com.healthplus.app.data.remote.fileCall
+import com.healthplus.app.data.remote.shop.FeaturedBody
+import com.healthplus.app.data.remote.shop.HintsBody
+import com.healthplus.app.data.remote.shop.StoreProductDetailDto
 import com.healthplus.app.data.remote.shop.DraftDto
 import com.healthplus.app.data.remote.shop.InventoryDto
 import com.healthplus.app.data.remote.shop.InventoryHistoryDto
@@ -66,6 +70,9 @@ class ProductRepository @Inject constructor(
 
     /** Bumped after every successful change: lists reload. */
     val changes: StateFlow<Int> = _changes.asStateFlow()
+
+    /** Another page changed listings (Files → product picture): lists reload. */
+    fun touched() { _changes.value++ }
 
     // ---- Approved listings ----
 
@@ -229,6 +236,17 @@ class ProductRepository @Inject constructor(
     suspend fun trashSubmission(productId: Long) = change { api.submissionAction(productId, "trash") }
     suspend fun restoreSubmission(productId: Long) = change { api.submissionAction(productId, "restore") }
 
+    // ---- Delete, Featured, Hints, Reset, Preview, downloads (each its own permission) ----
+
+    suspend fun deleteListing(productId: Long) = change { api.deleteListing(productId) }.also { if (it is ApiResult.Success) listings.remove(productId) }
+    suspend fun deleteSubmission(productId: Long) = change { api.deleteSubmission(productId) }
+    suspend fun setFeatured(productId: Long, featured: Boolean) = change { api.setFeatured(productId, FeaturedBody(featured)) }
+    suspend fun setHints(productId: Long, hints: List<String>) = change { api.setHints(productId, HintsBody(hints)) }
+    suspend fun resetChanges(productId: Long) = change { api.resetListing(productId) }
+    suspend fun preview(productId: Long): ApiResult<StoreProductDetailDto> = safeApiCall { api.preview(productId) }
+    suspend fun exportProducts(): ApiResult<ByteArray> = fileCall { api.exportProducts() }
+    suspend fun exportInventory(): ApiResult<ByteArray> = fileCall { api.exportInventory() }
+
     private suspend fun <T> change(call: suspend () -> ApiEnvelope<T>): ApiResult<Unit> = when (val r = safeApiCall(call)) {
         is ApiResult.Success -> { _changes.value++; ApiResult.Success(Unit) }
         is ApiResult.Failure -> r
@@ -243,7 +261,7 @@ class ProductRepository @Inject constructor(
             product = toProduct(), inventoryId = inventoryId,
             status = runCatching { ListingStatus.valueOf(listingStatus.orEmpty()) }.getOrDefault(ListingStatus.SELLING),
             price = price?.let(::yuan), stock = stock, sales = sales, approvedAt = IsoTime.localDay(approvedAt ?: submittedAt),
-            banReason = banReason,
+            banReason = banReason, featured = featured, hints = hints, resettableSince = resettableSince?.let(IsoTime::localMinute),
         )
     }
 

@@ -48,6 +48,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import javax.inject.Inject
+import com.healthplus.app.ui.kit.tone
 
 /**
  * Employee management → Role set → Add role. Header with Back (no sidebar, no bottom navigation bar).
@@ -80,7 +81,7 @@ class AddRoleFragment : PageFragment() {
             setText(vm.name)
         }
         selectedText = ctx.text("", 13, UiColors.Grey, maxLines = 1)
-        groupsBox = ctx.vertical { background = ctx.roundedDp(UiColors.White, 10) }
+        groupsBox = ctx.vertical { background = ctx.roundedDp(UiColors.White, 14) }
         addBar = ctx.vertical {
             setBackgroundColor(UiColors.White)
             addView(ctx.divider())
@@ -93,7 +94,7 @@ class AddRoleFragment : PageFragment() {
                 padDp(12, 12, 12, 16)
                 // Role name
                 addView(ctx.vertical {
-                    background = ctx.roundedDp(UiColors.White, 10)
+                    background = ctx.roundedDp(UiColors.White, 14)
                     padDp(14, 12)
                     addView(ctx.text(getString(R.string.mg_role_name), 13, UiColors.Grey) { padDp(0, 0, 0, 6) })
                     addView(ctx.inputBox(name, 44))
@@ -138,7 +139,7 @@ class AddRoleFragment : PageFragment() {
                     lp(ctx.dp(18), ctx.dp(18)).apply { leftMargin = ctx.dp(6) })
             })
             if (open) groupsBox.addView(ctx.vertical {
-                setBackgroundColor(0xFFF8F9FB.toInt())
+                setBackgroundColor(tone(0xFFF8F9FB.toInt()))
                 padDp(0, 4)
                 addView(checkRow(getString(R.string.mg_role_select_all), on == perms.size, bold = true) { vm.toggleAll(g); render() })
                 perms.forEach { p ->

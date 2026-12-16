@@ -136,6 +136,19 @@ class OrderRepository @Inject constructor(
     /** Awaiting Service: the order is accepted (if not yet) and moves to Progressing. */
     suspend fun awaitService(id: Long): ApiResult<Unit> = safeApiCall { api.awaitService(id) }.done { remember(it.toDomain()) }
 
+    /** Assign a deliverer (before delivery) or change them (during delivery); null takes the assignment away. */
+    suspend fun setDeliverer(id: Long, delivererId: Long?): ApiResult<Unit> =
+        safeApiCall { api.setDeliverer(id, com.healthplus.app.data.remote.shop.DelivererBody(delivererId)) }.done { touched(); remember(it.toDomain()) }
+
+    /** The shop's deliverers an order can go to. */
+    suspend fun delivererOptions(): ApiResult<List<com.healthplus.app.data.remote.shop.DelivererOptionDto>> = safeApiCall { api.delivererOptions() }
+
+    /** Accept a new or paid order (it stays in the shop until Awaiting service). */
+    suspend fun accept(id: Long): ApiResult<Unit> = safeApiCall { api.accept(id) }.done { remember(it.toDomain()) }
+
+    /** Delivery completed: arrived (cash on delivery now paid); orders shipped together arrive together. */
+    suspend fun arrive(id: Long): ApiResult<Unit> = safeApiCall { api.arrive(id) }.done { touched(); remember(it.toDomain()) }
+
     /** Order edit: the additional info and the delivery method (the server recomputes the fee). */
     suspend fun editOrder(id: Long, additionalInfo: String?, method: DeliveryMethod): ApiResult<Unit> =
         safeApiCall { api.edit(id, OrderEditDto(additionalInfo?.takeIf(String::isNotBlank), method.name)) }.done { remember(it.toDomain()) }
@@ -173,6 +186,12 @@ class OrderRepository @Inject constructor(
     suspend fun resumeOperations(): ApiResult<ShopOperation> = when (val r = safeApiCall { api.resumeOperations() }) {
         is ApiResult.Success -> { _changes.value++; ApiResult.Success(r.data.toDomain()) }
         is ApiResult.Failure -> r
+    }
+
+    /** Another screen changed orders (Order processing): lists reload and cached orders are fetched again. */
+    fun touched() {
+        known.clear()
+        _changes.value++
     }
 
     private fun remember(o: Order): Order {
@@ -223,6 +242,7 @@ internal fun OrderDto.toDomain() = Order(
                 price = Money.yuan(i.unitPrice), stock = 0, kind = enumOr(i.kind, ProductKind.CARE),
             ),
             inventoryId = i.inventoryId, quantity = i.quantity, unitPrice = i.unitPrice, preferential = i.preferential,
+            returnedQuantity = i.returnedQuantity,
         )
     },
     history = history.orEmpty().mapNotNull { e ->
@@ -240,4 +260,13 @@ internal fun OrderDto.toDomain() = Order(
     deliveryMethod = enumOr(deliveryMethod, DeliveryMethod.EXPRESS),
     arrivedAt = arrivedAt?.let(IsoTime::localMinute),
     deliveryFee = deliveryFee,
+    printedAt = printedAt?.let(IsoTime::localMinute),
+    printCount = printCount,
+    packedAt = packedAt?.let(IsoTime::localMinute),
+    packedBy = packedBy,
+    shipmentNo = shipmentNo,
+    refundedAmount = refundedAmount,
+    delivererId = delivererId,
+    delivererName = delivererName,
+    shippingCost = shippingCost,
 )

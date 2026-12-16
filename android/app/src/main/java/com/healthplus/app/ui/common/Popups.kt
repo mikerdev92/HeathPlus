@@ -1,5 +1,6 @@
 package com.healthplus.app.ui.common
 
+import com.healthplus.app.ui.kit.iconBadge
 import android.widget.PopupWindow
 import android.app.Dialog
 import android.content.Context
@@ -71,12 +72,12 @@ fun Context.confirmPopup(
     val tintedBg = Color.argb(31, Color.red(accent), Color.green(accent), Color.blue(accent))
     val body = vertical {
         gravity = Gravity.CENTER_HORIZONTAL
-        background = roundedDp(UiColors.White, 16)
-        padDp(20, 24, 20, 16)
+        background = roundedDp(UiColors.White, 24)
+        padDp(22, 28, 22, 20)
         addView(frame {
             background = circle(tintedBg)
-            addView(icon(icon, accent, 28), flp(dp(28), dp(28), Gravity.CENTER))
-        }, lp(dp(56), dp(56)))
+            addView(icon(icon, accent, 32), flp(dp(32), dp(32), Gravity.CENTER))
+        }, lp(dp(68), dp(68)))
         addView(text(message, 16, UiColors.Title, bold = true) { gravity = Gravity.CENTER }, lp().apply { topMargin = dp(16) })
         if (detail != null) {
             addView(text(detail, 13, UiColors.Grey, maxLines = 2) { gravity = Gravity.CENTER }, lp().apply { topMargin = dp(6) })
@@ -85,7 +86,7 @@ fun Context.confirmPopup(
             dialog.dismiss()
             onConfirm()
         })
-        ok.background = roundedDp(accent, 6)
+        ok.background = if (accent == UiColors.Blue) com.healthplus.app.ui.kit.primaryBackground(context) else roundedDp(accent, com.healthplus.app.ui.kit.BUTTON_RADIUS)
         buttons.setPadding(0, 0, 0, 0)
         addView(buttons, lp().apply { topMargin = dp(20) })
     }
@@ -179,10 +180,10 @@ fun Context.statusChip(label: String, fg: Int, bg: Int) = chip(label, fg, bg)
 /** Row with an icon, label, optional count and ">" used in sheets and the sidebar sheet. */
 fun Context.sheetRow(@DrawableRes iconRes: Int, label: String, trailing: String? = null, onClick: () -> Unit): LinearLayout =
     horizontal {
-        padDp(16, 14)
+        padDp(16, 10)
         background = com.healthplus.app.ui.kit.selectable(context)
         onClick(onClick)
-        addView(icon(iconRes, UiColors.Blue, 22))
+        addView(iconBadge(iconRes, UiColors.Blue, UiColors.SoftBlue, 40, 20, radiusDp = 12))
         addView(text(label, 15, UiColors.Title), lp(0, WRAP, 1f).apply { leftMargin = dp(14) })
         if (trailing != null) addView(text(trailing, 15, UiColors.Title, bold = true))
         addView(icon(R.drawable.ic_tb_chevron_right, UiColors.Grey, 18), lp(dp(18), dp(18)).apply { leftMargin = dp(6) })
@@ -190,8 +191,8 @@ fun Context.sheetRow(@DrawableRes iconRes: Int, label: String, trailing: String?
 
 /** Dark tooltip with [message] just below [anchor]; tapping anywhere closes it. */
 fun Context.showTooltip(anchor: View, message: String): PopupWindow {
-    val tip = text(message, 13, UiColors.White) {
-        background = roundedDp(0xE6303438.toInt(), 6)
+    val tip = text(message, 13, UiColors.OnColor) {
+        background = roundedDp(0xF00F172A.toInt(), 10)
         padDp(10, 6)
         maxWidth = resources.displayMetrics.widthPixels * 3 / 4
     }

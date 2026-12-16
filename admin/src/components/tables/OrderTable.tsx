@@ -68,6 +68,7 @@ export function OrderTable({ shopId }: { shopId?: number }) {
               {b.replace(/_/g, " ").toLowerCase()}
             </Tag>
           ))}
+          <ProcessingTags o={o} />
         </Space>
       ),
     },
@@ -164,6 +165,11 @@ function OrderDrawer({ id, onClose }: { id: number | null; onClose: () => void }
             <Descriptions.Item label={t("orders.delivery")}>{data.deliveryMethod}</Descriptions.Item>
             <Descriptions.Item label={t("orders.deliveryRequest")}>{dateTime(data.deliveryRequestAt)}</Descriptions.Item>
             <Descriptions.Item label={t("orders.arrived")}>{dateTime(data.arrivedAt)}</Descriptions.Item>
+            {(data.printedAt || data.packedAt || data.shipmentNo || (data.refundedAmount ?? 0) > 0) && (
+              <Descriptions.Item label={t("orders.processing")} span={2}>
+                <ProcessingTags o={data} detailed />
+              </Descriptions.Item>
+            )}
             {(data.reason || data.additionalInfo || data.adminInfo) && (
               <Descriptions.Item label={t("orders.notes")} span={2}>
                 {[data.reason, data.additionalInfo, data.adminInfo].filter(Boolean).join(" · ")}
@@ -201,7 +207,7 @@ function OrderDrawer({ id, onClose }: { id: number | null; onClose: () => void }
               children: (
                 <>
                   <strong>{e.type.replace(/_/g, " ").toLowerCase()}</strong> · {dateTime(e.at)}
-                  {e.note && <div style={{ color: "#8c8c8c" }}>{e.note}</div>}
+                  {e.note && <div style={{ color: "var(--hp-text-3)" }}>{e.note}</div>}
                 </>
               ),
             }))}
@@ -209,5 +215,37 @@ function OrderDrawer({ id, onClose }: { id: number | null; onClose: () => void }
         </>
       )}
     </Drawer>
+  );
+}
+
+/** Order processing marks: printed (×n), packed, shipment, refunded. */
+function ProcessingTags({ o, detailed }: { o: Order; detailed?: boolean }) {
+  const { t } = useI18n();
+  return (
+    <>
+      {o.printedAt && (
+        <Tag bordered={false} color="blue">
+          {t("orders.printed")}
+          {(o.printCount ?? 0) > 1 ? ` ×${o.printCount}` : ""}
+          {detailed ? ` · ${dateTime(o.printedAt)}` : ""}
+        </Tag>
+      )}
+      {o.packedAt && (
+        <Tag bordered={false} color="cyan">
+          {t("orders.packed")}
+          {detailed ? ` · ${dateTime(o.packedAt)}${o.packedBy ? ` · ${o.packedBy}` : ""}` : ""}
+        </Tag>
+      )}
+      {o.shipmentNo && (
+        <Tag bordered={false} color="purple">
+          {o.shipmentNo}
+        </Tag>
+      )}
+      {(o.refundedAmount ?? 0) > 0 && (
+        <Tag bordered={false} color="red">
+          {t("orders.refunded")} {money(o.refundedAmount ?? 0)}
+        </Tag>
+      )}
+    </>
   );
 }

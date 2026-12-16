@@ -7,6 +7,8 @@ import com.healthplus.app.domain.ProductKind
 import com.healthplus.app.ui.kit.MATCH
 import com.healthplus.app.ui.kit.UiColors
 import com.healthplus.app.ui.kit.WRAP
+import com.healthplus.app.ui.kit.asPressableCard
+import com.healthplus.app.ui.kit.iconBadge
 import com.healthplus.app.ui.kit.dp
 import com.healthplus.app.ui.kit.flp
 import com.healthplus.app.ui.kit.frame
@@ -36,23 +38,20 @@ class CategoriesFragment : MainPageFragment() {
         frame.setHeader(whiteHeader(getString(R.string.ut_categories)).view)
         val list = ctx.vertical {
             setBackgroundColor(UiColors.PageGrey)
-            padDp(12)
+            padDp(16)
             (ProductKind.entries.map { it.name } + listOf<String?>(null)).forEachIndexed { i, kind ->
                 val (bg, fg, icon) = if (kind == null) Triple(UiColors.SoftBlue, UiColors.Blue, R.drawable.ic_tb_category) else kindStyle(kind)
                 addView(ctx.horizontal {
                     padDp(14, 14)
-                    background = ctx.pressable(UiColors.White, 8)
+                    asPressableCard(18, 1)
                     onClick { nav.openStoreProducts(kind) }
-                    addView(ctx.frame {
-                        background = ctx.roundedDp(bg, 10)
-                        addView(ctx.icon(icon, fg, 28), flp(ctx.dp(28), ctx.dp(28), Gravity.CENTER))
-                    }, lp(ctx.dp(52), ctx.dp(52)))
+                    addView(ctx.iconBadge(icon, fg, bg, 56, 28, radiusDp = 16))
                     addView(ctx.vertical {
                         addView(ctx.text(getString(if (kind == null) R.string.sp_all_products else kindLabel(kind)), 16, UiColors.Title, bold = true, maxLines = 1))
                         addView(ctx.text(getString(categoryHint(kind)), 12, UiColors.Grey, maxLines = 2))
                     }, lp(0, WRAP, 1f).apply { leftMargin = ctx.dp(14) })
-                    addView(ctx.icon(R.drawable.ic_tb_chevron_right, UiColors.Grey, 18))
-                }, lp(MATCH, WRAP).apply { if (i > 0) topMargin = ctx.dp(10) })
+                    addView(ctx.iconBadge(R.drawable.ic_tb_chevron_right, UiColors.Grey, UiColors.PageGrey, 30, 16))
+                }, lp(MATCH, WRAP).apply { if (i > 0) topMargin = ctx.dp(12) })
             }
         }
         val scroll = ctx.vScroll(list).apply { setBackgroundColor(UiColors.PageGrey) }

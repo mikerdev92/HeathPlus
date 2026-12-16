@@ -52,6 +52,14 @@ interface ShopOrderApi {
         @Query("size") size: Int,
     ): ApiEnvelope<PageDto<OrderDto>>
 
+    @PUT("api/shop/orders/{id}/deliverer")
+    suspend fun setDeliverer(@Path("id") id: Long, @Body body: DelivererBody): ApiEnvelope<OrderDto>
+    @GET("api/shop/orders/deliverer-options")
+    suspend fun delivererOptions(): ApiEnvelope<List<DelivererOptionDto>>
+    @POST("api/shop/orders/{id}/accept")
+    suspend fun accept(@Path("id") id: Long): ApiEnvelope<OrderDto>
+    @POST("api/shop/orders/{id}/arrive")
+    suspend fun arrive(@Path("id") id: Long): ApiEnvelope<OrderDto>
     @POST("api/shop/orders/{id}/await-service")
     suspend fun awaitService(@Path("id") id: Long): ApiEnvelope<OrderDto>
 
@@ -86,6 +94,8 @@ data class OrderItemDto(
     val unitPrice: Double,
     val price: Double,
     val preferential: Boolean,
+    /** Taken back after delivery. */
+    val returnedQuantity: Int = 0,
 )
 
 @Serializable
@@ -120,7 +130,23 @@ data class OrderDto(
     val items: List<OrderItemDto> = emptyList(),
     /** Only in the detail response. */
     val history: List<OrderEventDto>? = null,
+    /** Order processing: document printed (last, how often), packed (by whom; null = owner), shipped together, refunded. */
+    val printedAt: String? = null,
+    val printCount: Int = 0,
+    val packedAt: String? = null,
+    val packedBy: String? = null,
+    val shipmentNo: String? = null,
+    val refundedAmount: Double = 0.0,
+    val delivererId: Long? = null,
+    val delivererName: String? = null,
+    val shippingCost: Double? = null,
 )
+
+@Serializable
+data class DelivererBody(val delivererId: Long?)
+
+@Serializable
+data class DelivererOptionDto(val id: Long, val name: String, val username: String, val phone: String? = null, val delivering: Int = 0)
 
 @Serializable
 data class OrderPageDto(val page: PageDto<OrderDto>, val counts: Map<String, Long>, val notProcessed: Long)

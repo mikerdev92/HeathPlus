@@ -25,7 +25,7 @@ class Credential(
 
     /** Net ID chosen at registration (app users). Stored lower-case. */
     @Column(name = "net_id", unique = true, length = 32)
-    val netId: String? = null,
+    var netId: String? = null,
 
     @Column(name = "password_hash", nullable = false, length = 100)
     var passwordHash: String,
@@ -55,4 +55,5 @@ interface CredentialRepository : JpaRepository<Credential, Long> {
     fun findByCid(cid: String): Credential?
     fun existsByCid(cid: String): Boolean
     fun existsByNetIdIgnoreCase(netId: String): Boolean
+    fun findByNetIdIgnoreCase(netId: String): Credential?
 }

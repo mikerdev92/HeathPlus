@@ -28,7 +28,7 @@ enum class DeliveryMethod { EXPRESS, SAME_DAY, PICKUP }
 
 enum class OrderEventType {
     CREATED, PAID, ACCEPTED, AWAITING_SERVICE, REQUESTED, MESSAGE, DELIVERY_CHANGED, ORDER_EDITED,
-    DELIVERY_INFO_EDITED, PRODUCTS_EDITED, ARRIVED, CANCELED,
+    DELIVERY_INFO_EDITED, PRODUCTS_EDITED, ARRIVED, CANCELED, PRINTED, PACKED, SHIPMENT, RETURNED, DELIVERER,
 }
 
 enum class FeedbackSource { PRODUCT, COMPANY }
@@ -62,7 +62,7 @@ enum class MessageSender { SHOP, OTHER }
 enum class MessageReview { PENDING, APPROVED, REJECTED }
 
 /** Date ranges of the Home charts. */
-enum class DateRange { TODAY, LAST_7_DAYS, THIS_WEEK, THIS_MONTH, LAST_30_DAYS }
+enum class DateRange { TODAY, YESTERDAY, LAST_7_DAYS, THIS_WEEK, THIS_MONTH, LAST_30_DAYS, LAST_90_DAYS, CUSTOM }
 
 /** Period filter of the History pages. */
 enum class HistoryPeriod { ALL, TODAY, THIS_WEEK, THIS_MONTH, LAST_30_DAYS }

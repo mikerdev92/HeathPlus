@@ -17,7 +17,7 @@ import com.healthplus.app.ui.kit.UiColors
 class NoticeCornerBadge(context: Context) : View(context) {
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
     private val mark = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = UiColors.White
+        color = UiColors.OnColor
         typeface = com.healthplus.app.ui.kit.AppFonts.bold(context)
         textSize = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 12f, resources.displayMetrics)
         textAlign = Paint.Align.RIGHT

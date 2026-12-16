@@ -40,6 +40,7 @@ import com.healthplus.app.ui.main.PageFrame
 import com.healthplus.app.ui.main.whiteHeader
 import com.healthplus.app.ui.navigation.nav
 import dagger.hilt.android.AndroidEntryPoint
+import com.healthplus.app.ui.kit.tone
 
 /**
  * Trash management (Trash tab → button next to Filter). No navigation bar. Header: back, "Trash management".
@@ -68,17 +69,17 @@ class TrashManagementFragment : PageFragment() {
             // How it works.
             addView(ctx.horizontal {
                 gravity = Gravity.TOP
-                background = ctx.roundedDp(0xFFF3F7FF.toInt(), 8, 0xFFD6E4FB.toInt())
+                background = ctx.roundedDp(tone(0xFFF3F7FF.toInt()), 8, tone(0xFFD6E4FB.toInt()))
                 padDp(12)
                 addView(ctx.icon(R.drawable.ic_tb_alert_circle, UiColors.Blue, 18), lp(ctx.dp(18), ctx.dp(18)).apply { topMargin = ctx.dp(1) })
                 addView(ctx.text(getString(R.string.trash_rule), 13, UiColors.Blue) { setLineSpacing(0f, 1.2f) },
                     lp(0, WRAP, 1f).apply { leftMargin = ctx.dp(8) })
             })
             addView(ctx.vertical {
-                background = ctx.roundedDp(UiColors.White, 12)
+                background = ctx.roundedDp(UiColors.White, 16)
                 addView(list)
-                addView(ctx.divider())
-                addView(ctx.horizontal {
+                if (com.healthplus.app.data.store.RoleAccess.setTrashClass) addView(ctx.divider())
+                if (com.healthplus.app.data.store.RoleAccess.setTrashClass) addView(ctx.horizontal {
                     gravity = Gravity.CENTER
                     padDp(16, 14)
                     background = com.healthplus.app.ui.kit.selectable(ctx)
@@ -131,8 +132,8 @@ class TrashManagementFragment : PageFragment() {
                         resources.getQuantityString(R.plurals.products_n, c.productCount, c.productCount), 13, UiColors.Grey),
                         lp().apply { topMargin = ctx.dp(2) })
                 }, lp(0, WRAP, 1f))
-                addView(ctx.iconButton(R.drawable.ic_tb_pencil, UiColors.Title, getString(R.string.edit), sizeDp = 20) { openEditor(c) })
-                if (!c.isOther) addView(ctx.iconButton(R.drawable.ic_tb_trash, PriceColor, getString(R.string.delete), sizeDp = 20) { confirmDelete(c) })
+                if (com.healthplus.app.data.store.RoleAccess.setTrashClass) addView(ctx.iconButton(R.drawable.ic_tb_pencil, UiColors.Title, getString(R.string.edit), sizeDp = 20) { openEditor(c) })
+                if (!c.isOther && com.healthplus.app.data.store.RoleAccess.setTrashClass) addView(ctx.iconButton(R.drawable.ic_tb_trash, PriceColor, getString(R.string.delete), sizeDp = 20) { confirmDelete(c) })
             })
         }
         // Reopen an edit modal after rotation.

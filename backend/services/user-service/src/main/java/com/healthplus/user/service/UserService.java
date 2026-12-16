@@ -2,6 +2,7 @@ package com.healthplus.user.service;
 
 import com.healthplus.common.api.PageResult;
 import com.healthplus.common.error.ApiException;
+import com.healthplus.user.api.UserDtos.AdminUpdateUserRequest;
 import com.healthplus.user.api.UserDtos.CreateUserRequest;
 import com.healthplus.user.api.UserDtos.UpdateUserRequest;
 import com.healthplus.user.api.UserDtos.UserView;
@@ -21,12 +22,16 @@ public class UserService {
 
     public static final String CACHE = "users";
 
+    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(UserService.class);
+
     private final UserProfileRepository repository;
     private final IssuedCidRepository issuedCids;
+    private final NetIdLinks netIdLinks;
 
-    public UserService(UserProfileRepository repository, IssuedCidRepository issuedCids) {
+    public UserService(UserProfileRepository repository, IssuedCidRepository issuedCids, NetIdLinks netIdLinks) {
         this.repository = repository;
         this.issuedCids = issuedCids;
+        this.netIdLinks = netIdLinks;
     }
 
     @Transactional
@@ -79,10 +84,28 @@ public class UserService {
     /** Admin list: [query] matches email, name, CID, Net ID or mobile; [status] null = any. */
     @Transactional(readOnly = true)
     public PageResult<UserView> search(String query, UserProfile.Status status, int page, int size) {
+        return search(query, status, null, null, page, size);
+    }
+
+    /**
+     * Admin list. [query] matches email, name, CID, Net ID or mobile; [status] null = any. [ids] / [netIds] (either
+     * may be null) keep only those users, by id or Net ID: one shop's owner and staff; both empty = nobody.
+     */
+    @Transactional(readOnly = true)
+    public PageResult<UserView> search(String query, UserProfile.Status status, java.util.Collection<Long> ids,
+                                       java.util.Collection<String> netIds, int page, int size) {
         var pageable = PageRequest.of(Math.max(page - 1, 0), Math.min(Math.max(size, 1), 100), Sort.by("id").descending());
         org.springframework.data.jpa.domain.Specification<UserProfile> spec = (root, cq, cb) -> {
             var predicates = new java.util.ArrayList<javax.persistence.criteria.Predicate>();
             if (status != null) predicates.add(cb.equal(root.get("status"), status));
+            if (ids != null || netIds != null) {
+                var members = new java.util.ArrayList<javax.persistence.criteria.Predicate>();
+                if (ids != null && !ids.isEmpty()) members.add(root.get("id").in(ids));
+                if (netIds != null && !netIds.isEmpty()) {
+                    members.add(cb.lower(root.get("netId")).in(netIds.stream().map(String::toLowerCase).toList()));
+                }
+                predicates.add(members.isEmpty() ? cb.disjunction() : cb.or(members.toArray(new javax.persistence.criteria.Predicate[0])));
+            }
             if (query != null && !query.isBlank()) {
                 var like = "%" + query.trim().toLowerCase().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%";
                 predicates.add(cb.or(
@@ -115,6 +138,56 @@ public class UserService {
             user.setJob(request.job());
         }
         return UserView.of(user);
+    }
+
+    /**
+     * Admin edit (see {@link AdminUpdateUserRequest}). A new Net ID is checked here, then changed for sign-in and the
+     * shop staff records linked to it before this profile is saved; if saving fails after that, those are put back.
+     */
+    @Transactional
+    @CacheEvict(cacheNames = CACHE, key = "#id")
+    public UserView adminUpdate(long id, AdminUpdateUserRequest r, String byUserId) {
+        var user = repository.findById(id).orElseThrow(() -> ApiException.notFound("User"));
+        if (r.displayName() != null) {
+            if (r.displayName().isBlank()) throw ApiException.badRequest("VALIDATION_FAILED", "Name is required");
+            user.setDisplayName(r.displayName().trim());
+        }
+        if (r.mobile() != null) user.setMobile(r.mobile());
+        if (r.gender() != null) user.setGender(UserProfile.Gender.valueOf(r.gender()));
+        if (r.birthday() != null) user.setBirthday(r.birthday());
+        if (r.job() != null) user.setJob(r.job().isBlank() ? null : r.job().trim());
+        if (r.locale() != null) user.setLocale(r.locale());
+
+        String oldNetId = user.getNetId();
+        String newNetId = r.netId() == null ? null : r.netId().toLowerCase();
+        boolean renaming = newNetId != null && !newNetId.equalsIgnoreCase(oldNetId == null ? "" : oldNetId);
+        if (renaming) {
+            if (user.getCid() == null || oldNetId == null) {
+                throw ApiException.badRequest("NOT_APP_USER", "Only app users have a Net ID");
+            }
+            if (repository.existsByNetIdIgnoreCaseAndIdNot(newNetId, id)) {
+                throw ApiException.conflict("NET_ID_TAKEN", "This Net ID is already in use");
+            }
+            netIdLinks.rename(id, oldNetId, newNetId);
+            user.setNetId(newNetId);
+            try {
+                repository.saveAndFlush(user);
+            } catch (RuntimeException e) {
+                undoRename(id, newNetId, oldNetId);
+                throw e;
+            }
+        }
+        log.info("User {} edited by admin {}{}", id, byUserId,
+                renaming ? " (Net ID " + oldNetId + " -> " + newNetId + ")" : "");
+        return UserView.of(user);
+    }
+
+    private void undoRename(long id, String from, String to) {
+        try {
+            netIdLinks.rename(id, from, to);
+        } catch (RuntimeException undo) {
+            log.error("Could not put Net ID '{}' of user {} back after a failed save", to, id, undo);
+        }
     }
 
     @Transactional

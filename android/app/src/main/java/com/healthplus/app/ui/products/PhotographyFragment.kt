@@ -55,6 +55,7 @@ import com.healthplus.app.ui.main.MainPageFragment
 import com.healthplus.app.ui.main.MainTab
 import com.healthplus.app.ui.main.PageFrame
 import dagger.hilt.android.AndroidEntryPoint
+import com.healthplus.app.ui.kit.tone
 
 /**
  * Photography (Products sheet → Photography): requests to have products photographed.
@@ -84,7 +85,7 @@ class PhotographyFragment : MainPageFragment() {
             addView(tabs)
             addView(ctx.frame {
                 addView(lazy.view, flp())
-                addView(createButton(), flp(dp(52), dp(52), Gravity.BOTTOM or Gravity.END) {
+                if (com.healthplus.app.data.store.RoleAccess.editProducts) addView(createButton(), flp(dp(52), dp(52), Gravity.BOTTOM or Gravity.END) {
                     rightMargin = dp(16); bottomMargin = dp(16)
                 })
             }, lp(MATCH, 0, 1f))
@@ -163,7 +164,7 @@ class PhotographyFragment : MainPageFragment() {
             addView(infoLine(R.string.draft_kind, getString(r.kind.label())))
             if (r.note.isNotBlank()) addView(infoLine(R.string.photo_note, r.note, maxLines = 2))
             // Submitted (not yet accepted): Edit and Cancel request.
-            if (r.status == PhotoStatus.SUBMITTED) {
+            if (r.status == PhotoStatus.SUBMITTED && com.healthplus.app.data.store.RoleAccess.editProducts) {
                 addView(ctx.horizontal {
                     addView(rowButton(getString(R.string.edit), UiColors.Title) { openShoot(r) }, lp(0, dp(30), 1f))
                     addView(rowButton(getString(R.string.photo_cancel_request), PriceColor) { confirmCancel(r) },
@@ -188,7 +189,7 @@ class PhotographyFragment : MainPageFragment() {
         val (fg, bg) = when (s) {
             PhotoStatus.SUBMITTED -> UiColors.Grey to UiColors.PageGrey
             PhotoStatus.ACCEPTED -> UiColors.Blue to UiColors.SoftBlue
-            PhotoStatus.PROGRESSING -> 0xFFE67700.toInt() to 0xFFFFF4E6.toInt()
+            PhotoStatus.PROGRESSING -> tone(0xFFE67700.toInt()) to tone(0xFFFFF4E6.toInt())
         }
         return requireContext().chip(getString(s.label()), fg, bg)
     }
@@ -211,7 +212,7 @@ class PhotographyFragment : MainPageFragment() {
             background = ctx.pressable(UiColors.Blue, 26)
             contentDescription = getString(R.string.photo_create)
             onClick { openShoot(null) }
-            addView(ctx.icon(R.drawable.ic_tb_plus, UiColors.White, 24), flp(dp(24), dp(24), Gravity.CENTER))
+            addView(ctx.icon(R.drawable.ic_tb_plus, UiColors.OnColor, 24), flp(dp(24), dp(24), Gravity.CENTER))
             if (android.os.Build.VERSION.SDK_INT >= 21) elevation = dp(4).toFloat()
         }
     }
@@ -219,7 +220,7 @@ class PhotographyFragment : MainPageFragment() {
     private fun rowButton(label: String, color: Int, onClick: () -> Unit): View {
         val ctx = requireContext()
         return ctx.frame {
-            background = ctx.pressable(UiColors.White, 6, UiColors.Border)
+            background = ctx.pressable(UiColors.White, 12, UiColors.Border)
             addView(ctx.text(label, 12, color, maxLines = 1), flp(WRAP, WRAP, Gravity.CENTER))
             onClick(onClick)
         }
@@ -321,10 +322,10 @@ class PhotographyFragment : MainPageFragment() {
                 // Notice: busy periods can slow processing down.
                 addView(ctx.horizontal {
                     gravity = Gravity.TOP
-                    background = ctx.roundedDp(0xFFFFF4E6.toInt(), 8)
+                    background = ctx.roundedDp(tone(0xFFFFF4E6.toInt()), 8)
                     padDp(10, 8)
-                    addView(ctx.icon(R.drawable.ic_tb_alert_circle, 0xFFE67700.toInt(), 16), lp(dp(16), dp(16)).apply { topMargin = dp(1) })
-                    addView(ctx.text(getString(R.string.shoot_notice), 12, 0xFFB35C00.toInt()), lp(0, WRAP, 1f).apply { leftMargin = dp(8) })
+                    addView(ctx.icon(R.drawable.ic_tb_alert_circle, tone(0xFFE67700.toInt()), 16), lp(dp(16), dp(16)).apply { topMargin = dp(1) })
+                    addView(ctx.text(getString(R.string.shoot_notice), 12, tone(0xFFB35C00.toInt())), lp(0, WRAP, 1f).apply { leftMargin = dp(8) })
                 }, lp().apply { topMargin = dp(10) })
             })
             addView(ctx.divider())
@@ -503,7 +504,7 @@ class PhotographyFragment : MainPageFragment() {
             gravity = Gravity.CENTER_VERTICAL
             minimumHeight = dp(44)
             padDp(12, 0, 8, 0)
-            background = ctx.pressable(UiColors.White, 6, UiColors.Border)
+            background = ctx.pressable(UiColors.White, 12, UiColors.Border)
             addView(value, lp(0, WRAP, 1f))
             addView(ctx.icon(R.drawable.ic_tb_chevron_down, UiColors.Grey, 18))
             onClick(onClick)

@@ -25,6 +25,7 @@ import com.healthplus.app.domain.ListingStatus
 import com.healthplus.app.domain.ProductKind
 import com.healthplus.app.ui.common.bottomSheet
 import com.healthplus.app.ui.common.confirmPopup
+import com.healthplus.app.ui.common.sheetRow
 import com.healthplus.app.ui.common.endSheet
 import com.healthplus.app.ui.common.pagination
 import com.healthplus.app.ui.common.showTooltip
@@ -49,6 +50,7 @@ import com.healthplus.app.ui.kit.onBack
 import com.healthplus.app.ui.kit.onClick
 import com.healthplus.app.ui.kit.padDp
 import com.healthplus.app.ui.kit.plainField
+import com.healthplus.app.ui.kit.roundedDp
 import com.healthplus.app.ui.kit.pressable
 import com.healthplus.app.ui.kit.selectable
 import com.healthplus.app.ui.kit.setError
@@ -70,6 +72,7 @@ import com.healthplus.app.ui.messageRes
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.merge
+import com.healthplus.app.ui.kit.tone
 
 /**
  * Approved listings: the Products tab (also opened from Products sheet → Approved listings).
@@ -79,6 +82,7 @@ import kotlinx.coroutines.flow.merge
  */
 @AndroidEntryPoint
 class ApprovedProductsFragment : MainPageFragment() {
+    private val csv = com.healthplus.app.ui.common.CsvDownload(this)
     private val vm: ApprovedProductsViewModel by viewModels()
     override val selectedTab get() = MainTab.PRODUCTS
     override val selectedItem get() = DrawerItem.PRODUCTS
@@ -142,7 +146,11 @@ class ApprovedProductsFragment : MainPageFragment() {
             ctx.iconButton(R.drawable.ic_tb_refresh, UiColors.Title, getString(R.string.reload)) { vm.reload() }
         }
         val search = ctx.iconButton(R.drawable.ic_tb_search, UiColors.Title, getString(R.string.search)) { vm.setHeaderSearch(true) }
-        frame.setHeader(whiteHeader(getString(R.string.products_approved), actions = listOf(reload, search)).view)
+        // Download: products and/or inventory as CSV, as the role allows.
+        val ra = com.healthplus.app.data.store.RoleAccess
+        val download = if (ra.downloadProducts || ra.downloadInventory)
+            ctx.iconButton(R.drawable.ic_tb_download, UiColors.Title, getString(R.string.listing_download)) { showDownloadSheet() } else null
+        frame.setHeader(whiteHeader(getString(R.string.products_approved), actions = listOfNotNull(reload, download, search)).view)
     }
 
     private fun render() {
@@ -255,7 +263,7 @@ class ApprovedProductsFragment : MainPageFragment() {
             if (inTrash) addView(ctx.text(getString(R.string.trash_management), 13, UiColors.Title, maxLines = 1) {
                 gravity = Gravity.CENTER
                 padDp(10, 0)
-                background = ctx.pressable(UiColors.White, 6, UiColors.Border)
+                background = ctx.pressable(UiColors.White, 12, UiColors.Border)
                 onClick { nav.openTrashManagement() }
             }, lp(WRAP, dp(32)).apply { rightMargin = dp(4) })
             val color = if (filterActive) UiColors.Blue else UiColors.Title
@@ -281,8 +289,10 @@ class ApprovedProductsFragment : MainPageFragment() {
         return ctx.vertical {
             padDp(0, 12)
             // Tapping the listing (outside its buttons) opens Product Edit.
-            background = selectable(ctx)
-            onClick { nav.openProductEdit(l.product.id) }
+            if (com.healthplus.app.data.store.RoleAccess.editProducts) {
+                background = selectable(ctx)
+                onClick { nav.openProductEdit(l.product.id) }
+            }
             addView(ctx.horizontal {
                 gravity = Gravity.TOP
                 addView(ctx.vertical {
@@ -291,7 +301,11 @@ class ApprovedProductsFragment : MainPageFragment() {
                     addView(ctx.statusChip(l.status), lp(WRAP, WRAP).apply { topMargin = dp(6) })
                 }, lp(dp(76), WRAP))
                 addView(ctx.vertical {
-                    addView(ctx.text(l.product.name, 15, UiColors.Title, bold = true, maxLines = 1))
+                    addView(ctx.horizontal {
+                        gravity = Gravity.CENTER_VERTICAL
+                        addView(ctx.text(l.product.name, 15, UiColors.Title, bold = true, maxLines = 1), lp(0, WRAP, 1f))
+                        if (l.featured) addView(ctx.icon(R.drawable.ic_tb_star_filled, UiColors.Amber, 16), lp(dp(16), dp(16)).apply { leftMargin = dp(4) })
+                    })
                     addView(ctx.text(l.product.description, 12, UiColors.Grey, maxLines = 2), lp().apply { topMargin = dp(2) })
                     addView(infoLine(R.string.listing_no, l.product.number).also { line ->
                         // Banned: a red "!" after the number; tapping it shows why.
@@ -305,21 +319,21 @@ class ApprovedProductsFragment : MainPageFragment() {
             })
             addView(ctx.horizontal {
                 val inTrash = l.status == ListingStatus.TRASH
-                addView(lowButton(text = getString(R.string.sort_price)) { openPrice(l) }, lp(0, dp(30), 1f))
-                addView(lowButton(text = getString(R.string.sort_inventory)) { openInventory(l) }, lp(0, dp(30), 1f).apply { leftMargin = dp(6) })
+                // Only the buttons the staff member's role allows (an owner sees all); History is always there.
+                val ra = com.healthplus.app.data.store.RoleAccess
+                fun gap() = lp(0, dp(30), 1f).apply { if (childCount > 0) leftMargin = dp(6) }
+                if (ra.setPrice) addView(lowButton(text = getString(R.string.sort_price)) { openPrice(l) }, gap())
+                if (ra.adjustStock) addView(lowButton(text = getString(R.string.sort_inventory)) { openInventory(l) }, gap())
                 if (inTrash) {
                     // In Trash: Trash (pick its trash classification) and Restore, both as text buttons.
-                    addView(lowButton(text = getString(R.string.status_trash)) { showTrashClassSheet(l) },
-                        lp(0, dp(30), 1f).apply { leftMargin = dp(6) })
-                    addView(lowButton(text = getString(R.string.restore), textColor = UiColors.Blue) { confirmRestore(l) },
-                        lp(0, dp(30), 1f).apply { leftMargin = dp(6) })
-                } else {
+                    if (ra.setTrashClass) addView(lowButton(text = getString(R.string.status_trash)) { showTrashClassSheet(l) }, gap())
+                    if (ra.restoreProducts) addView(lowButton(text = getString(R.string.restore), textColor = UiColors.Blue) { confirmRestore(l) }, gap())
+                } else if (ra.moveToTrash) {
                     addView(lowButton(icon = R.drawable.ic_tb_trash, tint = PriceColor,
-                        description = getString(R.string.listing_move_to_trash)) { confirmTrash(l) },
-                        lp(0, dp(30), 1f).apply { leftMargin = dp(6) })
+                        description = getString(R.string.listing_move_to_trash)) { confirmTrash(l) }, gap())
                 }
-                addView(lowButton(icon = R.drawable.ic_tb_history, description = getString(R.string.listing_history)) { showHistorySheet(l) },
-                    lp(0, dp(30), 1f).apply { leftMargin = dp(6) })
+                // History and the rarer actions (Preview, Featured, Hints, Reset, Delete) are behind More.
+                addView(lowButton(icon = R.drawable.ic_tb_dots, description = getString(R.string.listing_more)) { showMoreSheet(l) }, gap())
             }, lp().apply { topMargin = dp(10) })
         }
     }
@@ -365,7 +379,7 @@ class ApprovedProductsFragment : MainPageFragment() {
     ): View {
         val ctx = requireContext()
         return ctx.frame {
-            background = ctx.pressable(UiColors.White, 6, UiColors.Border)
+            background = ctx.pressable(UiColors.White, 12, UiColors.Border)
             contentDescription = description
             if (text != null) addView(ctx.text(text, 12, textColor, maxLines = 1), flp(WRAP, WRAP, Gravity.CENTER))
             else addView(ctx.icon(icon, tint, 16), flp(dp(16), dp(16), Gravity.CENTER))
@@ -433,34 +447,106 @@ class ApprovedProductsFragment : MainPageFragment() {
         sheet = track(ctx.bottomSheet(content))
     }
 
-    /** History: two buttons, each opening that history page. */
-    private fun showHistorySheet(l: Listing) {
+    /**
+     * More: Inventory history and Price history (always), then what the role allows — Preview, Featured on/off,
+     * Hints, Reset changes (when the last edit can be undone) and, in Trash, Delete for good.
+     */
+    private fun showMoreSheet(l: Listing) {
         val ctx = requireContext()
-        lateinit var sheet: Dialog
-        fun button(@DrawableRes icon: Int, @StringRes label: Int, kind: HistoryKind) = ctx.horizontal {
-            padDp(14, 0)
-            background = ctx.pressable(UiColors.White, 6, UiColors.Border)
-            onClick {
-                sheet.dismiss()
-                nav.openHistory(l.product.id, kind)
-            }
-            addView(ctx.icon(icon, UiColors.Blue, 20))
-            addView(ctx.text(getString(label), 15), lp(0, WRAP, 1f).apply { leftMargin = dp(12) })
-            addView(ctx.icon(R.drawable.ic_tb_chevron_right, UiColors.Grey, 18))
-        }
+        val ra = com.healthplus.app.data.store.RoleAccess
+        var sheet: Dialog? = null
+        fun row(@DrawableRes icon: Int, label: String, trailing: String? = null, action: () -> Unit) =
+            ctx.sheetRow(icon, label, trailing) { sheet?.dismiss(); action() }
         val content = ctx.vertical {
-            addView(ctx.text(getString(R.string.listing_history) + " · " + l.product.number, 16, UiColors.Title, bold = true) {
-                padDp(16, 20, 16, 12)
+            padDp(0, 12, 0, 16)
+            addView(ctx.text(l.product.name, 16, UiColors.Title, bold = true, maxLines = 2) { padDp(16, 4, 16, 2) })
+            addView(ctx.text(l.product.number, 12, UiColors.Grey, maxLines = 1) { padDp(16, 0, 16, 8) })
+            addView(row(R.drawable.ic_tb_package, getString(R.string.history_inventory)) { nav.openHistory(l.product.id, HistoryKind.INVENTORY) })
+            addView(row(R.drawable.ic_tb_report_money, getString(R.string.history_price)) { nav.openHistory(l.product.id, HistoryKind.PRICE) })
+            if (ra.previewProducts) addView(row(R.drawable.ic_tb_eye, getString(R.string.listing_preview)) { nav.openProductPreview(l.product.id) })
+            if (ra.featureProducts && l.status != ListingStatus.TRASH) addView(row(if (l.featured) R.drawable.ic_tb_star_filled else R.drawable.ic_tb_star,
+                getString(if (l.featured) R.string.listing_unfeature else R.string.listing_feature)) { vm.setFeatured(l.product.id, !l.featured) })
+            if (ra.productHints) addView(row(R.drawable.ic_tb_bulb, getString(R.string.listing_hints),
+                l.hints.size.takeIf { it > 0 }?.toString()) { openHints(l) })
+            if (ra.resetProducts && l.resettableSince != null) addView(row(R.drawable.ic_tb_arrow_back_up, getString(R.string.listing_reset)) { confirmReset(l) })
+            if (ra.deleteProducts && l.status == ListingStatus.TRASH) addView(row(R.drawable.ic_tb_trash, getString(R.string.listing_delete)) { confirmDelete(l) })
+        }
+        sheet = track(ctx.bottomSheet(content))
+    }
+
+    /** Download: the product list or the inventory (per option, with its value), each if the role allows it. */
+    private fun showDownloadSheet() {
+        val ctx = requireContext()
+        val ra = com.healthplus.app.data.store.RoleAccess
+        var sheet: Dialog? = null
+        val content = ctx.vertical {
+            padDp(0, 12, 0, 16)
+            addView(ctx.text(getString(R.string.listing_download), 17, UiColors.Title, bold = true) { padDp(16, 4, 16, 8) })
+            if (ra.downloadProducts) addView(ctx.sheetRow(R.drawable.ic_tb_list_details, getString(R.string.listing_download_products)) {
+                sheet?.dismiss()
+                csv.offer("products.csv", getString(R.string.listing_download_products)) { vm.exportProducts() }
             })
-            addView(ctx.divider())
-            addView(ctx.vertical {
-                padDp(16)
-                addView(button(R.drawable.ic_tb_package, R.string.history_inventory, HistoryKind.INVENTORY), lp(MATCH, dp(44)))
-                addView(button(R.drawable.ic_tb_report_money, R.string.history_price, HistoryKind.PRICE),
-                    lp(MATCH, dp(44)).apply { topMargin = dp(10) })
+            if (ra.downloadInventory) addView(ctx.sheetRow(R.drawable.ic_tb_box_multiple, getString(R.string.listing_download_inventory)) {
+                sheet?.dismiss()
+                csv.offer("inventory.csv", getString(R.string.listing_download_inventory)) { vm.exportInventory() }
             })
         }
         sheet = track(ctx.bottomSheet(content))
+    }
+
+    private fun confirmReset(l: Listing) {
+        track(requireContext().confirmPopup(
+            icon = R.drawable.ic_tb_arrow_back_up,
+            message = getString(R.string.listing_reset_confirm),
+            detail = getString(R.string.listing_reset_detail, l.resettableSince),
+            confirmLabel = getString(R.string.listing_reset),
+            cancelLabel = getString(R.string.cancel),
+            accent = UiColors.Blue,
+            onConfirm = { vm.resetChanges(l.product.id) },
+        ))
+    }
+
+    private fun confirmDelete(l: Listing) {
+        track(requireContext().confirmPopup(
+            icon = R.drawable.ic_tb_trash,
+            message = getString(R.string.listing_delete_confirm),
+            detail = l.product.name + "\n" + getString(R.string.listing_delete_detail),
+            confirmLabel = getString(R.string.delete),
+            cancelLabel = getString(R.string.cancel),
+            onConfirm = { vm.delete(l.product.id) },
+        ))
+    }
+
+    /** Hints customers see on the product: up to five lines, each at most [HINT_MAX] characters; empty lines are dropped. */
+    private fun openHints(l: Listing) {
+        val ctx = requireContext()
+        val fields = (0 until HINTS_MAX).map { i ->
+            ctx.plainField(getString(R.string.listing_hint_placeholder, i + 1), 14).apply {
+                filters = arrayOf(android.text.InputFilter.LengthFilter(HINT_MAX))
+                setText(l.hints.getOrNull(i).orEmpty())
+            }
+        }
+        val body = ctx.vertical {
+            addView(ctx.text(getString(R.string.listing_hints_desc), 12, UiColors.Grey, maxLines = 4), lp().apply { bottomMargin = dp(8) })
+            fields.forEachIndexed { i, f ->
+                addView(ctx.frame {
+                    background = ctx.roundedDp(UiColors.White, 10, UiColors.Border)
+                    padDp(10, 0)
+                    addView(f, flp(MATCH, dp(40), Gravity.CENTER_VERTICAL))
+                }, lp(MATCH, dp(42)).apply { if (i > 0) topMargin = dp(8) })
+            }
+        }
+        lateinit var ok: TextView
+        ok = openListingModal(l, body, onCancel = {}, onOk = {
+            ok.isEnabled = false
+            vm.setHints(l.product.id, fields.map { it.text.toString() }) { r ->
+                val cx = context ?: return@setHints
+                when (r) {
+                    is com.healthplus.app.core.ApiResult.Success -> { closeModals(); Toast.makeText(cx, R.string.listing_hints_saved, Toast.LENGTH_SHORT).show() }
+                    is com.healthplus.app.core.ApiResult.Failure -> { ok.isEnabled = true; Toast.makeText(cx, r.messageRes(), Toast.LENGTH_LONG).show() }
+                }
+            }
+        })
     }
 
     /** Bottom sheet of sort orders: Latest, Sales, Price, Inventory. Price and Inventory flip direction when picked again. */
@@ -666,7 +752,7 @@ class ApprovedProductsFragment : MainPageFragment() {
         fun check() { ok.isEnabled = fields.all { valid(it.second.text.toString()) } }
         val body = ctx.vertical {
             variants.forEachIndexed { i, v ->
-                if (i > 0) addView(ctx.divider(0xFFF0F1F3.toInt()))
+                if (i > 0) addView(ctx.divider(tone(0xFFF0F1F3.toInt())))
                 lateinit var box: LinearLayout
                 val error = ctx.text(getString(R.string.dup_price_invalid), 11, PriceColor) { visibility = View.GONE; padDp(0, 4, 0, 0) }
                 val f = ctx.plainField("0.00", 15, InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL) { t ->
@@ -715,7 +801,7 @@ class ApprovedProductsFragment : MainPageFragment() {
         val body = ctx.vertical {
             addView(infoLine(R.string.listing_inventory_id, l.inventoryId))
             variants.forEach { v ->
-                addView(ctx.divider(0xFFF0F1F3.toInt()), lp().apply { topMargin = dp(8) })
+                addView(ctx.divider(tone(0xFFF0F1F3.toInt())), lp().apply { topMargin = dp(8) })
                 val f = ctx.plainField("0", 15, InputType.TYPE_CLASS_NUMBER) { check() }
                 f.filters = arrayOf(android.text.InputFilter.LengthFilter(7))
                 fields += v to f
@@ -743,6 +829,9 @@ class ApprovedProductsFragment : MainPageFragment() {
     }
 
     private companion object {
+        /** Hints: at most five, each one line (the server's limits). */
+        const val HINTS_MAX = 5
+        const val HINT_MAX = 60
         const val KEY_PRICING = "pricing"
         const val KEY_STOCKING = "stocking"
     }

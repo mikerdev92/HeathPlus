@@ -107,7 +107,10 @@ class RegionEditFragment : PageFragment() {
         }
         formBuilt = true
         boxes.clear()
-        val actions = if (vm.isNew) emptyList() else listOf(
+        // Adding, deleting and the places are Shipping region settings; fees and times, Region-based shipping management.
+        val canRegion = com.healthplus.app.data.store.AppMode.can("DELIVERY_REGION")
+        val canShipping = vm.isNew || com.healthplus.app.data.store.AppMode.can("DELIVERY_REGION_SHIPPING")
+        val actions = if (vm.isNew || !canRegion) emptyList() else listOf(
             ctx.iconButton(R.drawable.ic_tb_trash, UiColors.Price, getString(R.string.rs_delete)) { confirmDelete() })
         frame.setHeader(ctx.whiteHeader(getString(if (vm.isNew) R.string.re_add_title else R.string.re_edit_title),
             onMenu = {}, actions = actions, onBack = { leave() }).view)
@@ -130,7 +133,7 @@ class RegionEditFragment : PageFragment() {
                     placesNames = ctx.text("", 13, UiColors.Grey, maxLines = 3) { padDp(0, 6, 0, 0) }
                     addView(selectBox(placesValue, Problem.PLACES) { pickPlaces() })
                     addView(placesNames)
-                })
+                }.also { if (!canRegion) it.lockAll() })
                 feesPart = ctx.vertical {
                     addView(card {
                         sectionTitle(R.string.re_normal)
@@ -154,7 +157,8 @@ class RegionEditFragment : PageFragment() {
                     }, gap())
                 }
                 addView(feesPart)
-                addView(card { noDeliveryRow() }, gap())
+                if (!canShipping) feesPart.lockAll()
+                addView(card { noDeliveryRow() }.also { if (!canRegion) it.lockAll() }, gap())
                 noDeliveryNote = ctx.text(getString(R.string.re_no_delivery_note), 13, UiColors.Grey) { padDp(4, 8, 4, 0) }
                 addView(noDeliveryNote)
             }), lp(MATCH, 0, 1f))
@@ -175,7 +179,7 @@ class RegionEditFragment : PageFragment() {
 
     private fun card(content: LinearLayout.() -> Unit): View {
         val ctx = requireContext()
-        return ctx.vertical { background = ctx.roundedDp(UiColors.White, 10); padDp(16, 14); content() }
+        return ctx.vertical { background = ctx.roundedDp(UiColors.White, 14); padDp(16, 14); content() }
     }
 
     private fun LinearLayout.sectionTitle(@StringRes res: Int) {
@@ -232,7 +236,7 @@ class RegionEditFragment : PageFragment() {
             gravity = Gravity.CENTER_VERTICAL
             minimumHeight = dp(44)
             padDp(10, 0)
-            background = ctx.roundedDp(UiColors.White, 6, UiColors.Border)
+            background = ctx.roundedDp(UiColors.White, 12, UiColors.Border)
             addView(value, lp(0, WRAP, 1f))
             addView(ctx.icon(R.drawable.ic_tb_chevron_down, UiColors.Grey, 18))
             setOnClickListener { onClick() }

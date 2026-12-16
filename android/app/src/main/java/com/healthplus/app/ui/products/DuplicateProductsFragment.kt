@@ -57,6 +57,7 @@ import com.healthplus.app.ui.main.whiteSearchHeader
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.merge
+import com.healthplus.app.ui.kit.tone
 
 /**
  * Product duplication.
@@ -163,7 +164,7 @@ class DuplicateProductsFragment : MainPageFragment() {
 
         if (!searching) {
             page.addView(ctx.text(getString(R.string.dup_notice), 14, UiColors.Blue) {
-                background = ctx.roundedDp(0xFFF3F7FF.toInt(), 8, 0xFFD6E4FB.toInt())
+                background = ctx.roundedDp(tone(0xFFF3F7FF.toInt()), 8, tone(0xFFD6E4FB.toInt()))
                 padDp(14, 12)
             })
             page.addView(ctx.text(getString(R.string.dup_confirm_title), 17, UiColors.Title, bold = true), gap())
@@ -273,8 +274,8 @@ class DuplicateProductsFragment : MainPageFragment() {
     private fun smallCheck(checked: Boolean): View {
         val ctx = requireContext()
         return ctx.frame {
-            background = ctx.roundedDp(if (checked) UiColors.Blue else UiColors.White, 4, if (checked) UiColors.Blue else 0xFFB8BEC6.toInt(), 1.5f)
-            if (checked) addView(ctx.icon(R.drawable.ic_tb_check, UiColors.White, 14), flp(dp(14), dp(14), Gravity.CENTER))
+            background = ctx.roundedDp(if (checked) UiColors.Blue else UiColors.White, 4, if (checked) UiColors.Blue else tone(0xFFB8BEC6.toInt()), 1.5f)
+            if (checked) addView(ctx.icon(R.drawable.ic_tb_check, UiColors.OnColor, 14), flp(dp(14), dp(14), Gravity.CENTER))
         }
     }
 
@@ -456,7 +457,7 @@ class DuplicateProductsFragment : MainPageFragment() {
         current.forEach { s ->
             options.firstOrNull { it.id == s.variantId }?.let { v ->
                 val r = optionRow(v, s.price, s.stock)
-                if (rows.isNotEmpty()) list.addView(ctx.divider(0xFFF0F1F3.toInt()))
+                if (rows.isNotEmpty()) list.addView(ctx.divider(tone(0xFFF0F1F3.toInt())))
                 rows += r
                 list.addView(r.view)
             }

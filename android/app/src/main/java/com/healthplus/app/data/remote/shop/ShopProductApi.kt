@@ -39,6 +39,31 @@ interface ShopProductApi {
     @POST("api/shop/listings/{id}/restore")
     suspend fun restoreListing(@Path("id") id: Long): ApiEnvelope<ProductDto>
 
+    @retrofit2.http.DELETE("api/shop/listings/{id}")
+    suspend fun deleteListing(@Path("id") id: Long): ApiEnvelope<Unit?>
+
+    @retrofit2.http.DELETE("api/shop/submissions/{id}")
+    suspend fun deleteSubmission(@Path("id") id: Long): ApiEnvelope<Unit?>
+
+    @PUT("api/shop/listings/{id}/featured")
+    suspend fun setFeatured(@Path("id") id: Long, @Body body: FeaturedBody): ApiEnvelope<ProductDto>
+
+    @PUT("api/shop/listings/{id}/hints")
+    suspend fun setHints(@Path("id") id: Long, @Body body: HintsBody): ApiEnvelope<ProductDto>
+
+    @POST("api/shop/listings/{id}/reset")
+    suspend fun resetListing(@Path("id") id: Long): ApiEnvelope<ProductDto>
+
+    @GET("api/shop/listings/{id}/preview")
+    suspend fun preview(@Path("id") id: Long): ApiEnvelope<StoreProductDetailDto>
+
+    /** CSV bytes (not the JSON envelope). */
+    @GET("api/shop/listings/export")
+    suspend fun exportProducts(): retrofit2.Response<okhttp3.ResponseBody>
+
+    @GET("api/shop/listings/inventory-export")
+    suspend fun exportInventory(): retrofit2.Response<okhttp3.ResponseBody>
+
     @GET("api/shop/listings/{id}/inventory-history")
     suspend fun inventoryHistory(
         @Path("id") id: Long, @Query("period") period: String, @Query("reason") reason: String?, @Query("q") q: String?,
@@ -104,7 +129,17 @@ data class ProductDto(
     val minPrice: Double? = null,
     val trashClassId: Long? = null,
     val costPrice: Double? = null,
+    val featured: Boolean = false,
+    val hints: List<String> = emptyList(),
+    /** When the last edit was, while Reset can still undo it. */
+    val resettableSince: String? = null,
 )
+
+@Serializable
+data class FeaturedBody(val featured: Boolean)
+
+@Serializable
+data class HintsBody(val hints: List<String>)
 
 /** Product Edit page fields; dates are yyyy-MM-dd. Sent as the PUT body with [price] and [stock]. */
 @Serializable

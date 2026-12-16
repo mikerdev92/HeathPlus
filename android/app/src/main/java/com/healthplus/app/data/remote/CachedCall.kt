@@ -19,8 +19,9 @@ data class Loaded<T>(val data: T?, val fromCache: Boolean, val savedAt: Long, va
 @Singleton
 class CachedCall @Inject constructor(private val cache: ApiCacheDao, private val json: Json) {
 
-    suspend fun <T> get(key: String, serializer: KSerializer<T>, call: suspend () -> ApiEnvelope<T>): Loaded<T> =
-        when (val result = safeApiCall(call)) {
+    suspend fun <T> get(rawKey: String, serializer: KSerializer<T>, call: suspend () -> ApiEnvelope<T>): Loaded<T> {
+        val key = scoped(rawKey)
+        return when (val result = safeApiCall(call)) {
             is ApiResult.Success -> {
                 val now = System.currentTimeMillis()
                 cache.put(ApiCacheEntity(key, json.encodeToString(serializer, result.data), now))
@@ -32,10 +33,20 @@ class CachedCall @Inject constructor(private val cache: ApiCacheDao, private val
                 Loaded(data, fromCache = data != null, savedAt = saved?.savedAt ?: 0L, failure = result)
             }
         }
+    }
 
     /** The saved copy only (for showing something at once before the network answers). */
     suspend fun <T> peek(key: String, serializer: KSerializer<T>): T? =
-        cache.get(key)?.let { runCatching { json.decodeFromString(serializer, it.json) }.getOrNull() }
+        cache.get(scoped(key))?.let { runCatching { json.decodeFromString(serializer, it.json) }.getOrNull() }
 
     suspend fun clear() = cache.clear()
+
+    /**
+     * On a role page the shop's data belongs to the shop the user works for, not their own: keep the saved copies
+     * apart (the store's and the inbox's stay the user's own).
+     */
+    private fun scoped(key: String): String {
+        val shop = com.healthplus.app.data.store.AppMode.actingShopId ?: return key
+        return if (key.startsWith("store.") || key.startsWith("notifications")) key else "role$shop:$key"
+    }
 }

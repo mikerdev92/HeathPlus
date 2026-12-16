@@ -122,7 +122,7 @@ class FavoritesFragment : MainPageFragment() {
     private fun row(p: StoreProductDto): View {
         val ctx = requireContext()
         return ctx.horizontal {
-            background = ctx.pressable(UiColors.White, 8)
+            background = ctx.pressable(UiColors.White, 14)
             padDp(10, 10, 4, 10)
             onClick { nav.openStoreProduct(p.id) }
             addView(ctx.storeImage(p.kind, p.imageUrl, 28), lp(ctx.dp(72), ctx.dp(72)))

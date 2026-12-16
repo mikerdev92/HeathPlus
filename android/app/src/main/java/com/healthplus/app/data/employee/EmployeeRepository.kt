@@ -71,6 +71,10 @@ class EmployeeRepository @Inject constructor(
 
     suspend fun deleteStaff(id: Long) = change { api.delete(id) }
 
+    /** Ban ([banned]) or allow again; a banned member cannot open the shop. */
+    suspend fun setBanned(id: Long, banned: Boolean) =
+        change { api.setStatus(id, com.healthplus.app.data.remote.shop.StaffStatusDto(if (banned) "DISABLED" else "ACTIVE")) }
+
     suspend fun addRole(name: String, permissions: Set<Permission>) =
         change { api.addRole(RoleCreateDto(name.trim(), permissions.map { it.name }.toSet())) }
 

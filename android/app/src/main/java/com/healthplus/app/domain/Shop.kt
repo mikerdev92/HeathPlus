@@ -148,6 +148,12 @@ data class Listing(
     val approvedAt: String,
     /** Why sales are banned (only for BANNED listings). */
     val banReason: String? = null,
+    /** Featured (recommended) in the store. */
+    val featured: Boolean = false,
+    /** Hints customers see on the product. */
+    val hints: List<String> = emptyList(),
+    /** When the last edit was ("yyyy-MM-dd HH:mm"), while Reset can undo it; null = nothing to reset. */
+    val resettableSince: String? = null,
 )
 
 /** Sort orders for approved listings. */

@@ -4,6 +4,7 @@ import com.healthplus.common.api.ApiResponse;
 import com.healthplus.common.api.PageResult;
 import com.healthplus.common.error.ApiException;
 import com.healthplus.common.web.Headers;
+import com.healthplus.user.api.UserDtos.AdminUpdateUserRequest;
 import com.healthplus.user.api.UserDtos.CreateUserRequest;
 import com.healthplus.user.api.UserDtos.IssueCidsRequest;
 import com.healthplus.user.api.UserDtos.IssueCidsResult;
@@ -73,10 +74,24 @@ public class UserController {
     public ApiResponse<PageResult<UserView>> list(@RequestHeader(value = Headers.USER_ROLES, defaultValue = "") String roles,
                                                   @RequestParam(required = false) String q,
                                                   @RequestParam(required = false) UserProfile.Status status,
+                                                  @RequestParam(required = false) java.util.List<Long> ids,
+                                                  @RequestParam(required = false) java.util.List<String> netIds,
                                                   @RequestParam(defaultValue = "1") int page,
                                                   @RequestParam(defaultValue = "20") int size) {
         requireRole(roles, "ADMIN", "OPERATOR");
-        return ApiResponse.ok(users.search(q, status, page, size));
+        if ((ids != null && ids.size() > 500) || (netIds != null && netIds.size() > 500)) {
+            throw ApiException.badRequest("VALIDATION_FAILED", "At most 500 ids / netIds");
+        }
+        return ApiResponse.ok(users.search(q, status, ids, netIds, page, size));
+    }
+
+    @PatchMapping("/api/admin/users/{id}")
+    public ApiResponse<UserView> adminUpdate(@RequestHeader(value = Headers.USER_ROLES, defaultValue = "") String roles,
+                                             @RequestHeader(value = Headers.USER_ID, defaultValue = "") String adminId,
+                                             @PathVariable long id,
+                                             @Valid @RequestBody AdminUpdateUserRequest request) {
+        requireRole(roles, "ADMIN");
+        return ApiResponse.ok(users.adminUpdate(id, request, adminId));
     }
 
     @GetMapping("/api/admin/users/{id}")

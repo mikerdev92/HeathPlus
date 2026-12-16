@@ -50,6 +50,7 @@ import kotlinx.coroutines.flow.merge
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import com.healthplus.app.ui.kit.tone
 
 /**
  * Inventory history or price change history of one listing (from its History button). No navigation bar.
@@ -161,14 +162,14 @@ class HistoryFragment : PageFragment() {
         }
         when (vm.kind) {
             HistoryKind.INVENTORY -> vm.inventory.value?.let { h ->
-                footerFigure(R.string.history_inbound_return, "+${h.inboundReturn}", 0xFF2E9E5B.toInt())
+                footerFigure(R.string.history_inbound_return, "+${h.inboundReturn}", tone(0xFF2E9E5B.toInt()))
                 footerFigure(R.string.history_sale, h.sale.toString(), PriceColor)
                 footerFigure(R.string.history_current_inventory, h.current?.toString() ?: "—", UiColors.Title)
                 lazy.submit(if (h.entries.isEmpty()) empty else emptyList(), h.entries.map { c -> { inventoryRow(c) } }, emptyList(), same)
             }
             HistoryKind.PRICE -> vm.prices.value?.let { h ->
                 footerFigure(R.string.history_raised, h.raised.toString(), PriceColor)
-                footerFigure(R.string.history_lowered, h.lowered.toString(), 0xFF2E9E5B.toInt())
+                footerFigure(R.string.history_lowered, h.lowered.toString(), tone(0xFF2E9E5B.toInt()))
                 footerFigure(R.string.history_current_price, h.current ?: "—", UiColors.Title)
                 lazy.submit(if (h.entries.isEmpty()) empty else emptyList(), h.entries.map { c -> { priceRow(c) } }, emptyList(), same)
             }
@@ -189,7 +190,7 @@ class HistoryFragment : PageFragment() {
         return ctx.horizontal {
             gravity = Gravity.CENTER_VERTICAL
             padDp(12, 0)
-            background = ctx.pressable(UiColors.White, 6, UiColors.Border)
+            background = ctx.pressable(UiColors.White, 12, UiColors.Border)
             onClick(onClick)
             addView(ctx.text(label, 14, UiColors.Title, maxLines = 1), lp(0, WRAP, 1f))
             addView(ctx.icon(R.drawable.ic_tb_chevron_down, UiColors.Grey, 16))
@@ -215,7 +216,7 @@ class HistoryFragment : PageFragment() {
         val up = c.delta >= 0
         return historyRow(c.reason, c.at, c.note,
             change = (if (up) "+" else "") + c.delta,
-            changeColor = if (up) 0xFF2E9E5B.toInt() else PriceColor,
+            changeColor = if (up) tone(0xFF2E9E5B.toInt()) else PriceColor,
             detail = "${c.before ?: "—"} → ${c.after}")
             .also { it.contentDescription = ctx.getString(c.reason.label()) + " " + c.delta }
     }
@@ -224,7 +225,7 @@ class HistoryFragment : PageFragment() {
         val up = c.before == null || c.after >= c.before
         return historyRow(c.reason, c.at, c.note,
             change = formatYuan(c.after),
-            changeColor = if (c.before == null) UiColors.Title else if (up) PriceColor else 0xFF2E9E5B.toInt(),
+            changeColor = if (c.before == null) UiColors.Title else if (up) PriceColor else tone(0xFF2E9E5B.toInt()),
             detail = (c.before?.let(::formatYuan) ?: "—") + " → " + formatYuan(c.after))
     }
 
@@ -236,7 +237,7 @@ class HistoryFragment : PageFragment() {
         val number = vm.listing?.product?.number.orEmpty()
         val (reduction, color) = when {
             c.before == null -> "—" to UiColors.Grey
-            c.after <= c.before -> ("−" + formatYuan(c.before - c.after)) to 0xFF2E9E5B.toInt()
+            c.after <= c.before -> ("−" + formatYuan(c.before - c.after)) to tone(0xFF2E9E5B.toInt())
             else -> ("+" + formatYuan(c.after - c.before)) to PriceColor
         }
         val comment = c.note?.takeIf { it.isNotBlank() } ?: getString(c.reason.label())
@@ -345,10 +346,10 @@ private fun HistoryReason.label(): Int = when (this) {
 
 /** Chip text and background colours. */
 private fun HistoryReason.colors(): Pair<Int, Int> = when (this) {
-    HistoryReason.REQUEST -> 0xFF1E5BD8.toInt() to 0xFFE8F0FE.toInt()
-    HistoryReason.PRODUCT_ADD -> 0xFF2E7D4F.toInt() to 0xFFE6F4EC.toInt()
-    HistoryReason.CANCEL -> 0xFFB26A00.toInt() to 0xFFFFF3E0.toInt()
-    HistoryReason.INVENTORY_UPGRADE -> 0xFF7B3FC4.toInt() to 0xFFF3EAFD.toInt()
-    HistoryReason.SUMMATION -> 0xFF1A8FBF.toInt() to 0xFFEAF6FB.toInt()
-    HistoryReason.ERROR -> 0xFFD9433F.toInt() to 0xFFFDECEC.toInt()
+    HistoryReason.REQUEST -> tone(0xFF2563EB.toInt()) to tone(0xFFE8F0FE.toInt())
+    HistoryReason.PRODUCT_ADD -> tone(0xFF2E7D4F.toInt()) to tone(0xFFE6F4EC.toInt())
+    HistoryReason.CANCEL -> tone(0xFFB26A00.toInt()) to tone(0xFFFFF3E0.toInt())
+    HistoryReason.INVENTORY_UPGRADE -> tone(0xFF7B3FC4.toInt()) to tone(0xFFF3EAFD.toInt())
+    HistoryReason.SUMMATION -> tone(0xFF1A8FBF.toInt()) to tone(0xFFEAF6FB.toInt())
+    HistoryReason.ERROR -> tone(0xFFD9433F.toInt()) to tone(0xFFFDECEC.toInt())
 }

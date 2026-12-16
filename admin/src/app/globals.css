@@ -1,6 +1,43 @@
+/*
+ * Colours used outside Ant Design components (charts, chat bubbles, page backgrounds). data-theme on <html> is set
+ * by ThemeProvider (and before first paint by THEME_BOOT); the dark values match Ant Design's dark algorithm.
+ */
+:root {
+  --hp-bg-layout: #f5f5f5;
+  --hp-login-bg: #f0f4f4;
+  --hp-surface: #ffffff;
+  --hp-text-2: #595959;
+  --hp-text-3: #8c8c8c;
+  --hp-text-4: #bfbfbf;
+  --hp-grid: #f0f0f0;
+  --hp-hover: #fafafa;
+  --hp-border: #d9d9d9;
+  --hp-split: rgba(5, 5, 5, 0.06);
+  --hp-bubble-mine: #e6f4f3;
+  --hp-bubble: #f5f5f5;
+  --hp-link: #1677ff;
+}
+
+:root[data-theme="dark"] {
+  --hp-bg-layout: #000000;
+  --hp-login-bg: #0b1414;
+  --hp-surface: #141414;
+  --hp-text-2: rgba(255, 255, 255, 0.65);
+  --hp-text-3: rgba(255, 255, 255, 0.45);
+  --hp-text-4: rgba(255, 255, 255, 0.25);
+  --hp-grid: #303030;
+  --hp-hover: #1f1f1f;
+  --hp-border: #424242;
+  --hp-split: rgba(253, 253, 253, 0.12);
+  --hp-bubble-mine: #10302d;
+  --hp-bubble: #262626;
+  --hp-link: #3c89e8;
+}
+
 html,
 body {
   margin: 0;
   padding: 0;
   min-height: 100%;
+  background: var(--hp-bg-layout);
 }

@@ -38,8 +38,10 @@ import com.healthplus.app.ui.navigation.Routes
 import com.healthplus.app.ui.navigation.SessionViewModel
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
+import com.healthplus.app.ui.kit.tone
 
 /**
  * The single activity. Shows the splash, then Login or Home, and implements [AppNav] with Jetpack Navigation
@@ -62,7 +64,10 @@ class MainActivity : AppCompatActivity(), AppNav {
         get() = (supportFragmentManager.findFragmentById(R.id.page_container) as AppNavHostFragment).navController
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        // Pages build their views in code from UiColors: pick the palette before anything is (re)built.
+        UiColors.dark = com.healthplus.app.domain.AppTheme.isDark(this)
         super.onCreate(savedInstanceState)
+        UiColors.dark = com.healthplus.app.domain.AppTheme.isDark(this)
         savedInstanceState?.let {
             splashDone = it.getBoolean(KEY_SPLASH)
             routedFor = if (it.containsKey(KEY_ROUTED)) it.getBoolean(KEY_ROUTED) else null
@@ -94,6 +99,18 @@ class MainActivity : AppCompatActivity(), AppNav {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 combine(session.isLoggedIn, session.skipNoticeOnLaunch) { a, b -> a to b }.collect { (loggedIn, skip) ->
                     route(loggedIn, skip)
+                }
+            }
+        }
+        // The bell: while the app is in front and signed in, ask for the unread count now and every minute (polling,
+        // so it works without Google services; it stops in the background).
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                session.isLoggedIn.collectLatest { loggedIn ->
+                    while (loggedIn == true) {
+                        session.pollNotifications()
+                        delay(NOTIFICATION_POLL_MILLIS)
+                    }
                 }
             }
         }
@@ -184,6 +201,9 @@ class MainActivity : AppCompatActivity(), AppNav {
         when (item) {
             DrawerItem.HOME -> openTab(MainTab.HOME)
             DrawerItem.PRODUCTS -> openTab(MainTab.PRODUCTS)
+            DrawerItem.ORDER_PROCESSING -> openAboveHome(Routes.ORDER_PROCESSING)
+            DrawerItem.WAREHOUSE -> openAboveHome(Routes.WAREHOUSE)
+            DrawerItem.CONSIGNMENT -> openAboveHome(Routes.CONSIGNMENT)
             // Delivery opens its bottom sheet from the sidebar; its Order list (the Orders tab) otherwise.
             DrawerItem.DELIVERY -> openTab(MainTab.ORDERS)
             // Reduce service opens its bottom sheet from the sidebar; Normal reduce service otherwise.
@@ -201,6 +221,8 @@ class MainActivity : AppCompatActivity(), AppNav {
             DrawerItem.EMPLOYEES -> openAboveHome(Routes.EMPLOYEES)
             DrawerItem.SUGGESTION_BOX -> openSuggestionBox(com.healthplus.app.ui.main.SuggestionBoxItem.USERS_COMPANY)
             DrawerItem.MANAGEMENT_INFO -> openAboveHome(Routes.MANAGEMENT_INFO)
+            DrawerItem.HISTORY -> openAboveHome(Routes.SHOP_HISTORY)
+            DrawerItem.FILES -> openAboveHome(Routes.FILES)
             DrawerItem.SCORE_HISTORY -> openAboveHome(Routes.SCORE_HISTORY)
             DrawerItem.FAQ -> openAboveHome(Routes.FAQ)
             DrawerItem.NOTICES -> openNoticeList()
@@ -243,13 +265,26 @@ class MainActivity : AppCompatActivity(), AppNav {
         showRoot(Routes.HOME)
     }
 
+    override fun openConsignorPage() = openAboveHome(Routes.CONSIGNOR_PAGE)
+
+    override fun switchToRole() {
+        val role = com.healthplus.app.data.store.AppMode.role ?: return
+        com.healthplus.app.data.store.AppMode.mode = com.healthplus.app.data.store.AppMode.Mode.ROLE
+        session.joinRole(role.shopId)
+        showRoot(Routes.HOME)
+    }
+
     override fun switchToUser() {
         com.healthplus.app.data.store.AppMode.mode = com.healthplus.app.data.store.AppMode.Mode.USER
         showRoot(Routes.STORE_HOME)
         push(Routes.MY_PAGE)
     }
 
+    override fun openNotifications(): Unit = openOnTop(Routes.NOTIFICATIONS)
+
     override fun openStoreProduct(id: Long): Unit = push(Routes.storeProduct(id))
+    override fun openProductPreview(id: Long): Unit = push(Routes.storeProduct(id, preview = true))
+    override fun openSitePages(tab: Int): Unit = push("site_pages?tab=$tab")
 
     override fun openStoreProducts(kind: String?): Unit = push(Routes.storeProducts(kind))
 
@@ -362,6 +397,7 @@ class MainActivity : AppCompatActivity(), AppNav {
 
     private companion object {
         const val SPLASH_MILLIS = 1500L
+        const val NOTIFICATION_POLL_MILLIS = 60_000L
         const val KEY_SPLASH = "splash_done"
         const val KEY_ROUTED = "routed_for"
         const val KEY_NOTICE_SHOWN = "notice_shown"
@@ -376,7 +412,7 @@ private fun splashView(context: Context): View = context.frame {
     addView(context.vertical {
         gravity = Gravity.CENTER_HORIZONTAL
         // Each line wraps its text and is centred under the other (a full-width text would sit at the start).
-        addView(context.text(context.getString(R.string.app_name), 26, 0xFF1A3FB5.toInt(), bold = true) { gravity = Gravity.CENTER },
+        addView(context.text(context.getString(R.string.app_name), 26, tone(0xFF1A3FB5.toInt()), bold = true) { gravity = Gravity.CENTER },
             lp(WRAP, WRAP))
         addView(context.text("v${BuildConfig.VERSION_NAME}", 12, UiColors.Grey) { gravity = Gravity.CENTER },
             lp(WRAP, WRAP).apply { topMargin = dp(4) })

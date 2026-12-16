@@ -26,6 +26,10 @@ interface ShopThreadApi {
         @Path("id") id: Long, @Query("before") before: Long?, @Query("after") after: Long?, @Query("limit") limit: Int,
     ): ApiEnvelope<List<MessageDto>>
 
+    /** Show more items: what the customer of a Users conversation ordered from the shop. */
+    @GET("api/shop/threads/{id}/items")
+    suspend fun items(@Path("id") id: Long): ApiEnvelope<List<CustomerItemDto>>
+
     @POST("api/shop/threads/{id}/messages")
     suspend fun send(@Path("id") id: Long, @Body body: MessageTextDto): ApiEnvelope<MessageDto>
 
@@ -65,3 +69,6 @@ data class MessageTextDto(val text: String)
 
 @Serializable
 data class NewThreadDto(val purpose: String, val content: String, val channel: String)
+
+@Serializable
+data class CustomerItemDto(val productId: Long? = null, val productNo: String, val name: String, val quantity: Int = 0, val lastOrderedAt: String, val orders: Int = 0)

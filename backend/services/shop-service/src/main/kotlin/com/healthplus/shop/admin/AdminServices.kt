@@ -38,6 +38,9 @@ import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import java.io.Serializable
+import com.healthplus.shop.domain.KeyCount
+import java.math.RoundingMode
+import java.time.LocalDate
 import java.math.BigDecimal
 import java.time.Clock
 import java.time.Instant
@@ -53,6 +56,9 @@ import javax.validation.constraints.Size
 
 data class TopShopView(val shopId: Long, val name: String, val orders: Long, val turnover: BigDecimal) : Serializable
 
+/** The shop a dashboard is narrowed to. */
+data class ShopRefView(val id: Long, val name: String, val status: ShopStatus) : Serializable
+
 data class PlatformDashboardView(
     val shops: Map<String, Long>,
     val orders: Map<String, Long>,
@@ -64,7 +70,56 @@ data class PlatformDashboardView(
     val salesStats: SalesStatsView,
     val topShops: List<TopShopView>,
     val generatedAt: Instant,
+    /** Set when the dashboard shows one shop (then the counts and charts are that shop's). */
+    val shop: ShopRefView? = null,
+    /** HOUR, DAY or MONTH: what one chart point covers. */
+    val granularity: String = "DAY",
 ) : Serializable
+
+/** One shop's figures for a period (orders created in the period). */
+data class ShopStatsRow(
+    val shopId: Long,
+    val name: String,
+    val status: ShopStatus,
+    val submitted: Long,
+    val items: Long,
+    val completed: Long,
+    val canceled: Long,
+    /** canceled / submitted, 0..1. */
+    val cancelRate: Double,
+    /** Sales of orders not canceled. */
+    val turnover: BigDecimal,
+    /** turnover / orders not canceled. */
+    val avgOrder: BigDecimal,
+    val deliveryFees: BigDecimal,
+) : Serializable
+
+data class ShopStatsTotals(
+    val shops: Long,
+    val activeShops: Long,
+    val submitted: Long,
+    val items: Long,
+    val completed: Long,
+    val canceled: Long,
+    val turnover: BigDecimal,
+    val deliveryFees: BigDecimal,
+) : Serializable
+
+/** A page of [ShopStatsRow]s (its own class, not PageResult, so it can be cached). */
+data class ShopStatsPage(
+    val items: List<ShopStatsRow>,
+    val total: Long,
+    val page: Int,
+    val size: Int,
+    val totals: ShopStatsTotals,
+    val periodStart: String,
+    val periodEnd: String,
+) : Serializable
+
+enum class ShopStatsSort(val column: String) {
+    TURNOVER("turnover"), SUBMITTED("submitted"), COMPLETED("completed"), CANCELED("canceled"), CANCEL_RATE("cancel_rate"),
+    AVG_ORDER("avg_order"), ITEMS("items"), DELIVERY_FEES("delivery_fees"), NAME("name"),
+}
 
 @Service
 class PlatformDashboardService(
@@ -77,15 +132,19 @@ class PlatformDashboardService(
     private val jdbc: JdbcTemplate,
     private val clock: Clock,
 ) {
-    /** Platform KPIs over every shop. Cached for a minute: it aggregates the whole order table. */
+    /**
+     * Platform KPIs, or one shop's when [shopId] is set; order and sales charts for the period. Cached for a
+     * minute: it aggregates the order table.
+     */
     @Transactional(readOnly = true)
-    @Cacheable(cacheNames = ["platformDashboard"], key = "#range + ':' + #zone")
-    fun dashboard(range: DateRange, zone: String): PlatformDashboardView {
+    @Cacheable(cacheNames = ["platformDashboard"], key = "#range + ':' + #zone + ':' + #shopId + ':' + #from + ':' + #to")
+    fun dashboard(range: DateRange, zone: String, shopId: Long? = null, from: LocalDate? = null, to: LocalDate? = null): PlatformDashboardView {
         val z = DashboardService.zoneOf(zone)
-        val b = Buckets.of(range, ZonedDateTime.now(clock.withZone(z)))
-        val rows = orders.platformChartRows(b.start.toInstant(), b.end.toInstant())
-        val shopCounts = queries.countBy(Shop::class.java, "status") { _, _, _ -> emptyList() }
-        val top = jdbc.query(
+        val b = Buckets.of(range, ZonedDateTime.now(clock.withZone(z)), from, to)
+        val shop = shopId?.let { shops.findById(it).orElseThrow { ApiException.notFound("Shop") } }
+        val rows = if (shop != null) orders.chartRows(shop.id!!, b.start.toInstant(), b.end.toInstant())
+        else orders.platformChartRows(b.start.toInstant(), b.end.toInstant())
+        val top = if (shop != null) emptyList() else jdbc.query(
             """
             SELECT o.shop_id, s.name, COUNT(*) AS orders, SUM(o.sales_price) AS turnover
             FROM orders o JOIN shops s ON s.id = o.shop_id
@@ -96,17 +155,102 @@ class PlatformDashboardService(
             // TIMESTAMP columns hold UTC (hibernate.jdbc.time_zone), so plain JDBC binds UTC wall-clock times too.
             utc(b.start.toInstant()), utc(b.end.toInstant()),
         )
+        fun List<KeyCount>.toCounts() = associate { it.key.orEmpty() to it.count }
+        val shopCounts = if (shop != null) mapOf(shop.status.name to 1L)
+        else queries.countBy(Shop::class.java, "status") { _, _, _ -> emptyList() }
         return PlatformDashboardView(
             shops = ShopStatus.values().associate { it.name to (shopCounts[it.name] ?: 0L) },
-            orders = orders.countAllByStatus().associate { it.key.orEmpty() to it.count },
-            listings = products.countAllListings().associate { it.key.orEmpty() to it.count },
-            submissions = products.countAllSubmissions().associate { it.key.orEmpty() to it.count },
-            reviews = feedback.countAllByStatus().associate { it.key.orEmpty() to it.count },
-            pendingMessages = messages.countPending(),
+            orders = (if (shop != null) orders.countByStatus(shop.id!!) else orders.countAllByStatus()).toCounts(),
+            listings = (if (shop != null) products.countListingsOf(shop.id!!) else products.countAllListings()).toCounts(),
+            submissions = (if (shop != null) products.countSubmissionsOf(shop.id!!) else products.countAllSubmissions()).toCounts(),
+            reviews = (if (shop != null) feedback.countByStatusOf(shop.id!!) else feedback.countAllByStatus()).toCounts(),
+            pendingMessages = if (shop != null) messages.countPendingOf(shop.id!!) else messages.countPending(),
             orderStats = DashboardService.orderStatsOf(range, b, rows),
             salesStats = DashboardService.salesStatsOf(range, b, rows),
             topShops = top,
             generatedAt = Instant.now(clock),
+            shop = shop?.let { ShopRefView(it.id!!, it.name, it.status) },
+            granularity = b.granularity.name,
+        )
+    }
+
+    /**
+     * Every shop's figures for the period, one row per shop (shops without orders included), filtered by name and
+     * status, sorted and paged; [ShopStatsPage.totals] covers all the filtered shops.
+     */
+    @Transactional(readOnly = true)
+    @Cacheable(
+        cacheNames = ["shopStats"],
+        key = "#range + ':' + #zone + ':' + #from + ':' + #to + ':' + #q + ':' + #status + ':' + #sort + ':' + #asc + ':' + #page + ':' + #size",
+    )
+    fun shopStats(
+        range: DateRange, zone: String, from: LocalDate?, to: LocalDate?,
+        q: String?, status: ShopStatus?, sort: ShopStatsSort, asc: Boolean, page: Int, size: Int,
+    ): ShopStatsPage {
+        val z = DashboardService.zoneOf(zone)
+        val b = Buckets.of(range, ZonedDateTime.now(clock.withZone(z)), from, to)
+        val start = utc(b.start.toInstant())
+        val end = utc(b.end.toInstant())
+        val name = q?.trim()?.takeIf { it.isNotEmpty() }?.lowercase()?.let { "%" + it.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%" }
+        val filter = StringBuilder("WHERE 1 = 1")
+        val filterArgs = mutableListOf<Any>()
+        if (name != null) { filter.append(" AND LOWER(s.name) LIKE ? ESCAPE '\\'"); filterArgs += name }
+        if (status != null) { filter.append(" AND s.status = ?"); filterArgs += status.name }
+        val perShop = """
+            SELECT s.id, s.name, s.status,
+                   COUNT(o.id) AS submitted,
+                   NVL(SUM(o.item_count), 0) AS items,
+                   COUNT(CASE WHEN o.canceled_at IS NULL AND o.arrived_at IS NOT NULL THEN 1 END) AS completed,
+                   COUNT(o.canceled_at) AS canceled,
+                   NVL(SUM(CASE WHEN o.canceled_at IS NULL THEN o.sales_price END), 0) AS turnover,
+                   NVL(SUM(CASE WHEN o.canceled_at IS NULL THEN o.delivery_fee END), 0) AS delivery_fees,
+                   COUNT(CASE WHEN o.canceled_at IS NULL THEN o.id END) AS kept
+            FROM shops s LEFT JOIN orders o ON o.shop_id = s.id AND o.created_at >= ? AND o.created_at < ?
+            $filter
+            GROUP BY s.id, s.name, s.status
+        """.trimIndent()
+        val dir = if (asc) "ASC" else "DESC"
+        val sql = """
+            SELECT x.*,
+                   CASE WHEN x.submitted = 0 THEN 0 ELSE x.canceled / x.submitted END AS cancel_rate,
+                   CASE WHEN x.kept = 0 THEN 0 ELSE x.turnover / x.kept END AS avg_order
+            FROM ($perShop) x
+        """.trimIndent()
+        val safeSize = size.coerceIn(1, 500)
+        val safePage = page.coerceAtLeast(1)
+        val rows = jdbc.query(
+            "SELECT * FROM ($sql) ORDER BY ${sort.column} $dir NULLS LAST, id OFFSET ? ROWS FETCH NEXT ? ROWS ONLY",
+            { rs, _ ->
+                ShopStatsRow(
+                    rs.getLong("id"), rs.getString("name"), ShopStatus.valueOf(rs.getString("status")),
+                    rs.getLong("submitted"), rs.getLong("items"), rs.getLong("completed"), rs.getLong("canceled"),
+                    rs.getBigDecimal("cancel_rate").setScale(4, RoundingMode.HALF_UP).toDouble(),
+                    rs.getBigDecimal("turnover").setScale(2, RoundingMode.HALF_UP),
+                    rs.getBigDecimal("avg_order").setScale(2, RoundingMode.HALF_UP),
+                    rs.getBigDecimal("delivery_fees").setScale(2, RoundingMode.HALF_UP),
+                )
+            },
+            *(listOf<Any>(start, end) + filterArgs + listOf((safePage - 1) * safeSize, safeSize)).toTypedArray(),
+        )
+        val totals = jdbc.queryForObject(
+            """
+            SELECT COUNT(*), COUNT(CASE WHEN status = 'ACTIVE' THEN 1 END), NVL(SUM(submitted), 0), NVL(SUM(items), 0),
+                   NVL(SUM(completed), 0), NVL(SUM(canceled), 0), NVL(SUM(turnover), 0), NVL(SUM(delivery_fees), 0)
+            FROM ($perShop)
+            """.trimIndent(),
+            { rs, _ ->
+                ShopStatsTotals(
+                    rs.getLong(1), rs.getLong(2), rs.getLong(3), rs.getLong(4), rs.getLong(5), rs.getLong(6),
+                    rs.getBigDecimal(7).setScale(2, RoundingMode.HALF_UP), rs.getBigDecimal(8).setScale(2, RoundingMode.HALF_UP),
+                )
+            },
+            *(listOf<Any>(start, end) + filterArgs).toTypedArray(),
+        )!!
+        return ShopStatsPage(
+            rows, totals.shops, safePage, safeSize,
+            totals,
+            b.start.toLocalDate().toString(),
+            b.end.toLocalDate().minusDays(1).toString(),
         )
     }
 }

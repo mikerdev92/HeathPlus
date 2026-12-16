@@ -80,8 +80,10 @@ class ProductEditFragment : PageFragment() {
     override fun build(frame: PageFrame, savedInstanceState: Bundle?) {
         val ctx = requireContext()
         val back = { requireActivity().onBackPressedDispatcher.onBackPressed() }
-        frame.setHeader(ctx.whiteHeader(getString(R.string.product_edit_title), onMenu = {}, onBack = back, actions = listOf(
-            ctx.iconButton(R.drawable.ic_tb_eye, UiColors.Title, getString(R.string.preview)) { showPreview() })).view)
+        // Preview has its own permission (an owner always has it).
+        frame.setHeader(ctx.whiteHeader(getString(R.string.product_edit_title), onMenu = {}, onBack = back, actions = listOfNotNull(
+            if (com.healthplus.app.data.store.RoleAccess.previewProducts)
+                ctx.iconButton(R.drawable.ic_tb_eye, UiColors.Title, getString(R.string.preview)) { showPreview() } else null)).view)
         formBuilt = false
         // The form is built once the listing's details have loaded; a spinner or the failure (with Retry) until then.
         collect(vm.load) { r ->
@@ -152,7 +154,9 @@ class ProductEditFragment : PageFragment() {
             })
             // 4. Sales settings.
             addView(card(R.string.edit_section_sales) {
-                addView(switchRow(R.string.recommend_product, R.string.recommend_product_hint, d.recommended) { on ->
+                // Featured has its own permission: without it the switch shows the setting but cannot change it.
+                addView(switchRow(R.string.recommend_product, R.string.recommend_product_hint, d.recommended,
+                    enabled = com.healthplus.app.data.store.RoleAccess.featureProducts) { on ->
                     vm.update { copy(recommended = on) }
                 })
                 addView(ctx.divider(verticalMarginDp = 4))
@@ -188,7 +192,7 @@ class ProductEditFragment : PageFragment() {
     private fun render(d: ProductEditDraft) {
         currencyViews.forEach { (c, v) ->
             val on = c == d.currency
-            v.setTextColor(if (on) UiColors.White else UiColors.Title)
+            v.setTextColor(if (on) UiColors.OnColor else UiColors.Title)
             v.background = requireContext().pressable(if (on) UiColors.Blue else UiColors.White, 6, if (on) UiColors.Blue else UiColors.Border)
         }
         pricePrefix.text = d.currency.symbol
@@ -234,7 +238,7 @@ class ProductEditFragment : PageFragment() {
     private fun card(@StringRes title: Int, block: LinearLayout.() -> Unit): View {
         val ctx = requireContext()
         return ctx.vertical {
-            background = ctx.roundedDp(UiColors.White, 12)
+            background = ctx.roundedDp(UiColors.White, 16)
             padDp(16, 14, 16, 8)
             addView(ctx.text(getString(title), 16, UiColors.Title, bold = true), lp().apply { bottomMargin = ctx.dp(6) })
             block()
@@ -307,7 +311,7 @@ class ProductEditFragment : PageFragment() {
             gravity = Gravity.CENTER_VERTICAL
             minimumHeight = ctx.dp(44)
             padDp(10, 0, 4, 0)
-            background = ctx.pressable(UiColors.White, 6, UiColors.Border)
+            background = ctx.pressable(UiColors.White, 12, UiColors.Border)
             addView(ctx.icon(R.drawable.ic_tb_calendar, UiColors.Grey, 18), lp(ctx.dp(18), ctx.dp(18)).apply { rightMargin = ctx.dp(8) })
             addView(label, lp(0, WRAP, 1f))
             addView(clear)
@@ -328,16 +332,17 @@ class ProductEditFragment : PageFragment() {
     }
 
     /** Title with a short explanation below at the left, a switch at the right; the whole row toggles. */
-    private fun switchRow(@StringRes title: Int, @StringRes hint: Int, checked: Boolean, onChange: (Boolean) -> Unit): View {
+    private fun switchRow(@StringRes title: Int, @StringRes hint: Int, checked: Boolean, enabled: Boolean = true, onChange: (Boolean) -> Unit): View {
         val ctx = requireContext()
         val sw = SwitchCompat(ctx).apply {
             isChecked = checked
+            isEnabled = enabled
             setOnCheckedChangeListener { _, on -> onChange(on) }
         }
         return ctx.horizontal {
             gravity = Gravity.CENTER_VERTICAL
             padDp(0, 8)
-            onClick { sw.toggle() }
+            if (enabled) onClick { sw.toggle() } else alpha = 0.6f
             addView(ctx.vertical {
                 addView(ctx.text(getString(title), 15, UiColors.Title))
                 addView(ctx.text(getString(hint), 12, UiColors.Grey), lp().apply { topMargin = ctx.dp(2) })
@@ -365,7 +370,7 @@ class ProductEditFragment : PageFragment() {
                     gravity = Gravity.TOP
                     addView(ctx.productImage(l.product, 96), lp(ctx.dp(96), ctx.dp(96)))
                     addView(ctx.vertical {
-                        if (d.recommended) addView(ctx.text(getString(R.string.recommended_badge), 11, UiColors.White, bold = true) {
+                        if (d.recommended) addView(ctx.text(getString(R.string.recommended_badge), 11, UiColors.OnColor, bold = true) {
                             background = ctx.roundedDp(PriceColor, 4)
                             padDp(6, 2)
                         }, lp(WRAP, WRAP).apply { bottomMargin = ctx.dp(4) })

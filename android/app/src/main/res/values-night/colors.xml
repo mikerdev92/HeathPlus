@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Dark theme (Settings → Theme, or the phone's dark theme when set to System). Matches UiColors' dark values. -->
+    <color name="splash_background">#0B1220</color>
+    <color name="hp_blue">#3B82F6</color>
+    <color name="hp_title">#F1F5F9</color>
+    <color name="hp_surface">#141D2C</color>
+    <color name="hp_auth_field">#E0141D2C</color>
+    <bool name="hp_light_status_bar">false</bool>
+</resources>

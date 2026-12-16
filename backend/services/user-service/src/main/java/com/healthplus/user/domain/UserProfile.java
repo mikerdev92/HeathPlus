@@ -92,10 +92,13 @@ public class UserProfile {
     public Long getId() { return id; }
     public String getCid() { return cid; }
     public String getNetId() { return netId; }
+    public void setNetId(String netId) { this.netId = netId; }
     public String getMobile() { return mobile; }
     public void setMobile(String mobile) { this.mobile = mobile; }
     public Gender getGender() { return gender; }
+    public void setGender(Gender gender) { this.gender = gender; }
     public LocalDate getBirthday() { return birthday; }
+    public void setBirthday(LocalDate birthday) { this.birthday = birthday; }
     public String getJob() { return job; }
     public void setJob(String job) { this.job = job; }
     public String getEmail() { return email; }

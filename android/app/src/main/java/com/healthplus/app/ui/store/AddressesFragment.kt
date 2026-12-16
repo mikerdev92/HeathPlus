@@ -93,7 +93,7 @@ class AddressesFragment : MainPageFragment() {
         frame.setHeader(whiteHeader(getString(if (pick) R.string.ad_pick_title else R.string.mp_addresses), onBack = if (pick) ({ nav.back() }) else null).view)
         list = ctx.vertical { padDp(12) }
         val offline = ctx.offlineStrip(vm::load)
-        val add = ctx.text("+ " + getString(R.string.ad_add), 15, UiColors.White, bold = true, maxLines = 1) {
+        val add = ctx.text("+ " + getString(R.string.ad_add), 15, UiColors.OnColor, bold = true, maxLines = 1) {
             gravity = Gravity.CENTER
             background = ctx.pressable(UiColors.Blue, 20)
             onClick { edit(null) }

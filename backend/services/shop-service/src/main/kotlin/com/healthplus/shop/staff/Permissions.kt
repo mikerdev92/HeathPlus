@@ -29,7 +29,7 @@ object Permissions {
 
     fun defaultsFor(role: BuiltinRole): Set<String> = when (role) {
         BuiltinRole.MANAGER -> ALL
-        BuiltinRole.PHARMACIST -> groups("PRODUCTS", "STORAGE", "SERVICE") + setOf("ORDER_PROGRESS", "ORDER_DETAILS", "ORDER_ACCEPT", "ORDER_PACKING")
+        BuiltinRole.PHARMACIST -> groups("PRODUCTS", "STORAGE", "SERVICE") + setOf("ORDER_PROGRESS", "ORDER_DETAILS", "ORDER_HISTORY", "ORDER_ACCEPT", "ORDER_PACKING")
         BuiltinRole.CASHIER -> groups("ORDER") + setOf("FINANCE_WALLET", "FINANCE_INVOICES", "PRODUCT_INQUIRY")
         BuiltinRole.WAREHOUSE -> groups("STORAGE", "CONSIGNMENT") +
             setOf("PRODUCT_INQUIRY", "PRODUCT_INVENTORY", "PRODUCT_INVENTORY_DOWNLOAD", "HISTORY_INVENTORY", "DELIVERY_ORDER_SHIPPING")

@@ -86,6 +86,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.Locale
 import javax.inject.Inject
+import com.healthplus.app.ui.kit.tone
 
 /** What the shared Reset password / Edit forms need from an employee or a deliverer. */
 private data class Person(val id: Long, val name: String, val username: String, val roleId: Long, val phones: List<String>)
@@ -169,7 +170,7 @@ class EmployeeManagementFragment : MainPageFragment() {
                     onClick {
                         showPersonForm(null, deliverer = vm.state.value.tab == EmployeeTab.DELIVERERS)
                     }
-                    addView(ctx.icon(R.drawable.ic_tb_plus, UiColors.White, 28), flp(ctx.dp(28), ctx.dp(28), Gravity.CENTER))
+                    addView(ctx.icon(R.drawable.ic_tb_plus, UiColors.OnColor, 28), flp(ctx.dp(28), ctx.dp(28), Gravity.CENTER))
                 }
                 addView(fab, flp(ctx.dp(56), ctx.dp(56), Gravity.BOTTOM or Gravity.END).apply { setMargins(0, 0, ctx.dp(20), ctx.dp(20)) })
             }, lp(MATCH, 0, 1f))
@@ -231,7 +232,7 @@ class EmployeeManagementFragment : MainPageFragment() {
             lazy.submit(listOf({ rolesHead() }), s.roles.map { r -> { roleCard(r) } }, emptyList(), same)
             return
         }
-        fab.visibility = View.VISIBLE
+        fab.visibility = if (com.healthplus.app.data.store.RoleAccess.addStaff) View.VISIBLE else View.GONE
         toolBox.visibility = View.VISIBLE
         toolDivider.visibility = View.VISIBLE
         val employees = s.tab == EmployeeTab.EMPLOYEES
@@ -275,22 +276,43 @@ class EmployeeManagementFragment : MainPageFragment() {
     }
 
     /** White card with the person's lines, then Edit / Delete at the bottom right. */
-    private fun card(body: LinearLayout.() -> Unit, onEdit: () -> Unit, onDelete: () -> Unit, onReset: (() -> Unit)? = null): View {
+    private fun card(body: LinearLayout.() -> Unit, onEdit: () -> Unit, onDelete: () -> Unit, onReset: (() -> Unit)? = null,
+                     banned: Boolean = false, onBan: (() -> Unit)? = null): View {
         val ctx = requireContext()
         return ctx.frame { padDp(0, 10, 0, 0) }.apply {
             addView(ctx.vertical {
-                background = ctx.roundedDp(UiColors.White, 10)
+                background = ctx.roundedDp(UiColors.White, 14)
                 padDp(14, 12, 14, 6)
                 body()
                 addView(ctx.horizontal {
                     gravity = Gravity.END or Gravity.CENTER_VERTICAL
-                    if (onReset != null) addView(textButton(R.string.mg_emp_reset_password, UiColors.Title, onReset),
+                    // Only what the staff member's role allows (an owner sees all).
+                    // Staff approval status: Ban / Allow again.
+                    if (onBan != null && com.healthplus.app.data.store.RoleAccess.approveStaff) addView(textButton(
+                        if (banned) R.string.mg_emp_allow else R.string.mg_emp_ban, if (banned) UiColors.Green else UiColors.Amber, onBan),
                         lp(WRAP, WRAP).apply { rightMargin = ctx.dp(4) })
-                    addView(textButton(R.string.mg_emp_edit, UiColors.Blue, onEdit))
-                    addView(textButton(R.string.mg_emp_delete, UiColors.Price, onDelete), lp(WRAP, WRAP).apply { leftMargin = ctx.dp(4) })
+                    if (onReset != null && com.healthplus.app.data.store.RoleAccess.staffPasswords) addView(textButton(R.string.mg_emp_reset_password, UiColors.Title, onReset),
+                        lp(WRAP, WRAP).apply { rightMargin = ctx.dp(4) })
+                    if (com.healthplus.app.data.store.RoleAccess.editStaff) {
+                        addView(textButton(R.string.mg_emp_edit, UiColors.Blue, onEdit))
+                        addView(textButton(R.string.mg_emp_delete, UiColors.Price, onDelete), lp(WRAP, WRAP).apply { leftMargin = ctx.dp(4) })
+                    }
                 }, lp().apply { topMargin = ctx.dp(4) })
             }, flp(MATCH, FrameLayout.LayoutParams.WRAP_CONTENT))
         }
+    }
+
+    /** Ban (the member can no longer open the shop) or allow again; asks first. */
+    private fun confirmBan(id: Long, name: String, banned: Boolean) {
+        track(requireContext().confirmPopup(
+            icon = if (banned) R.drawable.ic_tb_shield_check else R.drawable.ic_tb_alert_circle,
+            message = getString(if (banned) R.string.mg_emp_allow_confirm else R.string.mg_emp_ban_confirm, name),
+            detail = getString(if (banned) R.string.mg_emp_allow_detail else R.string.mg_emp_ban_detail),
+            confirmLabel = getString(if (banned) R.string.mg_emp_allow else R.string.mg_emp_ban),
+            cancelLabel = getString(R.string.cancel),
+            accent = if (banned) UiColors.Blue else UiColors.Price,
+            onConfirm = { vm.setBanned(id, !banned) { f -> toastResult(f, if (banned) R.string.mg_emp_allowed else R.string.mg_emp_banned) } },
+        ))
     }
 
     private fun textButton(@StringRes label: Int, color: Int, onTap: () -> Unit): View {
@@ -324,9 +346,9 @@ class EmployeeManagementFragment : MainPageFragment() {
     private fun personHead(name: String, username: String, role: String, status: EmployeeStatus): View {
         val ctx = requireContext()
         val (fg, bg) = when (status) {
-            EmployeeStatus.ACTIVE -> 0xFF1E8E3E.toInt() to 0xFFE6F4EA.toInt()
+            EmployeeStatus.ACTIVE -> tone(0xFF1E8E3E.toInt()) to tone(0xFFE6F4EA.toInt())
             EmployeeStatus.INACTIVE -> UiColors.Grey to UiColors.PageGrey
-            EmployeeStatus.DISABLED -> UiColors.Price to 0xFFFDECEC.toInt()
+            EmployeeStatus.DISABLED -> UiColors.Price to tone(0xFFFDECEC.toInt())
         }
         return ctx.horizontal {
             gravity = Gravity.CENTER_VERTICAL
@@ -351,7 +373,8 @@ class EmployeeManagementFragment : MainPageFragment() {
             addView(line(R.string.mg_emp_last_joined, e.lastJoinedAt))
             addView(line(R.string.mg_emp_device, e.joinDevice?.let { getString(it.label()) } ?: e.device))
             if (e.joinDevice != null) addView(ctx.text(e.device, 12, UiColors.Grey, maxLines = 1) { gravity = Gravity.END }, lp(MATCH, WRAP))
-        }, onEdit = { showPersonForm(e.person(), deliverer = false) }, onReset = { showResetPassword(e.person(), deliverer = false) }, onDelete = {
+        }, banned = e.status == EmployeeStatus.DISABLED, onBan = { confirmBan(e.id, e.name, e.status == EmployeeStatus.DISABLED) },
+            onEdit = { showPersonForm(e.person(), deliverer = false) }, onReset = { showResetPassword(e.person(), deliverer = false) }, onDelete = {
             confirmDelete(getString(R.string.mg_emp_delete_confirm, e.name)) {
                 vm.deleteEmployee(e.id) { f -> toastResult(f, R.string.mg_emp_deleted) }
             }
@@ -377,7 +400,8 @@ class EmployeeManagementFragment : MainPageFragment() {
                     lp(WRAP, WRAP).apply { leftMargin = ctx.dp(4) })
             })
             addView(line(R.string.mg_emp_device, d.joinDevice?.let { getString(it.label()) } ?: EmployeeRepository.NEVER))
-        }, onEdit = { showPersonForm(d.person(), deliverer = true) }, onReset = { showResetPassword(d.person(), deliverer = true) }, onDelete = {
+        }, banned = d.status == EmployeeStatus.DISABLED, onBan = { confirmBan(d.id, d.name, d.status == EmployeeStatus.DISABLED) },
+            onEdit = { showPersonForm(d.person(), deliverer = true) }, onReset = { showResetPassword(d.person(), deliverer = true) }, onDelete = {
             confirmDelete(getString(R.string.mg_dlv_delete_confirm, d.name)) {
                 vm.deleteDeliverer(d.id) { f -> toastResult(f, R.string.mg_dlv_deleted) }
             }
@@ -398,7 +422,7 @@ class EmployeeManagementFragment : MainPageFragment() {
                     addView(ctx.text(getString(R.string.mg_role_access_note), 13, UiColors.Grey), lp().apply { topMargin = ctx.dp(2) })
                 }, lp(0, WRAP, 1f).apply { leftMargin = ctx.dp(10) })
             })
-            addView(ctx.horizontal {
+            if (com.healthplus.app.data.store.RoleAccess.manageRoles) addView(ctx.horizontal {
                 gravity = Gravity.END or Gravity.CENTER_VERTICAL
                 addView(ctx.horizontal {
                     gravity = Gravity.CENTER_VERTICAL
@@ -421,7 +445,7 @@ class EmployeeManagementFragment : MainPageFragment() {
         val all = r.permissions.size == Permission.entries.size
         return ctx.frame { padDp(0, 0, 0, 10) }.apply {
             addView(ctx.vertical {
-                background = ctx.roundedDp(UiColors.White, 10)
+                background = ctx.roundedDp(UiColors.White, 14)
                 padDp(14, 12, 14, 4)
                 addView(ctx.horizontal {
                     gravity = Gravity.CENTER_VERTICAL
@@ -443,7 +467,7 @@ class EmployeeManagementFragment : MainPageFragment() {
                 if (!all && areas.isNotEmpty()) addView(ctx.text(areas.joinToString(" · ") { getString(it.label()) }, 13, UiColors.Title,
                     maxLines = 3), lp().apply { topMargin = ctx.dp(4) })
                 // Delete at the bottom right (asks first).
-                addView(ctx.horizontal {
+                if (com.healthplus.app.data.store.RoleAccess.manageRoles) addView(ctx.horizontal {
                     gravity = Gravity.END or Gravity.CENTER_VERTICAL
                     addView(textButton(R.string.mg_emp_delete, UiColors.Price) {
                         val roleName = r.builtIn?.let { getString(it.label()) } ?: r.name
@@ -510,7 +534,7 @@ class EmployeeManagementFragment : MainPageFragment() {
             gravity = Gravity.CENTER_VERTICAL
             minimumHeight = ctx.dp(44)
             padDp(12, 0)
-            background = ctx.pressable(UiColors.White, 6, UiColors.Border)
+            background = ctx.pressable(UiColors.White, 12, UiColors.Border)
             onClick { view?.hideKeyboard(); roleSheet(roleId) { roleId = it; refreshRole() } }
             addView(roleValue, lp(0, WRAP, 1f))
             addView(ctx.icon(R.drawable.ic_tb_chevron_down, UiColors.Grey, 18), lp(ctx.dp(18), ctx.dp(18)))
@@ -756,7 +780,7 @@ class EmployeeManagementFragment : MainPageFragment() {
             gravity = Gravity.CENTER_VERTICAL
             minimumHeight = ctx.dp(44)
             padDp(12, 0)
-            background = ctx.pressable(UiColors.White, 6, UiColors.Border)
+            background = ctx.pressable(UiColors.White, 12, UiColors.Border)
             onClick(onTap)
             addView(value, lp(0, WRAP, 1f))
             addView(ctx.icon(R.drawable.ic_tb_chevron_down, UiColors.Grey, 18), lp(ctx.dp(18), ctx.dp(18)))
@@ -946,6 +970,7 @@ class EmployeeManagementViewModel @Inject constructor(
     }
 
     fun deleteEmployee(id: Long, done: (com.healthplus.app.core.ApiResult.Failure?) -> Unit) = run(done) { repo.deleteStaff(id) }
+    fun setBanned(id: Long, banned: Boolean, done: (com.healthplus.app.core.ApiResult.Failure?) -> Unit) = run(done) { repo.setBanned(id, banned) }
     fun deleteDeliverer(id: Long, done: (com.healthplus.app.core.ApiResult.Failure?) -> Unit) = run(done) { repo.deleteStaff(id) }
 
     /** Adds an employee or a [deliverer]; a taken user ID comes back as code USERNAME_TAKEN. */

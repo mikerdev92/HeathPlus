@@ -57,6 +57,7 @@ import com.healthplus.app.ui.kit.syncStatusView
 import com.healthplus.app.ui.kit.toastResult
 import java.util.Locale
 import javax.inject.Inject
+import com.healthplus.app.ui.kit.tone
 
 /** Financial → Bill list. Tabs: Waiting payment, Waiting confirm, Completed; one card per bill. */
 @AndroidEntryPoint
@@ -142,7 +143,7 @@ class BillListFragment : MainPageFragment() {
                     gravity = Gravity.CENTER_VERTICAL
                     minimumHeight = ctx.dp(44)
                     padDp(10, 0)
-                    background = ctx.roundedDp(UiColors.White, 6, UiColors.Border)
+                    background = ctx.roundedDp(UiColors.White, 12, UiColors.Border)
                     onClick {
                         val list = BillPayMethod.entries
                         methodSheet(list.indexOf(vm.payMethod)) { vm.payMethod = list[it]; refresh(); error.visibility = View.GONE }
@@ -226,13 +227,13 @@ class BillListFragment : MainPageFragment() {
             addView(ctx.text(value, 14, color, bold = bold, maxLines = 1))
         }
         val (fg, bg) = when (b.status) {
-            BillStatus.WAITING_PAYMENT -> UiColors.Price to 0xFFFDECEC.toInt()
-            BillStatus.WAITING_CONFIRM -> UiColors.Amber to 0xFFFFF4E0.toInt()
-            BillStatus.COMPLETED -> 0xFF1E8E3E.toInt() to 0xFFE6F4EA.toInt()
+            BillStatus.WAITING_PAYMENT -> UiColors.Price to tone(0xFFFDECEC.toInt())
+            BillStatus.WAITING_CONFIRM -> UiColors.Amber to tone(0xFFFFF4E0.toInt())
+            BillStatus.COMPLETED -> tone(0xFF1E8E3E.toInt()) to tone(0xFFE6F4EA.toInt())
         }
         return ctx.frame { padDp(0, 10, 0, 0) }.apply {
             addView(ctx.vertical {
-                background = ctx.pressable(UiColors.White, 10)
+                background = ctx.pressable(UiColors.White, 14)
                 padDp(14, 12)
                 onClick { openPayment(b.number) }
                 addView(ctx.horizontal {

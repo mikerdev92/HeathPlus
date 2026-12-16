@@ -17,6 +17,8 @@ import androidx.fragment.app.viewModels
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.healthplus.app.R
+import com.healthplus.app.ui.delivery.lockAll
+import com.healthplus.app.ui.common.sheetRow
 import com.healthplus.app.core.ApiResult
 import com.healthplus.app.data.remote.SyncStatus
 import com.healthplus.app.ui.kit.toastResult
@@ -100,22 +102,24 @@ class ManagementInfoFragment : MainPageFragment() {
         frame.setHeader(whiteHeader(getString(R.string.menu_management_info)).view)
         body = ctx.vertical { padDp(12, 12, 12, 16) }
         error = ctx.text("", 13, UiColors.Price) { visibility = View.GONE; padDp(16, 8, 16, 0) }
-        saveButton = ctx.text(getString(R.string.ms_save), 15, UiColors.White, bold = true, maxLines = 1) {
+        saveButton = ctx.text(getString(R.string.ms_save), 15, UiColors.OnColor, bold = true, maxLines = 1) {
             gravity = Gravity.CENTER
             onClick { save() }
         }
+        // Company information has its own permission; without it the form is only shown (no Save).
+        val canCompany = com.healthplus.app.data.store.AppMode.can("SITE_COMPANY")
         frame.setBody(ctx.vertical {
             setBackgroundColor(UiColors.PageGrey)
             addView(syncStatusView(vm.sync) { vm.load() })
             addView(ctx.vScroll(body), lp(MATCH, 0, 1f))
-            addView(ctx.vertical {
+            if (canCompany) addView(ctx.vertical {
                 setBackgroundColor(UiColors.White)
                 addView(ctx.divider())
                 addView(error, lp(MATCH, WRAP))
                 addView(saveButton, lp(MATCH, ctx.dp(48)).apply { setMargins(ctx.dp(16), ctx.dp(10), ctx.dp(16), ctx.dp(12)) })
             }, lp(MATCH, WRAP))
         })
-        onBack({ vm.changed && !leaving }) { confirmDiscard() }
+        onBack({ canCompany && vm.changed && !leaving }) { confirmDiscard() }
         collect(vm.draft) { d -> if (d != null && !built) { built = true; renderForm(d) } }
         collect(vm.saving) { syncSave() }
     }
@@ -129,6 +133,20 @@ class ManagementInfoFragment : MainPageFragment() {
     private fun renderForm(d: ManagementInfo) {
         val ctx = requireContext()
         body.removeAllViews()
+
+        // About us and Team: their own page (each with its own permission).
+        body.addView(ctx.vertical {
+            background = ctx.roundedDp(UiColors.White, 14)
+            padDp(0, 6)
+            addView(ctx.sheetRow(R.drawable.ic_tb_building_store, getString(R.string.site_about)) { nav.openSitePages(0) })
+            addView(ctx.sheetRow(R.drawable.ic_tb_users, getString(R.string.site_team)) { nav.openSitePages(1) })
+        }, lp().apply { bottomMargin = ctx.dp(12) })
+        if (!com.healthplus.app.data.store.AppMode.can("SITE_COMPANY")) body.addView(ctx.text(getString(R.string.site_company_view_only), 13,
+            UiColors.Grey, maxLines = 3) {
+            background = ctx.roundedDp(UiColors.SoftAmber, 10)
+            padDp(12, 10)
+        }, lp().apply { bottomMargin = ctx.dp(12) })
+        val formStart = body.childCount
 
         // Main product types
         typesBox = ctx.vertical()
@@ -190,7 +208,7 @@ class ManagementInfoFragment : MainPageFragment() {
 
         // Switches
         body.addView(ctx.vertical {
-            background = ctx.roundedDp(UiColors.White, 10)
+            background = ctx.roundedDp(UiColors.White, 14)
             addView(switchRow(R.string.ms_sw_price, R.string.ms_sw_price_hint, d.priceDiscussion) { on -> vm.edit { it.copy(priceDiscussion = on) } })
             addView(ctx.divider())
             addView(switchRow(R.string.ms_sw_capacity, R.string.ms_sw_capacity_hint, d.exceedDeliveryCapacity) { on ->
@@ -200,7 +218,10 @@ class ManagementInfoFragment : MainPageFragment() {
             addView(switchRow(R.string.ms_sw_storage, R.string.ms_sw_storage_hint, d.storageManaged) { on -> vm.edit { it.copy(storageManaged = on) } })
             addView(ctx.divider())
             addView(switchRow(R.string.ms_sw_returns, R.string.ms_sw_returns_hint, d.returnsManaged) { on -> vm.edit { it.copy(returnsManaged = on) } })
+            addView(switchRow(R.string.ms_sw_packing, R.string.ms_sw_packing_hint, d.packingRequired) { on -> vm.edit { it.copy(packingRequired = on) } })
         }, lp().apply { topMargin = ctx.dp(12) })
+        // View only without "Modifying company information": the form is greyed out and cannot be changed.
+        if (!com.healthplus.app.data.store.AppMode.can("SITE_COMPANY")) for (i in formStart until body.childCount) body.getChildAt(i).lockAll()
         syncSave()
     }
 
@@ -208,7 +229,7 @@ class ManagementInfoFragment : MainPageFragment() {
     private fun card(@StringRes title: Int, content: View): View {
         val ctx = requireContext()
         return ctx.vertical {
-            background = ctx.roundedDp(UiColors.White, 10)
+            background = ctx.roundedDp(UiColors.White, 14)
             padDp(16, 12, 16, 14)
             addView(ctx.text(getString(title), 15, UiColors.Title, bold = true) { padDp(0, 0, 0, 8) })
             addView(content, lp(MATCH, WRAP))
@@ -234,6 +255,8 @@ class ManagementInfoFragment : MainPageFragment() {
                 repeat(PER_ROW - chunk.size) { addView(View(ctx), lp(0, ctx.dp(36), 1f).apply { leftMargin = ctx.dp(8) }) }
             }, lp().apply { if (row > 0) topMargin = ctx.dp(8) })
         }
+        // Rebuilt chips stay locked for a view-only role (the card around them is already greyed out).
+        if (!com.healthplus.app.data.store.AppMode.can("SITE_COMPANY")) { typesBox.lockAll(); typesBox.alpha = 1f }
     }
 
     private fun typeChip(c: TypeChip): View {

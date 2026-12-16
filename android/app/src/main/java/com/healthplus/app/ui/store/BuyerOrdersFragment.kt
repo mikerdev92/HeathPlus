@@ -137,7 +137,7 @@ class BuyerOrdersFragment : MainPageFragment() {
                     padDp(0, 50)
                     addView(ctx.icon(R.drawable.ic_tb_receipt, UiColors.Disabled, 48))
                     addView(ctx.text(getString(R.string.bo_empty), 14, UiColors.Grey), lp(WRAP, WRAP).apply { topMargin = ctx.dp(10) })
-                    addView(ctx.text(getString(R.string.cart_go_shopping), 14, UiColors.White, bold = true) {
+                    addView(ctx.text(getString(R.string.cart_go_shopping), 14, UiColors.OnColor, bold = true) {
                         gravity = Gravity.CENTER; padDp(24, 0)
                         background = ctx.pressable(UiColors.Blue, 20)
                         onClick { nav.openUserTab(UserTab.HOME) }
@@ -176,7 +176,7 @@ class BuyerOrdersFragment : MainPageFragment() {
         val ctx = requireContext()
         return ctx.card {
             onClick { nav.openBuyerOrder(o.id) }
-            background = ctx.pressable(UiColors.White, 8)
+            background = ctx.pressable(UiColors.White, 14)
             addView(ctx.horizontal {
                 addView(ctx.icon(R.drawable.ic_tb_building_store, UiColors.Title, 16))
                 addView(ctx.text(o.shopName, 14, UiColors.Title, bold = true, maxLines = 1), lp(0, WRAP, 1f).apply { leftMargin = ctx.dp(6) })

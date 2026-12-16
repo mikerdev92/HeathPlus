@@ -62,6 +62,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import javax.inject.Inject
+import com.healthplus.app.ui.kit.tone
 
 /**
  * Analytical statistics → Products ("Analyze / Products") and → Product types ("Analyze / Product types"), the same
@@ -234,7 +235,7 @@ class ProductStatsFragment : MainPageFragment() {
             addView(ctx.text(value, 15, color, bold = true, maxLines = 1))
         }
         return ctx.frame { padDp(0, 10, 0, 0) }.apply { addView(ctx.vertical {
-            background = ctx.roundedDp(UiColors.White, 10)
+            background = ctx.roundedDp(UiColors.White, 14)
             padDp(14, 12)
             addView(ctx.text(getString(R.string.pst_type), 12, UiColors.Grey))
             addView(ctx.text(getString(kind.label()), 16, UiColors.Title, bold = true, maxLines = 1))
@@ -258,7 +259,7 @@ class ProductStatsFragment : MainPageFragment() {
             addView(ctx.text(value, 13, color, maxLines = 1), lp(0, WRAP, 1f))
         }
         return ctx.frame { padDp(0, 10, 0, 0) }.apply { addView(ctx.vertical {
-            background = ctx.roundedDp(UiColors.White, 10)
+            background = ctx.roundedDp(UiColors.White, 14)
             padDp(14, 12, 14, 8)
             // Tapping the card opens the product's history ("More" keeps its own tap).
             onClick { nav.openProductHistory(l.product.id, vm.list.value.range) }
@@ -314,7 +315,7 @@ class ProductStatsFragment : MainPageFragment() {
         val ctx = requireContext()
         val c: SalesCount = s.count
         return ctx.vertical {
-            background = ctx.roundedDp(UiColors.White, 12)
+            background = ctx.roundedDp(UiColors.White, 16)
             padDp(16)
             if (item == StatsMenuItem.VISITORS) {
                 // Fixed network / Mobile network: the chart draws the selected one.
@@ -322,7 +323,7 @@ class ProductStatsFragment : MainPageFragment() {
                     VisitorNetwork.entries.forEachIndexed { i, n ->
                         val on = n == s.network
                         val label = getString(if (n == VisitorNetwork.FIXED) R.string.vis_fixed else R.string.vis_mobile)
-                        addView(ctx.text(label, 13, if (on) UiColors.White else UiColors.Title, bold = on, maxLines = 1) {
+                        addView(ctx.text(label, 13, if (on) UiColors.OnColor else UiColors.Title, bold = on, maxLines = 1) {
                             gravity = Gravity.CENTER
                             background = ctx.roundedDp(if (on) UiColors.Blue else UiColors.White, 16, if (on) UiColors.Blue else UiColors.Border)
                             padDp(12, 6)
@@ -360,7 +361,7 @@ class ProductStatsFragment : MainPageFragment() {
             padDp(0, 8)
             addView(ctx.frame {
                 background = ctx.roundedDp(if (on) color else UiColors.White, 4, color, 1.5f)
-                if (on) addView(ctx.icon(R.drawable.ic_tb_check, UiColors.White, 14), flp(ctx.dp(14), ctx.dp(14), Gravity.CENTER))
+                if (on) addView(ctx.icon(R.drawable.ic_tb_check, UiColors.OnColor, 14), flp(ctx.dp(14), ctx.dp(14), Gravity.CENTER))
             }, lp(ctx.dp(18), ctx.dp(18)))
             addView(ctx.text(getString(label), 14, UiColors.Title), lp(WRAP, WRAP).apply { leftMargin = ctx.dp(6) })
             contentDescription = getString(label)
@@ -423,7 +424,7 @@ class ProductStatsFragment : MainPageFragment() {
         /** Product list periods, in the order asked for (Recent 30 days first). */
         val LIST_RANGES = listOf(SummaryRange.LAST_30_DAYS, SummaryRange.TODAY, SummaryRange.YESTERDAY, SummaryRange.THIS_WEEK,
             SummaryRange.THIS_MONTH, SummaryRange.LAST_7_DAYS)
-        private val PREVIOUS_COLOR = 0xFFA0A7B1.toInt()
+        private val PREVIOUS_COLOR get() = tone(0xFFA0A7B1.toInt())
     }
 }
 

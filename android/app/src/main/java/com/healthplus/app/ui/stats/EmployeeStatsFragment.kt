@@ -182,7 +182,7 @@ class EmployeeStatsFragment : MainPageFragment() {
     private fun summary(vararg rows: Pair<Int, String>): View {
         val ctx = requireContext()
         return ctx.vertical {
-            background = ctx.roundedDp(UiColors.White, 12)
+            background = ctx.roundedDp(UiColors.White, 16)
             padDp(16, 6, 16, 6)
             rows.forEachIndexed { i, (label, value) ->
                 if (i > 0) addView(ctx.divider())
@@ -211,7 +211,7 @@ class EmployeeStatsFragment : MainPageFragment() {
             }
         }
         return ctx.vertical {
-            background = ctx.roundedDp(UiColors.White, 12)
+            background = ctx.roundedDp(UiColors.White, 16)
             padDp(4, 4, 4, 4)
             addView(row(columns.map { getString(it.first) }, header = true))
             if (rows.isEmpty()) {

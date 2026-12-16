@@ -142,7 +142,7 @@ class ProductHistoryFragment : PageFragment() {
         val ctx = requireContext()
         return ctx.frame { padDp(0, 12, 0, 0) }.apply {
             addView(ctx.vertical {
-                background = ctx.roundedDp(UiColors.White, 12)
+                background = ctx.roundedDp(UiColors.White, 16)
                 padDp(14, 12)
                 block()
             }, flp(MATCH, android.widget.FrameLayout.LayoutParams.WRAP_CONTENT))
@@ -236,7 +236,7 @@ class ProductHistoryFragment : PageFragment() {
             padDp(0, 8)
             addView(ctx.frame {
                 background = ctx.roundedDp(if (on) color else UiColors.White, 4, color, 1.5f)
-                if (on) addView(ctx.icon(R.drawable.ic_tb_check, UiColors.White, 14), flp(ctx.dp(14), ctx.dp(14), Gravity.CENTER))
+                if (on) addView(ctx.icon(R.drawable.ic_tb_check, UiColors.OnColor, 14), flp(ctx.dp(14), ctx.dp(14), Gravity.CENTER))
             }, lp(ctx.dp(18), ctx.dp(18)))
             addView(ctx.text(getString(label), 14, UiColors.Title), lp(WRAP, WRAP).apply { leftMargin = ctx.dp(6) })
             contentDescription = getString(label)
@@ -253,7 +253,7 @@ class ProductHistoryFragment : PageFragment() {
         }
         return ctx.frame { padDp(0, 0, 0, 8) }.apply {
             addView(ctx.vertical {
-                background = ctx.roundedDp(UiColors.White, 10)
+                background = ctx.roundedDp(UiColors.White, 14)
                 padDp(14, 10)
                 addView(ctx.horizontal {
                     addView(ctx.text(p.label, 14, UiColors.Title, bold = true), lp(0, WRAP, 1f))

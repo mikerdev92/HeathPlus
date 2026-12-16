@@ -27,6 +27,8 @@ captures/
 # Node / Next.js
 node_modules/
 .next/
+.next-test/
+.next-dev/
 next-env.d.ts
 *.tsbuildinfo
 coverage/

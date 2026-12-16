@@ -1,9 +1,10 @@
 "use client";
 
 import {
+  BarChartOutlined,
   AppstoreOutlined,
   AuditOutlined,
-  BellOutlined,
+  InboxOutlined,
   CameraOutlined,
   CheckSquareOutlined,
   CommentOutlined,
@@ -26,12 +27,14 @@ import {
   StarOutlined,
   TeamOutlined,
 } from "@ant-design/icons";
-import { Badge, Button, Dropdown, Layout, Menu, Space, Spin, Typography } from "antd";
+import { Badge, Button, Dropdown, Layout, Menu, Space, Spin, Tooltip, Typography } from "antd";
 import type { MenuProps } from "antd";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { LanguageSwitch } from "@/components/LanguageSwitch";
+import { ThemeSwitch } from "@/components/ThemeSwitch";
+import { NotificationBell } from "@/components/NotificationBell";
 import { useI18n } from "@/i18n/I18nProvider";
 import type { MessageKey } from "@/i18n/messages";
 import { dashboardApi } from "@/lib/api";
@@ -42,7 +45,13 @@ type NavItem = { href: string; key: MessageKey; icon: React.ReactNode; perm: Per
 type NavGroup = { key: MessageKey; items: NavItem[] };
 
 const groups: NavGroup[] = [
-  { key: "nav.dashboard", items: [{ href: "/", key: "nav.dashboard", icon: <DashboardOutlined />, perm: "dashboard:view" }] },
+  {
+    key: "nav.analytics",
+    items: [
+      { href: "/", key: "nav.dashboard", icon: <DashboardOutlined />, perm: "dashboard:view" },
+      { href: "/stats", key: "nav.stats", icon: <BarChartOutlined />, perm: "dashboard:view" },
+    ],
+  },
   {
     key: "nav.commerce",
     items: [
@@ -98,7 +107,7 @@ function useWaiting(enabled: boolean): Waiting | null {
   const [waiting, setWaiting] = useState<Waiting | null>(null);
   const load = useCallback(async () => {
     try {
-      const d = await dashboardApi.get("TODAY");
+      const d = await dashboardApi.get({ range: "TODAY" });
       setWaiting({ products: d.submissions.REVIEWING ?? 0, reviews: d.reviews.UNDER_REVIEW ?? 0, messages: d.pendingMessages });
     } catch {
       // The bell is optional; pages show their own errors.
@@ -156,15 +165,21 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         <Menu mode="inline" selectedKeys={selected.length ? [selected[selected.length - 1].href] : []} items={items} />
       </Layout.Sider>
       <Layout>
-        <Layout.Header style={{ background: "#fff", display: "flex", justifyContent: "flex-end", paddingInline: 24 }}>
+        <Layout.Header style={{ background: "var(--hp-surface)", display: "flex", justifyContent: "flex-end", paddingInline: 24 }}>
           <Space>
-            <Dropdown menu={{ items: bellItems, onClick: ({ key }) => key.startsWith("/") && router.push(key) }} trigger={["click"]}>
-              <Badge count={total} overflowCount={999} size="small">
-                <Button type="text" icon={<BellOutlined />} aria-label={t("common.notifications")} />
-              </Badge>
-            </Dropdown>
+            {can("dashboard:view") && (
+              <Dropdown menu={{ items: bellItems, onClick: ({ key }) => key.startsWith("/") && router.push(key) }} trigger={["click"]}>
+                <Tooltip title={t("common.notifications")}>
+                  <Badge count={total} overflowCount={999} size="small" color="#faad14">
+                    <Button type="text" icon={<InboxOutlined />} aria-label={t("common.notifications")} />
+                  </Badge>
+                </Tooltip>
+              </Dropdown>
+            )}
+            <NotificationBell />
             <Typography.Text type="secondary">{session.email}</Typography.Text>
             <LanguageSwitch />
+            <ThemeSwitch />
             <Button icon={<LogoutOutlined />} onClick={() => logout().then(() => router.replace("/login"))}>
               {t("auth.logout")}
             </Button>

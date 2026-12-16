@@ -188,11 +188,11 @@ class BundleFragment : MainPageFragment() {
         return ctx.frame {
             contentDescription = item.product.name
             addView(ctx.productImage(item.product, 64), flp(dp(64), dp(64)))
-            if (item.count > 1) addView(ctx.text(getString(R.string.bundle_count_badge, item.count), 10, UiColors.White, bold = true) {
+            if (item.count > 1) addView(ctx.text(getString(R.string.bundle_count_badge, item.count), 10, UiColors.OnColor, bold = true) {
                 background = ctx.roundedDp(0xCC1F2937.toInt(), 8)
                 padDp(5, 1)
             }, flp(WRAP, WRAP, Gravity.TOP or Gravity.END) { topMargin = dp(2); rightMargin = dp(2) })
-            if (item.reduction > 0) addView(ctx.text(getString(R.string.bundle_rate_badge, item.reduction), 10, UiColors.White, bold = true) {
+            if (item.reduction > 0) addView(ctx.text(getString(R.string.bundle_rate_badge, item.reduction), 10, UiColors.OnColor, bold = true) {
                 background = ctx.roundedDp(UiColors.Price, 8)
                 padDp(5, 1)
             }, flp(WRAP, WRAP, Gravity.BOTTOM or Gravity.START) { bottomMargin = dp(2); leftMargin = dp(2) })
@@ -222,7 +222,7 @@ class BundleFragment : MainPageFragment() {
             ViewCompat.setElevation(this, dp(6).toFloat())
             isClickable = true
             onClick { nav.openBundleEdit(0L) }
-            addView(ctx.text("+", 30, UiColors.White) { gravity = Gravity.CENTER; includeFontPadding = false },
+            addView(ctx.text("+", 30, UiColors.OnColor) { gravity = Gravity.CENTER; includeFontPadding = false },
                 FrameLayout.LayoutParams(MATCH, MATCH))
         }
     }

@@ -50,3 +50,16 @@ fun Context.timeWheelSheet(current: String, onPick: (String) -> Unit): Dialog {
     sheet = bottomSheet(content)
     return sheet
 }
+
+/** Greys out a part of a form the role may not change and makes it not editable. */
+internal fun android.view.View.lockAll() {
+    alpha = 0.5f
+    disableAll()
+}
+
+private fun android.view.View.disableAll() {
+    isEnabled = false
+    isClickable = false
+    isFocusable = false
+    if (this is android.view.ViewGroup) for (i in 0 until childCount) getChildAt(i).disableAll()
+}

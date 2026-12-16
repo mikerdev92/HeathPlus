@@ -12,6 +12,7 @@ import com.healthplus.shop.domain.OrderEventType
 import com.healthplus.shop.domain.OrderItem
 import com.healthplus.shop.domain.OrderRepository
 import com.healthplus.shop.domain.OrderStatus
+import com.healthplus.shop.domain.csv
 import com.healthplus.shop.domain.PaymentMethod
 import com.healthplus.shop.domain.ProductKind
 import com.healthplus.shop.domain.ProductRepository
@@ -47,6 +48,8 @@ import javax.validation.constraints.Size
 data class OrderItemView(
     val id: Long, val productId: Long?, val productNo: String, val name: String, val kind: ProductKind, val inventoryId: String,
     val quantity: Int, val unitPrice: BigDecimal, val price: BigDecimal, val preferential: Boolean,
+    /** Taken back after delivery. */
+    val returnedQuantity: Int = 0,
 )
 
 data class OrderEventView(val type: OrderEventType, val at: Instant, val note: String?)
@@ -82,7 +85,24 @@ data class OrderView(
     val items: List<OrderItemView>,
     /** Only in the detail view. */
     val history: List<OrderEventView>?,
+    /** Order processing: document printed (last time, how often), packed, shipped together, refunded after delivery. */
+    val printedAt: Instant? = null,
+    val printCount: Int = 0,
+    val packedAt: Instant? = null,
+    val packedBy: String? = null,
+    val shipmentNo: String? = null,
+    val refundedAmount: BigDecimal = BigDecimal.ZERO,
+    /** The assigned deliverer (null = none yet). */
+    val delivererId: Long? = null,
+    val delivererName: String? = null,
+    val shippingCost: BigDecimal? = null,
 )
+
+/** Assign a deliverer (before delivery) or change them (during delivery); null takes the assignment away. */
+data class DelivererRequest(val delivererId: Long?)
+
+/** A deliverer the order can go to. */
+data class DelivererOptionView(val id: Long, val name: String, val username: String, val phone: String?, val delivering: Int)
 
 data class OrderPageView(val page: PageResult<OrderView>, val counts: Map<String, Long>, val notProcessed: Long)
 
@@ -149,6 +169,11 @@ class OrderService(
     private val queries: Queries,
     private val audit: Auditor,
     private val score: com.healthplus.shop.score.ScoreService,
+    private val warehouse: com.healthplus.shop.warehouse.WarehouseService,
+    private val consignment: com.healthplus.shop.consign.ConsignmentService,
+    private val management: com.healthplus.shop.domain.ManagementInfoRepository,
+    private val staff: com.healthplus.shop.domain.StaffRepository,
+    private val shippingCosts: ShippingCosts,
     private val clock: Clock,
 ) {
     /** One tab of the Orders page plus the count of every tab (CANCELED orders are not in the app's tabs). */
@@ -266,26 +291,89 @@ class OrderService(
     @Transactional
     fun awaitService(caller: Caller, shopId: Long, id: Long): OrderView = change(caller, shopId, id, "ORDER_AWAIT_SERVICE") { o, now ->
         if (o.status == OrderStatus.CANCELED || o.status == OrderStatus.PROGRESSING) conflict("The order cannot be moved to Progressing")
-        if (o.acceptedAt == null) {
-            o.acceptedAt = now
-            o.events += OrderEvent(OrderEventType.ACCEPTED, null, now)
+        // Orders shipped together go out together; with packing required, every one of them must be packed.
+        val group = listOf(o) + shipmentMates(o).filter { it.status != OrderStatus.CANCELED && it.status != OrderStatus.PROGRESSING }
+        if (management.findById(shopId).map { it.packingRequired }.orElse(false)) {
+            group.firstOrNull { it.packedAt == null }?.let {
+                throw ApiException.conflict("NOT_PACKED", "Order ${it.orderNo} is not packed yet")
+            }
         }
-        o.status = OrderStatus.PROGRESSING
-        o.badgeSet = o.badgeSet - OrderBadge.URGENT
-        o.events += OrderEvent(OrderEventType.AWAITING_SERVICE, null, now)
+        group.forEach { g ->
+            if (g.acceptedAt == null) {
+                g.acceptedAt = now
+                g.events += OrderEvent(OrderEventType.ACCEPTED, null, now)
+            }
+            g.status = OrderStatus.PROGRESSING
+            g.badgeSet = g.badgeSet - OrderBadge.URGENT
+            g.events += OrderEvent(OrderEventType.AWAITING_SERVICE, if (g !== o) "With ${o.orderNo}" else null, now)
+            if (g !== o) { g.updatedAt = now; audit.record(caller, "ORDER_AWAIT_SERVICE", "Order", g.id, shopId, "shipment ${g.shipmentNo}") }
+        }
+    }
+
+    /**
+     * Deliverer: assign one before delivery (Assign delivery) or change them while the order is being delivered
+     * (Change deliverer); delivered or canceled orders keep theirs. Orders shipped together go with the same deliverer.
+     */
+    @Transactional
+    fun setDeliverer(caller: Caller, shopId: Long, id: Long, delivererId: Long?): OrderView {
+        val current = order(shopId, id)
+        val delivering = current.status == OrderStatus.PROGRESSING && current.arrivedAt == null
+        when {
+            current.status == OrderStatus.CANCELED || current.arrivedAt != null -> conflict("A delivered or canceled order keeps its deliverer")
+            delivering -> com.healthplus.shop.staff.ActingPermissions.require("ORDER_CHANGE_DELIVERER")
+            else -> com.healthplus.shop.staff.ActingPermissions.require("ORDER_ASSIGN")
+        }
+        val d = delivererId?.let { did ->
+            staff.findByIdAndShopId(did, shopId)?.takeIf { it.kind == com.healthplus.shop.domain.StaffKind.DELIVERER && it.status != com.healthplus.shop.domain.StaffStatus.DISABLED }
+                ?: throw ApiException.badRequest("UNKNOWN_DELIVERER", "Pick one of the shop's deliverers")
+        }
+        if (current.delivererId == d?.id) return current.view(withHistory = true)
+        return change(caller, shopId, id, "ORDER_DELIVERER") { o, now ->
+            (listOf(o) + shipmentMates(o).filter { it.status != OrderStatus.CANCELED && it.arrivedAt == null }).forEach { g ->
+                val before = g.delivererName
+                g.delivererId = d?.id
+                g.delivererName = d?.name
+                g.events += OrderEvent(OrderEventType.DELIVERER, listOfNotNull(before?.let { "$it →" }, d?.name ?: "—").joinToString(" "), now)
+                if (g !== o) { g.updatedAt = now; audit.record(caller, "ORDER_DELIVERER", "Order", g.id, shopId, d?.name ?: "none") }
+            }
+        }
+    }
+
+    /** The shop's deliverers that can take orders (not banned), with how many orders each is delivering now. */
+    @Transactional(readOnly = true)
+    fun delivererOptions(shopId: Long): List<DelivererOptionView> {
+        val busy = orders.findAll(org.springframework.data.jpa.domain.Specification<Order> { r, _, cb ->
+            cb.and(cb.equal(r.get<Long>("shopId"), shopId), cb.equal(r.get<OrderStatus>("status"), OrderStatus.PROGRESSING),
+                cb.isNull(r.get<Instant>("arrivedAt")), cb.isNotNull(r.get<Long>("delivererId")))
+        }).groupingBy { it.delivererId!! }.eachCount()
+        return staff.findByShopId(shopId)
+            .filter { it.kind == com.healthplus.shop.domain.StaffKind.DELIVERER && it.status != com.healthplus.shop.domain.StaffStatus.DISABLED }
+            .sortedBy { it.name.lowercase() }
+            .map { DelivererOptionView(it.id!!, it.name, it.username, it.phones.csv().firstOrNull(), busy[it.id] ?: 0) }
     }
 
     /** Delivery completed: arrived, and cash on delivery is now paid. */
     @Transactional
     fun arrive(caller: Caller, shopId: Long, id: Long): OrderView = change(caller, shopId, id, "ORDER_ARRIVED") { o, now ->
         if (o.status != OrderStatus.PROGRESSING || o.arrivedAt != null) conflict("Only orders being delivered can be completed")
-        o.arrivedAt = now
-        o.paid = true
-        o.events += OrderEvent(OrderEventType.ARRIVED, null, now)
-        score.record(o, com.healthplus.shop.domain.ScoreReason.ORDER, now)
+        // Orders shipped together arrive together.
+        val group = listOf(o) + shipmentMates(o).filter { it.status == OrderStatus.PROGRESSING && it.arrivedAt == null }
+        group.forEach { g ->
+            g.arrivedAt = now
+            g.paid = true
+            // Total shipping cost: what it cost the shop, from the delivery company fee in the settings (editable later).
+            if (g.shippingCost == null) g.shippingCost = shippingCosts.estimate(g)
+            g.events += OrderEvent(OrderEventType.ARRIVED, if (g !== o) "With ${o.orderNo}" else null, now)
+            score.record(g, com.healthplus.shop.domain.ScoreReason.ORDER, now)
+            consignment.recordSales(g, now)
+            if (g !== o) { g.updatedAt = now; audit.record(caller, "ORDER_ARRIVED", "Order", g.id, shopId, "shipment ${g.shipmentNo}") }
+        }
     }
 
-    /** Cancel: the order leaves the lists and its products go back into stock (inventory history: Cancel). */
+    /**
+     * Cancel: the order leaves the lists and its products go back into stock (inventory history: Cancel), or wait in
+     * the Warehouse's Return processing when the shop manages returns.
+     */
     @Transactional
     fun cancel(caller: Caller, shopId: Long, id: Long, reason: String?): OrderView = change(caller, shopId, id, "ORDER_CANCEL") { o, now ->
         if (o.status == OrderStatus.CANCELED) conflict("The order is already canceled")
@@ -295,7 +383,9 @@ class OrderService(
         o.status = OrderStatus.CANCELED
         o.canceledAt = now
         o.events += OrderEvent(OrderEventType.CANCELED, reason?.trim()?.ifEmpty { null }, now)
-        restock(o)
+        if (!warehouse.holdReturns(o, reason, now)) restock(o)
+        consignment.recordRefunds(o, now)
+        leaveShipment(o, now)
     }
 
     @Transactional
@@ -310,6 +400,8 @@ class OrderService(
     @Transactional
     fun editDelivery(caller: Caller, shopId: Long, id: Long, req: DeliveryInfoRequest): OrderView = change(caller, shopId, id, "ORDER_DELIVERY_INFO") { o, now ->
         editable(o)
+        // Another address or phone: no longer shipped with the others.
+        if (o.shipmentNo != null && (shipKey(o.contactPhone, o.address, o.building) != shipKey(req.phone, req.address.trim(), req.building?.trim()))) leaveShipment(o, now)
         o.contactName = req.name.trim()
         o.address = req.address.trim()
         o.building = req.building?.trim()?.ifEmpty { null }
@@ -382,6 +474,24 @@ class OrderService(
         return o.view(withHistory = true)
     }
 
+    /** The other orders shipped together with [o] (none when it is not in a shipment). */
+    fun shipmentMates(o: Order): List<Order> =
+        o.shipmentNo?.let { no -> orders.findByShopIdAndShipmentNo(o.shopId, no).filter { it.id != o.id } }.orEmpty()
+
+    /** Takes [o] out of its shipment; a shipment left with one order ends. */
+    fun leaveShipment(o: Order, now: Instant) {
+        val no = o.shipmentNo ?: return
+        val mates = shipmentMates(o)
+        o.shipmentNo = null
+        o.events += OrderEvent(OrderEventType.SHIPMENT, "Left shipment $no", now)
+        val open = mates.filter { it.status != OrderStatus.CANCELED }
+        if (open.size == 1) open.single().let {
+            it.shipmentNo = null
+            it.events += OrderEvent(OrderEventType.SHIPMENT, "Shipment $no ended", now)
+            it.updatedAt = now
+        }
+    }
+
     private fun editable(o: Order) {
         if (o.status == OrderStatus.CANCELED) conflict("A canceled order cannot be changed")
         if (o.arrivedAt != null) conflict("A delivered order cannot be changed")
@@ -401,6 +511,10 @@ class OrderService(
     private fun conflict(message: String): Nothing = throw ApiException.conflict("INVALID_ORDER_STATE", message)
 
     companion object {
+        /** Orders go together only to the same phone and address. */
+        fun shipKey(phone: String, address: String, building: String?): String =
+            listOf(phone, address, building.orEmpty()).joinToString("|") { it.lowercase().filterNot(Char::isWhitespace) }
+
         /** Express is free from ¥99, same-day costs ¥15, pickup is free (android domain/Order.kt deliveryFee). */
         fun deliveryFee(method: DeliveryMethod, salesPrice: BigDecimal): BigDecimal = when (method) {
             DeliveryMethod.EXPRESS -> if (salesPrice >= BigDecimal(99)) BigDecimal.ZERO else BigDecimal("8.00")
@@ -414,6 +528,11 @@ fun Order.view(withHistory: Boolean) = OrderView(
     id!!, shopId, orderNo, status, badgeSet.sortedBy { it.ordinal }, createdAt, updatedAt, acceptedAt, deliveryRequestAt, arrivedAt,
     canceledAt, reason, clientName, contactName, contactPhone, contactPhone2, address, building, adminInfo, additionalInfo,
     paymentMethod, paid, deliveryMethod, salesPrice, deliveryFee, total, itemCount,
-    items.map { OrderItemView(it.id!!, it.productId, it.productNo, it.productName, it.kind, it.inventoryId, it.quantity, it.unitPrice, it.unitPrice * BigDecimal(it.quantity), it.preferential) },
-    if (withHistory) events.map { OrderEventView(it.type, it.createdAt, it.note) } else null,
+    items.map {
+        OrderItemView(it.id!!, it.productId, it.productNo, it.productName, it.kind, it.inventoryId, it.quantity, it.unitPrice,
+            it.unitPrice * BigDecimal(it.quantity), it.preferential, it.returnedQuantity)
+    },
+    // The order's history only for roles with Order history (an owner always).
+    if (withHistory && com.healthplus.shop.staff.ActingPermissions.has("ORDER_HISTORY")) events.map { OrderEventView(it.type, it.createdAt, it.note) } else null,
+    printedAt, printCount, packedAt, packedBy, shipmentNo, refundedAmount, delivererId, delivererName, shippingCost,
 )

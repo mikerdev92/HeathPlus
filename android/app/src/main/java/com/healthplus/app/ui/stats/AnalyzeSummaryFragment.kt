@@ -55,6 +55,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import java.text.NumberFormat
 import java.util.Locale
 import javax.inject.Inject
+import com.healthplus.app.ui.kit.tone
 
 /**
  * Analytical statistics → Analyze summary.
@@ -110,7 +111,7 @@ class AnalyzeSummaryFragment : MainPageFragment() {
     private fun card(@StringRes title: Int, trailing: View?, block: LinearLayout.() -> Unit): View {
         val ctx = requireContext()
         return ctx.vertical {
-            background = ctx.roundedDp(UiColors.White, 12)
+            background = ctx.roundedDp(UiColors.White, 16)
             padDp(16)
             addView(ctx.horizontal {
                 gravity = Gravity.CENTER_VERTICAL
@@ -126,7 +127,7 @@ class AnalyzeSummaryFragment : MainPageFragment() {
         val status = s.status
         saleBox.removeAllViews()
         val select = ctx.text(getString(s.range.label()), 13, UiColors.Title, maxLines = 1) {
-            background = ctx.roundedDp(UiColors.White, 6, 0xFFD5D9E0.toInt())
+            background = ctx.roundedDp(UiColors.White, 6, tone(0xFFD5D9E0.toInt()))
             padDp(10, 5, 4, 5)
             gravity = Gravity.CENTER_VERTICAL
             setCompoundDrawables(null, null, ctx.tinted(R.drawable.ic_tb_chevron_down, UiColors.Grey, 18), null)
@@ -143,7 +144,7 @@ class AnalyzeSummaryFragment : MainPageFragment() {
                         val on = c in s.currencies
                         addView(ctx.frame {
                             background = ctx.roundedDp(if (on) c.color() else UiColors.White, 4, c.color(), 1.5f)
-                            if (on) addView(ctx.icon(R.drawable.ic_tb_check, UiColors.White, 14), flp(ctx.dp(14), ctx.dp(14), Gravity.CENTER))
+                            if (on) addView(ctx.icon(R.drawable.ic_tb_check, UiColors.OnColor, 14), flp(ctx.dp(14), ctx.dp(14), Gravity.CENTER))
                         }, lp(ctx.dp(18), ctx.dp(18)))
                         addView(ctx.text(c.name, 14, UiColors.Title), lp(WRAP, WRAP).apply { leftMargin = ctx.dp(6) })
                         contentDescription = c.name
@@ -278,7 +279,7 @@ private fun SaleOrderKind.label(): Int = when (this) {
 
 private fun SaleOrderKind.color(): Int = when (this) {
     SaleOrderKind.SUBMITTED -> UiColors.Blue
-    SaleOrderKind.COMPLETED -> 0xFF15803D.toInt()
+    SaleOrderKind.COMPLETED -> tone(0xFF15803D.toInt())
     SaleOrderKind.REJECTED -> UiColors.Price
 }
 

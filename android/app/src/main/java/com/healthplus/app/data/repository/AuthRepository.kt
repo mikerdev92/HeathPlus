@@ -23,6 +23,7 @@ class AuthRepository @Inject constructor(
     private val users: UserRepository,
     private val cache: CachedCall,
     private val store: com.healthplus.app.data.store.StoreRepository,
+    private val notifications: com.healthplus.app.data.notify.NotificationRepository,
 ) {
     val isLoggedIn: Flow<Boolean> = session.isLoggedIn
 
@@ -54,6 +55,7 @@ class AuthRepository @Inject constructor(
         users.clear()
         cache.clear()
         store.clear()
+        notifications.clear()
         com.healthplus.app.data.store.AppMode.clear()
     }
 
@@ -62,6 +64,7 @@ class AuthRepository @Inject constructor(
             // A new sign-in: the role (owns a shop or not) is asked again before the pages open.
             com.healthplus.app.data.store.AppMode.clear()
             store.clear()
+            notifications.clear()
             session.save(data)
         }
         return map { }

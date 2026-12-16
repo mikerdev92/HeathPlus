@@ -132,7 +132,7 @@ class AddReductionFragment : PageFragment() {
 
     private fun card(content: LinearLayout.() -> Unit): View {
         val ctx = requireContext()
-        return ctx.vertical { background = ctx.roundedDp(UiColors.White, 10); padDp(16, 14); content() }
+        return ctx.vertical { background = ctx.roundedDp(UiColors.White, 14); padDp(16, 14); content() }
     }
 
     /** Grey field name with a red * (every field here is required). */
@@ -154,7 +154,7 @@ class AddReductionFragment : PageFragment() {
                 gravity = Gravity.CENTER_VERTICAL
                 minimumHeight = dp(44)
                 padDp(10, 0)
-                background = ctx.roundedDp(UiColors.White, 6, UiColors.Border)
+                background = ctx.roundedDp(UiColors.White, 12, UiColors.Border)
                 onClick { pickProduct() }
                 addView(ctx.text(getString(R.string.ra_product_select), 15, UiColors.Placeholder, maxLines = 1), lp(0, WRAP, 1f))
                 addView(ctx.icon(R.drawable.ic_tb_chevron_down, UiColors.Grey, 18))
@@ -211,7 +211,7 @@ class AddReductionFragment : PageFragment() {
         return ctx.horizontal {
             gravity = Gravity.CENTER_VERTICAL
             padDp(10, 6)
-            background = ctx.roundedDp(UiColors.White, 6, UiColors.Border)
+            background = ctx.roundedDp(UiColors.White, 12, UiColors.Border)
             onClick(onClick)
             addView(ctx.vertical {
                 addView(ctx.text(getString(title), 11, UiColors.Grey, maxLines = 1))

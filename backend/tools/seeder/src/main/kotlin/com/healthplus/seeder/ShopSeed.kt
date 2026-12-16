@@ -88,7 +88,7 @@ class ShopSeed(
             "INSERT INTO products (id, shop_id, product_no, name, description, kind, image_url, review_status, listing_status, price, min_price, stock, sales, " +
                 "inventory_id, currency, price_no, price_approval_no, price_approval_date, additional_info, recommended, no_duplication, collateral_date, " +
                 "min_buy_count, search_words, ban_reason, reject_reason, scheduled_shipment, submitted_at, approved_at, created_at, updated_at, version) " +
-                "VALUES (?, ?, ?, ?, ?, ?, NULL, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0)",
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0)",
         )
         variants = batch("INSERT INTO product_variants (id, product_id, spec, swatch, price, stock, position) VALUES (?, ?, ?, ?, ?, ?, ?)")
         inventory = batch("INSERT INTO inventory_changes (id, shop_id, product_id, before_qty, after_qty, reason, note, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
@@ -193,9 +193,8 @@ class ShopSeed(
         repeat(count) {
             val id = ++productId
             val kind = ProductKind.values()[rng.nextInt(ProductKind.values().size)]
-            val base = rng.pick(Data.products.getValue(kind))
-            val brand = rng.pick(Data.brands)
-            val name = "$brand $base"
+            val item = rng.pick(Catalog.byKind.getValue(kind))
+            val name = item.name
             val productNo = "P" + (10_000_000 + id)
             val inventoryId = "INV" + (10_000_000 + id)
             val isListing = rng.nextInt(100) < 72
@@ -206,8 +205,8 @@ class ShopSeed(
             val unpriced = reviewStatus == "DRAFT" && rng.nextInt(100) < 30
 
             // Variants: 55% of products come in 2–3 options, each with its own price and stock.
-            val (lo, hi) = Data.priceRange.getValue(kind)
-            val basePrice = money(rng.nextInt(lo, hi) + rng.pick(listOf(0.0, 0.5, 0.9)))
+            // Around the product's usual price: shops differ by up to ±12%.
+            val basePrice = money(maxOf(1.0, Math.round(item.price * (0.88 + rng.nextDouble() * 0.24)) - rng.pick(listOf(0.0, 0.1, 0.5))))
             val specs = if (!unpriced && rng.nextInt(100) < 55) Data.specs.getValue(kind).take(rng.nextInt(2, 4)) else emptyList()
             val sized = kind != ProductKind.DEVICE
             val variantRows = specs.mapIndexed { pos, (spec, swatch) ->
@@ -220,7 +219,7 @@ class ShopSeed(
             val updated = maxOf(approved ?: submitted, submitted)
 
             products.add(
-                id, shopId, productNo, name, str(if (rng.nextInt(100) < 85) rng.pick(Data.descriptions) else null), kind.name,
+                id, shopId, productNo, name, item.description, kind.name, str(item.imageUrl),
                 str(reviewStatus), str(listingStatus), num(price), num(price?.takeIf { rng.nextInt(100) < 70 }?.let { money(it.toDouble() * 0.8) }),
                 num(stock), inventoryId, if (rng.nextInt(100) < 95) "RMB" else "USD",
                 str(if (medicine) "PN-%05d".format(id) else null),
@@ -229,7 +228,7 @@ class ShopSeed(
                 str(if (rng.nextInt(100) < 20) "Imported. Bilingual instructions included." else null),
                 rng.nextInt(100) < 15, rng.nextInt(100) < 10,
                 date(if (kind == ProductKind.MEDICINE || kind == ProductKind.VITAMIN) today.plusDays(rng.nextLong(180, 900)) else null),
-                if (rng.nextInt(100) < 5) 2 else 1, "${brand.lowercase()} ${base.lowercase()} ${kind.name.lowercase()}",
+                if (rng.nextInt(100) < 5) 2 else 1, "${item.brand.lowercase()} ${name.lowercase()} ${kind.name.lowercase()}",
                 str(if (listingStatus == "BANNED") rng.pick(Data.banReasons) else null),
                 str(if (reviewStatus == "REJECTED" || (reviewStatus == "UPDATING" && rng.nextBoolean())) rng.pick(Data.rejectReasons) else null),
                 rng.nextInt(100) < 10, submitted, ts(approved), submitted, updated,
