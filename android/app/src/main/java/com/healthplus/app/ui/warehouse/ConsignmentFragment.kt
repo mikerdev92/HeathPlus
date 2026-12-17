@@ -1,5 +1,6 @@
 package com.healthplus.app.ui.warehouse
 
+import com.healthplus.app.ui.kit.mobileInput
 import android.os.Bundle
 import android.text.InputType
 import android.view.Gravity
@@ -179,7 +180,7 @@ class ConsignmentFragment : OpsPageFragment() {
     private fun openConsignor(c: ConsignorDto?) {
         val netId = input(getString(R.string.cs_net_id_hint), c?.username.orEmpty(), maxLength = 32)
         val name = input(getString(R.string.cs_name_hint), c?.name.orEmpty(), maxLength = 100)
-        val phone = input(getString(R.string.mg_emp_phone_hint), c?.phone.orEmpty(), InputType.TYPE_CLASS_PHONE, 11)
+        val phone = input(getString(R.string.mg_emp_phone_hint), c?.phone.orEmpty(), InputType.TYPE_CLASS_PHONE, 11).mobileInput()
         val rate = input("0–100", c?.commissionRate?.let { "%.2f".format(Locale.US, it).trimEnd('0').trimEnd('.') }.orEmpty(),
             InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL, 6)
         val remark = input(getString(R.string.wh_note_hint), c?.note.orEmpty(), maxLength = 500, singleLine = false)

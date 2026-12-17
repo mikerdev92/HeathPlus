@@ -38,7 +38,7 @@ data class RegistrationForm(
 
 enum class Field { CID, MOBILE, NAME, GENDER, BIRTHDAY, JOB, NET_ID, PASSWORD, PASSWORD_CONFIRM }
 
-enum class FieldError { REQUIRED, CID_FORMAT, MOBILE_FORMAT, TOO_LONG, BIRTHDAY_FUTURE, NET_ID_FORMAT, PASSWORD_SHORT, PASSWORD_MISMATCH }
+enum class FieldError { REQUIRED, CID_FORMAT, MOBILE_FORMAT, MOBILE_PREFIX, TOO_LONG, BIRTHDAY_FUTURE, NET_ID_FORMAT, PASSWORD_SHORT, PASSWORD_MISMATCH }
 
 /** Same rules as the backend (libs/common Patterns + auth-service RegisterRequest). */
 object Validation {
@@ -47,6 +47,26 @@ object Validation {
     val MOBILE = Regex("^(199|197)\\d{8}$")
     val NET_ID = Regex("^[A-Za-z0-9._-]{3,32}$")
     const val PASSWORD_MIN = 8
+
+    /**
+     * What is wrong with a mobile number typed so far, as a string resource taking the digit count; null when nothing is
+     * wrong yet. A wrong start is wrong at once; a short number only once the user is [finished] with the field.
+     */
+    fun mobileProblem(value: String, finished: Boolean): Int? = when {
+        value.isEmpty() -> null
+        !(value.length >= 3 && MOBILE_START.any(value::startsWith) || MOBILE_START.any { it.startsWith(value) }) -> com.healthplus.app.R.string.phone_err_prefix
+        !MOBILE.matches(value) && (finished || value.length > 11) -> com.healthplus.app.R.string.phone_err_length
+        else -> null
+    }
+    private val MOBILE_START = listOf("199", "197")
+
+    /** While the number is being typed: only a wrong start counts until all 11 digits are in. */
+    fun mobileWhileTyping(value: String): FieldError? = when {
+        value.isEmpty() -> null
+        mobileProblem(value, finished = false) != null -> FieldError.MOBILE_PREFIX
+        value.length == 11 -> mobile(value)
+        else -> null
+    }
 
     fun mobile(value: String): FieldError? = when {
         value.isBlank() -> FieldError.REQUIRED

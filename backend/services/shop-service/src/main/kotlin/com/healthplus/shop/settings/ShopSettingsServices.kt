@@ -246,7 +246,8 @@ class ShopSettingsService(
     }
 
     companion object {
-        private val PHONE = Regex("^1\\d{10}$")
+        // The same mobile rule as everywhere else (11 digits starting with 199 or 197).
+        private val PHONE = Regex(com.healthplus.common.validation.Patterns.MOBILE)
 
         /** Regions a shop can choose (the app shows the same list). */
         val REGIONS = listOf(

@@ -375,6 +375,7 @@ const en = {
   "users.netIdWarning": "The user must sign in with the new Net ID from now on. Shop staff records linked to the old one follow it.",
   "users.netIdRule": "3–32 letters, digits, dot, underscore or hyphen",
   "users.mobileRule": "11 digits starting with 199 or 197",
+  "common.mobilePrefix": "Mobile numbers start with 199 or 197",
   "common.loading": "Loading…",
   "common.noData": "No results",
 
@@ -987,6 +988,7 @@ const zh: Record<MessageKey, string> = {
   "users.netIdWarning": "此后该用户须使用新的 Net ID 登录。关联旧 Net ID 的店铺员工记录会一并更新。",
   "users.netIdRule": "3–32 位字母、数字、点、下划线或连字符",
   "users.mobileRule": "以 199 或 197 开头的 11 位数字",
+  "common.mobilePrefix": "手机号须以 199 或 197 开头",
   "common.loading": "加载中…",
   "common.noData": "无结果",
 

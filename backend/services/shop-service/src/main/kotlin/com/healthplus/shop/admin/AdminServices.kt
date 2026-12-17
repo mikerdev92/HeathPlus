@@ -279,7 +279,7 @@ data class ShopAdminView(
 data class ShopUpdateRequest(
     @field:NotBlank @field:Size(max = 100) val name: String,
     @field:NotBlank @field:Size(max = 100) val ownerName: String,
-    @field:NotBlank @field:Size(max = 20) val phone: String,
+    @field:NotBlank @field:javax.validation.constraints.Pattern(regexp = com.healthplus.common.validation.Patterns.MOBILE, message = "must be 11 digits starting with 199 or 197") val phone: String,
     @field:NotBlank @field:Size(max = 300) val address: String,
     @field:NotBlank @field:Size(max = 60) val hours: String,
     @field:NotNull @field:Min(0) val productsPermitted: Int?,

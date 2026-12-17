@@ -74,6 +74,7 @@ fun FieldError.messageRes(): Int = when (this) {
     FieldError.REQUIRED -> R.string.field_required
     FieldError.CID_FORMAT -> R.string.field_cid_format
     FieldError.MOBILE_FORMAT -> R.string.field_mobile_format
+    FieldError.MOBILE_PREFIX -> R.string.field_mobile_prefix
     FieldError.TOO_LONG -> R.string.field_too_long
     FieldError.BIRTHDAY_FUTURE -> R.string.field_birthday_past
     FieldError.NET_ID_FORMAT -> R.string.field_net_id_format

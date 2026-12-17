@@ -1,5 +1,6 @@
 package com.healthplus.app.ui.management
 
+import com.healthplus.app.ui.kit.mobileInput
 import android.os.Bundle
 import android.text.InputFilter
 import android.text.InputType
@@ -424,7 +425,7 @@ class ManagementInfoFragment : MainPageFragment() {
             val f = ctx.plainField(getString(R.string.mg_emp_phone_hint), 15, InputType.TYPE_CLASS_PHONE) { sync(); hideError() }.apply {
                 filters = arrayOf(InputFilter.LengthFilter(11))
                 setText(value)
-            }
+            }.mobileInput()
             fields += f
             val row = ctx.inputBox(f, 44) { gravity = Gravity.CENTER_VERTICAL; padDp(12, 0, 2, 0) }
             row.addView(if (first) ctx.iconButton(R.drawable.ic_tb_plus, UiColors.Blue, getString(R.string.mg_emp_phone_add), 20) {

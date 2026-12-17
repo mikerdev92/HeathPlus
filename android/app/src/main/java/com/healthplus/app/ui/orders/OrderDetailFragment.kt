@@ -1,5 +1,6 @@
 package com.healthplus.app.ui.orders
 
+import com.healthplus.app.ui.kit.mobileInput
 import android.os.Bundle
 import android.view.Gravity
 import android.text.InputFilter
@@ -274,8 +275,8 @@ class OrderDetailFragment : PageFragment() {
         val name = field(R.string.order_contact_hint, o.contactName, InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_WORDS, NAME_MAX)
         val address = field(R.string.order_address_hint, o.address, multi, ADDRESS_MAX)
         val building = field(R.string.order_building_hint, o.building, multi, ADDRESS_MAX)
-        val phone = field(R.string.order_phone_hint, o.contactPhone, InputType.TYPE_CLASS_PHONE, 11)
-        val phone2 = field(R.string.order_phone2_hint, o.contactPhone2, InputType.TYPE_CLASS_PHONE, 11)
+        val phone = field(R.string.order_phone_hint, o.contactPhone, InputType.TYPE_CLASS_PHONE, 11).mobileInput()
+        val phone2 = field(R.string.order_phone2_hint, o.contactPhone2, InputType.TYPE_CLASS_PHONE, 11).mobileInput()
         val admin = field(R.string.order_admin_hint, o.adminInfo, multi, INFO_MAX)
         val fields = listOf(name, address, building, phone, phone2, admin)
         val boxes = fields.map { f -> ctx.inputBox(f, if (f === address || f === building || f === admin) 64 else 40) }
@@ -292,8 +293,8 @@ class OrderDetailFragment : PageFragment() {
                     if (v[0].isEmpty()) R.string.order_contact_required else null,
                     if (v[1].isEmpty()) R.string.order_address_required else null,
                     null,
-                    if (!PHONE.matches(v[3])) R.string.order_phone_invalid else null,
-                    if (v[4].isNotEmpty() && !PHONE.matches(v[4])) R.string.order_phone2_invalid
+                    if (!com.healthplus.app.domain.Validation.MOBILE.matches(v[3])) R.string.order_phone_invalid else null,
+                    if (v[4].isNotEmpty() && !com.healthplus.app.domain.Validation.MOBILE.matches(v[4])) R.string.order_phone2_invalid
                     else if (v[4].isNotEmpty() && v[4] == v[3]) R.string.order_phone2_same else null,
                     null,
                 )
@@ -715,7 +716,6 @@ class OrderDetailFragment : PageFragment() {
         private const val NAME_MAX = 20
         private const val ADDRESS_MAX = 120
         /** Mainland mobile number: 11 digits starting with 1. */
-        private val PHONE = Regex("^1\\d{10}$")
     }
 }
 

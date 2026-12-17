@@ -1,5 +1,6 @@
 package com.healthplus.app.ui.employee
 
+import com.healthplus.app.ui.kit.mobileInput
 import android.app.Dialog
 import android.text.InputFilter
 import android.text.InputType
@@ -629,7 +630,7 @@ class EmployeeManagementFragment : MainPageFragment() {
                 inputType = InputType.TYPE_CLASS_PHONE
                 filters = arrayOf(InputFilter.LengthFilter(11))
                 setText(value)
-            }
+            }.mobileInput()
             fields += f
             lateinit var row: View
             row = ctx.inputBox(f, 44) { gravity = Gravity.CENTER_VERTICAL; padDp(10, 0, 2, 0) }

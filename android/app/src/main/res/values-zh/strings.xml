@@ -2846,4 +2846,7 @@
     <string name="se_return_not_allowed">收货后 7 天内可申请退货</string>
     <string name="se_return_pending">此订单已有等待店铺处理的退货申请</string>
     <string name="se_too_many_returned">超出了可退数量</string>
+    <string name="phone_err_prefix">手机号须以 199 或 197 开头</string>
+    <string name="phone_err_length">请输入完整的 11 位手机号（%1$d/11）</string>
+    <string name="field_mobile_prefix">手机号须以 199 或 197 开头</string>
 </resources>

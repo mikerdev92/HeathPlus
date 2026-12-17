@@ -12,10 +12,10 @@ import { usePaging, useRemote } from "@/hooks/useRemote";
 import { useI18n } from "@/i18n/I18nProvider";
 import { accessApi, errorText, shopsApi, usersApi } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
+import { mobileItem } from "@/lib/mobile";
 import type { Access, User, UserShopLink, UserStatus, UserUpdate } from "@/lib/types";
 
-/** Same rules as the backend (common Patterns): mobile 199/197 + 8 digits; Net ID 3–32 of letters, digits, . _ - */
-const MOBILE = /^(199|197)\d{8}$/;
+/** Same rules as the backend (common Patterns): Net ID 3–32 of letters, digits, . _ - (mobile: lib/mobile.ts) */
 const NET_ID = /^[A-Za-z0-9._-]{3,32}$/;
 
 type ShopPick = { id: number; name: string };
@@ -344,7 +344,7 @@ function EditUserModal({ user, onClose, onSaved }: { user: User | null; onClose:
             <Input maxLength={32} />
           </Form.Item>
         )}
-        <Form.Item name="mobile" label={t("users.mobile")} rules={[{ required: !!user?.cid }, { pattern: MOBILE, message: t("users.mobileRule") }]}>
+        <Form.Item name="mobile" label={t("users.mobile")} {...mobileItem(t("users.mobileRule"), t("common.mobilePrefix"), !!user?.cid)}>
           <Input maxLength={11} inputMode="numeric" />
         </Form.Item>
         <Space size={16} style={{ display: "flex" }} align="start">

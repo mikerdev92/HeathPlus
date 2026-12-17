@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { ReasonModal } from "@/components/ReasonModal";
 import { useI18n } from "@/i18n/I18nProvider";
 import { errorText, shopsApi } from "@/lib/api";
+import { mobileItem } from "@/lib/mobile";
 import type { Shop, ShopStatus, ShopUpdate } from "@/lib/types";
 
 /** Edit a shop's details (operators and admins). */
@@ -45,8 +46,8 @@ export function ShopEditModal({ shop, onClose, onSaved }: { shop: Shop | null; o
         <Form.Item name="ownerName" label={t("shops.owner")} rules={[{ required: true, whitespace: true }, { max: 100 }]}>
           <Input />
         </Form.Item>
-        <Form.Item name="phone" label={t("shops.phone")} rules={[{ required: true }, { max: 20 }]}>
-          <Input />
+        <Form.Item name="phone" label={t("shops.phone")} {...mobileItem(t("users.mobileRule"), t("common.mobilePrefix"), true)}>
+          <Input maxLength={11} inputMode="numeric" />
         </Form.Item>
         <Form.Item name="address" label={t("shops.address")} rules={[{ required: true, whitespace: true }, { max: 300 }]}>
           <Input.TextArea rows={2} />

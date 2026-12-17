@@ -284,6 +284,8 @@ class ShopFeatureTests {
         val info = mapOf("productKinds" to listOf("MEDICINE"), "customTypes" to listOf("Herbal"), "selectedCustom" to listOf("Herbal"), "currency" to "USD_ONLY",
             "contactNumbers" to listOf("19912345678"), "orderStatuses" to listOf("SUBMITTED"), "payMethods" to listOf("WECHAT"), "maxInventoryValue" to 500000, "priceDiscussion" to true)
         call(HttpMethod.PUT, "/api/shop/management-info", body = info + ("contactNumbers" to listOf("123"))).andExpect { status { isBadRequest() } }
+        // Any 11 digits starting with 1 used to pass here; only 199 / 197 mobile numbers do now.
+        call(HttpMethod.PUT, "/api/shop/management-info", body = info + ("contactNumbers" to listOf("13800000000"))).andExpect { status { isBadRequest() } }
         call(HttpMethod.PUT, "/api/shop/management-info", body = info).andExpect { jsonPath("$.data.currency") { value("RMB_ONLY") } }
         call(HttpMethod.GET, "/api/shop/management-info").andExpect { jsonPath("$.data.customTypes[0]") { value("Herbal") }; jsonPath("$.data.priceDiscussion") { value(true) } }
 

@@ -50,7 +50,10 @@ class RegisterViewModel @Inject constructor(private val auth: AuthRepository) : 
         val shown = if (submitted) all else {
             // Before the first submit, only re-check the field being edited (and keep the confirm check in sync).
             val keep = s.errors.filterKeys { it != field && it != Field.PASSWORD_CONFIRM }
-            keep + all.filterKeys { it == field || (it == Field.PASSWORD_CONFIRM && form.passwordConfirm.isNotEmpty()) }
+            val now = all.filterKeys { it == field || (it == Field.PASSWORD_CONFIRM && form.passwordConfirm.isNotEmpty()) }
+            // A half-typed mobile number is not wrong yet: only a wrong start is (199 / 197).
+            if (field == Field.MOBILE) keep + listOfNotNull(Validation.mobileWhileTyping(form.mobile)?.let { Field.MOBILE to it })
+            else keep + now
         }
         s.copy(form = form, errors = shown, serverError = null)
     }

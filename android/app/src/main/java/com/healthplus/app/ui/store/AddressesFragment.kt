@@ -1,5 +1,6 @@
 package com.healthplus.app.ui.store
 
+import com.healthplus.app.ui.kit.mobileInput
 import android.os.Bundle
 import android.text.InputType
 import android.view.Gravity
@@ -176,7 +177,7 @@ class AddressesFragment : MainPageFragment() {
                 filters = arrayOf(android.text.InputFilter.LengthFilter(max))
             }
         val name = field(R.string.ad_name, a?.name, max = 100)
-        val phone = field(R.string.ad_phone, a?.phone, InputType.TYPE_CLASS_PHONE, 11)
+        val phone = field(R.string.ad_phone, a?.phone, InputType.TYPE_CLASS_PHONE, 11).mobileInput()
         val address = field(R.string.ad_address, a?.address, max = 300)
         val building = field(R.string.ad_building, a?.building, max = 200)
         val boxes = listOf(name, phone, address, building).map { ctx.inputBox(it) }
@@ -194,7 +195,7 @@ class AddressesFragment : MainPageFragment() {
             val n = name.text.toString().trim()
             val p = phone.text.toString().trim()
             val ad = address.text.toString().trim()
-            val problems = listOf(n.isEmpty(), !Regex("^(199|197)\\d{8}$").matches(p), ad.isEmpty(), false)
+            val problems = listOf(n.isEmpty(), !com.healthplus.app.domain.Validation.MOBILE.matches(p), ad.isEmpty(), false)
             problems.forEachIndexed { i, bad -> boxes[i].setError(bad) }
             if (problems.any { it }) {
                 error.text = getString(if (problems[1] && !problems[0] && !problems[2]) R.string.ad_phone_invalid else R.string.ad_required)
