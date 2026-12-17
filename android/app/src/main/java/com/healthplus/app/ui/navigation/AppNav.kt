@@ -13,6 +13,8 @@ interface AppNav {
     /** The bell: the notification inbox, on top of the current page. */
     fun openNotifications()
     fun openDrawerItem(item: DrawerItem)
+    /** Order processing on Returns → Requests (a shopper asked for a return). */
+    fun openReturnRequests()
     /** Shop sidebar → My page: the store side (Normal user role), on My page. */
     fun openUserPage()
 

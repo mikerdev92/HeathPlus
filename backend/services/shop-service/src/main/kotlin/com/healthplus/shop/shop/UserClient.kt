@@ -11,4 +11,7 @@ interface UserClient {
     fun get(@PathVariable id: Long): UserDto
 }
 
-data class UserDto(val id: Long, val displayName: String?, val mobile: String?, val status: String?, val netId: String? = null)
+data class UserDto(
+    val id: Long, val displayName: String?, val mobile: String?, val status: String?, val netId: String? = null,
+    val birthday: java.time.LocalDate? = null,
+)

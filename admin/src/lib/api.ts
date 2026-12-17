@@ -1,5 +1,8 @@
 /** Client for the HealthPLUS gateway. Mirrors the backend ApiResponse envelope; every admin page goes through it. */
 import type {
+  Access,
+  AccessLevel,
+  NewStaffAccount,
   ShopWarehouse,
   ShopPeople,
   UserShopLink,
@@ -175,8 +178,19 @@ const send = <T>(method: string, path: string, body?: unknown) =>
   api<T>(path, { method, body: body === undefined ? undefined : JSON.stringify(body) });
 
 export const authApi = {
-  login: (email: string, password: string) => send<TokenPair>("POST", "/api/auth/login", { email, password }),
+  /** Email (staff accounts) or CID + Net ID (app accounts given website access). */
+  login: (c: LoginCredentials) => send<TokenPair>("POST", "/api/auth/login", c),
   logout: (refreshToken: string) => send<void>("POST", "/api/auth/logout", { refreshToken }),
+};
+
+export type LoginCredentials = { email: string; password: string } | { cid: string; netId: string; password: string };
+
+/** Who may use this website (auth-service). Reading: ADMIN and OPERATOR; changing: ADMIN. */
+export const accessApi = {
+  of: (userIds: number[]) => get<Access[]>("/api/admin/access", { userIds: userIds.join(",") }),
+  staff: () => get<Access[]>("/api/admin/access/staff"),
+  set: (userId: number, level: AccessLevel) => send<Access>("PUT", `/api/admin/access/${userId}`, { level }),
+  create: (a: NewStaffAccount) => send<Access>("POST", "/api/admin/access/accounts", a),
 };
 
 export const usersApi = {

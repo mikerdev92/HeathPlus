@@ -466,7 +466,7 @@ abstract class MainPageFragment : PageFragment() {
         lateinit var sheet: Dialog
         val content = ctx.vertical {
             padDp(0, 8, 0, 16)
-            drawerVm.productMenu.forEachIndexed { i, (item, count) ->
+            drawerVm.productMenu.filter { com.healthplus.app.data.store.RoleAccess.allowed(it.first) }.forEachIndexed { i, (item, count) ->
                 if (i > 0) addView(ctx.divider())
                 addView(ctx.sheetRow(item.icon(), getString(item.label()), count.toString()) {
                     sheet.dismiss()

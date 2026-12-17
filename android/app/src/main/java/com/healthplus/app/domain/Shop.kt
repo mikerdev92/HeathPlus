@@ -75,12 +75,17 @@ data class ProductQuestion(
     val id: Long,
     val status: QuestionStatus,
     val userName: String,
-    val userAge: Int,
+    /** null when the asker's birthday is unknown. */
+    val userAge: Int?,
     /** "yyyy-MM-dd HH:mm" */
     val askedAt: String,
     val product: String,
     /** The full message; the list shows a summary. */
     val content: String,
+    /** The shop's reply (shown to every shopper on the product page); null while unanswered. */
+    val answer: String? = null,
+    /** "yyyy-MM-dd HH:mm" */
+    val answeredAt: String? = null,
 )
 
 /** Product areas listed in the sidebar's Products bottom sheet. */

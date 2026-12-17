@@ -96,6 +96,8 @@ data class OrderView(
     val delivererId: Long? = null,
     val delivererName: String? = null,
     val shippingCost: BigDecimal? = null,
+    /** The shopper's waiting return request (Returns list only). */
+    val returnRequest: ReturnRequestView? = null,
 )
 
 /** Assign a deliverer (before delivery) or change them (during delivery); null takes the assignment away. */

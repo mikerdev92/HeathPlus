@@ -119,6 +119,7 @@ class ShopController(
     private val settings: com.healthplus.shop.settings.SettingsService,
     private val operations: com.healthplus.shop.shop.ShopOperationService,
     private val jdbc: org.springframework.jdbc.core.JdbcTemplate,
+    private val qa: com.healthplus.shop.qa.QuestionService,
 ) {
     // ---- Home ----
 
@@ -158,8 +159,20 @@ class ShopController(
 
     @GetMapping("/questions")
     @Operation(summary = "Product questions (Products ask), newest first")
-    fun questions(caller: Caller, @RequestParam(defaultValue = "1") @Min(1) page: Int, @RequestParam(defaultValue = "20") @Min(1) @Max(100) size: Int): ApiResponse<PageResult<QuestionView>> =
-        ApiResponse.ok(dashboard.questions(context.of(caller).id, page, size))
+    fun questions(
+        caller: Caller, @RequestParam(defaultValue = "1") @Min(1) page: Int, @RequestParam(defaultValue = "20") @Min(1) @Max(100) size: Int,
+        @RequestParam(defaultValue = "false") open: Boolean,
+    ): ApiResponse<PageResult<QuestionView>> = ApiResponse.ok(dashboard.questions(context.of(caller).id, page, size, open))
+
+    @PostMapping("/questions/{id:\\d+}/answer")
+    @Operation(summary = "Answer a shopper's product question (or change the answer); it becomes RESOLVED and shows on the product page")
+    fun answerQuestion(caller: Caller, @PathVariable id: Long, @Valid @RequestBody req: AnswerRequest): ApiResponse<QuestionView> =
+        ApiResponse.ok(qa.answer(caller, context.writable(caller).id, id, req.answer))
+
+    @PatchMapping("/questions/{id:\\d+}/status")
+    @Operation(summary = "Mark a question ACCEPTED (taken on) or DISCUSSING before answering (ANSWER_FIRST, ALREADY_ANSWERED)")
+    fun questionStatus(caller: Caller, @PathVariable id: Long, @Valid @RequestBody req: QuestionStatusRequest): ApiResponse<QuestionView> =
+        ApiResponse.ok(qa.setStatus(caller, context.writable(caller).id, id, req.status!!))
 
     // ---- Approved listings ----
 
@@ -484,3 +497,9 @@ class ShopController(
     fun send(caller: Caller, @PathVariable id: Long, @Valid @RequestBody req: MessageRequest): ApiResponse<MessageView> =
         ApiResponse.ok(threads.send(caller, context.writable(caller).id, id, req.text))
 }
+
+data class AnswerRequest(
+    @field:javax.validation.constraints.NotBlank @field:javax.validation.constraints.Size(min = 2, max = 2000) val answer: String,
+)
+
+data class QuestionStatusRequest(@field:javax.validation.constraints.NotNull val status: com.healthplus.shop.domain.QuestionStatus?)

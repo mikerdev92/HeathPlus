@@ -83,10 +83,13 @@ data class QuestionView(
     val id: Long,
     val status: QuestionStatus,
     val userName: String,
-    val userAge: Int,
+    val userAge: Int?,
     val askedAt: Instant,
     val product: String,
     val content: String,
+    val productId: Long? = null,
+    val answer: String? = null,
+    val answeredAt: Instant? = null,
 )
 
 enum class Granularity { HOUR, DAY, MONTH }
@@ -189,10 +192,14 @@ class DashboardService(
         )
     }
 
+    /** [open]: only those still to be answered (PENDING, ACCEPTED, DISCUSSING). */
     @Transactional(readOnly = true)
-    fun questions(shopId: Long, page: Int, size: Int): PageResult<QuestionView> =
-        questions.findByShopId(shopId, pageRequest(page, size, Sort.by(Sort.Order.desc("askedAt"), Sort.Order.desc("id"))))
-            .toResult { it.view() }
+    fun questions(shopId: Long, page: Int, size: Int, open: Boolean = false): PageResult<QuestionView> {
+        val pageable = pageRequest(page, size, Sort.by(Sort.Order.desc("askedAt"), Sort.Order.desc("id")))
+        val found = if (open) questions.findByShopIdAndStatusIn(shopId, QuestionStatus.entries - QuestionStatus.RESOLVED, pageable)
+        else questions.findByShopId(shopId, pageable)
+        return found.toResult { it.view() }
+    }
 
     /** Order status section. Short cache: the figures may lag new orders by up to the cache TTL. */
     @Transactional(readOnly = true)
@@ -269,4 +276,4 @@ class DashboardService(
     }
 }
 
-fun ProductQuestion.view() = QuestionView(id!!, status, userName, userAge, askedAt, productName, content)
+fun ProductQuestion.view() = QuestionView(id!!, status, userName, userAge, askedAt, productName, content, productId, answer, answeredAt)

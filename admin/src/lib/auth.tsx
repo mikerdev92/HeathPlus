@@ -1,15 +1,15 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
-import { authApi, tokenStorage } from "./api";
+import { authApi, tokenStorage, type LoginCredentials } from "./api";
 import { permissionsFor, type Permission, type Role } from "./rbac";
 
-type Session = { userId: string; email: string; roles: Role[] };
+type Session = { userId: string; email: string | null; netId: string | null; roles: Role[] };
 type Auth = {
   session: Session | null;
   ready: boolean;
   can: (p: Permission) => boolean;
-  login: (email: string, password: string) => Promise<Session>;
+  login: (c: LoginCredentials) => Promise<Session>;
   logout: () => Promise<void>;
 };
 
@@ -22,7 +22,7 @@ function decode(token: string | null): Session | null {
     const payload = JSON.parse(atob(token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/")));
     // An expired access token still identifies the session while a refresh token exists; the client refreshes it.
     if (payload.exp * 1000 < Date.now() && !tokenStorage.refresh()) return null;
-    return { userId: payload.sub, email: payload.email, roles: payload.roles ?? [] };
+    return { userId: payload.sub, email: payload.email ?? null, netId: payload.netId ?? null, roles: payload.roles ?? [] };
   } catch {
     return null;
   }
@@ -45,8 +45,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     };
   }, []);
 
-  const login = useCallback(async (email: string, password: string) => {
-    const tokens = await authApi.login(email, password);
+  const login = useCallback(async (c: LoginCredentials) => {
+    const tokens = await authApi.login(c);
     const s = decode(tokens.accessToken);
     if (!s) throw new Error("Invalid token");
     tokenStorage.set(tokens);

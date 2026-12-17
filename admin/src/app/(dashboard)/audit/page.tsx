@@ -11,7 +11,7 @@ import { useI18n } from "@/i18n/I18nProvider";
 import { auditApi } from "@/lib/api";
 import type { AuditEntry } from "@/lib/types";
 
-const ENTITIES = ["Product", "Order", "Shop", "Staff", "ShopRole", "Thread", "Feedback", "Message"];
+const ENTITIES = ["Product", "Order", "Shop", "Staff", "ShopRole", "Thread", "Feedback", "Message", "Account"];
 
 export default function AuditPage() {
   const { t } = useI18n();

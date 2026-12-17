@@ -300,6 +300,8 @@ class MainActivity : AppCompatActivity(), AppNav {
     override fun openAddresses(pick: Boolean): Unit = push(Routes.storeAddresses(pick))
 
     override fun openProductMenu(item: ProductMenuItem) {
+        // A notification may point at a page this role cannot open: stay put rather than hit a refusal.
+        if (!com.healthplus.app.data.store.RoleAccess.allowed(item)) return
         when (item) {
             ProductMenuItem.DUPLICATES -> openAboveHome(Routes.DUPLICATES)
             ProductMenuItem.UNDER_REVIEW -> openAboveHome(Routes.UNDER_REVIEW)
@@ -338,6 +340,11 @@ class MainActivity : AppCompatActivity(), AppNav {
     }
 
     override fun openDepositHistory(): Unit = push(Routes.DEPOSIT_HISTORY)
+
+    override fun openReturnRequests() {
+        if (com.healthplus.app.data.store.RoleAccess.allowed(com.healthplus.app.ui.orders.processing.ProcessingTab.RETURNS)) openAboveHome(Routes.ORDER_RETURN_REQUESTS)
+        else openTab(MainTab.HOME)
+    }
 
     override fun openSalesProduct(productId: Long, range: com.healthplus.app.domain.SummaryRange): Unit =
         push(Routes.salesProduct(productId, range))

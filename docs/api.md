@@ -16,7 +16,7 @@ Swagger UI is on in `dev` and off in `prod` (`application-prod.yml`). Refresh th
 
 | Path | Service |
 |---|---|
-| `/api/auth/**` | auth-service – login (CID + NetID), register, refresh, logout |
+| `/api/auth/**`, `/api/admin/access/**` | auth-service – login (CID + NetID, or email), register, refresh, logout; admin-website access |
 | `/api/users/**`, `/api/admin/users/**`, `/api/admin/cids/**` | user-service – profile, admin user management, issued CIDs |
 | `/api/translate/**` | translation-service |
 | `/api/notices/**`, `/api/admin/notices/**` | notice-service |
@@ -27,6 +27,7 @@ Swagger UI is on in `dev` and off in `prod` (`application-prod.yml`). Refresh th
 - Sign in with `POST /api/auth/login`; the response holds an access token (JWT, `JWT_ACCESS_TTL`) and a refresh token (Redis, `JWT_REFRESH_TTL`). Send `Authorization: Bearer <access token>`; renew with `POST /api/auth/refresh`.
 - The gateway validates the JWT and passes `X-User-Id` and `X-User-Roles` to the services, which trust only the gateway (internal services are reachable only from the gateway's subnet in Azure). Any client-sent copies of those headers are removed.
 - Roles: `USER` (shop owners and staff using the app), `OPERATOR` (Administration Department staff), `ADMIN`. `/api/admin/**` needs `OPERATOR` or `ADMIN` at the gateway *and* in the service; destructive actions and platform settings need `ADMIN`. The admin panel hides what a role cannot do (`admin/src/lib/rbac.ts`), but the backend is the authority.
+- **Granting website access** (auth-service, where roles are stored): `GET /api/admin/access?userIds=…` and `GET /api/admin/access/staff` (ADMIN, OPERATOR) read access levels `NONE` / `OPERATOR` / `ADMIN`; `PUT /api/admin/access/{userId}` `{level}` changes one (ADMIN only); `POST /api/admin/access/accounts` `{email, displayName, password, level, locale}` creates an email staff account (ADMIN only). Nobody changes their own access (409 `OWN_ACCESS`) and the last enabled admin keeps it (409 `LAST_ADMIN`). App users keep `USER` and sign in to the website with CID + Net ID. A change reaches a signed-in person at their next token refresh (at most `JWT_ACCESS_TTL`). Changes go to the audit log (`entityType=Account`) through shop-service's internal `POST /internal/audit`.
 - Every request gets an `X-Request-Id` (kept from the client if well-formed), logged by every service and returned in the response.
 
 ## Conventions
@@ -62,7 +63,10 @@ Tabbed lists (listings, submissions, feedback, threads) return `{ "page": <PageR
 
 | Area | Endpoints |
 |---|---|
-| Shop | `GET config`, `GET me`, `GET dashboard/orders`, `GET dashboard/sales` (range; `CUSTOM` takes `from`/`to`, see *Date ranges*), `GET questions` |
+| Shop | `GET config`, `GET me`, `GET dashboard/orders`, `GET dashboard/sales` (range; `CUSTOM` takes `from`/`to`, see *Date ranges*), `GET questions` (`open=true`: not yet answered) |
+| Product Q&A (shop) | `POST questions/{id}/answer` (or change it; becomes RESOLVED, the asker is notified `QUESTION_ANSWERED`), `PATCH questions/{id}/status` (ACCEPTED / DISCUSSING; `ANSWER_FIRST`, `ALREADY_ANSWERED`). Staff: `PRODUCT_QA` or `SERVICE_RESPOND` |
+| Return requests | Shopper: `POST store/orders/{id}/return-request` `{lines:[{itemId,quantity}], reason}` within 7 days of delivery (`RETURN_NOT_ALLOWED`, `RETURN_PENDING`, `TOO_MANY_RETURNED`; the shop is notified `RETURN_REQUESTED`), `DELETE store/orders/{id}/return-request` (withdraw); the order detail has `canRequestReturn` and `returnRequest`. Shop: `GET orders/returnable?requested=true` (each order carries its waiting `returnRequest`), approve = `POST orders/{id}/return` (marks the request APPROVED, buyer notified `ORDER_RETURNED`), `POST orders/{id}/return-request/reject` `{note}` (buyer notified `RETURN_REJECTED`). Staff: `ORDER_RETURNS` |
+| Product Q&A (shopper, `store/`) | `GET store/products/{id}/questions` (answered ones with masked names, plus the caller's own waiting), `POST store/products/{id}/questions` `{content}` (the shop is notified `PRODUCT_QUESTION`; `OWN_SHOP`, 429 `TOO_MANY_QUESTIONS` after 20 a day) |
 | Approved listings | `GET listings`, `GET/PUT listings/{id}`, `PATCH listings/{id}/price`, `PATCH listings/{id}/inventory`, `POST listings/{id}/trash|restore`, `DELETE listings/{id}`, `GET listings/{id}/inventory-history|price-history` |
 | Under review | `GET submissions` (status, kind, q, scheduledOnly, sort, asc, outOfStock, noInventory, noPrice), `GET/PUT/DELETE submissions/{id}`, `POST submissions`, `POST submissions/{id}/submit|withdraw|trash|restore` |
 | Orders | `GET orders`, `GET orders/{id}`, `GET orders/{id}/neighbours`, `GET deliveries`, `POST orders/{id}/accept|await-service|arrive|cancel`, `PUT orders/{id}`, `PUT orders/{id}/delivery-info|products|delivery-time`, `PATCH orders/delivery-fee`; `GET operations` (running or stopped, overdue and soon-overdue orders), `POST operations/resume` (Return to Operations; `ORDERS_OVERDUE` while overdue orders are left, `SHOP_SUSPENDED` for a suspended shop) |

@@ -69,10 +69,26 @@ class StoreProductViewModel @Inject constructor(
     val quantity = MutableStateFlow(1)
     val busy = MutableStateFlow(false)
     val cartCount: StateFlow<com.healthplus.app.data.remote.shop.StoreMeDto?> = store.me
+    /** Questions & answers (not in preview: the shop's own view of its listing). */
+    val questions = MutableStateFlow<Loaded<com.healthplus.app.data.remote.shop.PageDto<com.healthplus.app.data.remote.shop.StoreQuestionDto>>?>(null)
 
     init { load() }
 
+    fun loadQuestions() {
+        if (preview) return
+        viewModelScope.launch { questions.value = store.questions(id) }
+    }
+
+    fun ask(text: String, done: (ApiResult<*>) -> Unit) {
+        viewModelScope.launch {
+            val r = store.ask(id, text)
+            if (r is ApiResult.Success) loadQuestions()
+            done(r)
+        }
+    }
+
     fun load() {
+        loadQuestions()
         viewModelScope.launch {
             val l = if (preview) when (val r = products.preview(id)) {
                 is ApiResult.Success -> Loaded<StoreProductDetailDto>(r.data, false, System.currentTimeMillis(), null)
@@ -118,6 +134,9 @@ class StoreProductFragment : MainPageFragment() {
 
     private lateinit var body: LinearLayout
     private lateinit var footer: LinearLayout
+    /** Rebuilt with the page; filled from [StoreProductViewModel.questions]. */
+    private var qaBox: LinearLayout? = null
+    private var qaExpanded = false
 
     override fun build(frame: PageFrame, savedInstanceState: Bundle?) {
         val ctx = requireContext()
@@ -140,6 +159,7 @@ class StoreProductFragment : MainPageFragment() {
             render(l)
         }
         collect(vm.cartCount) { renderFooter(vm.loaded.value?.data) }
+        collect(vm.questions) { fillQuestions() }
     }
 
     private fun render(l: Loaded<StoreProductDetailDto>?) {
@@ -245,6 +265,13 @@ class StoreProductFragment : MainPageFragment() {
             }
         }, lp().apply { topMargin = ctx.dp(12); leftMargin = ctx.dp(16); rightMargin = ctx.dp(16) })
 
+        if (!vm.preview) {
+            val box = ctx.vertical()
+            qaBox = box
+            body.addView(ctx.card { addView(box) }, lp().apply { topMargin = ctx.dp(12); leftMargin = ctx.dp(16); rightMargin = ctx.dp(16) })
+            fillQuestions()
+        }
+
         body.addView(ctx.card {
             addView(ctx.text(getString(R.string.sp_reviews_count, p.reviews), 15, UiColors.Title, bold = true))
             if (d.latestReviews.isEmpty()) addView(ctx.text(getString(R.string.sp_no_reviews), 13, UiColors.Grey), lp().apply { topMargin = ctx.dp(6) })
@@ -263,6 +290,69 @@ class StoreProductFragment : MainPageFragment() {
         }, lp().apply { topMargin = ctx.dp(12); leftMargin = ctx.dp(16); rightMargin = ctx.dp(16); bottomMargin = ctx.dp(20) })
 
         renderFooter(d)
+    }
+
+    /** Questions & answers: answered ones and the shopper's own still waiting; Ask opens a pop-up. */
+    private fun fillQuestions() {
+        val box = qaBox ?: return
+        val ctx = context ?: return
+        val d = vm.loaded.value?.data ?: return
+        box.removeAllViews()
+        val l = vm.questions.value
+        val items = l?.data?.items.orEmpty()
+        box.addView(ctx.horizontal {
+            gravity = Gravity.CENTER_VERTICAL
+            addView(ctx.text(getString(R.string.qa_title, (l?.data?.total ?: 0L).toInt()), 15, UiColors.Title, bold = true), lp(0, WRAP, 1f))
+            if (!d.ownShop) addView(ctx.text(getString(R.string.qa_ask), 13, UiColors.Blue, bold = true) {
+                padDp(12, 5)
+                background = ctx.pressable(UiColors.SoftBlue, 16)
+                onClick { askQuestion(d) }
+            })
+        })
+        when {
+            l == null -> addHint(box, getString(R.string.qa_loading))
+            l.data == null -> addHint(box, getString(R.string.qa_load_failed))
+            items.isEmpty() -> addHint(box, getString(if (d.ownShop) R.string.qa_none else R.string.qa_none_ask))
+        }
+        val shown = if (qaExpanded) items else items.take(QA_COLLAPSED)
+        shown.forEachIndexed { i, q ->
+            if (i > 0) box.addView(ctx.divider(verticalMarginDp = 8)) else box.addView(ctx.vertical(), lp(MATCH, ctx.dp(8)))
+            box.addView(ctx.horizontal {
+                gravity = Gravity.TOP
+                addView(ctx.text("Q", 12, UiColors.Blue, bold = true) { gravity = Gravity.CENTER; background = com.healthplus.app.ui.kit.circle(UiColors.SoftBlue) },
+                    lp(ctx.dp(22), ctx.dp(22)).apply { rightMargin = ctx.dp(8) })
+                addView(ctx.vertical {
+                    addView(ctx.text(q.content, 14, UiColors.Title))
+                    addView(ctx.text("${q.userName} · ${shortTime(q.askedAt)}", 11, UiColors.Grey, maxLines = 1))
+                }, lp(0, WRAP, 1f))
+            })
+            box.addView(ctx.horizontal {
+                gravity = Gravity.TOP
+                addView(ctx.text("A", 12, UiColors.Teal, bold = true) { gravity = Gravity.CENTER; background = com.healthplus.app.ui.kit.circle(UiColors.SoftTeal) },
+                    lp(ctx.dp(22), ctx.dp(22)).apply { rightMargin = ctx.dp(8) })
+                if (q.answer != null) addView(ctx.text(q.answer, 14, UiColors.Body), lp(0, WRAP, 1f))
+                else addView(ctx.text(getString(R.string.qa_waiting), 13, UiColors.Amber), lp(0, WRAP, 1f))
+            }, lp().apply { topMargin = ctx.dp(6) })
+        }
+        if (items.size > QA_COLLAPSED) box.addView(ctx.text(getString(if (qaExpanded) R.string.qa_show_less else R.string.qa_show_all, items.size), 13, UiColors.Blue, bold = true) {
+            padDp(0, 10, 0, 0)
+            onClick { qaExpanded = !qaExpanded; fillQuestions() }
+        })
+    }
+
+    private fun addHint(box: LinearLayout, text: String) =
+        box.addView(requireContext().text(text, 13, UiColors.Grey), lp().apply { topMargin = requireContext().dp(6) })
+
+    private fun askQuestion(d: StoreProductDetailDto) {
+        val ctx = requireContext()
+        track(ctx.textDialog(
+            getString(R.string.qa_ask_title), d.product.name, getString(R.string.qa_ask_hint), getString(R.string.qa_send),
+            getString(R.string.qa_too_short), maxLength = 500,
+        ) { text ->
+            vm.ask(text) { r ->
+                if (r is ApiResult.Success) ctx.toast(R.string.qa_sent) else ctx.toastFailure(r)
+            }
+        })
     }
 
     private fun renderFooter(d: StoreProductDetailDto?) {
@@ -306,3 +396,5 @@ class StoreProductFragment : MainPageFragment() {
         }.apply { setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 14f) }, lp(0, ctx.dp(46), 1f).apply { leftMargin = ctx.dp(8) })
     }
 }
+
+private const val QA_COLLAPSED = 3

@@ -169,7 +169,12 @@ resource apps 'Microsoft.Web/sites@2023-12-01' = [for svc in services: {
       minTlsVersion: '1.2'
       ftpsState: 'Disabled'
       healthCheckPath: '/actuator/health/readiness'
-      appSettings: concat(commonSettings, empty(svc.dbUser) ? [] : concat(dbSettings, [{ name: 'DB_USER', value: svc.dbUser }]))
+      appSettings: concat(
+        commonSettings,
+        empty(svc.dbUser) ? [] : concat(dbSettings, [{ name: 'DB_USER', value: svc.dbUser }]),
+        // shop-service sends notifications and audit entries through Service Bus (signs in with its managed identity).
+        svc.name == 'shop-service' ? [{ name: 'SERVICE_BUS_NAMESPACE', value: '${serviceBus.name}.servicebus.windows.net' }] : []
+      )
       ipSecurityRestrictionsDefaultAction: svc.internal ? 'Deny' : 'Allow'
       ipSecurityRestrictions: svc.internal ? [
         { name: 'from-apps-subnet', action: 'Allow', priority: 100, vnetSubnetResourceId: appsSubnetId }
@@ -276,6 +281,42 @@ resource userEvents 'Microsoft.ServiceBus/namespaces/topics@2022-10-01-preview' 
   name: 'user-events'
   properties: { defaultMessageTimeToLive: 'P7D', requiresDuplicateDetection: true }
 }
+
+// Notifications and audit entries of shop-service: sent after each change commits, written by the listener.
+// A message sent twice within 10 minutes is dropped; the listener also skips an event id it already wrote.
+resource shopEvents 'Microsoft.ServiceBus/namespaces/topics@2022-10-01-preview' = {
+  parent: serviceBus
+  name: 'shop-events'
+  properties: { defaultMessageTimeToLive: 'P7D', requiresDuplicateDetection: true, duplicateDetectionHistoryTimeWindow: 'PT10M' }
+}
+
+// Every shop-service instance reads this one subscription, so each message is written once. After 10 failed
+// deliveries a message goes to the dead-letter queue (Azure portal → shop-events → shop-service) to be looked at.
+resource shopEventsWriter 'Microsoft.ServiceBus/namespaces/topics/subscriptions@2022-10-01-preview' = {
+  parent: shopEvents
+  name: 'shop-service'
+  properties: { lockDuration: 'PT1M', maxDeliveryCount: 10, deadLetteringOnMessageExpiration: true, defaultMessageTimeToLive: 'P7D' }
+}
+
+// shop-service may send to and receive from shop-events (Azure Service Bus Data Sender / Data Receiver).
+resource shopEventsSend 'Microsoft.Authorization/roleAssignments@2022-04-01' = [for (svc, i) in services: if (svc.name == 'shop-service') {
+  name: guid(shopEvents.id, svc.name, 'sb-sender')
+  scope: shopEvents
+  properties: {
+    principalId: apps[i].identity.principalId
+    principalType: 'ServicePrincipal'
+    roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', '69a216fc-b8fb-44d8-bc22-1f3c2cd27a39')
+  }
+}]
+resource shopEventsReceive 'Microsoft.Authorization/roleAssignments@2022-04-01' = [for (svc, i) in services: if (svc.name == 'shop-service') {
+  name: guid(shopEvents.id, svc.name, 'sb-receiver')
+  scope: shopEvents
+  properties: {
+    principalId: apps[i].identity.principalId
+    principalType: 'ServicePrincipal'
+    roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', '4f6d3b9b-027b-4f4c-9142-0e5a2a2247e0')
+  }
+}]
 
 resource storage 'Microsoft.Storage/storageAccounts@2023-05-01' = {
   name: 'st${compactName}'

@@ -1,7 +1,7 @@
 "use client";
 
-import { LockOutlined, MailOutlined } from "@ant-design/icons";
-import { App, Button, Card, Form, Input, Typography } from "antd";
+import { IdcardOutlined, LockOutlined, MailOutlined, UserOutlined } from "@ant-design/icons";
+import { App, Button, Card, Form, Input, Segmented, Typography } from "antd";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { LanguageSwitch } from "@/components/LanguageSwitch";
@@ -16,11 +16,17 @@ export default function LoginPage() {
   const { message } = App.useApp();
   const router = useRouter();
   const [loading, setLoading] = useState(false);
+  // Staff accounts sign in with email; app accounts given website access use their CID and Net ID.
+  const [by, setBy] = useState<"email" | "cid">("email");
 
-  async function onFinish(values: { email: string; password: string }) {
+  async function onFinish(values: { email?: string; cid?: string; netId?: string; password: string }) {
     setLoading(true);
     try {
-      const session = await login(values.email, values.password);
+      const session = await login(
+        by === "email"
+          ? { email: values.email!.trim(), password: values.password }
+          : { cid: values.cid!.trim(), netId: values.netId!.trim(), password: values.password },
+      );
       if (!isStaff(session.roles)) {
         await logout();
         message.error(t("auth.forbidden"));
@@ -44,10 +50,31 @@ export default function LoginPage() {
         <Typography.Title level={3} style={{ marginTop: 0 }}>
           {t("appName")}
         </Typography.Title>
+        <Segmented
+          block
+          style={{ marginBottom: 16 }}
+          value={by}
+          onChange={(v) => setBy(v as "email" | "cid")}
+          options={[
+            { value: "email", label: t("auth.byEmail") },
+            { value: "cid", label: t("auth.byCid") },
+          ]}
+        />
         <Form layout="vertical" onFinish={onFinish} requiredMark={false}>
-          <Form.Item name="email" label={t("auth.email")} rules={[{ required: true, type: "email" }]}>
-            <Input prefix={<MailOutlined />} autoComplete="username" />
-          </Form.Item>
+          {by === "email" ? (
+            <Form.Item name="email" label={t("auth.email")} rules={[{ required: true, type: "email" }]}>
+              <Input prefix={<MailOutlined />} autoComplete="username" />
+            </Form.Item>
+          ) : (
+            <>
+              <Form.Item name="cid" label="CID" rules={[{ required: true, whitespace: true }]}>
+                <Input prefix={<IdcardOutlined />} autoComplete="username" maxLength={32} />
+              </Form.Item>
+              <Form.Item name="netId" label="Net ID" rules={[{ required: true, whitespace: true }]}>
+                <Input prefix={<UserOutlined />} maxLength={32} />
+              </Form.Item>
+            </>
+          )}
           <Form.Item name="password" label={t("auth.password")} rules={[{ required: true }]}>
             <Input.Password prefix={<LockOutlined />} autoComplete="current-password" />
           </Form.Item>

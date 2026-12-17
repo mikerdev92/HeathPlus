@@ -42,6 +42,7 @@ import org.springframework.http.MediaType
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.test.context.ActiveProfiles
 import org.springframework.test.web.servlet.MockMvc
+import org.springframework.test.web.servlet.post
 import org.springframework.test.web.servlet.ResultActionsDsl
 import org.springframework.test.web.servlet.request
 import java.math.BigDecimal
@@ -384,6 +385,24 @@ class ShopApiTests {
         assertTrue(actions.containsAll(setOf("DRAFT_CREATE", "SUBMIT", "PRODUCT_APPROVE")), "audit actions: $actions")
         call(HttpMethod.GET, "/api/admin/audit?action=product_approve", 9, "ADMIN").andExpect { jsonPath("$.data.total") { value(1) } }
         assertNotNull(audit.findAll().first { it.action == "PRODUCT_APPROVE" }.actorRoles)
+    }
+
+    @Test
+    fun `other services write account changes to the same audit trail`() {
+        mvc.post("/internal/audit") {
+            contentType = org.springframework.http.MediaType.APPLICATION_JSON
+            content = """{"actorId":1,"actorRoles":"ADMIN","action":"ACCESS_CHANGED","entityType":"Account","entityId":"20","detail":"NONE -> OPERATOR"}"""
+        }.andExpect { status { isOk() } }
+        val deadline = System.currentTimeMillis() + 5_000
+        while (audit.findAll().none { it.action == "ACCESS_CHANGED" } && System.currentTimeMillis() < deadline) Thread.sleep(50)
+        val entry = audit.findAll().single { it.action == "ACCESS_CHANGED" }
+        assertEquals("Account", entry.entityType)
+        assertEquals("NONE -> OPERATOR", entry.detail)
+        call(HttpMethod.GET, "/api/admin/audit?entityType=Account", 9, "ADMIN").andExpect { jsonPath("$.data.total") { value(1) } }
+        mvc.post("/internal/audit") {
+            contentType = org.springframework.http.MediaType.APPLICATION_JSON
+            content = """{"actorId":1,"action":"","entityType":"Account"}"""
+        }.andExpect { status { isBadRequest() } }
     }
 
     @Test

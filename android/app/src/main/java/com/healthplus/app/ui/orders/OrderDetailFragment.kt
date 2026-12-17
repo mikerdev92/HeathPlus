@@ -740,6 +740,9 @@ private fun OrderEventType.label(): Int = when (this) {
     OrderEventType.SHIPMENT -> R.string.order_event_shipment
     OrderEventType.RETURNED -> R.string.order_event_returned
     OrderEventType.DELIVERER -> R.string.order_event_deliverer
+    OrderEventType.RETURN_REQUESTED -> R.string.ev_return_requested
+    OrderEventType.RETURN_REJECTED -> R.string.ev_return_rejected
+    OrderEventType.RETURN_WITHDRAWN -> R.string.ev_return_withdrawn
 }
 
 @StringRes

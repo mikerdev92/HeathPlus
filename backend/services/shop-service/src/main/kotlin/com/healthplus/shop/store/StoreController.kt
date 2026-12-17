@@ -29,7 +29,7 @@ import javax.validation.constraints.Min
 @RequestMapping("/api/shop/store")
 @Validated
 @Tag(name = "Store (app)", description = "Buyer-side API used by the Android app's Normal user pages")
-class StoreController(private val store: StoreService) {
+class StoreController(private val store: StoreService, private val qa: com.healthplus.shop.qa.QuestionService) {
 
     @GetMapping("/me")
     @Operation(summary = "The caller in the store: whether they also own a shop, cart / favourite / address counts, My orders counts")
@@ -49,6 +49,19 @@ class StoreController(private val store: StoreService) {
 
     @GetMapping("/products/{id:\\d+}")
     fun product(caller: Caller, @PathVariable id: Long): ApiResponse<StoreProductDetailView> = ApiResponse.ok(store.product(caller, id))
+
+    @GetMapping("/products/{id:\\d+}/questions")
+    @Operation(summary = "Questions on a product: answered ones (askers' names masked) and the caller's own still waiting")
+    fun productQuestions(
+        caller: Caller, @PathVariable id: Long,
+        @RequestParam(defaultValue = "1") @Min(1) page: Int,
+        @RequestParam(defaultValue = "20") @Min(1) @Max(100) size: Int,
+    ): ApiResponse<com.healthplus.common.api.PageResult<com.healthplus.shop.qa.StoreQuestionView>> = ApiResponse.ok(qa.onProduct(caller, id, page, size))
+
+    @PostMapping("/products/{id:\\d+}/questions")
+    @Operation(summary = "Ask the shop about a product (OWN_SHOP, TOO_MANY_QUESTIONS: 20 a day)")
+    fun ask(caller: Caller, @PathVariable id: Long, @Valid @RequestBody req: AskRequest): ApiResponse<com.healthplus.shop.qa.StoreQuestionView> =
+        ApiResponse.ok(qa.ask(caller, id, req.content))
 
     // ---- Cart ----
 
@@ -125,6 +138,15 @@ class StoreController(private val store: StoreService) {
     @GetMapping("/orders/{id:\\d+}")
     fun order(caller: Caller, @PathVariable id: Long): ApiResponse<BuyerOrderView> = ApiResponse.ok(store.order(caller, id))
 
+    @PostMapping("/orders/{id:\\d+}/return-request")
+    @Operation(summary = "Ask for a return within 7 days of delivery (RETURN_NOT_ALLOWED, RETURN_PENDING, TOO_MANY_RETURNED)")
+    fun requestReturn(caller: Caller, @PathVariable id: Long, @Valid @RequestBody req: com.healthplus.shop.order.BuyerReturnRequest): ApiResponse<BuyerOrderView> =
+        ApiResponse.ok(store.requestReturn(caller, id, req))
+
+    @DeleteMapping("/orders/{id:\\d+}/return-request")
+    @Operation(summary = "Withdraw the waiting return request")
+    fun withdrawReturn(caller: Caller, @PathVariable id: Long): ApiResponse<BuyerOrderView> = ApiResponse.ok(store.withdrawReturn(caller, id))
+
     @PostMapping("/orders/{id:\\d+}/pay")
     fun pay(caller: Caller, @PathVariable id: Long, @RequestBody(required = false) req: PayRequest?): ApiResponse<BuyerOrderView> =
         ApiResponse.ok(store.pay(caller, id, req ?: PayRequest()))
@@ -140,3 +162,7 @@ class StoreController(private val store: StoreService) {
     fun review(caller: Caller, @PathVariable id: Long, @Valid @RequestBody req: ReviewRequest): ApiResponse<BuyerOrderView> =
         ApiResponse.ok(store.review(caller, id, req))
 }
+
+data class AskRequest(
+    @field:javax.validation.constraints.NotBlank @field:javax.validation.constraints.Size(min = 2, max = 500) val content: String,
+)

@@ -84,6 +84,8 @@ data class ProcessingSummaryView(
     val shopName: String = "",
     val shopPhone: String? = null,
     val shopAddress: String? = null,
+    /** Shoppers' return requests waiting for the shop. */
+    val returnRequests: Long = 0,
 )
 
 enum class PrintFilter { NOT_PRINTED, PRINTED }
@@ -131,6 +133,7 @@ class OrderProcessingService(
     private val queries: Queries,
     private val audit: Auditor,
     private val clock: Clock,
+    private val returnRequests: ReturnRequestRepository,
 ) {
     // ---- Lists ----
 
@@ -144,6 +147,7 @@ class OrderProcessingService(
         queries.count(Order::class.java, returnable(shopId)),
         management.findById(shopId).map { it.packingRequired }.orElse(false),
         shop?.name.orEmpty(), shop?.phone, shop?.address,
+        returnRequests = returnRequests.countByShopIdAndStatus(shopId, ReturnRequestStatus.PENDING),
     )
     }
 
@@ -169,9 +173,21 @@ class OrderProcessingService(
 
     /** Delivered orders with something left to take back; newest delivery first. */
     @Transactional(readOnly = true)
-    fun returnable(shopId: Long, q: String?, page: Int, size: Int): PageResult<OrderView> {
-        val where: Where<Order> = { r, cq, cb -> returnable(shopId)(r, cq, cb) + searched(q)(r, cq, cb) }
-        return withItems(where, listOf(SortBy("arrivedAt", false), SortBy("id", false)), page, size)
+    fun returnable(shopId: Long, q: String?, page: Int, size: Int, requested: Boolean = false): PageResult<OrderView> {
+        val where: Where<Order> = { r, cq, cb ->
+            val extra = if (!requested) emptyList() else {
+                // Only orders with a shopper's return request waiting.
+                val sub = cq.subquery(Long::class.javaObjectType)
+                val rr = sub.from(ReturnRequestRow::class.java)
+                sub.select(rr.get("orderId")).where(cb.equal(rr.get<Long>("shopId"), shopId), cb.equal(rr.get<ReturnRequestStatus>("status"), ReturnRequestStatus.PENDING))
+                listOf(r.get<Long>("id").`in`(sub))
+            }
+            returnable(shopId)(r, cq, cb) + searched(q)(r, cq, cb) + extra
+        }
+        val found = withItems(where, listOf(SortBy("arrivedAt", false), SortBy("id", false)), page, size)
+        val pending = if (found.items().isEmpty()) emptyMap()
+            else returnRequests.findByOrderIdInAndStatus(found.items().map { it.id }, ReturnRequestStatus.PENDING).associateBy { it.orderId }
+        return PageResult(found.items().map { o -> pending[o.id]?.let { o.copy(returnRequest = it.view()) } ?: o }, found.total(), found.page(), found.size())
     }
 
     @Transactional(readOnly = true)
@@ -337,6 +353,12 @@ class OrderProcessingService(
         o.refundedAmount = o.refundedAmount + refund
         o.badgeSet = o.badgeSet - OrderBadge.RETURN_REQUEST
         o.updatedAt = now
+        // Taking products back answers the shopper's waiting request (approved).
+        returnRequests.findFirstByOrderIdAndStatus(id, ReturnRequestStatus.PENDING)?.let {
+            it.status = ReturnRequestStatus.APPROVED
+            it.decidedAt = now
+            it.decidedBy = actorName(caller, shopId)
+        }
         val summary = picked.joinToString(", ") { (item, q) -> "${item.productName} ×$q" }
         o.events += OrderEvent(OrderEventType.RETURNED, "$summary; refund ¥$refund: $reason".take(500), now)
         val held = warehouse.holdReturnLines(o, picked, reason, now)
@@ -347,6 +369,25 @@ class OrderProcessingService(
         o.buyerUserId?.let { buyer ->
             notifier.toUser(buyer, "ORDER_RETURNED", mapOf("shop" to shops.findById(shopId).orElse(null)?.name, "orderNo" to o.orderNo, "amount" to refund.toPlainString()), o.id)
         }
+        return o.view(withHistory = true)
+    }
+
+    /** Says no to the shopper's waiting return request, with a [RejectReturnRequest.note] they see. */
+    @Transactional
+    fun rejectReturn(caller: Caller, shopId: Long, id: Long, req: RejectReturnRequest): OrderView {
+        val o = orderService.order(shopId, id)
+        val row = returnRequests.findFirstByOrderIdAndStatus(id, ReturnRequestStatus.PENDING) ?: throw ApiException.notFound("Return request")
+        val now = Instant.now(clock)
+        val note = req.note.trim()
+        row.status = ReturnRequestStatus.REJECTED
+        row.shopNote = note
+        row.decidedAt = now
+        row.decidedBy = actorName(caller, shopId)
+        o.badgeSet = o.badgeSet - OrderBadge.RETURN_REQUEST
+        o.events += OrderEvent(OrderEventType.RETURN_REJECTED, note.take(500), now)
+        o.updatedAt = now
+        audit.record(caller, "ORDER_RETURN_REJECT", "Order", id, shopId, note.take(200))
+        notifier.toUser(row.userId, "RETURN_REJECTED", mapOf("shop" to shops.findById(shopId).orElse(null)?.name, "orderNo" to o.orderNo, "note" to note), id)
         return o.view(withHistory = true)
     }
 

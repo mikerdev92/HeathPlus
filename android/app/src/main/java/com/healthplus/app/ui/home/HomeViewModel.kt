@@ -106,6 +106,20 @@ class HomeViewModel @Inject constructor(
         }
     }
 
+    fun answerQuestion(id: Long, text: String, done: (ApiResult<*>) -> Unit) = questionWrite(done) { home.answer(id, text) }
+
+    fun setQuestionStatus(id: Long, status: com.healthplus.app.domain.QuestionStatus, done: (ApiResult<*>) -> Unit) =
+        questionWrite(done) { home.setStatus(id, status) }
+
+    /** On success the Home questions reload. */
+    private fun questionWrite(done: (ApiResult<*>) -> Unit, call: suspend () -> ApiResult<*>) {
+        viewModelScope.launch {
+            val r = call()
+            if (r is ApiResult.Success) loadOverview()
+            done(r)
+        }
+    }
+
     fun setSalesRange(r: DateRange) {
         saved[KEY_SALES_RANGE] = r
     }

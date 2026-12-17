@@ -21,6 +21,9 @@ dependencies {
     implementation("org.jetbrains.kotlin:kotlin-reflect")
     implementation("org.flywaydb:flyway-core")
     implementation(libs.springdoc.webmvc)
+    // Notifications and the audit trail go through Azure Service Bus when it is configured.
+    implementation(libs.azure.servicebus)
+    implementation(libs.azure.identity)
     runtimeOnly("com.oracle.database.jdbc:ojdbc8")
 
     testImplementation("org.springframework.boot:spring-boot-starter-test")

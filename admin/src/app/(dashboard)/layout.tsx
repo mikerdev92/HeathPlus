@@ -177,7 +177,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
               </Dropdown>
             )}
             <NotificationBell />
-            <Typography.Text type="secondary">{session.email}</Typography.Text>
+            <Typography.Text type="secondary">{session.email ?? session.netId}</Typography.Text>
             <LanguageSwitch />
             <ThemeSwitch />
             <Button icon={<LogoutOutlined />} onClick={() => logout().then(() => router.replace("/login"))}>

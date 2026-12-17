@@ -2,7 +2,11 @@ package com.healthplus.app.data.remote.shop
 
 import com.healthplus.app.data.remote.ApiEnvelope
 import kotlinx.serialization.Serializable
+import retrofit2.http.Body
 import retrofit2.http.GET
+import retrofit2.http.PATCH
+import retrofit2.http.POST
+import retrofit2.http.Path
 import retrofit2.http.Query
 
 /** shop-service app endpoints (under /api/shop), through the gateway. Amounts arrive as JSON numbers. */
@@ -21,6 +25,14 @@ interface ShopApi {
 
     @GET("api/shop/questions")
     suspend fun questions(@Query("page") page: Int, @Query("size") size: Int): ApiEnvelope<PageDto<QuestionDto>>
+
+    /** Answer a shopper's product question (or change the answer); it becomes RESOLVED. */
+    @POST("api/shop/questions/{id}/answer")
+    suspend fun answerQuestion(@Path("id") id: Long, @Body body: AnswerDto): ApiEnvelope<QuestionDto>
+
+    /** ACCEPTED (taken on) or DISCUSSING before the answer. */
+    @PATCH("api/shop/questions/{id}/status")
+    suspend fun questionStatus(@Path("id") id: Long, @Body body: QuestionStatusDto): ApiEnvelope<QuestionDto>
 }
 
 @Serializable
@@ -87,9 +99,18 @@ data class QuestionDto(
     val id: Long,
     val status: String,
     val userName: String,
-    val userAge: Int,
+    val userAge: Int? = null,
     /** ISO-8601 instant. */
     val askedAt: String,
     val product: String,
     val content: String,
+    val productId: Long? = null,
+    val answer: String? = null,
+    val answeredAt: String? = null,
 )
+
+@Serializable
+data class AnswerDto(val answer: String)
+
+@Serializable
+data class QuestionStatusDto(val status: String)

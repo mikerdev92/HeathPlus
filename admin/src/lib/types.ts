@@ -20,6 +20,11 @@ export type User = {
   status: UserStatus;
   createdAt: string;
 };
+/** Admin-website access of an account (auth-service). ADMIN includes everything OPERATOR may do. */
+export type AccessLevel = "NONE" | "OPERATOR" | "ADMIN";
+export type Access = { userId: number; email: string | null; cid: string | null; netId: string | null; level: AccessLevel; enabled: boolean };
+/** A new staff account that signs in to this website with email + password. */
+export type NewStaffAccount = { email: string; displayName: string; password: string; level: Exclude<AccessLevel, "NONE">; locale: "en" | "zh-CN" };
 /** Admin edit of a user: omitted fields keep their value; an empty job clears it. netId: app users only. */
 export type UserUpdate = {
   displayName?: string;

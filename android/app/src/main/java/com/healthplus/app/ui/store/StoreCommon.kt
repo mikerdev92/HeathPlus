@@ -191,6 +191,10 @@ internal fun ApiResult.Failure.storeMessage(): Int = when (code) {
     "OUT_OF_STOCK" -> R.string.se_out_of_stock
     "CHOOSE_OPTION" -> R.string.se_choose_option
     "OWN_SHOP" -> R.string.se_own_shop
+    "TOO_MANY_QUESTIONS" -> R.string.qa_too_many
+    "RETURN_NOT_ALLOWED" -> R.string.se_return_not_allowed
+    "RETURN_PENDING" -> R.string.se_return_pending
+    "TOO_MANY_RETURNED" -> R.string.se_too_many_returned
     "NOT_AVAILABLE", "NOT_FOUND" -> R.string.se_not_available
     "NO_ADDRESS" -> R.string.se_no_address
     "NOTHING_TO_ORDER" -> R.string.se_nothing_to_order

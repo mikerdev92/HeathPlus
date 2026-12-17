@@ -93,9 +93,9 @@ android {
         }
     }
 
-    // Notice data: dev falls back to built-in sample notices when no backend answers (src/dev); staging/prod call
-    // the API only (src/remote).
+    // Notice data comes from the API in every flavor (src/remote); offline, the app shows the notices cached in Room.
     sourceSets {
+        getByName("dev").java.srcDir("src/remote/java")
         getByName("staging").java.srcDir("src/remote/java")
         getByName("prod").java.srcDir("src/remote/java")
         cleartextConfigFor("staging", stagingApiUrl)?.let { getByName("staging").res.srcDir(it) }

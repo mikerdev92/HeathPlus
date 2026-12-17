@@ -1,6 +1,6 @@
 /**
  * Role → permission matrix for the admin UI. It mirrors the backend checks (gateway: /api/admin/** needs ADMIN or
- * OPERATOR; services: shop status, user status, CID changes, payment confirmations, deposits and FAQ deletion need ADMIN). The UI hides what a role cannot do;
+ * OPERATOR; services: shop status, user status, CID changes, payment confirmations, deposits, FAQ deletion and granting website access need ADMIN). The UI hides what a role cannot do;
  * the backend still enforces every call.
  */
 export type Role = "USER" | "OPERATOR" | "ADMIN";
@@ -26,6 +26,7 @@ export const PERMISSIONS = [
   "notices:manage",
   "audit:view",
   "roles:view",
+  "roles:manage",
   "system:view",
   "settings:view",
   "settings:manage",

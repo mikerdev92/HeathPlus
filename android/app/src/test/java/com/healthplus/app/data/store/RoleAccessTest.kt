@@ -41,6 +41,7 @@ class RoleAccessTest {
         WarehouseTab.entries.filter(RoleAccess::allowed).forEach { out += "warehouse:$it" }
         ConsignTab.entries.filter(RoleAccess::allowed).forEach { out += "consign:$it" }
         ProcessingTab.entries.filter(RoleAccess::allowed).forEach { out += "processing:$it" }
+        com.healthplus.app.domain.ProductMenuItem.entries.filter(RoleAccess::allowed).forEach { out += "products:$it" }
         ConsignKind.entries.filter(RoleAccess::allowed).forEach { out += "consign-kind:$it" }
         HistoryType.entries.filter { it.allowed }.forEach { out += "history:$it" }
         return out
@@ -88,6 +89,7 @@ class RoleAccessTest {
         assertEquals(setOf("drawer:HISTORY", "history:${HistoryType.entries.first { it.permission == "HISTORY_ACCOUNT" }}"), open("HISTORY_ACCOUNT"))
         assertEquals(setOf("drawer:STATS", "stats:MONTHLY"), open("ANALYZE_MONTHLY"))
         assertFalse("tab:ORDERS" in open("PRODUCT_INQUIRY"))
+        assertEquals(setOf("tab:PRODUCTS", "drawer:PRODUCTS", "products:APPROVED"), open("PRODUCT_FEATURED"))
     }
 
     @Test
@@ -117,6 +119,7 @@ class RoleAccessTest {
         assertTrue(DrawerItem.entries.all(RoleAccess::allowed))
         assertTrue(StatsMenuItem.entries.all(RoleAccess::allowed))
         assertTrue(DeliveryMenuItem.entries.all(RoleAccess::allowed))
+        assertTrue(com.healthplus.app.domain.ProductMenuItem.entries.all(RoleAccess::allowed))
     }
 
     private companion object {
@@ -139,7 +142,9 @@ class RoleAccessTest {
             "DELIVERY_REGION" to "delivery:REGION", "DELIVERY_REGION_SHIPPING" to "delivery:REGION",
             "DELIVERY_ORDER_SHIPPING" to "delivery:ORDERS", "DELIVERY_TOTAL_COST" to "delivery:COSTS",
             // Products and prices.
-            "PRODUCT_PRICE" to "reduce:NORMAL", "PRODUCT_LOWEST_PRICE" to "reduce:LOWEST",
+            "PRODUCT_PRICE" to "reduce:NORMAL", "PRODUCT_LOWEST_PRICE" to "products:LOWEST_PRICE",
+            "PRODUCT_DUPLICATE" to "products:DUPLICATES", "PRODUCT_LOAD" to "products:UNDER_REVIEW", "PRODUCT_INQUIRY" to "products:UNDER_REVIEW",
+            "PRODUCT_EDIT" to "products:PHOTOGRAPHY",
             // Warehouse.
             "STORAGE_MANAGEMENT" to "warehouse:RECEIPTS", "STORAGE_VERIFICATION" to "warehouse:RECEIPTS", "STORAGE_RETURNS" to "warehouse:RETURNS",
             // Service.

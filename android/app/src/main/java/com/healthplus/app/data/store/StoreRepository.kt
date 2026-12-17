@@ -75,6 +75,15 @@ class StoreRepository @Inject constructor(private val api: StoreApi, private val
     suspend fun product(id: Long): Loaded<StoreProductDetailDto> =
         cached.get("store.product.$id", StoreProductDetailDto.serializer()) { api.product(id) }
 
+    /** Questions & answers on a product (saved for offline reading). */
+    suspend fun questions(productId: Long): Loaded<com.healthplus.app.data.remote.shop.PageDto<com.healthplus.app.data.remote.shop.StoreQuestionDto>> =
+        cached.get("store.questions.$productId", com.healthplus.app.data.remote.shop.PageDto.serializer(com.healthplus.app.data.remote.shop.StoreQuestionDto.serializer())) {
+            api.productQuestions(productId, 1, QUESTIONS)
+        }
+
+    suspend fun ask(productId: Long, text: String): ApiResult<com.healthplus.app.data.remote.shop.StoreQuestionDto> =
+        safeApiCall { api.ask(productId, com.healthplus.app.data.remote.shop.AskDto(text.trim())) }
+
     // ---- Cart ----
 
     suspend fun loadCart(): Loaded<CartDto> = cached.get(KEY_CART, CartDto.serializer()) { api.cart() }.also { l -> l.data?.let { setCart(it) } }
@@ -147,6 +156,8 @@ class StoreRepository @Inject constructor(private val api: StoreApi, private val
     suspend fun cancel(id: Long, reason: String?) = orderWrite { api.cancel(id, BuyerCancelDto(reason?.trim()?.ifEmpty { null })) }
     suspend fun confirmReceipt(id: Long) = orderWrite { api.receive(id) }
     suspend fun review(id: Long, body: ReviewDto) = orderWrite { api.review(id, body) }
+    suspend fun requestReturn(id: Long, body: com.healthplus.app.data.remote.shop.BuyerReturnDto) = orderWrite { api.requestReturn(id, body) }
+    suspend fun withdrawReturn(id: Long) = orderWrite { api.withdrawReturn(id) }
 
     private suspend fun orderWrite(call: suspend () -> com.healthplus.app.data.remote.ApiEnvelope<BuyerOrderDto>): ApiResult<BuyerOrderDto> =
         safeApiCall(call).also { if (it is ApiResult.Success) refreshMeQuietly() }
@@ -168,3 +179,6 @@ class StoreRepository @Inject constructor(private val api: StoreApi, private val
         const val KEY_ADDRESSES = "store.addresses"
     }
 }
+
+/** Questions loaded on a product page. */
+private const val QUESTIONS = 30

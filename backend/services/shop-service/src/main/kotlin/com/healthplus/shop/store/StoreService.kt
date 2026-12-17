@@ -1,5 +1,6 @@
 package com.healthplus.shop.store
 
+import com.healthplus.shop.order.view as returnView
 import com.healthplus.common.api.PageResult
 import com.healthplus.common.error.ApiException
 import com.healthplus.common.validation.Patterns
@@ -142,7 +143,11 @@ data class QuoteLineView(val productId: Long, val variantId: Long?, val name: St
 
 data class QuoteView(val groups: List<QuoteGroupView>, val itemCount: Int, val subtotal: BigDecimal, val deliveryFee: BigDecimal, val total: BigDecimal)
 
-data class BuyerOrderItemView(val productId: Long?, val name: String, val kind: ProductKind, val quantity: Int, val unitPrice: BigDecimal, val price: BigDecimal)
+data class BuyerOrderItemView(
+    val productId: Long?, val name: String, val kind: ProductKind, val quantity: Int, val unitPrice: BigDecimal, val price: BigDecimal,
+    /** The order line (for a return request) and how many of it went back already. */
+    val itemId: Long? = null, val returnedQuantity: Int = 0,
+)
 
 data class BuyerOrderEventView(val type: OrderEventType, val at: Instant, val note: String?)
 
@@ -178,6 +183,12 @@ data class BuyerOrderView(
     val canReview: Boolean,
     /** Only in the detail view. */
     val history: List<BuyerOrderEventView>?,
+    /** Detail view: a return can be asked for now (delivered, within 7 days, nothing waiting). */
+    val canRequestReturn: Boolean = false,
+    /** Detail view: the latest return request and what the shop decided. */
+    val returnRequest: com.healthplus.shop.order.ReturnRequestView? = null,
+    /** Refunded after delivery. */
+    val refundedAmount: BigDecimal = BigDecimal.ZERO,
 )
 
 data class BuyerOrderPageView(val page: PageResult<BuyerOrderView>, val counts: Map<String, Long>)
@@ -255,6 +266,8 @@ class StoreService(
     private val clock: Clock,
     private val memberships: com.healthplus.shop.staff.StaffMemberships,
     private val consignment: com.healthplus.shop.consign.ConsignmentService,
+    private val returnRequests: com.healthplus.shop.order.ReturnRequestService,
+    private val returnRows: com.healthplus.shop.order.ReturnRequestRepository,
 ) {
     private val log = LoggerFactory.getLogger(javaClass)
 
@@ -554,6 +567,21 @@ class StoreService(
         return o.buyerView(shopName(o.shopId), withHistory = true)
     }
 
+    /** Ask the shop to take products back; the shop approves (and refunds) or rejects. */
+    @Transactional
+    fun requestReturn(caller: Caller, id: Long, req: com.healthplus.shop.order.BuyerReturnRequest): BuyerOrderView {
+        returnRequests.request(caller, id, req)
+        val o = mine(caller, id)
+        return o.buyerView(shopName(o.shopId), withHistory = true)
+    }
+
+    @Transactional
+    fun withdrawReturn(caller: Caller, id: Long): BuyerOrderView {
+        returnRequests.withdraw(caller, id)
+        val o = mine(caller, id)
+        return o.buyerView(shopName(o.shopId), withHistory = true)
+    }
+
     /** Confirm receipt of a delivered order (the shop's delivery completes). */
     @Transactional
     fun confirmReceipt(caller: Caller, id: Long): BuyerOrderView {
@@ -703,12 +731,16 @@ class StoreService(
 
     private fun Order.buyerView(shopName: String, withHistory: Boolean): BuyerOrderView {
         val tab = tabOf(this)
+        val request = if (withHistory) returnRows.findFirstByOrderIdOrderByCreatedAtDescIdDesc(id!!) else null
         return BuyerOrderView(
             id!!, orderNo, shopId, shopName, tab, status, createdAt, paid, paymentMethod, deliveryMethod, deliveryRequestAt, acceptedAt,
             arrivedAt, canceledAt, reviewedAt, contactName, contactPhone, address, building, additionalInfo, salesPrice, deliveryFee, total, itemCount,
-            items.map { BuyerOrderItemView(it.productId, it.productName, it.kind, it.quantity, it.unitPrice, it.unitPrice.times(it.quantity)) },
+            items.map { BuyerOrderItemView(it.productId, it.productName, it.kind, it.quantity, it.unitPrice, it.unitPrice.times(it.quantity), it.id, it.returnedQuantity) },
             canPay = tab == BuyerTab.TO_PAY, canCancel = canCancel(this), canConfirm = tab == BuyerTab.TO_RECEIVE, canReview = tab == BuyerTab.TO_REVIEW,
             history = if (withHistory) events.map { BuyerOrderEventView(it.type, it.createdAt, it.note) } else null,
+            canRequestReturn = withHistory && returnRequests.canRequest(this, Instant.now(clock)) && request?.status != com.healthplus.shop.order.ReturnRequestStatus.PENDING,
+            returnRequest = request?.returnView(),
+            refundedAmount = refundedAmount,
         )
     }
 

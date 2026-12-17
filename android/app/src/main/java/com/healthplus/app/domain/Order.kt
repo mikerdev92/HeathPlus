@@ -87,7 +87,7 @@ data class OrderEvent(val type: OrderEventType, val at: String, val note: String
 
 enum class OrderEventType {
     CREATED, PAID, ACCEPTED, AWAITING_SERVICE, REQUESTED, MESSAGE, DELIVERY_CHANGED, ORDER_EDITED, DELIVERY_INFO_EDITED, PRODUCTS_EDITED,
-    ARRIVED, CANCELED, PRINTED, PACKED, SHIPMENT, RETURNED, DELIVERER,
+    ARRIVED, CANCELED, PRINTED, PACKED, SHIPMENT, RETURNED, DELIVERER, RETURN_REQUESTED, RETURN_REJECTED, RETURN_WITHDRAWN,
 }
 
 /** One product line of an order: the product, its inventory ID, the amount ordered and the price of one. */

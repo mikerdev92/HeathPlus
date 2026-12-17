@@ -57,6 +57,15 @@ object RoleAccess {
         DeliveryMenuItem.ORDER_SERVICE -> can("ORDER_DELIVERY_FEE")
     }
 
+    /** Products sheet (mirrors StaffRules for /listings, /submissions, /duplicates, /photo-requests, /lowest-price). */
+    fun allowed(item: com.healthplus.app.domain.ProductMenuItem): Boolean = when (item) {
+        com.healthplus.app.domain.ProductMenuItem.APPROVED -> allowed(MainTab.PRODUCTS)
+        com.healthplus.app.domain.ProductMenuItem.DUPLICATES -> can("PRODUCT_DUPLICATE")
+        com.healthplus.app.domain.ProductMenuItem.UNDER_REVIEW -> can("PRODUCT_LOAD", "PRODUCT_INQUIRY")
+        com.healthplus.app.domain.ProductMenuItem.PHOTOGRAPHY -> can("PRODUCT_EDIT")
+        com.healthplus.app.domain.ProductMenuItem.LOWEST_PRICE -> can("PRODUCT_LOWEST_PRICE")
+    }
+
     fun allowed(item: ReduceMenuItem): Boolean = when (item) {
         ReduceMenuItem.NORMAL, ReduceMenuItem.POINTS -> can("PRODUCT_PRICE")
         ReduceMenuItem.BUNDLE -> can("AD_BUNDLES", "AD_BUNDLE_EDIT")

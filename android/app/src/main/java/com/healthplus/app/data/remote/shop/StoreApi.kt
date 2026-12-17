@@ -36,6 +36,13 @@ interface StoreApi {
     @GET("api/shop/store/products/{id}")
     suspend fun product(@Path("id") id: Long): ApiEnvelope<StoreProductDetailDto>
 
+    /** Answered questions on a product, plus the caller's own still waiting. */
+    @GET("api/shop/store/products/{id}/questions")
+    suspend fun productQuestions(@Path("id") id: Long, @Query("page") page: Int, @Query("size") size: Int): ApiEnvelope<PageDto<StoreQuestionDto>>
+
+    @POST("api/shop/store/products/{id}/questions")
+    suspend fun ask(@Path("id") id: Long, @Body body: AskDto): ApiEnvelope<StoreQuestionDto>
+
     @GET("api/shop/store/cart")
     suspend fun cart(): ApiEnvelope<CartDto>
 
@@ -95,6 +102,12 @@ interface StoreApi {
 
     @POST("api/shop/store/orders/{id}/review")
     suspend fun review(@Path("id") id: Long, @Body body: ReviewDto): ApiEnvelope<BuyerOrderDto>
+
+    @POST("api/shop/store/orders/{id}/return-request")
+    suspend fun requestReturn(@Path("id") id: Long, @Body body: BuyerReturnDto): ApiEnvelope<BuyerOrderDto>
+
+    @retrofit2.http.DELETE("api/shop/store/orders/{id}/return-request")
+    suspend fun withdrawReturn(@Path("id") id: Long): ApiEnvelope<BuyerOrderDto>
 }
 
 @Serializable
@@ -232,7 +245,21 @@ data class PlaceOrderDto(
 )
 
 @Serializable
-data class BuyerOrderItemDto(val productId: Long? = null, val name: String, val kind: String, val quantity: Int, val unitPrice: Double, val price: Double)
+data class BuyerOrderItemDto(
+    val productId: Long? = null, val name: String, val kind: String, val quantity: Int, val unitPrice: Double, val price: Double,
+    /** The order line (for a return request) and how many of it went back already. */
+    val itemId: Long? = null, val returnedQuantity: Int = 0,
+)
+
+/** The shopper's return request: PENDING, APPROVED, REJECTED (with the shop's note) or WITHDRAWN. */
+@Serializable
+data class ReturnRequestDto(
+    val id: Long, val status: String, val items: String, val lines: List<ReturnLineBody> = emptyList(), val amount: Double,
+    val reason: String, val createdAt: String, val shopNote: String? = null, val decidedAt: String? = null,
+)
+
+@Serializable
+data class BuyerReturnDto(val lines: List<ReturnLineBody>, val reason: String)
 
 @Serializable
 data class BuyerOrderEventDto(val type: String, val at: String, val note: String? = null)
@@ -269,6 +296,11 @@ data class BuyerOrderDto(
     val canConfirm: Boolean = false,
     val canReview: Boolean = false,
     val history: List<BuyerOrderEventDto>? = null,
+    /** Detail only: a return can be asked for now (within 7 days of delivery). */
+    val canRequestReturn: Boolean = false,
+    /** Detail only: the latest return request. */
+    val returnRequest: ReturnRequestDto? = null,
+    val refundedAmount: Double = 0.0,
 )
 
 @Serializable
@@ -282,3 +314,18 @@ data class BuyerCancelDto(val reason: String?)
 
 @Serializable
 data class ReviewDto(val rating: Int, val explainScore: Int, val priceScore: Int, val deliveryScore: Int, val content: String)
+
+/** A question on a product's page; other shoppers' names come masked. */
+@Serializable
+data class StoreQuestionDto(
+    val id: Long,
+    val userName: String,
+    val content: String,
+    val askedAt: String,
+    val answer: String? = null,
+    val answeredAt: String? = null,
+    val mine: Boolean = false,
+)
+
+@Serializable
+data class AskDto(val content: String)

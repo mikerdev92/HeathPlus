@@ -28,7 +28,14 @@ All services run on **Azure App Service** (Linux, no containers): each backend s
 
 Service-to-service calls use **OpenFeign** with **Resilience4j** (circuit breaker, retry, timeout). On App Service, each service has its own address (`https://app-hplus-<env>-user-service.azurewebsites.net`), set as app settings by Bicep, so no Eureka server is needed. The apps share a VNet subnet; the internal services accept traffic only from that subnet, so only the gateway (and auth-service's call to user-service) can reach them. URLs live in config (`healthplus.services.*`) and can change per environment.
 
-Asynchronous work (notifications, audit logs, analytics) goes through **Azure Service Bus** topics. High-volume telemetry can go through **Event Hubs**.
+Asynchronous work goes through **Azure Service Bus**. shop-service sends each notification and audit entry to the `shop-events` topic after the change commits, off the request thread; a listener in every shop-service instance (one shared subscription, so each message is handled once) writes it to the database.
+
+- **Nothing is lost:** if sending fails, the entry is written directly. A message that keeps failing goes to the subscription's dead-letter queue after 10 tries.
+- **No duplicates:** every event has an id. Service Bus drops a repeat sent within 10 minutes, and the listener skips an id it already wrote (unique `event_id` column).
+- **A rolled-back change notifies nobody:** sending waits for the commit.
+- **Without Service Bus** (local, offline, tests: `SERVICE_BUS_NAMESPACE` empty) notifications are written in the change's transaction and audit entries after it, as before.
+
+The other services' audit entries reach the same trail through shop-service (`POST /internal/audit`). High-volume telemetry can go through **Event Hubs**.
 
 ## High concurrency
 

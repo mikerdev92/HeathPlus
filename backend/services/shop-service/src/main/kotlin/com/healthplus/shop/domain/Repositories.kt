@@ -155,6 +155,15 @@ interface FeedbackRepository : JpaRepository<Feedback, Long>, JpaSpecificationEx
 
 interface ProductQuestionRepository : JpaRepository<ProductQuestion, Long> {
     fun findByShopId(shopId: Long, pageable: Pageable): Page<ProductQuestion>
+    fun findByShopIdAndStatusIn(shopId: Long, statuses: Collection<QuestionStatus>, pageable: Pageable): Page<ProductQuestion>
+
+    /** A product page: answered questions, plus the caller's own still waiting. */
+    @org.springframework.data.jpa.repository.Query(
+        "select q from ProductQuestion q where q.productId = :productId and (q.answer is not null or q.userId = :userId)",
+    )
+    fun visibleOn(productId: Long, userId: Long, pageable: Pageable): Page<ProductQuestion>
+
+    fun countByUserIdAndAskedAtAfter(userId: Long, after: java.time.Instant): Long
 }
 
 interface ShopRoleRepository : JpaRepository<ShopRole, Long> {
@@ -200,4 +209,6 @@ interface ThreadMessageRepository : JpaRepository<ThreadMessage, Long>, JpaSpeci
     fun countPendingOf(@Param("shopId") shopId: Long): Long
 }
 
-interface AuditRepository : JpaRepository<AuditEntry, Long>, JpaSpecificationExecutor<AuditEntry>
+interface AuditRepository : JpaRepository<AuditEntry, Long>, JpaSpecificationExecutor<AuditEntry> {
+    fun existsByEventId(eventId: String): Boolean
+}

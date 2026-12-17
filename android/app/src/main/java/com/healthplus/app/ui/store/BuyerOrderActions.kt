@@ -69,8 +69,71 @@ internal class BuyerOrderActions(
         if (o.canCancel) add(R.string.bo_cancel, false) { cancel(o) }
         if (o.canPay) add(R.string.co_pay, true) { pay(o) }
         if (o.canConfirm) add(R.string.bo_confirm, true) { confirm(o) }
+        if (o.returnRequest?.status == "PENDING") add(R.string.rr_withdraw, false) { withdrawReturn(o) }
+        if (o.canRequestReturn) add(R.string.rr_request, false) { requestReturn(o) }
         if (o.canReview) add(R.string.bo_review, true) { review(o) }
     }
+
+    /** How many of each product to send back (at most what is left) and why; the shop approves or rejects. */
+    fun requestReturn(o: BuyerOrderDto) {
+        val counts = mutableMapOf<Long, Int>()
+        var reason = ""
+        val error = context.text("", 12, UiColors.Price).apply { visibility = View.GONE }
+        val total = context.text("", 13, UiColors.Title, bold = true)
+        fun update() {
+            total.text = context.getString(R.string.rr_worth, money(o.items.sumOf { i -> (counts[i.itemId] ?: 0) * i.unitPrice }))
+        }
+        val form = context.vertical {
+            addView(context.text(context.getString(R.string.rr_policy), 12, UiColors.Grey, maxLines = 4))
+            o.items.forEach { i ->
+                val id = i.itemId ?: return@forEach
+                val left = i.quantity - i.returnedQuantity
+                if (left <= 0) return@forEach
+                addView(context.horizontal {
+                    gravity = Gravity.CENTER_VERTICAL
+                    addView(context.vertical {
+                        addView(context.text(i.name, 13, UiColors.Title, bold = true, maxLines = 2))
+                        addView(context.text(context.getString(R.string.rr_left, left, money(i.unitPrice)), 12, UiColors.Grey, maxLines = 1))
+                    }, lp(0, WRAP, 1f))
+                    // The stepper shows the count it is built with: build it again on every change.
+                    val holder = context.horizontal()
+                    fun paint(n: Int) {
+                        holder.removeAllViews()
+                        holder.addView(context.stepper(n, 0, left) { v -> counts[id] = v; paint(v); update() })
+                    }
+                    paint(0)
+                    addView(holder)
+                }, lp().apply { topMargin = context.dp(10) })
+            }
+            addView(total, lp().apply { topMargin = context.dp(10) })
+            val field = context.plainField(context.getString(R.string.rr_reason_hint), inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES, singleLine = false) {
+                reason = it
+            }.apply { filters = arrayOf(android.text.InputFilter.LengthFilter(500)); minLines = 3 }
+            addView(context.inputBox(field, 88), lp().apply { topMargin = context.dp(10) })
+            addView(error, lp().apply { topMargin = context.dp(4) })
+            update()
+        }
+        track(context.formDialog(context.getString(R.string.rr_request), form, context.getString(R.string.rr_send)) { dialog ->
+            val lines = counts.filterValues { it > 0 }.map { (id, q) -> com.healthplus.app.data.remote.shop.ReturnLineBody(id, q) }
+            val problem = when {
+                lines.isEmpty() -> R.string.rr_pick
+                reason.isBlank() -> R.string.rr_reason_required
+                else -> null
+            }
+            if (problem != null) {
+                error.text = context.getString(problem)
+                error.visibility = View.VISIBLE
+                return@formDialog
+            }
+            dialog.dismiss()
+            run { store.requestReturn(o.id, com.healthplus.app.data.remote.shop.BuyerReturnDto(lines, reason.trim())) }
+        })
+    }
+
+    fun withdrawReturn(o: BuyerOrderDto) = track(context.confirmPopup(
+        R.drawable.ic_tb_arrow_back_up, context.getString(R.string.rr_withdraw_q), context.getString(R.string.rr_withdraw), context.getString(R.string.bo_keep),
+        onConfirm = { run { store.withdrawReturn(o.id) } },
+    ))
 
     private fun button(label: Int, primary: Boolean, action: () -> Unit): TextView = context.text(context.getString(label), 13,
         if (primary) UiColors.OnColor else UiColors.Title, bold = primary, maxLines = 1) {

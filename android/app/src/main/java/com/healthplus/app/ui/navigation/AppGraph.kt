@@ -110,6 +110,7 @@ object Routes {
     const val SHOP_HISTORY = "shop_history"
     const val FILES = "files"
     const val ORDER_PROCESSING = "order_processing"
+    const val ORDER_RETURN_REQUESTS = "order_processing_returns"
     const val WAREHOUSE = "warehouse"
     const val CONSIGNMENT = "consignment"
     /** Store side: the consignor's own page. */
@@ -228,6 +229,10 @@ fun NavController.buildAppGraph(): NavGraph = createGraph(startDestination = Rou
     fragment<com.healthplus.app.ui.history.HistoryFragment>(Routes.SHOP_HISTORY)
     fragment<com.healthplus.app.ui.files.FilesFragment>(Routes.FILES)
     fragment<com.healthplus.app.ui.orders.processing.OrderProcessingFragment>(Routes.ORDER_PROCESSING)
+    // Same page opened on Returns (its view model reads the "tab" argument; the Requests list is the first one there).
+    fragment<com.healthplus.app.ui.orders.processing.OrderProcessingFragment>(Routes.ORDER_RETURN_REQUESTS) {
+        argument("tab") { type = NavType.StringType; defaultValue = com.healthplus.app.ui.orders.processing.ProcessingTab.RETURNS.name }
+    }
     fragment<com.healthplus.app.ui.warehouse.WarehouseFragment>(Routes.WAREHOUSE)
     fragment<com.healthplus.app.ui.warehouse.ConsignmentFragment>(Routes.CONSIGNMENT)
     fragment<com.healthplus.app.ui.warehouse.ConsignorPageFragment>(Routes.CONSIGNOR_PAGE)

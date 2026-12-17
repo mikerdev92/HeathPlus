@@ -164,6 +164,7 @@ class OrderProcessingFragment : OpsPageFragment() {
                     ProcessingTab.PRINT -> s.summary.toPrint
                     ProcessingTab.PACK -> s.summary.toPack
                     ProcessingTab.SHIP -> s.summary.toShipTogether
+                    ProcessingTab.RETURNS -> s.summary.returnRequests
                     else -> 0
                 }
                 getString(t.label) + if (n > 0) " ($n)" else ""
@@ -177,7 +178,10 @@ class OrderProcessingFragment : OpsPageFragment() {
                     else note(getString(R.string.op_packing_optional), UiColors.Grey, UiColors.White))
                 }
                 ProcessingTab.SHIP -> topBar.addView(note(getString(R.string.op_ship_hint), UiColors.Blue, UiColors.SoftBlue))
-                ProcessingTab.RETURNS -> topBar.addView(chipRow(listOf(getString(R.string.op_delivered), getString(R.string.op_returns_made)), s.sub) { vm.setSub(it) })
+                ProcessingTab.RETURNS -> topBar.addView(chipRow(listOf(
+                    getString(R.string.op_return_requests) + if (s.summary.returnRequests > 0) " (${s.summary.returnRequests})" else "",
+                    getString(R.string.op_delivered), getString(R.string.op_returns_made),
+                ), s.sub) { vm.setSub(it) })
                 ProcessingTab.DOWNLOAD -> Unit
             }
             if (s.tab in setOf(ProcessingTab.PRINT, ProcessingTab.PACK, ProcessingTab.RETURNS)) {
@@ -188,7 +192,11 @@ class OrderProcessingFragment : OpsPageFragment() {
             ProcessingTab.PRINT -> s.orders.map { o -> { printRow(o, o.id in s.selected) } }
             ProcessingTab.PACK -> s.orders.map { o -> { packRow(o) } }
             ProcessingTab.SHIP -> s.groups.map { g -> { groupCard(g) } }
-            ProcessingTab.RETURNS -> if (s.sub == 0) s.orders.map { o -> { returnRow(o) } } else s.refunds.map { r -> { refundRow(r) } }
+            ProcessingTab.RETURNS -> when (s.sub) {
+                RETURN_REQUESTS -> s.orders.filter { it.returnRequest != null }.map { o -> { requestRow(o) } }
+                DELIVERED -> s.orders.map { o -> { returnRow(o) } }
+                else -> s.refunds.map { r -> { refundRow(r) } }
+            }
             ProcessingTab.DOWNLOAD -> listOf({ downloadForm(s) })
         }
         val key = listOf(s.tab, s.sub, s.query, s.selected, s.from, s.to, s.exportStatus)
@@ -397,15 +405,41 @@ class OrderProcessingFragment : OpsPageFragment() {
         o.items.forEach { i ->
             addView(line(i.name, if (i.returnedQuantity > 0) getString(R.string.op_item_returned, i.quantity, i.returnedQuantity) else "×${i.quantity}"))
         }
+        if (o.returnRequest != null) addView(line(getString(R.string.op_return_requested), o.returnRequest.items, UiColors.Amber, bold = true))
         addView(actions(getString(R.string.op_take_back) to { openReturn(o) }))
     }
 
+    /** A shopper's waiting request: Approve opens Take back filled in with it; Reject asks for a note the shopper sees. */
+    private fun requestRow(o: OrderDto): View {
+        val r = o.returnRequest!!
+        val (fg, bg) = pendingColors()
+        return card(onTap = { openReturn(o, r) }) {
+            addView(titleRow(o.number, getString(R.string.op_return_requested), fg, bg))
+            addView(line(getString(R.string.op_contact), "${o.contactName} · ${o.contactPhone}"))
+            addView(line(getString(R.string.op_items), r.items))
+            addView(line(getString(R.string.op_refund), money(r.amount), UiColors.Price, bold = true))
+            addView(line(getString(R.string.wh_reason), r.reason))
+            addView(line(getString(R.string.cp_at), time(r.createdAt)))
+            addView(actions(
+                getString(R.string.op_approve_return) to { openReturn(o, r) },
+                getString(R.string.op_reject_return) to {
+                    reasonModal(getString(R.string.op_reject_return), getString(R.string.op_return_detail, o.number), getString(R.string.op_reject_return), required = true) { note, showError ->
+                        vm.rejectReturn(o.id, note!!) { done(it, showError, R.string.op_return_rejected) }
+                    }
+                },
+                danger = 1,
+            ))
+        }
+    }
+
     /** Take back: how many of each product (at most what is left), the refund (at most their price) and why. */
-    private fun openReturn(o: OrderDto) {
+    private fun openReturn(o: OrderDto, request: com.healthplus.app.data.remote.shop.ReturnRequestDto? = null) {
         val ctx = requireContext()
         val counts = mutableMapOf<Long, Int>()
+        // From a shopper's request: what they asked to send back and why.
+        request?.lines?.forEach { counts[it.itemId] = it.quantity }
         val refund = input(getString(R.string.op_refund_hint), "0.00", InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL, 12)
-        val reason = input(getString(R.string.wh_reason_hint), maxLength = 500, singleLine = false)
+        val reason = input(getString(R.string.wh_reason_hint), request?.reason.orEmpty(), maxLength = 500, singleLine = false)
         val worthView = ctx.text("", 12, UiColors.Grey) { padDp(0, 4, 0, 0) }
         fun worth() = o.items.sumOf { (counts[it.id] ?: 0) * it.unitPrice }
         fun update() {
@@ -417,6 +451,7 @@ class OrderProcessingFragment : OpsPageFragment() {
                 val left = i.quantity - i.returnedQuantity
                 if (left <= 0) return@forEach
                 lateinit var value: TextView
+                counts[i.id]?.let { counts[i.id] = it.coerceIn(0, left) }
                 fun step(d: Int) {
                     val n = ((counts[i.id] ?: 0) + d).coerceIn(0, left)
                     counts[i.id] = n
@@ -433,7 +468,7 @@ class OrderProcessingFragment : OpsPageFragment() {
                     addView(ctx.icon(R.drawable.ic_tb_minus, UiColors.Blue, 20).apply {
                         background = ctx.pressable(UiColors.White, 8, UiColors.Border); padDp(6); onClick { step(-1) }
                     }, lp(ctx.dp(34), ctx.dp(34)))
-                    value = ctx.text("0", 16, UiColors.Title, bold = true) { gravity = Gravity.CENTER }
+                    value = ctx.text((counts[i.id] ?: 0).toString(), 16, UiColors.Title, bold = true) { gravity = Gravity.CENTER }
                     addView(value, lp(ctx.dp(40), WRAP))
                     addView(ctx.icon(R.drawable.ic_tb_plus, UiColors.Blue, 20).apply {
                         background = ctx.pressable(UiColors.White, 8, UiColors.Border); padDp(6); onClick { step(1) }
@@ -582,7 +617,7 @@ class OrderProcessingViewModel @Inject constructor(
     val sync: StateFlow<SyncStatus> = combine(tab, sub) { t, s -> t to s }.flatMapLatest { (t, s) ->
         when (t) {
             ProcessingTab.SHIP -> repo.shipments.status
-            ProcessingTab.RETURNS -> if (s == 0) repo.returnable.status else repo.refunds.status
+            ProcessingTab.RETURNS -> if (s == RETURNS_MADE) repo.refunds.status else repo.returnable.status
             ProcessingTab.DOWNLOAD -> repo.summary.status
             else -> orderList(t, s).status
         }
@@ -622,7 +657,7 @@ class OrderProcessingViewModel @Inject constructor(
         repo.summary.refresh()
         when (tab.value) {
             ProcessingTab.SHIP -> repo.shipments.refresh()
-            ProcessingTab.RETURNS -> if (sub.value == 0) repo.returnable.refresh() else repo.refunds.refresh()
+            ProcessingTab.RETURNS -> if (sub.value == RETURNS_MADE) repo.refunds.refresh() else repo.returnable.refresh()
             ProcessingTab.DOWNLOAD -> Unit
             else -> orderList(tab.value, sub.value).refresh()
         }
@@ -661,6 +696,7 @@ class OrderProcessingViewModel @Inject constructor(
     fun shipTogether(ids: List<Long>, done: (ApiResult<*>) -> Unit) = run({ repo.shipTogether(ids) }, done)
     fun leaveShipment(id: Long, done: (ApiResult<*>) -> Unit) = run({ repo.leaveShipment(id) }, done)
     fun returnItems(id: Long, body: ReturnBody, done: (ApiResult<*>) -> Unit) = run({ repo.returnItems(id, body) }, done)
+    fun rejectReturn(id: Long, note: String, done: (ApiResult<*>) -> Unit) = run({ repo.rejectReturn(id, note) }, done)
 
     suspend fun export(): ApiResult<ByteArray> = repo.export(from.value, to.value, exportStatus.value)
 
@@ -676,3 +712,8 @@ class OrderProcessingViewModel @Inject constructor(
         fun monthStart(): String = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Calendar.getInstance().apply { set(Calendar.DAY_OF_MONTH, 1) }.time)
     }
 }
+
+/** Returns tab lists. */
+private const val RETURN_REQUESTS = 0
+private const val DELIVERED = 1
+private const val RETURNS_MADE = 2

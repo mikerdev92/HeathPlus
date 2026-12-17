@@ -14,6 +14,11 @@ import com.healthplus.app.domain.DateRange
 import com.healthplus.app.domain.OrderSeries
 import com.healthplus.app.domain.OrderStats
 import com.healthplus.app.domain.ProductQuestion
+import com.healthplus.app.core.ApiResult
+import com.healthplus.app.ui.store.toastFailure
+import com.healthplus.app.ui.kit.pressable
+import com.healthplus.app.ui.store.toast
+import com.healthplus.app.ui.store.textDialog
 import com.healthplus.app.domain.QuestionStatus
 import com.healthplus.app.domain.SalesStats
 import com.healthplus.app.domain.ShopInfo
@@ -430,8 +435,9 @@ class HomeFragment : MainPageFragment() {
                 padDp(6, 2)
             })
             addView(ctx.text(q.userName, 13, UiColors.Title, bold = true), lp(WRAP, WRAP).apply { leftMargin = ctx.dp(8) })
-            addView(ctx.text(resources.getQuantityString(R.plurals.age_n, q.userAge, q.userAge), 12, UiColors.Grey),
-                lp(WRAP, WRAP).apply { leftMargin = ctx.dp(8) })
+            q.userAge?.let { age ->
+                addView(ctx.text(resources.getQuantityString(R.plurals.age_n, age, age), 12, UiColors.Grey), lp(WRAP, WRAP).apply { leftMargin = ctx.dp(8) })
+            }
             addView(ctx.text(q.askedAt, 12, UiColors.Grey, maxLines = 1), lp(0, WRAP, 1f).apply { leftMargin = ctx.dp(8) })
         }
     }
@@ -453,12 +459,56 @@ class HomeFragment : MainPageFragment() {
                 addView(messageHeader(q))
                 addView(ctx.divider(verticalMarginDp = 16))
                 addView(ctx.text(q.content, 16, UiColors.Title) { setLineSpacing(0f, 1.3f) })
+                // The shop's answer, shown to every shopper on the product page.
+                q.answer?.let { a ->
+                    addView(ctx.vertical {
+                        padDp(12, 10)
+                        background = ctx.roundedDp(UiColors.SoftTeal, 12)
+                        addView(ctx.text(getString(R.string.qa_your_answer, q.answeredAt ?: ""), 12, UiColors.Teal, bold = true))
+                        addView(ctx.text(a, 15, UiColors.Title) { setLineSpacing(0f, 1.2f) }, lp().apply { topMargin = ctx.dp(4) })
+                    }, lp().apply { topMargin = ctx.dp(16) })
+                }
             }), lp(MATCH, 0, 1f))
+            addView(questionActions(q), lp().apply { setMargins(ctx.dp(16), ctx.dp(8), ctx.dp(16), ctx.dp(14)) })
         }
         showModal(content) {
             openMessageId = null
             messageOpen = false
         }
+    }
+
+    /** Answer (or edit the answer); before answering, mark it taken on or under discussion. */
+    private fun questionActions(q: ProductQuestion): View {
+        val ctx = requireContext()
+        fun button(label: Int, primary: Boolean, action: () -> Unit) = ctx.text(getString(label), 13,
+            if (primary) UiColors.OnColor else UiColors.Title, bold = primary, maxLines = 1) {
+            gravity = Gravity.CENTER
+            padDp(14, 0)
+            background = if (primary) ctx.pressable(UiColors.Blue, 17) else ctx.pressable(UiColors.White, 17, UiColors.Border)
+            onClick(action)
+        }
+        return ctx.horizontal {
+            gravity = Gravity.END or Gravity.CENTER_VERTICAL
+            fun add(v: View) = addView(v, lp(WRAP, ctx.dp(34)).apply { leftMargin = ctx.dp(8) })
+            if (q.answer == null) {
+                if (q.status == QuestionStatus.PENDING) add(button(R.string.qa_accept, false) { changeStatus(q, QuestionStatus.ACCEPTED) })
+                if (q.status != QuestionStatus.DISCUSSING) add(button(R.string.qa_discussing, false) { changeStatus(q, QuestionStatus.DISCUSSING) })
+            }
+            add(button(if (q.answer == null) R.string.qa_answer else R.string.qa_edit_answer, true) { answer(q) })
+        }
+    }
+
+    private fun answer(q: ProductQuestion) {
+        val ctx = requireContext()
+        track(ctx.textDialog(
+            getString(if (q.answer == null) R.string.qa_answer else R.string.qa_edit_answer), q.product, getString(R.string.qa_answer_hint),
+            getString(R.string.qa_send), getString(R.string.qa_too_short), initial = q.answer.orEmpty(), maxLength = 2000,
+        ) { text -> vm.answerQuestion(q.id, text) { r -> if (r is ApiResult.Success) { closeModals(); ctx.toast(R.string.qa_answered) } else ctx.toastFailure(r) } })
+    }
+
+    private fun changeStatus(q: ProductQuestion, status: QuestionStatus) {
+        val ctx = requireContext()
+        vm.setQuestionStatus(q.id, status) { r -> if (r is ApiResult.Success) { closeModals(); ctx.toast(R.string.bo_done) } else ctx.toastFailure(r) }
     }
 
     private companion object {

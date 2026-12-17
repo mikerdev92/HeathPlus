@@ -62,7 +62,7 @@ class OrderProcessingTests {
     @BeforeEach
     fun clean() {
         (WAREHOUSE_TABLES + FEATURE_TABLES + listOf(
-            "notification_reads", "notification_marks", "notifications",
+            "notification_reads", "notification_marks", "notifications", "return_requests",
             "audit_log", "thread_messages", "threads", "staff", "shop_roles", "product_questions", "feedback", "order_events",
             "order_items", "orders", "price_changes", "inventory_changes", "product_variants", "products", "shop_daily_visits", "shops",
         )).forEach { jdbc.execute("DELETE FROM $it") }
@@ -185,5 +185,63 @@ class OrderProcessingTests {
         }.andExpect { status { isOk() } }.andReturn().response.getContentAsString(Charsets.UTF_8)
         assert(csv.startsWith("\uFEFF\"Order No.\"")) { csv.take(80) }
         assert("\"R400001\"" in csv && "\"60.00\"" in csv) { csv }
+    }
+
+    @Test
+    fun `shoppers ask for returns and the shop approves by taking back or rejects`() {
+        val shop = shopId()
+        val oil = listing("Fish oil", stock = 10)
+        val o = order(shop, "R400002", oil, 3, "30.00")
+        val item = call(HttpMethod.GET, "/api/shop/orders/$o").data()["items"][0]["id"].asLong()
+        fun ask(q: Int) = call(HttpMethod.POST, "/api/shop/store/orders/$o/return-request", buyer,
+            body = mapOf("lines" to listOf(mapOf("itemId" to item, "quantity" to q)), "reason" to "Box was damaged"))
+
+        // Not before delivery, and only the buyer.
+        ask(1).andExpect { status { isConflict() }; jsonPath("$.error.code") { value("RETURN_NOT_ALLOWED") } }
+        call(HttpMethod.POST, "/api/shop/orders/$o/await-service").andExpect { status { isOk() } }
+        call(HttpMethod.POST, "/api/shop/orders/$o/arrive").andExpect { status { isOk() } }
+        call(HttpMethod.GET, "/api/shop/store/orders/$o", buyer).andExpect { jsonPath("$.data.canRequestReturn") { value(true) } }
+        call(HttpMethod.POST, "/api/shop/store/orders/$o/return-request", owner,
+            body = mapOf("lines" to listOf(mapOf("itemId" to item, "quantity" to 1)), "reason" to "x")).andExpect { status { isNotFound() } }
+        ask(4).andExpect { status { isConflict() }; jsonPath("$.error.code") { value("TOO_MANY_RETURNED") } }
+
+        // Asked: the shop sees it waiting, with the badge; a second one waits for the first.
+        ask(2).andExpect {
+            status { isOk() }
+            jsonPath("$.data.returnRequest.status") { value("PENDING") }; jsonPath("$.data.returnRequest.amount") { value(60.0) }
+            jsonPath("$.data.canRequestReturn") { value(false) }
+        }
+        ask(1).andExpect { status { isConflict() }; jsonPath("$.error.code") { value("RETURN_PENDING") } }
+        call(HttpMethod.GET, "/api/shop/orders/returnable?requested=true").andExpect {
+            jsonPath("$.data.total") { value(1) }; jsonPath("$.data.items[0].returnRequest.lines[0].quantity") { value(2) }
+            jsonPath("$.data.items[0].badges[0]") { value("RETURN_REQUEST") }
+        }
+        call(HttpMethod.GET, "/api/shop/order-processing/summary").andExpect { jsonPath("$.data.returnRequests") { value(1) } }
+        call(HttpMethod.GET, "/api/shop/notifications", owner, shop).andExpect { jsonPath("$.data.items[0].type") { value("RETURN_REQUESTED") } }
+
+        // Rejected with a note the buyer sees; then asked again and approved by taking one back.
+        call(HttpMethod.POST, "/api/shop/orders/$o/return-request/reject", body = mapOf("note" to "Opened medicines cannot be returned"))
+            .andExpect { status { isOk() } }
+        call(HttpMethod.GET, "/api/shop/store/orders/$o", buyer).andExpect {
+            jsonPath("$.data.returnRequest.status") { value("REJECTED") }
+            jsonPath("$.data.returnRequest.shopNote") { value("Opened medicines cannot be returned") }
+            jsonPath("$.data.canRequestReturn") { value(true) }
+        }
+        call(HttpMethod.GET, "/api/shop/notifications", buyer).andExpect { jsonPath("$.data.items[0].type") { value("RETURN_REJECTED") } }
+        call(HttpMethod.GET, "/api/shop/orders/returnable?requested=true").andExpect { jsonPath("$.data.total") { value(0) } }
+
+        ask(1).andExpect { status { isOk() } }
+        call(HttpMethod.POST, "/api/shop/orders/$o/return", body = mapOf("lines" to listOf(mapOf("itemId" to item, "quantity" to 1)), "refund" to 30, "reason" to "Box was damaged"))
+            .andExpect { status { isOk() } }
+        call(HttpMethod.GET, "/api/shop/store/orders/$o", buyer).andExpect {
+            jsonPath("$.data.returnRequest.status") { value("APPROVED") }; jsonPath("$.data.refundedAmount") { value(30.0) }
+            jsonPath("$.data.items[0].returnedQuantity") { value(1) }
+        }
+
+        // Withdrawn by the buyer; more than 7 days after delivery no more requests.
+        ask(1).andExpect { status { isOk() } }
+        call(HttpMethod.DELETE, "/api/shop/store/orders/$o/return-request", buyer).andExpect { jsonPath("$.data.returnRequest.status") { value("WITHDRAWN") } }
+        jdbc.update("UPDATE orders SET arrived_at = ? WHERE id = ?", java.sql.Timestamp.from(Instant.now().minus(Duration.ofDays(8))), o)
+        ask(1).andExpect { status { isConflict() }; jsonPath("$.error.code") { value("RETURN_NOT_ALLOWED") } }
     }
 }

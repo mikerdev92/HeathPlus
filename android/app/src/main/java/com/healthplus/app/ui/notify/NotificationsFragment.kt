@@ -219,7 +219,8 @@ class NotificationsFragment : MainPageFragment() {
         if (n.audience == "USER") {
             if (id == null) return
             if (!AppMode.isUser) nav.switchToUser()
-            nav.openBuyerOrder(id)
+            // The link is the product for an answered question, the order otherwise.
+            if (n.type == "QUESTION_ANSWERED") nav.openStoreProduct(id) else nav.openBuyerOrder(id)
             return
         }
         if (AppMode.hasShop != true) return
@@ -238,6 +239,7 @@ class NotificationsFragment : MainPageFragment() {
             "PREFERENTIAL_APPROVED", "PREFERENTIAL_REJECTED" -> nav.openReduceMenu(ReduceMenuItem.NORMAL)
             "REVIEW_PUBLISHED" -> nav.openFeedbackMenu(FeedbackMenuItem.PRODUCT)
             "SUGGESTION_REPLY" -> id?.let { nav.openThreadChat(it) }
+            "RETURN_REQUESTED" -> nav.openReturnRequests()
             else -> nav.openTab(MainTab.HOME)
         }
     }

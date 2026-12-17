@@ -371,7 +371,8 @@ class ShopSeed(
                 if (!arrived && status != "CANCELED" && deliveryRequest.isBefore(now)) add("OVERDUE")
                 if (cod) add("CASH_ON_DELIVERY")
                 if (firstOrder) add("FIRST_ORDER")
-                if (status == "REQUEST") add(if (rng.nextBoolean()) "CANCEL_REQUEST" else "RETURN_REQUEST")
+                // RETURN_REQUEST only comes with a shopper's real return request (seeded orders have no app buyer).
+                if (status == "REQUEST") add("CANCEL_REQUEST")
             }
             val reason = when (status) {
                 "REQUEST" -> rng.pick(Data.requestReasons)

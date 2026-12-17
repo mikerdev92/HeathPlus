@@ -57,6 +57,9 @@ class OrderProcessingRepository @Inject constructor(
 
     suspend fun returnItems(id: Long, body: ReturnBody): ApiResult<*> = done(returnable.write(refunds, summary) { api.returnItems(id, body) })
 
+    suspend fun rejectReturn(id: Long, note: String): ApiResult<*> =
+        done(returnable.write(summary) { api.rejectReturn(id, com.healthplus.app.data.remote.shop.RejectReturnBody(note)) })
+
     /** Orders created [from]..[to] ("yyyy-MM-dd", phone's time zone) as CSV bytes; [status] null = all. */
     suspend fun export(from: String, to: String, status: String?): ApiResult<ByteArray> = withContext(Dispatchers.IO) {
         try {

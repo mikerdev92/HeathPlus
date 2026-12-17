@@ -40,6 +40,9 @@ Three environments: **dev** (local machine or `rg-healthplus-dev`), **staging** 
 | `GATEWAY_POOL_MAX`, `GATEWAY_POOL_ACQUIRE_TIMEOUT_MS`, `GATEWAY_CONNECT_TIMEOUT_MS`, `GATEWAY_RESPONSE_TIMEOUT` | gateway | `1000`, `5000`, `2000`, `10s` | connection pool from the gateway to the services |
 | `AZURE_STORAGE_CONNECTION_STRING` | media | Azurite | |
 | `AZURE_TRANSLATOR_KEY`, `AZURE_TRANSLATOR_REGION`, `AZURE_TRANSLATOR_ENDPOINT` | translation | empty | empty = local stub translator |
+| `SERVICE_BUS_NAMESPACE` | shop | empty | `sb-….servicebus.windows.net`, set by Bicep; the app signs in with its managed identity. Empty (and no connection string) = notifications and audit entries are written straight to the database |
+| `SERVICE_BUS_CONNECTION_STRING` | shop | empty | instead of the namespace, outside Azure (a developer's own Service Bus) |
+| `SERVICE_BUS_TOPIC`, `SERVICE_BUS_SUBSCRIPTION` | shop | `shop-events`, `shop-service` | |
 | `APPLICATIONINSIGHTS_CONNECTION_STRING` | all | empty | telemetry on Azure |
 
 Platform settings that operators change at run time (default language, maintenance mode and message, low-stock threshold, default product allowance for new shops) are **not** environment variables: they live in the `platform_settings` table and are edited on the admin panel's Settings page (ADMIN only, audited, cached in Redis).

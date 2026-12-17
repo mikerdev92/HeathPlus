@@ -285,12 +285,20 @@ class ProductQuestion(
     @Column(name = "shop_id") val shopId: Long,
     @Column(name = "product_name") val productName: String,
     @Column(name = "user_name") val userName: String,
-    @Column(name = "user_age") val userAge: Int,
+    @Column(name = "user_age") val userAge: Int?,
     val content: String,
     @Enumerated(EnumType.STRING) var status: QuestionStatus,
     @Column(name = "asked_at") val askedAt: Instant = Instant.now(),
     @Id @GeneratedValue(strategy = GenerationType.IDENTITY) val id: Long? = null,
-)
+    /** The product asked about and the asker (null for questions from before shoppers could ask in the app). */
+    @Column(name = "product_id") val productId: Long? = null,
+    @Column(name = "user_id") val userId: Long? = null,
+) {
+    /** The shop's reply, shown to every shopper on the product's page. */
+    var answer: String? = null
+    @Column(name = "answered_by") var answeredBy: Long? = null
+    @Column(name = "answered_at") var answeredAt: Instant? = null
+}
 
 @Entity
 @Table(name = "shop_roles")
@@ -387,5 +395,7 @@ class AuditEntry(
     /** The actor's name when written: the shop owner's or the staff member's (History shows it). */
     @Column(name = "actor_name") val actorName: String? = null,
     @Column(name = "created_at") val createdAt: Instant = Instant.now(),
+    /** The event's id; a message delivered twice is written once. */
+    @Column(name = "event_id") val eventId: String? = null,
     @Id @GeneratedValue(strategy = GenerationType.IDENTITY) val id: Long? = null,
 )

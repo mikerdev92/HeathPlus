@@ -53,9 +53,19 @@ data class NotificationPage(
 
 data class UnreadView(val count: Long, val latestId: Long?) : Serializable
 
-/** Writes notifications. Called inside the business transaction, so a change that rolls back notifies nobody. */
+/**
+ * Writes notifications. Called inside the business transaction, so a change that rolls back notifies nobody.
+ * Without Service Bus the row is written in that transaction. With it, the notification is sent after the change
+ * commits, off the request thread, and the listener writes it; if sending fails it is written directly.
+ */
 @Component
-class Notifier(private val jdbc: JdbcTemplate, private val json: ObjectMapper, private val clock: Clock) {
+class Notifier(
+    private val json: ObjectMapper,
+    private val clock: Clock,
+    private val store: com.healthplus.shop.events.EventStore,
+    private val bus: org.springframework.beans.factory.ObjectProvider<com.healthplus.shop.events.EventBus>,
+    @org.springframework.beans.factory.annotation.Qualifier("auditExecutor") private val executor: java.util.concurrent.Executor,
+) {
     fun toUser(userId: Long, type: String, params: Map<String, Any?> = emptyMap(), linkId: Any? = null) =
         insert(Audience.USER, userId, null, type, params, linkId)
 
@@ -69,10 +79,27 @@ class Notifier(private val jdbc: JdbcTemplate, private val json: ObjectMapper, p
         val clean = params.filterValues { it != null && it.toString().isNotBlank() }.mapValues { it.value.toString().take(300) }
         var text = if (clean.isEmpty()) null else json.writeValueAsString(clean)
         if (text != null && text.length > 1000) text = json.writeValueAsString(clean.mapValues { it.value.take(80) })
-        jdbc.update(
-            "INSERT INTO notifications (audience, user_id, shop_id, type, params, link_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
-            audience.name, userId, shopId, type, text, linkId?.toString()?.take(60), utc(Instant.now(clock)),
+        val m = com.healthplus.shop.events.NotificationMessage(
+            java.util.UUID.randomUUID().toString(), audience.name, userId, shopId, type, text, linkId?.toString()?.take(60), Instant.now(clock),
         )
+        val b = bus.ifAvailable
+        if (b == null) {
+            store.notification(m)
+            return
+        }
+        val publish = Runnable {
+            if (!b.send(com.healthplus.shop.events.EventSubject.NOTIFICATION, m.eventId, m)) store.notificationNow(m)
+        }
+        if (org.springframework.transaction.support.TransactionSynchronizationManager.isSynchronizationActive()) {
+            // Only once the change is saved; a rollback sends nothing.
+            org.springframework.transaction.support.TransactionSynchronizationManager.registerSynchronization(
+                object : org.springframework.transaction.support.TransactionSynchronization {
+                    override fun afterCommit() = executor.execute(publish)
+                },
+            )
+        } else {
+            executor.execute(publish)
+        }
     }
 }
 

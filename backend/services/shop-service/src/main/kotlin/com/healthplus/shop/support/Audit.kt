@@ -1,7 +1,5 @@
 package com.healthplus.shop.support
 
-import com.healthplus.shop.domain.AuditEntry
-import com.healthplus.shop.domain.AuditRepository
 import org.slf4j.LoggerFactory
 import org.springframework.context.ApplicationEventPublisher
 import org.springframework.scheduling.annotation.Async
@@ -18,6 +16,8 @@ data class AuditEvent(
     val shopId: Long?,
     val detail: String?,
     val requestId: String? = RequestIdFilter.current(),
+    val at: java.time.Instant = java.time.Instant.now(),
+    val eventId: String = java.util.UUID.randomUUID().toString(),
 )
 
 @Component
@@ -28,22 +28,27 @@ class Auditor(private val events: ApplicationEventPublisher) {
 
 /**
  * Writes the audit trail off the request thread, after commit, so it never slows down or rolls back the
- * request. On Azure the same events can be forwarded to Service Bus for central retention.
+ * request. With Azure Service Bus the entry is sent there and its listener writes it; if sending fails (or there
+ * is no Service Bus) it is written directly.
  */
 @Component
-class AuditWriter(private val repository: AuditRepository, private val names: com.healthplus.shop.staff.ActorNames) {
+class AuditWriter(
+    private val store: com.healthplus.shop.events.EventStore,
+    private val names: com.healthplus.shop.staff.ActorNames,
+    private val bus: org.springframework.beans.factory.ObjectProvider<com.healthplus.shop.events.EventBus>,
+) {
     private val log = LoggerFactory.getLogger(javaClass)
 
     @Async("auditExecutor")
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
     fun write(e: AuditEvent) {
         try {
-            repository.save(
-                AuditEntry(
-                    e.actor.userId, e.actor.rolesHeader.ifEmpty { null }, e.action, e.entityType, e.entityId?.toString(), e.shopId, e.detail, e.requestId,
-                    actorName = if (e.actor.isStaff) null else names.of(e.actor.userId, e.shopId),
-                ),
+            val m = com.healthplus.shop.events.AuditMessage(
+                e.eventId, e.actor.userId, e.actor.rolesHeader.ifEmpty { null }, e.action, e.entityType, e.entityId?.toString()?.take(40), e.shopId,
+                e.detail, e.requestId, if (e.actor.isStaff) null else names.of(e.actor.userId, e.shopId), e.at,
             )
+            val b = bus.ifAvailable
+            if (b == null || !b.send(com.healthplus.shop.events.EventSubject.AUDIT, m.eventId, m)) store.auditNow(m)
         } catch (ex: Exception) {
             log.error("Audit write failed: {} {} {}", e.action, e.entityType, e.entityId, ex)
         }

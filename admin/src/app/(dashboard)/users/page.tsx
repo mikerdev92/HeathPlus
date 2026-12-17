@@ -4,14 +4,15 @@ import { Alert, App, Button, Card, DatePicker, Descriptions, Drawer, Form, Input
 import type { ColumnsType } from "antd/es/table";
 import dayjs from "dayjs";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { AccessModal, AccessTag, NewStaffModal } from "@/components/AccessControls";
 import { ErrorState } from "@/components/ErrorState";
 import { StatusTag } from "@/components/StatusTag";
 import { dateTime } from "@/components/format";
 import { usePaging, useRemote } from "@/hooks/useRemote";
 import { useI18n } from "@/i18n/I18nProvider";
-import { errorText, shopsApi, usersApi } from "@/lib/api";
+import { accessApi, errorText, shopsApi, usersApi } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
-import type { User, UserShopLink, UserStatus, UserUpdate } from "@/lib/types";
+import type { Access, User, UserShopLink, UserStatus, UserUpdate } from "@/lib/types";
 
 /** Same rules as the backend (common Patterns): mobile 199/197 + 8 digits; Net ID 3–32 of letters, digits, . _ - */
 const MOBILE = /^(199|197)\d{8}$/;
@@ -21,7 +22,7 @@ type ShopPick = { id: number; name: string };
 
 export default function UsersPage() {
   const { t } = useI18n();
-  const { can } = useAuth();
+  const { can, session } = useAuth();
   const { message } = App.useApp();
   const [q, setQ] = useState("");
   const [status, setStatus] = useState<UserStatus>();
@@ -29,13 +30,21 @@ export default function UsersPage() {
   const { page, size, setPaging, toFirst } = usePaging();
   const [viewing, setViewing] = useState<User | null>(null);
   const [editing, setEditing] = useState<User | null>(null);
+  // Admins & operators only (website access, kept in auth-service).
+  const [staffOnly, setStaffOnly] = useState(false);
+  const [accessOf, setAccessOf] = useState<User | null>(null);
+  const [creating, setCreating] = useState(false);
 
   // A chosen shop narrows the list to its owner and its staff (accounts whose Net ID is a staff username).
   const { data, loading, error, reload } = useRemote(async () => {
+    if (staffOnly) {
+      const staff = await accessApi.staff();
+      return usersApi.list({ q: q || undefined, status, ids: staff.map((a) => a.userId), netIds: [], page, size });
+    }
     if (!shop) return usersApi.list({ q: q || undefined, status, page, size });
     const people = await shopsApi.people(shop.id);
     return usersApi.list({ q: q || undefined, status, ids: [people.ownerUserId], netIds: people.staffNetIds, page, size });
-  }, [q, status, shop?.id, page, size]);
+  }, [q, status, shop?.id, staffOnly, page, size]);
 
   // The shops of the users on this page, for the Shop column.
   const users = data?.items;
@@ -46,6 +55,13 @@ export default function UsersPage() {
         : Promise.resolve([] as UserShopLink[]),
     [users],
   );
+  // Website access of the users on this page.
+  const { data: access, reload: reloadAccess } = useRemote(
+    () => (users && users.length > 0 ? accessApi.of(users.map((u) => u.id)) : Promise.resolve([] as Access[])),
+    [users],
+  );
+  const levelOf = (u: User) => access?.find((a) => a.userId === u.id)?.level;
+
   const linksOf = (u: User) =>
     (links ?? []).filter((l) => (l.kind === "OWNER" ? l.userId === u.id : u.netId !== null && l.netId === u.netId.toLowerCase()));
 
@@ -66,6 +82,11 @@ export default function UsersPage() {
         <Button size="small" onClick={() => setEditing(u)}>
           {t("common.edit")}
         </Button>
+        {can("roles:manage") && (
+          <Button size="small" disabled={access === undefined} onClick={() => setAccessOf(u)}>
+            {t("access.action")}
+          </Button>
+        )}
         <Popconfirm
           title={t(u.status === "ACTIVE" ? "users.disableConfirm" : "users.enableConfirm", { name: u.displayName })}
           okButtonProps={{ danger: u.status === "ACTIVE" }}
@@ -92,6 +113,7 @@ export default function UsersPage() {
       ),
     },
     { title: t("users.type"), width: 100, render: (_, u) => (u.cid ? <Tag>{t("users.appUser")}</Tag> : <Tag color="purple">{t("users.staff")}</Tag>) },
+    { title: t("access.column"), width: 120, render: (_, u) => (access === undefined ? null : <AccessTag level={levelOf(u)} />) },
     { title: t("users.shop"), width: 230, render: (_, u) => <ShopLinks links={linksOf(u)} loaded={links !== undefined} /> },
     { title: t("users.email"), dataIndex: "email", render: (v) => v ?? "—" },
     { title: t("users.cid"), dataIndex: "cid", width: 120, render: (v) => v ?? "—" },
@@ -100,14 +122,22 @@ export default function UsersPage() {
     { title: t("users.locale"), dataIndex: "locale", width: 90 },
     { title: t("users.status"), dataIndex: "status", width: 100, render: (s) => <StatusTag value={s} /> },
     { title: t("users.createdAt"), dataIndex: "createdAt", width: 150, render: dateTime },
-    { title: t("users.actions"), key: "actions", width: 170, fixed: "right", render: (_, u) => actionButtons(u) },
+    { title: t("users.actions"), key: "actions", width: can("roles:manage") ? 250 : 170, fixed: "right", render: (_, u) => actionButtons(u) },
   ];
 
   return (
     <Card>
       <Space wrap style={{ marginBottom: 16 }}>
         <Input.Search placeholder={t("users.search")} allowClear onSearch={(v) => { setQ(v.trim()); toFirst(); }} style={{ width: 340 }} />
-        <ShopSelect value={shop} onChange={(s) => { setShop(s); toFirst(); }} />
+        <ShopSelect value={shop} onChange={(s) => { setShop(s); if (s) setStaffOnly(false); toFirst(); }} />
+        <Select<"STAFF">
+          allowClear
+          placeholder={t("access.column")}
+          style={{ width: 190 }}
+          value={staffOnly ? "STAFF" : undefined}
+          onChange={(v) => { setStaffOnly(v === "STAFF"); if (v) setShop(undefined); toFirst(); }}
+          options={[{ value: "STAFF", label: t("access.filterStaff") }]}
+        />
         <Select<UserStatus>
           allowClear
           placeholder={t("users.status")}
@@ -116,6 +146,11 @@ export default function UsersPage() {
           onChange={(v) => { setStatus(v); toFirst(); }}
           options={(["ACTIVE", "DISABLED"] as const).map((s) => ({ value: s, label: t(`status.${s}`) }))}
         />
+        {can("roles:manage") && (
+          <Button type="primary" onClick={() => setCreating(true)}>
+            {t("access.newAccount")}
+          </Button>
+        )}
       </Space>
       {shop && (
         <Alert
@@ -139,13 +174,31 @@ export default function UsersPage() {
           showTotal: (n) => t("common.total", { n }),
           onChange: (p, s) => setPaging({ page: p, size: s }),
         }}
-        scroll={{ x: 1600 }}
+        scroll={{ x: 1800 }}
       />
       <UserDrawer
         user={viewing}
+        level={viewing ? levelOf(viewing) : undefined}
         links={viewing ? linksOf(viewing) : []}
         onClose={() => setViewing(null)}
         actions={viewing && actionButtons(viewing)}
+      />
+      <AccessModal
+        target={accessOf && { userId: accessOf.id, name: accessOf.displayName, level: levelOf(accessOf) ?? "NONE", isAppUser: accessOf.cid !== null }}
+        self={accessOf !== null && String(accessOf.id) === session?.userId}
+        onClose={() => setAccessOf(null)}
+        onSaved={async () => {
+          setAccessOf(null);
+          await (staffOnly ? reload() : reloadAccess());
+        }}
+      />
+      <NewStaffModal
+        open={creating}
+        onClose={() => setCreating(false)}
+        onSaved={async () => {
+          setCreating(false);
+          await reload();
+        }}
       />
       <EditUserModal
         user={editing}
@@ -316,7 +369,19 @@ function EditUserModal({ user, onClose, onSaved }: { user: User | null; onClose:
   );
 }
 
-function UserDrawer({ user, links, onClose, actions }: { user: User | null; links: UserShopLink[]; onClose: () => void; actions: React.ReactNode }) {
+function UserDrawer({
+  user,
+  level,
+  links,
+  onClose,
+  actions,
+}: {
+  user: User | null;
+  level: Access["level"] | undefined;
+  links: UserShopLink[];
+  onClose: () => void;
+  actions: React.ReactNode;
+}) {
   const { t } = useI18n();
   return (
     <Drawer open={user !== null} onClose={onClose} width={520} title={user?.displayName} extra={actions} destroyOnHidden>
@@ -325,6 +390,9 @@ function UserDrawer({ user, links, onClose, actions }: { user: User | null; link
           <Descriptions.Item label="ID">{user.id}</Descriptions.Item>
           <Descriptions.Item label={t("users.status")}>
             <StatusTag value={user.status} />
+          </Descriptions.Item>
+          <Descriptions.Item label={t("access.column")}>
+            <AccessTag level={level} />
           </Descriptions.Item>
           <Descriptions.Item label={t("users.shop")}>
             <ShopLinks links={links} loaded />

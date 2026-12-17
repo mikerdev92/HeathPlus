@@ -98,7 +98,13 @@ class OrderProcessingController(
     fun returnable(
         caller: Caller, @RequestParam(required = false) q: String?,
         @RequestParam(defaultValue = "1") @Min(1) page: Int, @RequestParam(defaultValue = "50") @Min(1) @Max(100) size: Int,
-    ): ApiResponse<PageResult<OrderView>> = ApiResponse.ok(processing.returnable(context.of(caller).id, q, page, size))
+        @RequestParam(defaultValue = "false") requested: Boolean,
+    ): ApiResponse<PageResult<OrderView>> = ApiResponse.ok(processing.returnable(context.of(caller).id, q, page, size, requested))
+
+    @PostMapping("/orders/{id:\\d+}/return-request/reject")
+    @Operation(summary = "Reject the shopper's waiting return request with a note (approve it by taking the products back)")
+    fun rejectReturn(caller: Caller, @PathVariable id: Long, @Valid @RequestBody req: com.healthplus.shop.order.RejectReturnRequest): ApiResponse<OrderView> =
+        ApiResponse.ok(processing.rejectReturn(caller, context.writable(caller).id, id, req))
 
     @PostMapping("/orders/{id:\\d+}/return")
     @Operation(summary = "Take products of a delivered order back with a refund (TOO_MANY_RETURNED, REFUND_TOO_HIGH)")

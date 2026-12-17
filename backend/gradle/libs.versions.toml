@@ -5,6 +5,9 @@ springCloud = "2021.0.2"
 kotlin = "2.2.0"
 jjwt = "0.12.6"
 springdoc = "1.6.8"
+# Azure SDK versions from spring-cloud-azure-dependencies 4.20.0 (azure-sdk-bom 1.2.33): the line built for Spring Boot 2.x.
+azure-servicebus = "7.17.10"
+azure-identity = "1.15.4"
 azureMonitor = "1.2.0"
 
 [libraries]
@@ -12,6 +15,8 @@ spring-cloud-bom = { module = "org.springframework.cloud:spring-cloud-dependenci
 jjwt-api = { module = "io.jsonwebtoken:jjwt-api", version.ref = "jjwt" }
 jjwt-impl = { module = "io.jsonwebtoken:jjwt-impl", version.ref = "jjwt" }
 jjwt-jackson = { module = "io.jsonwebtoken:jjwt-jackson", version.ref = "jjwt" }
+azure-servicebus = { module = "com.azure:azure-messaging-servicebus", version.ref = "azure-servicebus" }
+azure-identity = { module = "com.azure:azure-identity", version.ref = "azure-identity" }
 springdoc-webmvc = { module = "org.springdoc:springdoc-openapi-ui", version.ref = "springdoc" }
 springdoc-webflux = { module = "org.springdoc:springdoc-openapi-webflux-ui", version.ref = "springdoc" }
 

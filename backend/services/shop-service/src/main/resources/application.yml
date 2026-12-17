@@ -67,6 +67,13 @@ spring:
 healthplus:
   services:
     user-service: ${USER_SERVICE_URL:http://localhost:8082}
+  # Azure Service Bus for notifications and the audit trail. Leave both empty (local, offline) to write them
+  # directly to the database. On Azure the namespace is set and the app's managed identity signs in.
+  service-bus:
+    namespace: ${SERVICE_BUS_NAMESPACE:}
+    connection-string: ${SERVICE_BUS_CONNECTION_STRING:}
+    topic: ${SERVICE_BUS_TOPIC:shop-events}
+    subscription: ${SERVICE_BUS_SUBSCRIPTION:shop-service}
 
 management:
   endpoints:

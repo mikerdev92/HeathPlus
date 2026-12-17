@@ -108,6 +108,7 @@ object StaffRules {
         Rule(GET, "/dashboard/orders", p("ORDER_PROGRESS", "ANALYZE_ORDERS", "ANALYZE_COMPREHENSIVE")),
         Rule(GET, "/dashboard/sales", p("FINANCE_SALES_VIEW", "ANALYZE_EARNINGS", "ANALYZE_COMPREHENSIVE")),
         Rule(GET, "/questions", p("PRODUCT_QA", "SERVICE_RESPOND")),
+        Rule(null, "/questions/**", p("PRODUCT_QA", "SERVICE_RESPOND")),
         // Products.
         Rule(GET, "/listings/*/inventory-history", p("PRODUCT_INVENTORY", "HISTORY_INVENTORY")),
         Rule(GET, "/listings/*/price-history", p("PRODUCT_PRICE", "HISTORY_PRODUCT")),
@@ -151,6 +152,7 @@ object StaffRules {
         Rule(HttpMethod.POST, "/orders/*/leave-shipment", p("ORDER_CONSOLIDATE")),
         Rule(GET, "/orders/returnable", p("ORDER_RETURNS")), Rule(GET, "/orders/refunds", p("ORDER_RETURNS")),
         Rule(HttpMethod.POST, "/orders/*/return", p("ORDER_RETURNS")),
+        Rule(HttpMethod.POST, "/orders/*/return-request/reject", p("ORDER_RETURNS")),
         Rule(GET, "/orders/export", p("ORDER_DOWNLOAD")),
         // Assign a deliverer before delivery, change them during it (the service checks which applies).
         Rule(GET, "/orders/deliverer-options", p("ORDER_ASSIGN", "ORDER_CHANGE_DELIVERER")),

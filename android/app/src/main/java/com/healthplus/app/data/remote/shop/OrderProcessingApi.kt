@@ -50,6 +50,10 @@ interface OrderProcessingApi {
     @POST("api/shop/orders/{id}/return")
     suspend fun returnItems(@Path("id") id: Long, @Body body: ReturnBody): ApiEnvelope<OrderDto>
 
+    /** Approving is taking the products back ([returnItems]). */
+    @POST("api/shop/orders/{id}/return-request/reject")
+    suspend fun rejectReturn(@Path("id") id: Long, @Body body: RejectReturnBody): ApiEnvelope<OrderDto>
+
     @GET("api/shop/orders/refunds")
     suspend fun refunds(@Query("page") page: Int, @Query("size") size: Int): ApiEnvelope<PageDto<RefundDto>>
 
@@ -62,7 +66,11 @@ interface OrderProcessingApi {
 data class ProcessingSummaryDto(
     val toPrint: Long = 0, val toPack: Long = 0, val toShipTogether: Long = 0, val returnable: Long = 0, val packingRequired: Boolean = false,
     val shopName: String = "", val shopPhone: String? = null, val shopAddress: String? = null,
+    /** Shoppers' return requests waiting. */
+    val returnRequests: Long = 0,
 )
+
+@Serializable data class RejectReturnBody(val note: String)
 
 @Serializable data class IdsBody(val ids: List<Long>)
 

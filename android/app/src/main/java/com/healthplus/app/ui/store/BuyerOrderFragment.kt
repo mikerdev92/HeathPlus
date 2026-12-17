@@ -153,6 +153,29 @@ class BuyerOrderFragment : MainPageFragment() {
             o.note?.let { addView(row(R.string.co_note, it)) }
         }, lp().apply { topMargin = ctx.dp(10) })
 
+        // Return request: what was asked and what the shop decided.
+        o.returnRequest?.let { r ->
+            val (label, color, bg) = when (r.status) {
+                "PENDING" -> Triple(R.string.rr_status_pending, UiColors.Amber, UiColors.SoftAmber)
+                "APPROVED" -> Triple(R.string.rr_status_approved, UiColors.Teal, UiColors.SoftTeal)
+                "REJECTED" -> Triple(R.string.rr_status_rejected, UiColors.Price, UiColors.SoftRed)
+                else -> Triple(R.string.rr_status_withdrawn, UiColors.Grey, UiColors.PageGrey)
+            }
+            body.addView(ctx.card {
+                addView(ctx.horizontal {
+                    gravity = Gravity.CENTER_VERTICAL
+                    addView(ctx.text(getString(R.string.rr_title), 14, UiColors.Title, bold = true), lp(0, WRAP, 1f))
+                    addView(ctx.text(getString(label), 12, color, bold = true, maxLines = 1) { padDp(10, 4); background = ctx.roundedDp(bg, 12) })
+                })
+                addView(row(R.string.rr_items, r.items))
+                addView(row(R.string.rr_amount, money(r.amount)))
+                addView(row(R.string.rr_reason, r.reason))
+                addView(row(R.string.rr_asked, shortTime(r.createdAt)))
+                r.shopNote?.let { addView(row(R.string.rr_shop_note, it)) }
+                if (o.refundedAmount > 0) addView(row(R.string.rr_refunded, money(o.refundedAmount)))
+            }, lp().apply { topMargin = ctx.dp(10) })
+        }
+
         // History
         o.history?.takeIf { it.isNotEmpty() }?.let { history ->
             body.addView(ctx.card {
@@ -206,6 +229,10 @@ class BuyerOrderFragment : MainPageFragment() {
         "ARRIVED" -> R.string.ev_arrived
         "CANCELED" -> R.string.ev_canceled
         "MESSAGE" -> R.string.ev_message
+        "RETURN_REQUESTED" -> R.string.ev_return_requested
+        "RETURN_REJECTED" -> R.string.ev_return_rejected
+        "RETURN_WITHDRAWN" -> R.string.ev_return_withdrawn
+        "RETURNED" -> R.string.ev_returned
         else -> R.string.ev_updated
     }
 }

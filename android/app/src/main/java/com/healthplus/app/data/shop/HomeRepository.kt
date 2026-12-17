@@ -51,6 +51,14 @@ class HomeRepository @Inject constructor(
         )
     }
 
+    /** Answers (or re-answers) a product question; the shopper is notified the first time. */
+    suspend fun answer(id: Long, text: String): com.healthplus.app.core.ApiResult<ProductQuestion> =
+        com.healthplus.app.data.remote.safeApiCall { api.answerQuestion(id, com.healthplus.app.data.remote.shop.AnswerDto(text.trim())) }.mapOk { it.toDomain() }
+
+    /** Marks an unanswered question ACCEPTED or DISCUSSING. */
+    suspend fun setStatus(id: Long, status: QuestionStatus): com.healthplus.app.core.ApiResult<ProductQuestion> =
+        com.healthplus.app.data.remote.safeApiCall { api.questionStatus(id, com.healthplus.app.data.remote.shop.QuestionStatusDto(status.name)) }.mapOk { it.toDomain() }
+
     suspend fun orderStats(range: DateRange): Loaded<OrderStats> =
         cached.get("shop.orders.${range.name}", OrderStatsDto.serializer()) { api.orderStats(range.name, tz) }.mapData { it.toDomain(range) }
 
@@ -79,6 +87,7 @@ private fun QuestionDto.toDomain() = ProductQuestion(
     id = id,
     status = runCatching { QuestionStatus.valueOf(status) }.getOrDefault(QuestionStatus.PENDING),
     userName = userName, userAge = userAge, askedAt = IsoTime.localMinute(askedAt), product = product, content = content,
+    answer = answer, answeredAt = answeredAt?.let { IsoTime.localMinute(it) },
 )
 
 private fun OrderStatsDto.toDomain(range: DateRange) = OrderStats(
@@ -104,3 +113,8 @@ private fun SalesStatsDto.toDomain(range: DateRange) = SalesStats(
     turnover = Money.yuan(turnover),
     orders = orders,
 )
+
+private inline fun <A, B> com.healthplus.app.core.ApiResult<A>.mapOk(f: (A) -> B): com.healthplus.app.core.ApiResult<B> = when (this) {
+    is com.healthplus.app.core.ApiResult.Success -> com.healthplus.app.core.ApiResult.Success(f(data))
+    is com.healthplus.app.core.ApiResult.Failure -> this
+}

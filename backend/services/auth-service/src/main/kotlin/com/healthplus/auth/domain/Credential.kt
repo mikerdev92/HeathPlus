@@ -7,6 +7,9 @@ import javax.persistence.GenerationType
 import javax.persistence.Id
 import javax.persistence.Table
 import org.springframework.data.jpa.repository.JpaRepository
+import org.springframework.data.jpa.repository.Lock
+import org.springframework.data.jpa.repository.Query
+import javax.persistence.LockModeType
 import java.time.Instant
 
 @Entity
@@ -56,4 +59,14 @@ interface CredentialRepository : JpaRepository<Credential, Long> {
     fun existsByCid(cid: String): Boolean
     fun existsByNetIdIgnoreCase(netId: String): Boolean
     fun findByNetIdIgnoreCase(netId: String): Credential?
+    fun findByUserIdIn(userIds: Collection<Long>): List<Credential>
+
+    /** Accounts with admin-website access (ADMIN or OPERATOR). Few rows: platform staff only. */
+    @Query("select c from Credential c where c.roles like '%ADMIN%' or c.roles like '%OPERATOR%' order by c.userId")
+    fun findStaff(): List<Credential>
+
+    /** [findStaff] with row locks: role changes run one at a time, so two admins cannot remove each other's access at once. */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select c from Credential c where c.roles like '%ADMIN%' or c.roles like '%OPERATOR%'")
+    fun lockStaff(): List<Credential>
 }

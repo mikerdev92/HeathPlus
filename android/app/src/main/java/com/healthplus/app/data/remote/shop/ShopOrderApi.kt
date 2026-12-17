@@ -140,6 +140,8 @@ data class OrderDto(
     val delivererId: Long? = null,
     val delivererName: String? = null,
     val shippingCost: Double? = null,
+    /** Order processing → Returns: the shopper's waiting return request. */
+    val returnRequest: ReturnRequestDto? = null,
 )
 
 @Serializable

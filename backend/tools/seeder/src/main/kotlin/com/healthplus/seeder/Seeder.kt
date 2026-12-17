@@ -187,7 +187,8 @@ object Wipe {
 
     fun shop(c: Connection) {
         // Buyer data (V7) points at products and users; it is not seeded, only cleared.
-        listOf("buyer_cart_items", "buyer_favorites", "buyer_addresses").forEach { c.exec("DELETE FROM $it") }
+        // Shoppers' return requests (V16) point at orders; like the other buyer data they are only cleared.
+        listOf("buyer_cart_items", "buyer_favorites", "buyer_addresses", "return_requests").forEach { c.exec("DELETE FROM $it") }
         c.commit()
         resetIdentity(c, "buyer_cart_items")
         resetIdentity(c, "buyer_addresses")
