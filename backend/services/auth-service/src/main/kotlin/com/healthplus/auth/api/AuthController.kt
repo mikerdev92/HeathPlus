@@ -25,7 +25,7 @@ import java.time.LocalDate
 
 @RestController
 @RequestMapping("/api/auth")
-class AuthController(private val auth: AuthService) {
+class AuthController(private val auth: AuthService, private val passwords: com.healthplus.auth.service.PasswordService) {
 
     /** App user sign-up. The CID must have been issued beforehand; users cannot create one. */
     @PostMapping("/register")
@@ -61,6 +61,20 @@ class AuthController(private val auth: AuthService) {
     fun refresh(@Valid @RequestBody req: RefreshRequest): ApiResponse<TokenPair> =
         ApiResponse.ok(auth.refresh(req.refreshToken))
 
+    /**
+     * The signed-in user changes their password (the gateway sets X-User-Id from the access token). Every other
+     * sign-in ends; the answer is a new token pair for this device.
+     */
+    @PostMapping("/password")
+    fun changePassword(
+        @org.springframework.web.bind.annotation.RequestHeader(value = com.healthplus.common.web.Headers.USER_ID, required = false) userId: Long?,
+        @org.springframework.web.bind.annotation.RequestHeader(value = com.healthplus.common.web.Headers.USER_ROLES, defaultValue = "") roles: String,
+        @Valid @RequestBody req: ChangePasswordRequest,
+    ): ApiResponse<TokenPair> {
+        val id = userId ?: throw ApiException.unauthorized("Sign in first")
+        return ApiResponse.ok(passwords.change(id, roles, req.currentPassword, req.newPassword))
+    }
+
     @PostMapping("/logout")
     fun logout(@Valid @RequestBody req: RefreshRequest): ApiResponse<Unit> {
         auth.logout(req.refreshToken)
@@ -94,3 +108,16 @@ data class LoginRequest(
 )
 
 data class RefreshRequest(@field:NotBlank val refreshToken: String)
+
+data class ChangePasswordRequest(
+    @field:NotBlank val currentPassword: String,
+    @field:NotBlank @field:Size(min = 8, max = 128) val newPassword: String,
+    @field:NotBlank val newPasswordConfirm: String,
+) {
+    @get:JsonIgnore
+    @get:AssertTrue(message = "passwords do not match")
+    val isPasswordConfirmed: Boolean get() = newPassword == newPasswordConfirm
+}
+
+/** Admin reset: a new password set for someone else. */
+data class ResetPasswordRequest(@field:NotBlank @field:Size(min = 8, max = 128) val password: String)

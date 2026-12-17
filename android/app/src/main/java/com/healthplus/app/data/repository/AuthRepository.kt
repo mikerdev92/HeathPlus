@@ -4,6 +4,7 @@ import com.healthplus.app.core.ApiResult
 import com.healthplus.app.core.map
 import com.healthplus.app.data.remote.AuthApi
 import com.healthplus.app.data.remote.CachedCall
+import com.healthplus.app.data.remote.ChangePasswordRequest
 import com.healthplus.app.data.remote.LoginRequest
 import com.healthplus.app.data.remote.RefreshRequest
 import com.healthplus.app.data.remote.RegisterRequest
@@ -48,6 +49,16 @@ class AuthRepository @Inject constructor(
             ),
         )
     }.saveSession()
+
+    /**
+     * Changes the signed-in user's password. The server ends every other sign-in and returns new tokens for this
+     * device, which are kept (the user stays signed in here; nothing else changes).
+     */
+    suspend fun changePassword(current: String, next: String, confirm: String): ApiResult<Unit> {
+        val r = safeApiCall { api.changePassword(ChangePasswordRequest(current, next, confirm)) }
+        if (r is ApiResult.Success) session.save(r.data)
+        return r.map { }
+    }
 
     suspend fun logout() {
         session.refreshToken()?.let { safeApiCall { api.logout(RefreshRequest(it)) } }

@@ -1,5 +1,6 @@
 "use client";
 
+import { ChangePasswordModal } from "@/components/PasswordDialogs";
 import { AppLogo } from "@/components/AppLogo";
 import {
   BarChartOutlined,
@@ -18,6 +19,8 @@ import {
   TagsOutlined,
   IdcardOutlined,
   LogoutOutlined,
+  KeyOutlined,
+  DownOutlined,
   MessageOutlined,
   MonitorOutlined,
   NotificationOutlined,
@@ -125,6 +128,7 @@ function useWaiting(enabled: boolean): Waiting | null {
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
   const { session, ready, can, logout } = useAuth();
+  const [changingPassword, setChangingPassword] = useState(false);
   const { t } = useI18n();
   const pathname = usePathname();
   const router = useRouter();
@@ -181,7 +185,14 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
               </Dropdown>
             )}
             <NotificationBell />
-            <Typography.Text type="secondary">{session.email ?? session.netId}</Typography.Text>
+            <Dropdown
+              trigger={["click"]}
+              menu={{ items: [{ key: "password", icon: <KeyOutlined />, label: t("password.changeMine") }], onClick: () => setChangingPassword(true) }}
+            >
+              <Button type="text" style={{ color: "var(--hp-text-3)" }}>
+                {session.email ?? session.netId} <DownOutlined style={{ fontSize: 10 }} />
+              </Button>
+            </Dropdown>
             <LanguageSwitch />
             <ThemeSwitch />
             <Button icon={<LogoutOutlined />} onClick={() => logout().then(() => router.replace("/login"))}>
@@ -190,6 +201,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           </Space>
         </Layout.Header>
         <Layout.Content style={{ padding: 24 }}>{children}</Layout.Content>
+        <ChangePasswordModal open={changingPassword} onClose={() => setChangingPassword(false)} />
       </Layout>
     </Layout>
   );

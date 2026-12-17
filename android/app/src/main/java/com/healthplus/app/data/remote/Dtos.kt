@@ -32,6 +32,9 @@ data class RegisterRequest(
 data class RefreshRequest(val refreshToken: String)
 
 @Serializable
+data class ChangePasswordRequest(val currentPassword: String, val newPassword: String, val newPasswordConfirm: String)
+
+@Serializable
 data class TokenPair(val accessToken: String, val refreshToken: String, val expiresIn: Long)
 
 @Serializable

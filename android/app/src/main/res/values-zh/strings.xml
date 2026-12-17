@@ -2849,4 +2849,17 @@
     <string name="phone_err_prefix">手机号须以 199 或 197 开头</string>
     <string name="phone_err_length">请输入完整的 11 位手机号（%1$d/11）</string>
     <string name="field_mobile_prefix">手机号须以 199 或 197 开头</string>
+    <string name="pw_change">修改密码</string>
+    <string name="pw_change_sub">您在其他设备上的登录将失效</string>
+    <string name="pw_change_ok">修改</string>
+    <string name="pw_change_hint">本机保持登录，您账号在其他设备上的登录将全部失效。</string>
+    <string name="pw_current">当前密码</string>
+    <string name="pw_new">新密码</string>
+    <string name="pw_confirm">确认新密码</string>
+    <string name="pw_rule">至少 %1$d 个字符</string>
+    <string name="pw_current_empty">请输入当前密码</string>
+    <string name="pw_same">新密码不能与当前密码相同</string>
+    <string name="pw_mismatch">两次输入的新密码不一致</string>
+    <string name="pw_wrong">当前密码不正确</string>
+    <string name="pw_changed">密码已修改</string>
 </resources>

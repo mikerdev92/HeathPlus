@@ -40,13 +40,30 @@ class TokenService(
             .compact()
 
         val refresh = ByteArray(32).also(random::nextBytes).let { Base64.getUrlEncoder().withoutPadding().encodeToString(it) }
-        redis.opsForValue().set(refreshKey(refresh), credential.userId.toString(), props.refreshTtl)
+        // "userId:generation": a password change raises the generation, which ends every earlier sign-in.
+        redis.opsForValue().set(refreshKey(refresh), "${credential.userId}:${generation(credential.userId)}", props.refreshTtl)
         return TokenPair(access, refresh, props.accessTtl.seconds)
     }
 
-    /** Returns the user id and deletes the token (single use, rotated on every refresh). */
-    fun consumeRefresh(refreshToken: String): Long? =
-        redis.opsForValue().getAndDelete(refreshKey(refreshToken))?.toLongOrNull()
+    /**
+     * Returns the user id and deletes the token (single use, rotated on every refresh); null when it expired or the
+     * password changed since it was issued. Tokens from before generations existed hold the bare user id (generation 0).
+     */
+    fun consumeRefresh(refreshToken: String): Long? {
+        val value = redis.opsForValue().getAndDelete(refreshKey(refreshToken)) ?: return null
+        val userId = value.substringBefore(':').toLongOrNull() ?: return null
+        val issuedAt = value.substringAfter(':', "0").toLongOrNull() ?: return null
+        return userId.takeIf { issuedAt == generation(userId) }
+    }
+
+    /** Ends every sign-in of [userId] (their refresh tokens stop working; access tokens run out within their short lifetime). */
+    fun endAllSessions(userId: Long) {
+        redis.opsForValue().increment(generationKey(userId))
+    }
+
+    private fun generation(userId: Long): Long = redis.opsForValue().get(generationKey(userId))?.toLongOrNull() ?: 0L
+
+    private fun generationKey(userId: Long) = "auth:generation:$userId"
 
     fun revoke(refreshToken: String) {
         redis.delete(refreshKey(refreshToken))

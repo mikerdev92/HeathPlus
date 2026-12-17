@@ -37,7 +37,10 @@ data class CreateStaffRequest(
  */
 @RestController
 @RequestMapping("/api/admin/access")
-class AdminAccessController(private val access: AccessService) {
+class AdminAccessController(
+    private val access: AccessService,
+    private val passwords: com.healthplus.auth.service.PasswordService,
+) {
 
     @GetMapping
     fun of(
@@ -79,6 +82,19 @@ class AdminAccessController(private val access: AccessService) {
         val view = access.create(NewStaffAccount(req.email, req.displayName, req.password, req.level!!, req.locale))
         access.record(actorId, roles, "STAFF_ACCOUNT_CREATED", view.userId, "${view.email} as ${view.level}")
         return ApiResponse.ok(view)
+    }
+
+    /** ADMIN only: a new password for any account (app user or staff); all of its sign-ins end. */
+    @PutMapping("/{userId}/password")
+    fun resetPassword(
+        @RequestHeader(value = Headers.USER_ROLES, defaultValue = "") roles: String,
+        @RequestHeader(value = Headers.USER_ID, required = false) actorId: Long?,
+        @PathVariable userId: Long,
+        @Valid @RequestBody req: com.healthplus.auth.api.ResetPasswordRequest,
+    ): ApiResponse<Unit> {
+        require(roles, "ADMIN")
+        passwords.reset(actorId, roles, userId, req.password)
+        return ApiResponse.ok(Unit)
     }
 
     private fun require(header: String, vararg allowed: String) {

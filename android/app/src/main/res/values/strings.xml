@@ -2896,4 +2896,17 @@
     <string name="phone_err_prefix">Mobile numbers start with 199 or 197</string>
     <string name="phone_err_length">Enter all 11 digits (%1$d/11)</string>
     <string name="field_mobile_prefix">Mobile numbers start with 199 or 197</string>
+    <string name="pw_change">Change password</string>
+    <string name="pw_change_sub">Your other devices are signed out</string>
+    <string name="pw_change_ok">Change</string>
+    <string name="pw_change_hint">You stay signed in on this phone. Every other sign-in of your account ends.</string>
+    <string name="pw_current">Current password</string>
+    <string name="pw_new">New password</string>
+    <string name="pw_confirm">Confirm new password</string>
+    <string name="pw_rule">At least %1$d characters</string>
+    <string name="pw_current_empty">Enter your current password</string>
+    <string name="pw_same">Choose a password different from the current one</string>
+    <string name="pw_mismatch">The new passwords do not match</string>
+    <string name="pw_wrong">The current password is wrong</string>
+    <string name="pw_changed">Password changed</string>
 </resources>

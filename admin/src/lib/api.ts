@@ -181,6 +181,9 @@ export const authApi = {
   /** Email (staff accounts) or CID + Net ID (app accounts given website access). */
   login: (c: LoginCredentials) => send<TokenPair>("POST", "/api/auth/login", c),
   logout: (refreshToken: string) => send<void>("POST", "/api/auth/logout", { refreshToken }),
+  /** The signed-in account's own password. Other sign-ins end; the answer is a new token pair for this browser. */
+  changePassword: (currentPassword: string, newPassword: string, newPasswordConfirm: string) =>
+    send<TokenPair>("POST", "/api/auth/password", { currentPassword, newPassword, newPasswordConfirm }),
 };
 
 export type LoginCredentials = { email: string; password: string } | { cid: string; netId: string; password: string };
@@ -191,6 +194,8 @@ export const accessApi = {
   staff: () => get<Access[]>("/api/admin/access/staff"),
   set: (userId: number, level: AccessLevel) => send<Access>("PUT", `/api/admin/access/${userId}`, { level }),
   create: (a: NewStaffAccount) => send<Access>("POST", "/api/admin/access/accounts", a),
+  /** ADMIN only: a new password for any account; all of its sign-ins end. */
+  resetPassword: (userId: number, password: string) => send<void>("PUT", `/api/admin/access/${userId}/password`, { password }),
 };
 
 export const usersApi = {

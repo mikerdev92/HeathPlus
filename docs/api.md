@@ -210,3 +210,9 @@ The features behind single permissions (owner, or staff with the permission in b
 - **Staff approval** [`EMPLOYEE_APPROVAL`]: `PATCH /staff/{id}/status {status: ACTIVE|DISABLED}` (the app's Ban / Allow again).
 - **Lists for action permissions**: any `ORDER_*` permission reads `GET /orders`; an order's details (`GET /orders/{id}`, …) need one of `ORDER_PROGRESS, ORDER_DETAILS, ORDER_HISTORY` or an action on a single order (`ORDER_CANCEL, ORDER_ACCEPT, ORDER_ASSIGN, ORDER_CHANGE_DELIVERER, ORDER_START_DELIVERY, ORDER_COMPLETE, ORDER_DELIVERY_TIME, ORDER_DELIVERY_INFO, ORDER_ITEMS`). Any `PRODUCT_*` permission reads `GET /listings` and `/listings/{id}`; any `EMPLOYEE_*` permission reads `GET /employees`, `/deliverers` and `/roles`.
 - **Built-in roles**: Pharmacist includes `ORDER_HISTORY` (migration V14 adds it to existing shops' Pharmacist role).
+
+## Passwords
+
+- `POST /api/auth/password` — the signed-in account changes its own password: `{ currentPassword, newPassword, newPasswordConfirm }` (8–128 characters). `400 WRONG_PASSWORD` when the current one is wrong, `400 SAME_PASSWORD` when nothing changes. Every other sign-in of the account ends; the answer is a new token pair for this device. Used by the app (Settings → Change password) and the admin panel (header → Change my password).
+- `PUT /api/admin/access/{userId}/password` — **ADMIN only**: a new password for any account (`{ password }`); all of its sign-ins end. Admin panel → Users → Reset password.
+- Both are written to the audit log (`PASSWORD_CHANGED`, `PASSWORD_RESET`), never with the password. Ending sign-ins works through a per-account counter in Redis (`auth:generation:<userId>`) stored with each refresh token: a change raises it, so older refresh tokens stop working. Access tokens already issued run out within their short lifetime.

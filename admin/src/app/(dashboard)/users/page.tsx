@@ -12,6 +12,7 @@ import { usePaging, useRemote } from "@/hooks/useRemote";
 import { useI18n } from "@/i18n/I18nProvider";
 import { accessApi, errorText, shopsApi, usersApi } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
+import { ResetPasswordModal } from "@/components/PasswordDialogs";
 import { mobileItem } from "@/lib/mobile";
 import type { Access, User, UserShopLink, UserStatus, UserUpdate } from "@/lib/types";
 
@@ -30,6 +31,7 @@ export default function UsersPage() {
   const { page, size, setPaging, toFirst } = usePaging();
   const [viewing, setViewing] = useState<User | null>(null);
   const [editing, setEditing] = useState<User | null>(null);
+  const [resetting, setResetting] = useState<User | null>(null);
   // Admins & operators only (website access, kept in auth-service).
   const [staffOnly, setStaffOnly] = useState(false);
   const [accessOf, setAccessOf] = useState<User | null>(null);
@@ -87,6 +89,9 @@ export default function UsersPage() {
             {t("access.action")}
           </Button>
         )}
+        <Button size="small" onClick={() => setResetting(u)}>
+          {t("password.reset")}
+        </Button>
         <Popconfirm
           title={t(u.status === "ACTIVE" ? "users.disableConfirm" : "users.enableConfirm", { name: u.displayName })}
           okButtonProps={{ danger: u.status === "ACTIVE" }}
@@ -200,6 +205,7 @@ export default function UsersPage() {
           await reload();
         }}
       />
+      <ResetPasswordModal user={resetting} onClose={() => setResetting(null)} />
       <EditUserModal
         user={editing}
         onClose={() => setEditing(null)}
