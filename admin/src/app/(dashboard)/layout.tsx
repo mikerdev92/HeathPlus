@@ -1,5 +1,6 @@
 "use client";
 
+import { AppLogo } from "@/components/AppLogo";
 import {
   BarChartOutlined,
   AppstoreOutlined,
@@ -159,9 +160,12 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   return (
     <Layout style={{ minHeight: "100vh" }}>
       <Layout.Sider breakpoint="lg" collapsedWidth={0} theme="light" width={220} style={{ overflowY: "auto" }}>
-        <Typography.Title level={5} style={{ padding: "16px 24px", margin: 0 }}>
-          {t("appName")}
-        </Typography.Title>
+        <Link href="/" style={{ display: "flex", alignItems: "center", gap: 10, padding: "14px 20px" }}>
+          <AppLogo size={32} />
+          <Typography.Title level={5} style={{ margin: 0 }}>
+            {t("appName")}
+          </Typography.Title>
+        </Link>
         <Menu mode="inline" selectedKeys={selected.length ? [selected[selected.length - 1].href] : []} items={items} />
       </Layout.Sider>
       <Layout>

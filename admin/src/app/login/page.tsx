@@ -1,5 +1,6 @@
 "use client";
 
+import { AppLogo } from "@/components/AppLogo";
 import { IdcardOutlined, LockOutlined, MailOutlined, UserOutlined } from "@ant-design/icons";
 import { App, Button, Card, Form, Input, Segmented, Typography } from "antd";
 import { useRouter } from "next/navigation";
@@ -47,9 +48,12 @@ export default function LoginPage() {
         <ThemeSwitch />
       </div>
       <Card style={{ width: 380 }}>
-        <Typography.Title level={3} style={{ marginTop: 0 }}>
-          {t("appName")}
-        </Typography.Title>
+        <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 8, marginBottom: 16 }}>
+          <AppLogo size={72} />
+          <Typography.Title level={3} style={{ margin: 0 }}>
+            {t("appName")}
+          </Typography.Title>
+        </div>
         <Segmented
           block
           style={{ marginBottom: 16 }}
