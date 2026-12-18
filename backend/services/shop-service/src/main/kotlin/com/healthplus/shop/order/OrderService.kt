@@ -72,6 +72,10 @@ data class OrderView(
     val contactPhone: String,
     val contactPhone2: String?,
     val address: String,
+    val country: String = "China",
+    val province: String? = null,
+    val city: String? = null,
+    val district: String? = null,
     val building: String?,
     val adminInfo: String?,
     val additionalInfo: String?,
@@ -138,6 +142,10 @@ data class OrderEditRequest(@field:Size(max = 500) val additionalInfo: String? =
 data class DeliveryInfoRequest(
     @field:NotBlank @field:Size(max = 100) val name: String,
     @field:NotBlank @field:Size(max = 300) val address: String,
+    @field:Size(max = 80) val country: String? = null,
+    @field:Size(max = 80) val province: String? = null,
+    @field:Size(max = 80) val city: String? = null,
+    @field:Size(max = 80) val district: String? = null,
     @field:Size(max = 200) val building: String? = null,
     @field:NotBlank @field:Pattern(regexp = Patterns.MOBILE, message = "must be 11 digits starting with 199 or 197") val phone: String,
     @field:Pattern(regexp = "^$|" + Patterns.MOBILE, message = "must be 11 digits starting with 199 or 197") val phone2: String? = null,
@@ -406,6 +414,18 @@ class OrderService(
         if (o.shipmentNo != null && (shipKey(o.contactPhone, o.address, o.building) != shipKey(req.phone, req.address.trim(), req.building?.trim()))) leaveShipment(o, now)
         o.contactName = req.name.trim()
         o.address = req.address.trim()
+        val country = req.country?.trim().orEmpty().ifEmpty { o.country }
+        val province = req.province?.trim().orEmpty()
+        val city = req.city?.trim().orEmpty()
+        val district = req.district?.trim().orEmpty()
+        if (province.isNotEmpty() && city.isNotEmpty() && district.isNotEmpty()) {
+            com.healthplus.shop.geo.Locations.require(country, province, city, district)
+            o.country = country; o.province = province; o.city = city; o.district = district
+        } else {
+            com.healthplus.shop.geo.Locations.inferChina(o.address)?.let { g ->
+                o.country = g.country; o.province = g.province; o.city = g.city; o.district = g.district
+            }
+        }
         o.building = req.building?.trim()?.ifEmpty { null }
         o.contactPhone = req.phone
         o.contactPhone2 = req.phone2?.ifEmpty { null }
@@ -528,7 +548,7 @@ class OrderService(
 
 fun Order.view(withHistory: Boolean) = OrderView(
     id!!, shopId, orderNo, status, badgeSet.sortedBy { it.ordinal }, createdAt, updatedAt, acceptedAt, deliveryRequestAt, arrivedAt,
-    canceledAt, reason, clientName, contactName, contactPhone, contactPhone2, address, building, adminInfo, additionalInfo,
+    canceledAt, reason, clientName, contactName, contactPhone, contactPhone2, address, country, province, city, district, building, adminInfo, additionalInfo,
     paymentMethod, paid, deliveryMethod, salesPrice, deliveryFee, total, itemCount,
     items.map {
         OrderItemView(it.id!!, it.productId, it.productNo, it.productName, it.kind, it.inventoryId, it.quantity, it.unitPrice,

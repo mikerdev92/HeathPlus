@@ -1,6 +1,7 @@
 "use client";
 
-import { App, Button, Card, Drawer, Empty, Input, Select, Space, Spin, Table, Tabs, Tag, Typography } from "antd";
+import { App, Button, Card, Drawer, Empty, Input, Select, Space, Tabs, Tag, Typography } from "antd";
+import { HpTable, SkelList } from "@/components/skeletons";
 import type { ColumnsType } from "antd/es/table";
 import { useCallback, useEffect, useState } from "react";
 import { ErrorState } from "@/components/ErrorState";
@@ -77,7 +78,7 @@ export function ThreadTable({ shopId }: { shopId?: number }) {
           options={CHANNELS.map((c) => ({ value: c, label: t(`messages.channel.${c}`) }))}
         />
       </Space>
-      <Table<Thread>
+      <HpTable<Thread>
         rowKey="id"
         columns={columns}
         dataSource={data?.page.items}
@@ -217,7 +218,11 @@ function ChatDrawer({ thread, onClose, onChanged }: { thread: Thread | null; onC
       {error ? (
         <ErrorState error={error} onRetry={() => load()} />
       ) : (
-        <Spin spinning={loading}>
+        <>
+          {loading && !items.length ? (
+            <SkelList rows={5} avatar={false} />
+          ) : (
+            <>
           {more && (
             <div style={{ textAlign: "center", marginBottom: 12 }}>
               <Button size="small" onClick={() => load(items[0]?.id)}>
@@ -241,7 +246,9 @@ function ChatDrawer({ thread, onClose, onChanged }: { thread: Thread | null; onC
               </div>
             );
           })}
-        </Spin>
+            </>
+          )}
+        </>
       )}
     </Drawer>
   );

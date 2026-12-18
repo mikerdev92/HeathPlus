@@ -124,6 +124,7 @@ object StaffRules {
         Rule(HttpMethod.PATCH, "/listings/*/inventory", p("PRODUCT_INVENTORY", "STORAGE_MANAGEMENT")),
         Rule(HttpMethod.PUT, "/listings/*/trash-class", p("PRODUCT_TRASH")),
         Rule(null, "/listings/*/picture", p("PRODUCT_EDIT")),
+        Rule(null, "/listings/*/pictures/*", p("PRODUCT_EDIT")),
         Rule(HttpMethod.PUT, "/listings/*", p("PRODUCT_EDIT")),
         Rule(HttpMethod.POST, "/listings/*/trash", p("PRODUCT_TO_TRASH")),
         Rule(HttpMethod.POST, "/listings/*/restore", p("PRODUCT_RESTORE")),

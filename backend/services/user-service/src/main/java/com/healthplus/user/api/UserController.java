@@ -55,6 +55,11 @@ public class UserController {
         return users.get(id);
     }
 
+    @GetMapping("/internal/user-stats")
+    public UserDtos.UserStatsView statsInternal(@RequestParam java.time.Instant from, @RequestParam java.time.Instant to) {
+        return users.stats(from, to);
+    }
+
     // ---- End user ----
 
     @GetMapping("/api/users/me")

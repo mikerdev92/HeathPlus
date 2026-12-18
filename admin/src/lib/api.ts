@@ -22,6 +22,8 @@ import type {
   MinPriceRequest,
   PhotoRequest,
   PhotoStatus,
+  AdminMedia,
+  MediaReviewStatus,
   Preferential,
   PreferentialReview,
   PriceRequestStatus,
@@ -44,6 +46,7 @@ import type {
   OrderPage,
   OrderStatus,
   PageResult,
+  DashboardQuery,
   PlatformDashboard,
   PlatformSettings,
   Product,
@@ -221,7 +224,12 @@ export const noticesApi = {
 };
 
 export const dashboardApi = {
-  get: (r: RangeQuery, shopId?: number | null) => get<PlatformDashboard>("/api/admin/dashboard", { ...r, shopId }),
+  get: (r: DashboardQuery | RangeQuery, shopId?: number | null) =>
+    get<PlatformDashboard>("/api/admin/dashboard", { ...r, shopId: "shopId" in r ? r.shopId ?? shopId : shopId }),
+};
+
+export const locationsApi = {
+  get: () => get<import("./locations").LocationCatalog>("/api/admin/locations"),
 };
 
 export const notificationsApi = {
@@ -355,6 +363,19 @@ export const photoRequestsApi = {
   list: (q: { status?: PhotoStatus; q?: string } & Paging) => get<PageResult<PhotoRequest>>("/api/admin/photo-requests", q),
   move: (id: number, status: PhotoStatus, expectedDate?: string) => send<PhotoRequest>("POST", `/api/admin/photo-requests/${id}/move`, { status, expectedDate }),
 };
+
+export const mediaApi = {
+  list: (q: { status?: MediaReviewStatus; q?: string } & Paging) => get<PageResult<AdminMedia>>("/api/admin/media", q),
+  decide: (key: string, approved: boolean, reason?: string) =>
+    send<AdminMedia>("POST", `/api/admin/media/${encodeURIComponent(key)}/decide`, { approved, reason }),
+};
+
+/** Public files on the gateway (product pictures). */
+export function publicUrl(path: string | null | undefined): string {
+  if (!path) return "";
+  if (/^https?:\/\//i.test(path)) return path;
+  return `${BASE_URL}${path.startsWith("/") ? path : `/${path}`}`;
+}
 
 /** The shop app's FAQ. Deleting a question is ADMIN only. */
 export const faqApi = {

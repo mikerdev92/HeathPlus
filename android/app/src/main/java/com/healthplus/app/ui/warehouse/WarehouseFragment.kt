@@ -32,7 +32,9 @@ import com.healthplus.app.ui.kit.dp
 import com.healthplus.app.ui.kit.horizontal
 import com.healthplus.app.ui.kit.lp
 import com.healthplus.app.ui.kit.onClick
+import com.healthplus.app.ui.kit.ShimmerKind
 import com.healthplus.app.ui.kit.padDp
+import com.healthplus.app.ui.kit.shimmerRows
 import com.healthplus.app.ui.kit.selectable
 import com.healthplus.app.ui.kit.softButton
 import com.healthplus.app.ui.kit.syncStatusView
@@ -143,8 +145,9 @@ class WarehouseFragment : OpsPageFragment() {
         val key = listOf(s.tab, s.stockFilter, s.decision, s.query)
         val same = key == lastKey
         lastKey = key
+        val shown = if (s.loading && rows.isEmpty()) ctx.shimmerRows(ShimmerKind.LIST, 8) else rows
         val tail = if (rows.isEmpty() && !s.loading) listOf<() -> View>({ emptyRow(getString(R.string.wh_empty)) }) else emptyList()
-        lazy.submit(emptyList(), rows, tail, same)
+        lazy.submit(emptyList(), shown, tail, same)
     }
 
     // ---- Stock ----

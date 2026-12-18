@@ -8,7 +8,15 @@ import { shopsApi } from "@/lib/api";
 type Option = { value: number; label: string };
 
 /** Searchable shop selector (by name, 20 at a time); empty = all shops. */
-export function ShopPicker({ value, onChange, width = 260 }: { value: number | null; onChange: (id: number | null, name?: string) => void; width?: number }) {
+export function ShopPicker({
+  value,
+  onChange,
+  width = 260,
+}: {
+  value: number | null;
+  onChange: (id: number | null, name?: string) => void;
+  width?: number | string;
+}) {
   const { t } = useI18n();
   const [q, setQ] = useState("");
   const [options, setOptions] = useState<Option[]>([]);

@@ -4,7 +4,9 @@ import android.os.Bundle
 import android.view.Gravity
 import android.view.View
 import android.widget.LinearLayout
-import android.widget.ProgressBar
+import com.healthplus.app.ui.kit.ShimmerKind
+import com.healthplus.app.ui.kit.shimmer
+import com.healthplus.app.ui.kit.shimmerFooter
 import androidx.fragment.app.viewModels
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -103,11 +105,13 @@ class FavoritesFragment : MainPageFragment() {
         collect(vm.state) { s ->
             offline.showOffline(s.status.savedAt)
             list.removeAllViews()
-            s.items.forEachIndexed { i, p -> list.addView(row(p), lp().apply { if (i > 0) topMargin = ctx.dp(8) }) }
+            if (s.loading && s.items.isEmpty()) list.addView(ctx.shimmer(ShimmerKind.PRODUCT, 6))
+            else s.items.forEachIndexed { i, p -> list.addView(row(p), lp().apply { if (i > 0) topMargin = ctx.dp(8) }) }
             footer.removeAllViews()
             val f = s.status.failure
             when {
-                s.loading -> footer.addView(ProgressBar(ctx), lp(ctx.dp(32), ctx.dp(32)))
+                s.loading && s.items.isNotEmpty() -> footer.addView(ctx.shimmerFooter(), lp(MATCH, WRAP))
+                s.loading -> {}
                 f != null && s.items.isEmpty() -> footer.addView(ctx.loadFailedBox(getString(f.messageRes()), vm::reload), lp(MATCH, WRAP))
                 s.page > 0 && s.items.isEmpty() -> footer.addView(ctx.vertical {
                     gravity = Gravity.CENTER_HORIZONTAL

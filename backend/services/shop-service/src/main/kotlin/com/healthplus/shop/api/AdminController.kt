@@ -17,6 +17,7 @@ import com.healthplus.shop.admin.ShopStatusRequest
 import com.healthplus.shop.admin.ShopUpdateRequest
 import com.healthplus.shop.admin.zone
 import com.healthplus.shop.domain.DateRange
+import com.healthplus.shop.geo.Locations
 import com.healthplus.shop.domain.FeedbackSource
 import com.healthplus.shop.domain.FeedbackStatus
 import com.healthplus.shop.domain.ListingStatus
@@ -98,8 +99,15 @@ class AdminController(
     private val settings: com.healthplus.shop.settings.SettingsService,
     private val userShops: com.healthplus.shop.people.UserShops,
 ) {
+    @GetMapping("/locations")
+    @Operation(summary = "China province → city → district catalog for address pickers and dashboard filters")
+    fun locations(caller: Caller): ApiResponse<com.healthplus.shop.geo.LocationCatalog> {
+        caller.requireStaff()
+        return ApiResponse.ok(Locations.CATALOG)
+    }
+
     @GetMapping("/dashboard")
-    @Operation(summary = "Platform (or one shop's) KPIs, order and sales charts, top shops (cached ~1 min). range=CUSTOM takes from/to")
+    @Operation(summary = "Platform (or one shop's) KPIs, charts, period comparison and filters (cached ~1 min). range=CUSTOM takes from/to")
     fun dashboard(
         caller: Caller,
         @RequestParam(defaultValue = "LAST_30_DAYS") range: DateRange,
@@ -107,9 +115,20 @@ class AdminController(
         @RequestParam(required = false) shopId: Long?,
         @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) from: java.time.LocalDate?,
         @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) to: java.time.LocalDate?,
+        @RequestParam(required = false) country: String?,
+        @RequestParam(required = false) province: String?,
+        @RequestParam(required = false) city: String?,
+        @RequestParam(required = false) district: String?,
+        @RequestParam(required = false) productId: Long?,
+        @RequestParam(required = false) kind: ProductKind?,
+        @RequestParam(required = false) orderStatus: OrderStatus?,
+        @RequestParam(required = false) deliveryStatus: String?,
+        @RequestParam(required = false) userType: String?,
     ): ApiResponse<PlatformDashboardView> {
         caller.requireStaff()
-        return ApiResponse.ok(dashboard.dashboard(range, tz, shopId, from, to))
+        return ApiResponse.ok(
+            dashboard.dashboard(range, tz, shopId, from, to, country, province, city, district, productId, kind, orderStatus, deliveryStatus, userType),
+        )
     }
 
     @GetMapping("/stats/shops")

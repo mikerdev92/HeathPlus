@@ -26,6 +26,10 @@ import com.healthplus.app.ui.messageRes
 import com.healthplus.app.ui.kit.toastResult
 import com.healthplus.app.ui.kit.syncStatusView
 import com.healthplus.app.data.ad.NoticeNewsRepository
+import com.healthplus.app.data.files.FileRepository
+import com.healthplus.app.data.remote.shop.ShopFileDto
+import com.healthplus.app.ui.kit.PhotoSize
+import com.healthplus.app.ui.kit.productPhoto
 import com.healthplus.app.domain.NoticeNews
 import com.healthplus.app.domain.NoticeNewsSort
 import com.healthplus.app.domain.NoticeNewsStatus
@@ -300,6 +304,11 @@ class NoticeNewsFragment : MainPageFragment() {
      */
     private fun bannerImage(n: NoticeNews, large: Boolean = false): View {
         val ctx = requireContext()
+        if (!n.imageUrl.isNullOrBlank()) {
+            return ctx.productPhoto(n.imageUrl, 8, 0, if (large) PhotoSize.LARGE else PhotoSize.MEDIUM).apply {
+                minimumHeight = dp(if (large) 180 else 110)
+            }
+        }
         val palette = listOf(0xFF1C6DD0, 0xFF1F9D6B, 0xFFF08C00, 0xFFD9433F, 0xFF7C4DFF).map { it.toInt() }
         val color = palette[Math.floorMod(imagePosition(n).hashCode(), palette.size)]
         return ctx.horizontal {
@@ -461,7 +470,6 @@ class NoticeNewsFragment : MainPageFragment() {
                 setText(value)
             }
         refresh()
-        val approvedBox = AppCompatCheckBox(ctx).apply { isChecked = vm.ciApproved; isClickable = false }
         val (buttons, _) = ctx.footerButtons(getString(R.string.cancel), getString(R.string.ok), onCancel = { closeModals() }) {
             val problem = vm.imageProblem()
             if (problem != null) {
@@ -497,14 +505,11 @@ class NoticeNewsFragment : MainPageFragment() {
                     vm.ciPosition = list[it]; refresh()
                 }
             })
-            addView(ctx.horizontal {
-                gravity = Gravity.CENTER_VERTICAL
-                background = selectable(ctx)
-                padDp(0, 4)
-                onClick { vm.ciApproved = !vm.ciApproved; approvedBox.isChecked = vm.ciApproved; error.visibility = View.GONE }
-                addView(approvedBox)
-                addView(ctx.text(getString(R.string.ci_approved), 14, UiColors.Title), lp(0, WRAP, 1f).apply { leftMargin = dp(2) })
-            }, lp().apply { topMargin = dp(8) })
+            val picture = ctx.text(pictureName(vm.ciImageKey), 15, if (vm.ciImageKey == null) UiColors.Placeholder else UiColors.Title, maxLines = 1)
+            addView(fieldLabel(R.string.img_picture))
+            addView(selectBox(picture, R.drawable.ic_tb_photo) {
+                pickApproved(vm.ciImageKey) { vm.ciImageKey = it; picture.text = pictureName(it); picture.setTextColor(UiColors.Title); error.visibility = View.GONE }
+            })
             addView(ctx.text(getString(R.string.ci_note), 13, tone(0xFF9A6100.toInt())) {
                 background = ctx.roundedDp(tone(0xFFFFF7E6.toInt()), 8, tone(0xFFF5C26B.toInt()))
                 padDp(12, 10)
@@ -699,6 +704,11 @@ class NoticeNewsFragment : MainPageFragment() {
                     val list = NoticeNewsRepository.IMAGE_POSITIONS
                     choiceSheet(getString(R.string.img_position), list, list.indexOf(vm.rPosition)) { vm.rPosition = list[it]; refresh() }
                 })
+                val picture = ctx.text(pictureName(vm.rImageKey), 15, if (vm.rImageKey == null) UiColors.Placeholder else UiColors.Title, maxLines = 1)
+                addView(fieldLabel(R.string.img_picture))
+                addView(selectBox(picture, R.drawable.ic_tb_photo) {
+                    pickApproved(vm.rImageKey) { vm.rImageKey = it; picture.text = pictureName(it); picture.setTextColor(UiColors.Title) }
+                })
                 addView(ctx.horizontal {
                     gravity = Gravity.CENTER_VERTICAL
                     background = selectable(ctx)
@@ -792,6 +802,18 @@ class NoticeNewsFragment : MainPageFragment() {
     }
 
     /** Bottom sheet with a title and one choice per row; the current one is blue with a check. */
+    private fun pictureName(key: String?): String =
+        key?.let { k -> vm.approvedImages().firstOrNull { it.key == k }?.name } ?: getString(R.string.lowest_select)
+
+    private fun pickApproved(current: String?, onPick: (String) -> Unit) {
+        val list = vm.approvedImages()
+        if (list.isEmpty()) {
+            Toast.makeText(requireContext(), R.string.img_no_approved, Toast.LENGTH_LONG).show()
+            return
+        }
+        choiceSheet(getString(R.string.img_picture), list.map { it.name }, list.indexOfFirst { it.key == current }) { onPick(list[it].key) }
+    }
+
     private fun choiceSheet(title: String, labels: List<String>, selected: Int, onPick: (Int) -> Unit) {
         val ctx = requireContext()
         lateinit var sheet: Dialog
@@ -887,6 +909,7 @@ class NoticeNewsViewModel @Inject constructor(
     private val saved: SavedStateHandle,
     private val repo: NoticeNewsRepository,
     private val finance: com.healthplus.app.data.finance.FinanceRepository,
+    private val files: FileRepository,
 ) : ViewModel() {
     private val kind: AdKind = AdKind.valueOf(saved.get<String>(NoticeNewsFragment.ARG_KIND) ?: AdKind.NEWS.name)
     val query: StateFlow<String> = saved.getStateFlow(KEY_QUERY, "")
@@ -903,7 +926,12 @@ class NoticeNewsViewModel @Inject constructor(
 
     val sync = repo.status(kind)
 
-    init { repo.ensure(kind) }
+    init {
+        repo.ensure(kind)
+        files.files.ensure()
+    }
+
+    fun approvedImages(): List<ShopFileDto> = files.files.current.filter { it.kind == "IMAGE" && it.reviewStatus == "APPROVED" }
 
     fun reload() { repo.refresh(kind) }
 
@@ -968,6 +996,9 @@ class NoticeNewsViewModel @Inject constructor(
     var rPosition: String?
         get() = saved[KEY_R_POSITION]
         set(v) { saved[KEY_R_POSITION] = v }
+    var rImageKey: String?
+        get() = saved[KEY_R_IMAGE]
+        set(v) { saved[KEY_R_IMAGE] = v }
     var rPoints: Boolean
         get() = saved[KEY_R_POINTS] ?: false
         set(v) { saved[KEY_R_POINTS] = v }
@@ -985,6 +1016,7 @@ class NoticeNewsViewModel @Inject constructor(
         rTo = NoticeNewsRepository.shift(rFrom, 6)
         rKind = null
         rPosition = null
+        rImageKey = null
         rPoints = false
         rDays = "7"
         cTitle = ""
@@ -993,6 +1025,7 @@ class NoticeNewsViewModel @Inject constructor(
         cDescription = ""
         cImages = false
         ciPosition = null
+        ciImageKey = null
         ciApproved = false
         ciAdditional = ""
         ciContact = ""
@@ -1006,6 +1039,7 @@ class NoticeNewsViewModel @Inject constructor(
     fun requestProblem(): Int? = when {
         rNotice == 0L -> if (kind.isImage) R.string.img_err_notice else R.string.news_err_notice
         kind.isImage && rPosition == null -> R.string.img_err_position
+        kind.isImage && rImageKey.isNullOrBlank() -> R.string.img_err_picture
         rFrom < NoticeNewsRepository.today() -> R.string.pref_err_past
         kind.isImage && requestDays() == null -> R.string.img_days_hint
         !kind.isImage && rTo < rFrom -> R.string.pref_err_order
@@ -1034,6 +1068,9 @@ class NoticeNewsViewModel @Inject constructor(
     var ciPosition: CensorImagePosition?
         get() = saved.get<String>(KEY_CI_POSITION)?.let { runCatching { CensorImagePosition.valueOf(it) }.getOrNull() }
         set(v) { saved[KEY_CI_POSITION] = v?.name }
+    var ciImageKey: String?
+        get() = saved[KEY_CI_IMAGE]
+        set(v) { saved[KEY_CI_IMAGE] = v }
     var ciApproved: Boolean
         get() = saved[KEY_CI_APPROVED] ?: false
         set(v) { saved[KEY_CI_APPROVED] = v }
@@ -1050,7 +1087,7 @@ class NoticeNewsViewModel @Inject constructor(
     @StringRes
     fun imageProblem(): Int? = when {
         ciPosition == null -> R.string.img_err_position
-        !ciApproved -> R.string.ci_err_approved
+        ciImageKey.isNullOrBlank() -> R.string.img_err_picture
         ciContact.isBlank() -> R.string.ci_err_contact
         else -> null
     }
@@ -1059,7 +1096,8 @@ class NoticeNewsViewModel @Inject constructor(
         val additional = ciAdditional
         val contact = ciContact
         val description = ciDescription
-        submit(done) { repo.requestImage(kind, positionName, additional, contact, description) }
+        val imageKey = ciImageKey ?: return
+        submit(done) { repo.requestImage(kind, positionName, additional, contact, description, imageKey) }
     }
 
     /** Sends a request; on success the modal closes and the list shows the newest request first. */
@@ -1099,7 +1137,8 @@ class NoticeNewsViewModel @Inject constructor(
         val position = if (kind.isImage) rPosition else null
         val points = kind.isImage && rPoints
         // Charged once by the server; on success the new one shows first.
-        submit(done) { repo.request(kind, notice, from, to, classification, position, points) }
+        val imageKey = if (kind.isImage) rImageKey else null
+        submit(done) { repo.request(kind, notice, from, to, classification, position, points, imageKey) }
     }
 
     /** The ad shown in the detail modal (0 = none); kept so the modal reopens after a rotation. */
@@ -1121,6 +1160,7 @@ class NoticeNewsViewModel @Inject constructor(
         const val KEY_R_TO = "r_to"
         const val KEY_R_KIND = "r_kind"
         const val KEY_R_POSITION = "r_position"
+        const val KEY_R_IMAGE = "r_image"
         const val KEY_R_POINTS = "r_points"
         const val KEY_R_DAYS = "r_days"
         const val KEY_C_TITLE = "c_title"
@@ -1129,6 +1169,7 @@ class NoticeNewsViewModel @Inject constructor(
         const val KEY_C_DESC = "c_desc"
         const val KEY_C_IMAGES = "c_images"
         const val KEY_CI_POSITION = "ci_position"
+        const val KEY_CI_IMAGE = "ci_image"
         const val KEY_CI_APPROVED = "ci_approved"
         const val KEY_CI_ADDITIONAL = "ci_additional"
         const val KEY_CI_CONTACT = "ci_contact"

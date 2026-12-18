@@ -1,7 +1,8 @@
 "use client";
 
 import { ArrowLeftOutlined } from "@ant-design/icons";
-import { Button, Card, Descriptions, Dropdown, Skeleton, Space, Tabs, Typography } from "antd";
+import { Button, Card, Descriptions, Dropdown, Space, Tabs, Typography } from "antd";
+import { SkelForm } from "@/components/skeletons";
 import Link from "next/link";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
@@ -32,7 +33,7 @@ export default function ShopDetailPage() {
   const [changing, setChanging] = useState<{ shop: Shop; status: ShopStatus } | null>(null);
 
   if (error && !data) return <ErrorState error={error} onRetry={reload} />;
-  if (!data) return <Skeleton active />;
+  if (!data) return <SkelForm fields={8} />;
 
   return (
     <Space direction="vertical" size={16} style={{ width: "100%" }}>
@@ -74,6 +75,9 @@ export default function ShopDetailPage() {
           <Descriptions.Item label={t("shops.balance")}>{money(data.balance)}</Descriptions.Item>
           <Descriptions.Item label={t("shops.permitted")}>{data.productsPermitted}</Descriptions.Item>
           <Descriptions.Item label={t("common.created")}>{dateTime(data.createdAt)}</Descriptions.Item>
+          <Descriptions.Item label={t("addr.province")}>{data.province ?? "—"}</Descriptions.Item>
+          <Descriptions.Item label={t("addr.city")}>{data.city ?? "—"}</Descriptions.Item>
+          <Descriptions.Item label={t("addr.district")}>{data.district ?? "—"}</Descriptions.Item>
           <Descriptions.Item label={t("shops.address")} span={3}>
             {data.address}
           </Descriptions.Item>

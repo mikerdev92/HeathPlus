@@ -55,6 +55,7 @@ class ListingService(
     private val audit: Auditor,
     private val clock: Clock,
     private val json: com.fasterxml.jackson.databind.ObjectMapper,
+    private val files: com.healthplus.shop.media.FileService,
 ) {
     /** One page of the shop's approved listings, plus the count of each status tab (All excludes Trash). */
     @Transactional(readOnly = true)
@@ -91,7 +92,9 @@ class ListingService(
     }
 
     @Transactional(readOnly = true)
-    fun detail(shopId: Long, id: Long): ListingDetailView = listing(shopId, id).let { ListingDetailView(it.view(), it.details()) }
+    fun detail(shopId: Long, id: Long): ListingDetailView = listing(shopId, id).let {
+        ListingDetailView(it.view().copy(images = files.imagesOf(id).ifEmpty { listOfNotNull(it.imageUrl) }), it.details())
+    }
 
     /** Price modal. Not below the product's minimum price; options each get their own price. */
     @Transactional

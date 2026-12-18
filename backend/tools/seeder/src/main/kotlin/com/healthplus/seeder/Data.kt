@@ -15,19 +15,19 @@ object Data {
         "Jia", "Ying", "Peng", "Lin", "Dan", "Qing", "Fei", "Yi", "Zhen", "Shan",
     )
 
-    class City(val name: String, val districts: List<String>)
+    class City(val name: String, val province: String, val districts: List<String>)
 
     val cities = listOf(
-        City("Beijing", listOf("Chaoyang", "Haidian", "Dongcheng", "Xicheng", "Fengtai")),
-        City("Shanghai", listOf("Pudong", "Xuhui", "Jing'an", "Huangpu", "Minhang")),
-        City("Hangzhou", listOf("Binjiang", "Xihu", "Gongshu", "Shangcheng")),
-        City("Guangzhou", listOf("Tianhe", "Yuexiu", "Haizhu", "Baiyun")),
-        City("Shenzhen", listOf("Nanshan", "Futian", "Luohu", "Bao'an")),
-        City("Chengdu", listOf("Wuhou", "Jinjiang", "Qingyang", "Chenghua")),
-        City("Chongqing", listOf("Yuzhong", "Jiangbei", "Nan'an")),
-        City("Wuhan", listOf("Wuchang", "Hankou", "Hongshan")),
-        City("Nanjing", listOf("Gulou", "Xuanwu", "Qinhuai")),
-        City("Dongguan", listOf("Nancheng", "Dongcheng", "Songshan Lake")),
+        City("Beijing", "Beijing", listOf("Chaoyang", "Haidian", "Dongcheng", "Xicheng", "Fengtai")),
+        City("Shanghai", "Shanghai", listOf("Pudong", "Xuhui", "Jing'an", "Huangpu", "Minhang")),
+        City("Hangzhou", "Zhejiang", listOf("Binjiang", "Xihu", "Gongshu", "Shangcheng")),
+        City("Guangzhou", "Guangdong", listOf("Tianhe", "Yuexiu", "Haizhu", "Baiyun")),
+        City("Shenzhen", "Guangdong", listOf("Nanshan", "Futian", "Luohu", "Bao'an")),
+        City("Chengdu", "Sichuan", listOf("Wuhou", "Jinjiang", "Qingyang", "Chenghua")),
+        City("Chongqing", "Chongqing", listOf("Yuzhong", "Jiangbei", "Nan'an")),
+        City("Wuhan", "Hubei", listOf("Wuchang", "Hankou", "Hongshan")),
+        City("Nanjing", "Jiangsu", listOf("Gulou", "Xuanwu", "Qinhuai")),
+        City("Dongguan", "Guangdong", listOf("Nancheng", "Dongcheng", "Songshan Lake")),
     )
     val roads = listOf(
         "Changjiang Road", "Dongfeng Road", "Renmin Road", "Zhongshan Road", "Jiefang Road", "Heping Street",
@@ -201,10 +201,8 @@ object Data {
     /** 11 digits starting with 199 or 197 (Patterns.MOBILE). */
     fun Random.mobile() = (if (nextBoolean()) "199" else "197") + nextInt(100_000_000).toString().padStart(8, '0')
 
-    fun Random.address(): String {
-        val c = pick(cities)
-        return "${nextInt(1, 300)} ${pick(roads)}, ${pick(c.districts)}, ${c.name}"
-    }
+    fun Random.address(city: City = pick(cities)): String =
+        "${nextInt(1, 300)} ${pick(roads)}, ${pick(city.districts)}, ${city.name}"
 
     fun Random.building() = "${pick(buildings)} ${nextInt(1, 30)}, Room ${nextInt(1, 30)}${nextInt(1, 9).toString().padStart(2, '0')}"
 }

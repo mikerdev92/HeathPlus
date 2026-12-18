@@ -16,11 +16,13 @@ import androidx.drawerlayout.widget.DrawerLayout
 import androidx.recyclerview.widget.RecyclerView
 import com.healthplus.app.R
 import com.healthplus.app.domain.Notice
+import com.healthplus.app.ui.kit.EDGE_SHADOW_DP
 import com.healthplus.app.ui.kit.MATCH
 import com.healthplus.app.ui.kit.UiColors
 import com.healthplus.app.ui.kit.WRAP
 import com.healthplus.app.ui.kit.divider
 import com.healthplus.app.ui.kit.dp
+import com.healthplus.app.ui.kit.edgeShadow
 import com.healthplus.app.ui.kit.frame
 import com.healthplus.app.ui.kit.gradient
 import com.healthplus.app.ui.kit.horizontal
@@ -46,9 +48,9 @@ class PageFrame(context: Context, val withDrawer: Boolean) : DrawerLayout(contex
     val body: FrameLayout = context.frame()
     private val panel: FrameLayout = context.frame()
     private val strip: FrameLayout = context.frame()
-    private val navShadow = View(context).apply {
-        background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(0, 0x18000000))
-    }
+    /** Opacity fade over the page, matching the navigation bar's top edge. */
+    private val headerShadow: View = context.edgeShadow(down = true)
+    private val navShadow: View = context.edgeShadow(down = false)
     private val bottomNav: LinearLayout = context.horizontal { setBackgroundColor(UiColors.White) }
     private val bottomArea: LinearLayout
     /** The sidebar (only with [withDrawer]); two thirds of the screen width, square corners. */
@@ -57,13 +59,17 @@ class PageFrame(context: Context, val withDrawer: Boolean) : DrawerLayout(contex
     init {
         setBackgroundColor(UiColors.White)
         bottomArea = context.vertical {
-            addView(navShadow, lp(MATCH, dp(8)))
             addView(bottomNav, lp(MATCH, dp(64)))
+        }
+        val bodySlot = context.frame {
+            addView(body, FrameLayout.LayoutParams(MATCH, MATCH))
+            addView(headerShadow, FrameLayout.LayoutParams(MATCH, dp(EDGE_SHADOW_DP), Gravity.TOP))
+            addView(navShadow, FrameLayout.LayoutParams(MATCH, dp(EDGE_SHADOW_DP), Gravity.BOTTOM))
         }
         val content = context.vertical {
             setBackgroundColor(UiColors.White)
             addView(header, lp(MATCH, WRAP))
-            addView(body, lp(MATCH, 0, 1f))
+            addView(bodySlot, lp(MATCH, 0, 1f))
             addView(panel, lp(MATCH, WRAP))
             addView(strip, lp(MATCH, WRAP))
             addView(bottomArea, lp(MATCH, WRAP))
@@ -98,6 +104,7 @@ class PageFrame(context: Context, val withDrawer: Boolean) : DrawerLayout(contex
         strip.visibility = View.GONE
         bottomArea.visibility = View.GONE
         hideBottom = true
+        updateShadow()
     }
     private var hideBottom = false
 
@@ -187,9 +194,10 @@ class PageFrame(context: Context, val withDrawer: Boolean) : DrawerLayout(contex
         updateShadow()
     }
 
-    // With no notice rows above it, the nav bar gets a shadow along its top edge.
+    // Opacity fade on the page just above the nav; hidden when a notice row sits there, or the bar is off.
     private fun updateShadow() {
-        navShadow.visibility = if (panel.childCount == 0 && strip.childCount == 0) View.VISIBLE else View.GONE
+        val show = !hideBottom && navShown && panel.childCount == 0 && strip.childCount == 0
+        navShadow.visibility = if (show) View.VISIBLE else View.GONE
     }
 
     private var ignoreScrollUntil = 0L
@@ -204,6 +212,7 @@ class PageFrame(context: Context, val withDrawer: Boolean) : DrawerLayout(contex
     private fun setNavVisible(visible: Boolean) {
         if (hideBottom || navShown == visible) return
         navShown = visible
+        updateShadow()
         val params = bottomArea.layoutParams as LinearLayout.LayoutParams
         val height = bottomArea.height.takeIf { it > 0 } ?: return
         navAnimator?.cancel()

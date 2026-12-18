@@ -1,6 +1,7 @@
 "use client";
 
-import { Alert, Card, Table, Tabs, Typography } from "antd";
+import { Alert, Card, Tabs, Typography } from "antd";
+import { HpTable } from "@/components/skeletons";
 import type { ColumnsType } from "antd/es/table";
 import { useState } from "react";
 import { DecideButtons, ShopLink } from "@/components/DecideButtons";
@@ -67,7 +68,7 @@ export default function PreferentialsPage() {
         onChange={(k) => { setReview(k as PreferentialReview); toFirst(); }}
         items={(["PENDING", "APPROVED", "REJECTED"] as const).map((s) => ({ key: s, label: t(`status.${s}`) }))}
       />
-      <Table<Preferential>
+      <HpTable<Preferential>
         rowKey="id"
         columns={columns}
         dataSource={data?.items}

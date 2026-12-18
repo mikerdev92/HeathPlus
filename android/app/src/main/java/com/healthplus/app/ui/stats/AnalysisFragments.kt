@@ -34,7 +34,9 @@ import com.healthplus.app.ui.kit.icon
 import com.healthplus.app.ui.kit.iconButton
 import com.healthplus.app.ui.kit.lp
 import com.healthplus.app.ui.kit.onClick
+import com.healthplus.app.ui.kit.ShimmerKind
 import com.healthplus.app.ui.kit.padDp
+import com.healthplus.app.ui.kit.shimmerRows
 import com.healthplus.app.ui.kit.pressable
 import com.healthplus.app.ui.kit.productPhoto
 import com.healthplus.app.ui.kit.roundedDp
@@ -95,6 +97,10 @@ abstract class AnalysisPageFragment : OpsPageFragment() {
     protected fun submit(key: Any, head: List<() -> View>, rows: List<() -> View>, empty: String?) {
         val same = key == lastKey
         lastKey = key
+        if (rows.isEmpty() && empty == null) {
+            lazy.submit(head, requireContext().shimmerRows(ShimmerKind.LIST, 6), emptyList(), same)
+            return
+        }
         val tail = if (rows.isEmpty() && empty != null) listOf<() -> View>({ emptyRow(empty) }) else emptyList()
         lazy.submit(head, rows, tail, same)
     }

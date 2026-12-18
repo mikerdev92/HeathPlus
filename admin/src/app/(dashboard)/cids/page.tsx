@@ -1,6 +1,7 @@
 "use client";
 
-import { App, Button, Card, Input, Modal, Popconfirm, Select, Space, Table, Typography } from "antd";
+import { App, Button, Card, Input, Modal, Popconfirm, Select, Space, Typography } from "antd";
+import { HpTable } from "@/components/skeletons";
 import type { ColumnsType } from "antd/es/table";
 import { useState } from "react";
 import { ErrorState } from "@/components/ErrorState";
@@ -109,7 +110,7 @@ export default function CidsPage() {
           options={(["AVAILABLE", "REGISTERED", "REVOKED"] as const).map((s) => ({ value: s, label: t(`status.${s}`) }))}
         />
       </Space>
-      <Table<IssuedCid>
+      <HpTable<IssuedCid>
         rowKey="cid"
         columns={columns}
         dataSource={data?.items}

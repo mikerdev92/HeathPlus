@@ -1,6 +1,7 @@
 "use client";
 
-import { Alert, App, Badge, Button, Card, Descriptions, Input, Popconfirm, Select, Space, Table, Tabs, Tag, Typography } from "antd";
+import { Alert, App, Badge, Button, Card, Descriptions, Image, Input, Popconfirm, Select, Space, Tabs, Tag, Typography } from "antd";
+import { HpTable } from "@/components/skeletons";
 import type { ColumnsType } from "antd/es/table";
 import { useState } from "react";
 import { ShopLink } from "@/components/DecideButtons";
@@ -11,7 +12,7 @@ import { dateTime, money } from "@/components/format";
 import { usePaging, useRemote } from "@/hooks/useRemote";
 import { useI18n } from "@/i18n/I18nProvider";
 import type { MessageKey } from "@/i18n/messages";
-import { adsApi, errorText } from "@/lib/api";
+import { adsApi, errorText, publicUrl } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import type { Ad, AdKind, AdStatus } from "@/lib/types";
 
@@ -157,7 +158,7 @@ export default function AdsPage() {
           ),
         }))}
       />
-      <Table<Ad>
+      <HpTable<Ad>
         rowKey="id"
         columns={columns}
         dataSource={data?.page.items}
@@ -173,6 +174,11 @@ export default function AdsPage() {
               {a.description && <Descriptions.Item label={t("photo.note")}>{a.description}</Descriptions.Item>}
               {a.contactInfo && <Descriptions.Item label={t("ads.contact")}>{a.contactInfo}</Descriptions.Item>}
               {a.additionalInfo && <Descriptions.Item label={t("ads.extra")}>{a.additionalInfo}</Descriptions.Item>}
+              {a.imageUrl && (
+                <Descriptions.Item label={t("ads.image")}>
+                  <Image src={publicUrl(a.imageUrl)} alt={a.title} width={160} />
+                </Descriptions.Item>
+              )}
             </Descriptions>
           ),
         }}

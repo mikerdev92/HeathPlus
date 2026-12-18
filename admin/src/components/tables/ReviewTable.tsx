@@ -1,6 +1,7 @@
 "use client";
 
-import { App, Button, Card, Col, DatePicker, Input, Popconfirm, Rate, Row, Select, Space, Statistic, Table, Tabs, Typography } from "antd";
+import { App, Button, Card, Col, DatePicker, Input, Popconfirm, Rate, Row, Select, Space, Statistic, Tabs, Typography } from "antd";
+import { HpTable } from "@/components/skeletons";
 import type { ColumnsType } from "antd/es/table";
 import type { Dayjs } from "dayjs";
 import { useState } from "react";
@@ -201,7 +202,7 @@ export function ReviewTable({ shopId }: { shopId?: number }) {
           </Button>
         )}
       </BulkBar>
-      <Table<Review>
+      <HpTable<Review>
         rowKey="id"
         columns={columns}
         dataSource={data?.page.items}

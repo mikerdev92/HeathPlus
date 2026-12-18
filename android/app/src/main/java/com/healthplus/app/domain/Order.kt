@@ -29,6 +29,10 @@ data class Order(
     /** A second phone number, if any. */
     val contactPhone2: String?,
     val address: String,
+    val country: String? = null,
+    val province: String? = null,
+    val city: String? = null,
+    val district: String? = null,
     /** Special building: building, unit, floor, room or how to get in. */
     val building: String?,
     /** The shop's own note about the delivery (not shown to the customer). */
@@ -74,6 +78,10 @@ data class DeliveryInfo(
     val phone: String,
     val phone2: String?,
     val adminInfo: String?,
+    val country: String? = null,
+    val province: String? = null,
+    val city: String? = null,
+    val district: String? = null,
 )
 
 enum class PaymentMethod { WECHAT, ALIPAY, CARD, CASH_ON_DELIVERY }

@@ -8,7 +8,7 @@ import android.view.View
 import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.LinearLayout
-import android.widget.ProgressBar
+import com.healthplus.app.ui.kit.shimmerCompact
 import android.widget.TextView
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
@@ -154,11 +154,7 @@ class FeedbackFragment : MainPageFragment() {
     private fun renderHeader(refreshing: Boolean) {
         val ctx = requireContext()
         val reload: View = if (refreshing) {
-            ctx.frame {
-                contentDescription = getString(R.string.reload)
-                addView(ProgressBar(ctx), flp(dp(18), dp(18), Gravity.CENTER))
-                layoutParams = lp(dp(48), dp(48))
-            }
+            ctx.shimmerCompact().apply { contentDescription = getString(R.string.reload) }
         } else {
             ctx.iconButton(R.drawable.ic_tb_refresh, UiColors.Title, getString(R.string.reload)) { vm.reload() }
         }

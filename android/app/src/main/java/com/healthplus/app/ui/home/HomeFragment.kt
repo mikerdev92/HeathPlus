@@ -4,7 +4,6 @@ import android.os.Bundle
 import android.view.Gravity
 import android.view.View
 import android.widget.FrameLayout
-import android.widget.ProgressBar
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.appcompat.widget.PopupMenu
@@ -40,7 +39,10 @@ import com.healthplus.app.ui.kit.lp
 import com.healthplus.app.ui.kit.offlineStrip
 import com.healthplus.app.ui.kit.showOffline
 import com.healthplus.app.ui.kit.onClick
+import com.healthplus.app.ui.kit.ShimmerKind
 import com.healthplus.app.ui.kit.padDp
+import com.healthplus.app.ui.kit.shimmer
+import com.healthplus.app.ui.kit.shimmerChart
 import com.healthplus.app.ui.kit.roundedDp
 import com.healthplus.app.ui.kit.asCard
 import com.healthplus.app.ui.kit.brandGradient
@@ -116,18 +118,16 @@ class HomeFragment : MainPageFragment() {
             addView(page, lp())
         }).apply { setBackgroundColor(UiColors.PageGrey) }
         frame.hideNavWhileScrolling(scroll)
-        val spinner = ProgressBar(ctx)
         val failed = ctx.loadFailedBox(onRetry = vm::retry).apply { visibility = View.GONE }
+        showDashboardSkeleton()
         frame.setBody(ctx.frame {
             addView(scroll, flp())
-            addView(spinner, flp(ctx.dp(40), ctx.dp(40), Gravity.CENTER))
             addView(failed, flp(MATCH, WRAP, Gravity.CENTER))
         })
 
         collect(kotlinx.coroutines.flow.combine(vm.overview, vm.overviewFailure) { o, f -> o to f }) { (shop, failure) ->
-            spinner.visibility = if (shop == null && failure == null) View.VISIBLE else View.GONE
             failed.visibility = if (shop == null && failure != null) View.VISIBLE else View.GONE
-            scroll.visibility = if (shop == null) View.INVISIBLE else View.VISIBLE
+            scroll.visibility = if (shop == null && failure != null) View.INVISIBLE else View.VISIBLE
             if (shop != null) renderShop(shop)
         }
         collect(vm.offlineSince) { offline.showOffline(it) }
@@ -309,8 +309,18 @@ class HomeFragment : MainPageFragment() {
         })
     }
 
-    private fun loadingBox(): View = requireContext().frame {
-        addView(ProgressBar(context), flp(dp(28), dp(28), Gravity.CENTER))
+    private fun loadingBox(): View = requireContext().shimmerChart(180)
+
+    private fun showDashboardSkeleton() {
+        val ctx = requireContext()
+        heroBox.removeAllViews()
+        heroBox.addView(ctx.shimmer(ShimmerKind.PROFILE), flp(MATCH, WRAP))
+        if (orderBox.childCount == 0) orderBox.addView(ctx.shimmerChart(180), flp(MATCH, WRAP))
+        if (salesBox.childCount == 0) salesBox.addView(ctx.shimmerChart(180), flp(MATCH, WRAP))
+        shopBox.removeAllViews()
+        shopBox.addView(ctx.shimmer(ShimmerKind.PROFILE))
+        questionsBox.removeAllViews()
+        questionsBox.addView(ctx.shimmer(ShimmerKind.LIST, 3))
     }
 
     /** Title with a "!" info tip on the left, the total (bold) at the far right. */

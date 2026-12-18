@@ -1,6 +1,7 @@
 "use client";
 
-import { Alert, App, Button, Card, Input, Popconfirm, Select, Space, Table, Tabs, Typography } from "antd";
+import { Alert, App, Button, Card, Input, Popconfirm, Select, Space, Tabs, Typography } from "antd";
+import { HpTable } from "@/components/skeletons";
 import type { ColumnsType } from "antd/es/table";
 import { useState } from "react";
 import { BulkBar } from "@/components/BulkBar";
@@ -136,7 +137,7 @@ export default function MessagesPage() {
           {t("messages.reject")}
         </Button>
       </BulkBar>
-      <Table<QueueItem>
+      <HpTable<QueueItem>
         rowKey={(r) => r.message.id}
         columns={columns}
         dataSource={data?.items}

@@ -42,7 +42,8 @@ import com.healthplus.app.ui.main.whiteHeader
 import com.healthplus.app.ui.navigation.nav
 import com.healthplus.app.ui.messageRes
 import com.healthplus.app.ui.kit.loadFailedBox
-import android.widget.ProgressBar
+import com.healthplus.app.ui.kit.ShimmerKind
+import com.healthplus.app.ui.kit.shimmer
 import kotlinx.coroutines.flow.combine
 import com.healthplus.app.ui.kit.flp
 import com.healthplus.app.ui.kit.frame
@@ -80,7 +81,7 @@ class DraftFragment : PageFragment() {
                 failure != null -> frame.setBody(ctx.frame {
                     addView(ctx.loadFailedBox(getString(failure.messageRes())) { vm.fetch() }, flp(MATCH, WRAP, Gravity.CENTER))
                 })
-                else -> frame.setBody(ctx.frame { addView(ProgressBar(ctx), flp(dp(36), dp(36), Gravity.CENTER)) })
+                else -> frame.setBody(ctx.shimmer(ShimmerKind.FORM))
             }
         }
     }

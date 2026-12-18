@@ -2,6 +2,7 @@
 
 import { App, Form, Input, InputNumber, Modal } from "antd";
 import { useEffect, useState } from "react";
+import { AddressFormFields } from "@/components/AddressPicker";
 import { ReasonModal } from "@/components/ReasonModal";
 import { useI18n } from "@/i18n/I18nProvider";
 import { errorText, shopsApi } from "@/lib/api";
@@ -15,7 +16,7 @@ export function ShopEditModal({ shop, onClose, onSaved }: { shop: Shop | null; o
   const [form] = Form.useForm<ShopUpdate>();
   const [busy, setBusy] = useState(false);
   useEffect(() => {
-    if (shop) form.setFieldsValue(shop);
+    if (shop) form.setFieldsValue({ ...shop, country: shop.country || "China" });
   }, [shop, form]);
   return (
     <Modal
@@ -49,7 +50,8 @@ export function ShopEditModal({ shop, onClose, onSaved }: { shop: Shop | null; o
         <Form.Item name="phone" label={t("shops.phone")} {...mobileItem(t("users.mobileRule"), t("common.mobilePrefix"), true)}>
           <Input maxLength={11} inputMode="numeric" />
         </Form.Item>
-        <Form.Item name="address" label={t("shops.address")} rules={[{ required: true, whitespace: true }, { max: 300 }]}>
+        <AddressFormFields required />
+        <Form.Item name="address" label={t("shops.street")} rules={[{ required: true, whitespace: true }, { max: 300 }]}>
           <Input.TextArea rows={2} />
         </Form.Item>
         <Form.Item name="hours" label={t("shops.hours")} rules={[{ required: true }, { max: 60 }]}>

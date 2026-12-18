@@ -25,7 +25,9 @@ import com.healthplus.app.ui.kit.dp
 import com.healthplus.app.ui.kit.horizontal
 import com.healthplus.app.ui.kit.lp
 import com.healthplus.app.ui.kit.onClick
+import com.healthplus.app.ui.kit.ShimmerKind
 import com.healthplus.app.ui.kit.padDp
+import com.healthplus.app.ui.kit.shimmerRows
 import com.healthplus.app.ui.kit.pressable
 import com.healthplus.app.ui.kit.syncStatusView
 import com.healthplus.app.ui.kit.text
@@ -157,8 +159,10 @@ class HistoryFragment : OpsPageFragment() {
         val key = listOf(s.type, s.from, s.to, s.query, s.entries.size, s.entries.firstOrNull()?.id, open.toSet())
         val same = key == lastKey
         lastKey = key
-        val rows: List<() -> View> = s.entries.map { e -> { entry(s.type, e) } }
-        val tail = if (rows.isEmpty() && !s.loading) listOf<() -> View>({ emptyRow(getString(R.string.hs_empty)) }) else emptyList()
+        val rows: List<() -> View> = if (s.loading && s.entries.isEmpty()) {
+            ctx.shimmerRows(ShimmerKind.LIST, 8)
+        } else s.entries.map { e -> { entry(s.type, e) } }
+        val tail = if (s.entries.isEmpty() && !s.loading) listOf<() -> View>({ emptyRow(getString(R.string.hs_empty)) }) else emptyList()
         lazy.submit(emptyList(), rows, tail, same)
     }
 

@@ -56,6 +56,8 @@ data class ProductView(
     val hints: List<String> = emptyList(),
     /** When the last edit was, while it can still be reset; null = nothing to reset. */
     val resettableSince: Instant? = null,
+    /** Gallery URLs, cover first. Empty when the listing has no pictures. */
+    val images: List<String> = emptyList(),
 ) : java.io.Serializable
 
 data class ListingDetailsView(

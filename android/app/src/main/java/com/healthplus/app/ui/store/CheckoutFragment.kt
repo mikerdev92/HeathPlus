@@ -5,7 +5,8 @@ import android.text.InputType
 import android.view.Gravity
 import android.view.View
 import android.widget.LinearLayout
-import android.widget.ProgressBar
+import com.healthplus.app.ui.kit.ShimmerKind
+import com.healthplus.app.ui.kit.shimmer
 import androidx.fragment.app.viewModels
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
@@ -153,7 +154,7 @@ class CheckoutFragment : MainPageFragment() {
         val addresses = vm.addresses.value
         val q = vm.quote.value
         if (addresses == null || q == null) {
-            body.addView(ProgressBar(ctx), lp(ctx.dp(40), ctx.dp(40)).apply { gravity = Gravity.CENTER_HORIZONTAL; topMargin = ctx.dp(60) })
+            body.addView(ctx.shimmer(ShimmerKind.FORM, 5))
             renderBar()
             return
         }
@@ -170,7 +171,7 @@ class CheckoutFragment : MainPageFragment() {
                     addView(ctx.text(getString(R.string.co_add_address_hint), 12, UiColors.Grey))
                 } else {
                     addView(ctx.text("${a.name}  ${a.phone}", 15, UiColors.Title, bold = true, maxLines = 1))
-                    addView(ctx.text(listOfNotNull(a.address, a.building).joinToString(", "), 13, UiColors.Grey, maxLines = 2))
+                    addView(ctx.text(listOfNotNull(listOfNotNull(a.province, a.city, a.district).joinToString(" / ").ifEmpty { null }, a.address, a.building).joinToString(", "), 13, UiColors.Grey, maxLines = 2))
                 }
             }, lp(0, WRAP, 1f).apply { leftMargin = ctx.dp(12) })
             addView(ctx.icon(R.drawable.ic_tb_chevron_right, UiColors.Grey, 18))

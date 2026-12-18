@@ -1,7 +1,8 @@
 "use client";
 
 import { CheckOutlined } from "@ant-design/icons";
-import { Button, Card, Collapse, Space, Table, Tag, Typography } from "antd";
+import { Button, Card, Collapse, Space, Tag, Typography } from "antd";
+import { HpTable } from "@/components/skeletons";
 import { useState } from "react";
 import { AccessModal, AccessTag, NewStaffModal } from "@/components/AccessControls";
 import { ErrorState } from "@/components/ErrorState";
@@ -48,7 +49,7 @@ function StaffAccounts() {
       {error && !data ? (
         <ErrorState error={error} onRetry={reload} />
       ) : (
-        <Table<StaffRow>
+        <HpTable<StaffRow>
           rowKey="userId"
           size="small"
           loading={loading}
@@ -106,7 +107,7 @@ export default function RolesPage() {
       <StaffAccounts />
       <Card title={t("roles.adminRoles")}>
         <Typography.Paragraph type="secondary">{t("roles.adminHint")}</Typography.Paragraph>
-        <Table<{ perm: Permission }>
+        <HpTable<{ perm: Permission }>
           rowKey="perm"
           size="small"
           pagination={false}

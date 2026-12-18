@@ -51,6 +51,9 @@ class FileRepository @Inject constructor(
     suspend fun removePicture(productId: Long): ApiResult<*> =
         files.write(summary) { api.removePicture(productId) }.also { if (it is ApiResult.Success) products.touched() }
 
+    suspend fun removeOnePicture(productId: Long, key: String): ApiResult<*> =
+        files.write(summary) { api.removeOnePicture(productId, key) }.also { if (it is ApiResult.Success) products.touched() }
+
     /** A PDF (or any file) itself; PDFs are not public, so they come through the shop's API. */
     suspend fun content(key: String): ApiResult<ByteArray> = withContext(Dispatchers.IO) {
         try {

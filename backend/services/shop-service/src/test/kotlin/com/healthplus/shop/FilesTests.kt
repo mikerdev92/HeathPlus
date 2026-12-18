@@ -142,6 +142,7 @@ class FilesTests {
         val png = upload("shelf.png", "image/png", byteArrayOf(1, 2, 3)).andExpect { status { isCreated() } }.data()
         val pngKey = png["key"].asText()
         assertEquals("IMAGE", png["kind"].asText()); assertEquals("Zhao Lei", png["uploader"].asText())
+        assertEquals("PENDING", png["reviewStatus"].asText())
         val pdfKey = upload("licence.pdf", "application/pdf", "%PDF-1.4 test".toByteArray()).andExpect { status { isCreated() } }.data()["key"].asText()
         upload("notes.txt", "text/plain", byteArrayOf(1)).andExpect { status { isBadRequest() }; jsonPath("$.error.code") { value("BAD_TYPE") } }
         upload("fake.pdf", "application/pdf", byteArrayOf(1, 2, 3, 4, 5, 6)).andExpect { status { isBadRequest() } }
@@ -155,6 +156,10 @@ class FilesTests {
         // A picture on a product is in use: it cannot be deleted until the product lets it go.
         val vit = listing("Vitamin C")
         call(HttpMethod.PUT, "/api/shop/listings/$vit/picture", body = mapOf("key" to pdfKey)).andExpect { status { isBadRequest() } }
+        call(HttpMethod.PUT, "/api/shop/listings/$vit/picture", body = mapOf("key" to pngKey))
+            .andExpect { status { isConflict() }; jsonPath("$.error.code") { value("IMAGE_NOT_APPROVED") } }
+        call(HttpMethod.POST, "/api/admin/media/$pngKey/decide", 1, roles = "OPERATOR", body = mapOf("approved" to true))
+            .andExpect { status { isOk() }; jsonPath("$.data.reviewStatus") { value("APPROVED") } }
         call(HttpMethod.PUT, "/api/shop/listings/$vit/picture", body = mapOf("key" to pngKey)).andExpect { status { isOk() } }
         assertEquals("/api/shop/media/$pngKey", products.findById(vit).get().imageUrl)
         call(HttpMethod.GET, "/api/shop/files/$pngKey/products").andExpect { jsonPath("$.data[0].name") { value("Vitamin C") } }
@@ -180,4 +185,36 @@ class FilesTests {
         val kinds = call(HttpMethod.GET, "/api/shop/history/file").data()["items"].map { it["kind"].asText() }
         assertEquals(listOf("FILE_DELETE", "FILE_RENAME", "UPLOAD", "UPLOAD"), kinds.sorted())
     }
+
+    @Test
+    fun `media size=s is a smaller picture than the original`() {
+        shopId()
+        val png = pngBytes(640, 480)
+        val key = upload("pack.png", "image/png", png).andExpect { status { isCreated() } }.data()["key"].asText()
+        val original = mvc.request(HttpMethod.GET, "/api/shop/media/$key") { header("X-User-Id", owner); header("X-User-Roles", "USER") }
+            .andExpect { status { isOk() } }.andReturn().response.contentAsByteArray
+        val small = mvc.request(HttpMethod.GET, "/api/shop/media/$key") {
+            header("X-User-Id", owner); header("X-User-Roles", "USER"); param("size", "s")
+        }.andExpect { status { isOk() } }.andReturn().response.contentAsByteArray
+        assertEquals(png.size, original.size)
+        kotlin.test.assertTrue(small.size < original.size)
+        val img = javax.imageio.ImageIO.read(java.io.ByteArrayInputStream(small))
+        kotlin.test.assertTrue(maxOf(img.width, img.height) <= com.healthplus.shop.media.MediaVariants.SMALL)
+        // Unknown size and the original URL stay the stored file.
+        val same = mvc.request(HttpMethod.GET, "/api/shop/media/$key") {
+            header("X-User-Id", owner); header("X-User-Roles", "USER"); param("size", "l")
+        }.andExpect { status { isOk() } }.andReturn().response.contentAsByteArray
+        assertEquals(original.size, same.size)
+    }
+}
+
+private fun pngBytes(w: Int, h: Int): ByteArray {
+    val img = java.awt.image.BufferedImage(w, h, java.awt.image.BufferedImage.TYPE_INT_RGB)
+    val g = img.createGraphics()
+    g.color = java.awt.Color.BLUE
+    g.fillRect(0, 0, w, h)
+    g.dispose()
+    val out = java.io.ByteArrayOutputStream()
+    javax.imageio.ImageIO.write(img, "png", out)
+    return out.toByteArray()
 }

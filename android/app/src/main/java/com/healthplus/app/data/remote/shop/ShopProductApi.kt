@@ -133,6 +133,7 @@ data class ProductDto(
     val hints: List<String> = emptyList(),
     /** When the last edit was, while Reset can still undo it. */
     val resettableSince: String? = null,
+    val images: List<String> = emptyList(),
 )
 
 @Serializable

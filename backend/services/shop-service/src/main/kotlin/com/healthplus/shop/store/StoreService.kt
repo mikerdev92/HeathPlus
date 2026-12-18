@@ -106,6 +106,8 @@ data class StoreProductDetailView(
     val ownShop: Boolean,
     /** Hints the shop gives with the product. */
     val hints: List<String> = emptyList(),
+    /** Gallery URLs, cover first. */
+    val images: List<String> = emptyList(),
 )
 
 data class CartLineView(
@@ -128,7 +130,11 @@ data class CartLineView(
 
 data class CartView(val lines: List<CartLineView>, val selectedCount: Int, val selectedTotal: BigDecimal)
 
-data class AddressView(val id: Long, val name: String, val phone: String, val address: String, val building: String?, val isDefault: Boolean)
+data class AddressView(
+    val id: Long, val name: String, val phone: String, val address: String,
+    val country: String, val province: String?, val city: String?, val district: String?,
+    val building: String?, val isDefault: Boolean,
+)
 
 data class QuoteGroupView(
     val shopId: Long,
@@ -170,6 +176,10 @@ data class BuyerOrderView(
     val contactName: String,
     val contactPhone: String,
     val address: String,
+    val country: String = "China",
+    val province: String? = null,
+    val city: String? = null,
+    val district: String? = null,
     val building: String?,
     val note: String?,
     val salesPrice: BigDecimal,
@@ -210,6 +220,10 @@ data class AddressRequest(
     @field:NotBlank @field:Size(max = 100) val name: String,
     @field:NotBlank @field:Pattern(regexp = Patterns.MOBILE, message = "must be 11 digits starting with 199 or 197") val phone: String,
     @field:NotBlank @field:Size(max = 300) val address: String,
+    @field:Size(max = 80) val country: String? = null,
+    @field:Size(max = 80) val province: String? = null,
+    @field:Size(max = 80) val city: String? = null,
+    @field:Size(max = 80) val district: String? = null,
     @field:Size(max = 200) val building: String? = null,
     val isDefault: Boolean = false,
 )
@@ -268,6 +282,7 @@ class StoreService(
     private val consignment: com.healthplus.shop.consign.ConsignmentService,
     private val returnRequests: com.healthplus.shop.order.ReturnRequestService,
     private val returnRows: com.healthplus.shop.order.ReturnRequestRepository,
+    private val files: com.healthplus.shop.media.FileService,
 ) {
     private val log = LoggerFactory.getLogger(javaClass)
 
@@ -326,7 +341,7 @@ class StoreService(
         return StoreProductDetailView(
             view, p.description, p.additionalInfo, p.minBuyCount.coerceAtLeast(1),
             p.variants.map { VariantView(it.id!!, it.spec, it.price ?: p.price!!, variantStock(p, it.stock)) }, reviews, own,
-            p.hintList(),
+            p.hintList(), files.imagesOf(id).ifEmpty { listOfNotNull(p.imageUrl) },
         )
     }
 
@@ -345,6 +360,7 @@ class StoreService(
         return StoreProductDetailView(
             view, p.description, p.additionalInfo, p.minBuyCount.coerceAtLeast(1),
             p.variants.map { VariantView(it.id!!, it.spec, it.price ?: p.price!!, variantStock(p, it.stock)) }, reviews, true, p.hintList(),
+            files.imagesOf(id).ifEmpty { listOfNotNull(p.imageUrl) },
         )
     }
 
@@ -416,7 +432,13 @@ class StoreService(
         val now = Instant.now(clock)
         // The first address is the default.
         val first = addresses.countByUserId(userId) == 0L
-        val a = addresses.save(BuyerAddress(userId, req.name.trim(), req.phone, req.address.trim(), req.building?.trim()?.ifEmpty { null }, req.isDefault || first, now, now))
+        val a = addresses.save(
+            BuyerAddress(
+                userId, req.name.trim(), req.phone, req.address.trim(),
+                building = req.building?.trim()?.ifEmpty { null },
+                isDefault = req.isDefault || first, createdAt = now, updatedAt = now,
+            ).also { applyLocation(it, req) },
+        )
         if (a.isDefault) addresses.clearDefault(userId, a.id!!)
         return a.view()
     }
@@ -426,6 +448,7 @@ class StoreService(
         val userId = caller.requireUser()
         val a = addresses.findByIdAndUserId(id, userId) ?: throw ApiException.notFound("Address")
         a.name = req.name.trim(); a.phone = req.phone; a.address = req.address.trim(); a.building = req.building?.trim()?.ifEmpty { null }
+        applyLocation(a, req)
         if (req.isDefault) a.isDefault = true
         a.updatedAt = Instant.now(clock)
         if (a.isDefault) addresses.clearDefault(userId, a.id!!)
@@ -499,7 +522,8 @@ class StoreService(
             val o = Order(
                 shopId = shopId, orderNo = newOrderNo(), status = OrderStatus.NOT_PROCESSED,
                 clientName = buyerName, contactName = address.name, contactPhone = address.phone,
-                address = address.address, building = address.building, additionalInfo = req.note?.trim()?.ifEmpty { null },
+                address = address.address, country = address.country, province = address.province, city = address.city, district = address.district,
+                building = address.building, additionalInfo = req.note?.trim()?.ifEmpty { null },
                 paymentMethod = payment, paid = false, deliveryMethod = method, salesPrice = sales,
                 deliveryFee = OrderService.deliveryFee(method, sales), itemCount = lines.sumOf { it.quantity },
                 createdAt = now, updatedAt = now, deliveryRequestAt = now.plus(deliveryWindow(method)),
@@ -734,7 +758,7 @@ class StoreService(
         val request = if (withHistory) returnRows.findFirstByOrderIdOrderByCreatedAtDescIdDesc(id!!) else null
         return BuyerOrderView(
             id!!, orderNo, shopId, shopName, tab, status, createdAt, paid, paymentMethod, deliveryMethod, deliveryRequestAt, acceptedAt,
-            arrivedAt, canceledAt, reviewedAt, contactName, contactPhone, address, building, additionalInfo, salesPrice, deliveryFee, total, itemCount,
+            arrivedAt, canceledAt, reviewedAt, contactName, contactPhone, address, country, province, city, district, building, additionalInfo, salesPrice, deliveryFee, total, itemCount,
             items.map { BuyerOrderItemView(it.productId, it.productName, it.kind, it.quantity, it.unitPrice, it.unitPrice.times(it.quantity), it.id, it.returnedQuantity) },
             canPay = tab == BuyerTab.TO_PAY, canCancel = canCancel(this), canConfirm = tab == BuyerTab.TO_RECEIVE, canReview = tab == BuyerTab.TO_REVIEW,
             history = if (withHistory) events.map { BuyerOrderEventView(it.type, it.createdAt, it.note) } else null,
@@ -804,7 +828,22 @@ class StoreService(
         else -> "${name.first()}***${name.last()}"
     }
 
-    private fun BuyerAddress.view() = AddressView(id!!, name, phone, address, building, isDefault)
+    private fun applyLocation(a: BuyerAddress, req: AddressRequest) {
+        val country = req.country?.trim().orEmpty().ifEmpty { a.country }
+        val province = req.province?.trim().orEmpty()
+        val city = req.city?.trim().orEmpty()
+        val district = req.district?.trim().orEmpty()
+        if (province.isNotEmpty() && city.isNotEmpty() && district.isNotEmpty()) {
+            com.healthplus.shop.geo.Locations.require(country, province, city, district)
+            a.country = country; a.province = province; a.city = city; a.district = district
+        } else {
+            com.healthplus.shop.geo.Locations.inferChina(a.address)?.let { g ->
+                a.country = g.country; a.province = g.province; a.city = g.city; a.district = g.district
+            }
+        }
+    }
+
+    private fun BuyerAddress.view() = AddressView(id!!, name, phone, address, country, province, city, district, building, isDefault)
 
     private fun conflict(message: String): Nothing = throw ApiException.conflict("INVALID_ORDER_STATE", message)
 

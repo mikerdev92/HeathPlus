@@ -28,7 +28,9 @@ import com.healthplus.app.ui.kit.icon
 import com.healthplus.app.ui.kit.inputBox
 import com.healthplus.app.ui.kit.lp
 import com.healthplus.app.ui.kit.onClick
+import com.healthplus.app.ui.kit.ShimmerKind
 import com.healthplus.app.ui.kit.padDp
+import com.healthplus.app.ui.kit.shimmer
 import com.healthplus.app.ui.kit.plainField
 import com.healthplus.app.ui.kit.pressable
 import com.healthplus.app.ui.kit.roundedDp
@@ -74,7 +76,13 @@ class FaqTypesFragment : PageFragment() {
             addView(syncStatusView(vm.sync) { vm.retry() })
             addView(ctx.vScroll(box), lp(MATCH, 0, 1f))
         })
-        collect(vm.state) { s -> if (s != null) render(s) }
+        collect(vm.state) { s ->
+            if (s != null) render(s)
+            else {
+                box.removeAllViews()
+                box.addView(requireContext().shimmer(ShimmerKind.LIST, 6))
+            }
+        }
     }
 
     private fun render(s: FaqTypesViewModel.State) {
@@ -158,7 +166,13 @@ class FaqFragment : PageFragment() {
             addView(syncStatusView(vm.sync) { vm.retry() })
             addView(ctx.vScroll(box), lp(MATCH, 0, 1f))
         })
-        collect(vm.items) { items -> if (items != null) render(items) }
+        collect(vm.items) { items ->
+            if (items != null) render(items)
+            else {
+                box.removeAllViews()
+                box.addView(requireContext().shimmer(ShimmerKind.LIST, 6))
+            }
+        }
     }
 
     private fun render(items: List<FaqItem>) {

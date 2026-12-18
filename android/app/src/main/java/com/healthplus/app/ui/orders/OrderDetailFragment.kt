@@ -19,8 +19,11 @@ import com.healthplus.app.domain.Order
 import com.healthplus.app.domain.PaymentMethod
 import com.healthplus.app.domain.OrderEventType
 import com.healthplus.app.domain.OrderStatus
+import com.healthplus.app.data.shop.ShootRegions
 import com.healthplus.app.ui.common.bottomSheet
 import com.healthplus.app.ui.common.confirmPopup
+import com.healthplus.app.ui.common.locationLabel
+import com.healthplus.app.ui.common.locationPicker
 import com.healthplus.app.ui.kit.MATCH
 import com.healthplus.app.ui.kit.UiColors
 import com.healthplus.app.ui.kit.WRAP
@@ -38,9 +41,11 @@ import com.healthplus.app.ui.kit.plainField
 import com.healthplus.app.ui.kit.setError
 import com.healthplus.app.ui.kit.iconButton
 import com.healthplus.app.ui.kit.lp
+import com.healthplus.app.ui.kit.onClick
 import com.healthplus.app.ui.kit.outlineButton
 import com.healthplus.app.ui.kit.padDp
 import com.healthplus.app.ui.kit.pressable
+import com.healthplus.app.ui.kit.shimmer
 import com.healthplus.app.ui.kit.roundedDp
 import com.healthplus.app.ui.kit.text
 import com.healthplus.app.ui.kit.vScroll
@@ -125,7 +130,7 @@ class OrderDetailFragment : PageFragment() {
             frame.setBody(when {
                 failure?.code == "NOT_FOUND" -> ctx.text(getString(R.string.order_gone), 14, UiColors.Grey) { gravity = Gravity.CENTER }
                 failure != null -> ctx.loadFailedBox(getString(failure.messageRes())) { loadFailure = null; render(); load() }
-                else -> ctx.frame { addView(android.widget.ProgressBar(ctx), flp(dp(36), dp(36), Gravity.CENTER)) }
+                else -> ctx.shimmer(com.healthplus.app.ui.kit.ShimmerKind.ORDER, 4)
             })
             return
         }
@@ -223,7 +228,7 @@ class OrderDetailFragment : PageFragment() {
                 setOnClickListener { dial(o.contactPhone) }
             })
             o.contactPhone2?.let { p2 -> addView(line(R.string.order_phone2, p2, UiColors.Blue).apply { setOnClickListener { dial(p2) } }) }
-            addView(line(R.string.order_address, o.address, maxLines = Int.MAX_VALUE))
+            addView(line(R.string.order_address, listOfNotNull(listOfNotNull(o.province, o.city, o.district).joinToString(" / ").ifEmpty { null }, o.address).joinToString(", "), maxLines = Int.MAX_VALUE))
             o.building?.let { addView(line(R.string.order_building, it, maxLines = Int.MAX_VALUE)) }
             addView(line(R.string.order_additional_info, o.additionalInfo ?: "—", maxLines = Int.MAX_VALUE))
             o.adminInfo?.let { addView(line(R.string.order_admin_info, it, UiColors.Amber, maxLines = Int.MAX_VALUE)) }
@@ -278,6 +283,16 @@ class OrderDetailFragment : PageFragment() {
         val phone = field(R.string.order_phone_hint, o.contactPhone, InputType.TYPE_CLASS_PHONE, 11).mobileInput()
         val phone2 = field(R.string.order_phone2_hint, o.contactPhone2, InputType.TYPE_CLASS_PHONE, 11).mobileInput()
         val admin = field(R.string.order_admin_hint, o.adminInfo, multi, INFO_MAX)
+        var location = ShootRegions.find(o.province, o.city, o.district)
+        val locationValue = ctx.text(if (location.size == 3) location.locationLabel(ctx) else getString(R.string.address_select), 15, if (location.size == 3) UiColors.Title else UiColors.Grey)
+        val locationBox = ctx.inputBox(locationValue, 40)
+        locationBox.onClick {
+            track(ctx.locationPicker(location) { picked ->
+                location = picked
+                locationValue.text = picked.locationLabel(ctx)
+                locationValue.setTextColor(UiColors.Title)
+            })
+        }
         val fields = listOf(name, address, building, phone, phone2, admin)
         val boxes = fields.map { f -> ctx.inputBox(f, if (f === address || f === building || f === admin) 64 else 40) }
         val labels = listOf(R.string.order_contact_label, R.string.order_address, R.string.order_building,
@@ -299,11 +314,13 @@ class OrderDetailFragment : PageFragment() {
                     null,
                 )
                 boxes.zip(problems).forEach { (box, p) -> box.setError(p != null) }
-                val msg = problems.firstOrNull { it != null }
+                val locBad = location.size != 3
+                locationBox.setError(locBad)
+                val msg = if (locBad) R.string.addr_required else problems.firstOrNull { it != null }
                 error.visibility = if (msg != null) View.VISIBLE else View.GONE
                 if (msg != null) { error.setText(msg); return@footerButtons }
                 view?.hideKeyboard()
-                change({ repo.editDelivery(o.id, DeliveryInfo(v[0], v[1], v[2], v[3], v[4], v[5])) }) {
+                change({ repo.editDelivery(o.id, DeliveryInfo(v[0], v[1], v[2], v[3], v[4], v[5], country = "China", province = location[0].en, city = location[1].en, district = location[2].en)) }) {
                     closeModals()
                     Toast.makeText(ctx, R.string.order_saved, Toast.LENGTH_SHORT).show()
                     keepScroll { render() }
@@ -314,6 +331,10 @@ class OrderDetailFragment : PageFragment() {
                 // Required fields carry a red *.
                 addView(fieldLabel(label, required = i in required), lp().apply { if (i > 0) topMargin = dp(10) })
                 addView(boxes[i])
+                if (i == 0) {
+                    addView(fieldLabel(R.string.address_select, required = true), lp().apply { topMargin = dp(10) })
+                    addView(locationBox)
+                }
             }
             addView(error, lp().apply { topMargin = dp(8) })
         }.apply { addView(ctx.divider()); addView(footer) }, dismissOnBackdrop = false) {}

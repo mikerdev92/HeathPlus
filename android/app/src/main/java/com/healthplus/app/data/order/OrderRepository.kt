@@ -158,7 +158,8 @@ class OrderRepository @Inject constructor(
         api.editDelivery(
             id,
             DeliveryInfoDto(
-                info.name, info.address, info.building?.takeIf(String::isNotBlank), info.phone,
+                info.name, info.address, info.country, info.province, info.city, info.district,
+                info.building?.takeIf(String::isNotBlank), info.phone,
                 info.phone2?.takeIf(String::isNotBlank), info.adminInfo?.takeIf(String::isNotBlank),
             ),
         )
@@ -252,6 +253,10 @@ internal fun OrderDto.toDomain() = Order(
     contactPhone = contactPhone,
     contactPhone2 = contactPhone2,
     address = address,
+    country = country,
+    province = province,
+    city = city,
+    district = district,
     building = building,
     adminInfo = adminInfo,
     additionalInfo = additionalInfo,

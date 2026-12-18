@@ -13,6 +13,7 @@ import {
   DashboardOutlined,
   DollarOutlined,
   FallOutlined,
+  FileImageOutlined,
   GiftOutlined,
   PictureOutlined,
   QuestionCircleOutlined,
@@ -31,7 +32,8 @@ import {
   StarOutlined,
   TeamOutlined,
 } from "@ant-design/icons";
-import { Badge, Button, Dropdown, Layout, Menu, Space, Spin, Tooltip, Typography } from "antd";
+import { Badge, Button, Dropdown, Layout, Menu, Space, Tooltip, Typography } from "antd";
+import { SkelLayout } from "@/components/skeletons";
 import type { MenuProps } from "antd";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -82,6 +84,7 @@ const groups: NavGroup[] = [
       { href: "/preferentials", key: "nav.preferentials", icon: <GiftOutlined />, perm: "services:moderate" },
       { href: "/min-prices", key: "nav.minPrices", icon: <FallOutlined />, perm: "services:moderate" },
       { href: "/photography", key: "nav.photography", icon: <CameraOutlined />, perm: "services:moderate" },
+      { href: "/images", key: "nav.images", icon: <FileImageOutlined />, perm: "services:moderate" },
       { href: "/faq", key: "nav.faq", icon: <QuestionCircleOutlined />, perm: "faq:manage" },
     ],
   },
@@ -139,7 +142,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   }, [ready, session, router]);
 
   if (!ready || !session) {
-    return <Spin fullscreen />;
+    return <SkelLayout />;
   }
 
   const selected = groups.flatMap((g) => g.items).filter((i) => (i.href === "/" ? pathname === "/" : pathname.startsWith(i.href)));

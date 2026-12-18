@@ -1,7 +1,11 @@
 package com.healthplus.app.ui.files
 
+import android.Manifest
 import android.content.ActivityNotFoundException
+import android.content.ClipData
+import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Bundle
 import android.provider.OpenableColumns
@@ -11,6 +15,7 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import androidx.fragment.app.viewModels
 import androidx.lifecycle.SavedStateHandle
@@ -40,8 +45,11 @@ import com.healthplus.app.ui.kit.horizontal
 import com.healthplus.app.ui.kit.icon
 import com.healthplus.app.ui.kit.lp
 import com.healthplus.app.ui.kit.onClick
+import com.healthplus.app.ui.kit.ShimmerKind
 import com.healthplus.app.ui.kit.padDp
+import com.healthplus.app.ui.kit.shimmerRows
 import com.healthplus.app.ui.kit.pressable
+import com.healthplus.app.ui.kit.PhotoSize
 import com.healthplus.app.ui.kit.productPhoto
 import com.healthplus.app.ui.kit.roundedDp
 import com.healthplus.app.ui.kit.selectable
@@ -87,6 +95,18 @@ class FilesFragment : OpsPageFragment() {
     private var searchJob: Job? = null
 
     private val pick = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> uri?.let(::upload) }
+    private var cameraFile: File? = null
+    private val takePicture = registerForActivityResult(CaptureToFile()) { _ ->
+        val file = cameraFile ?: return@registerForActivityResult
+        // Some camera apps write the file but return RESULT_CANCELED.
+        if (file.exists() && file.length() > 0) {
+            val uri = FileProvider.getUriForFile(requireContext(), requireContext().packageName + ".files", file)
+            upload(uri, "image/jpeg")
+        }
+    }
+    private val cameraPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) launchCamera() else Toast.makeText(requireContext(), R.string.fl_camera_denied, Toast.LENGTH_LONG).show()
+    }
 
     override fun build(frame: PageFrame, savedInstanceState: Bundle?) {
         val ctx = requireContext()
@@ -106,9 +126,11 @@ class FilesFragment : OpsPageFragment() {
             addView(ctx.horizontal {
                 setBackgroundColor(UiColors.White)
                 padDp(12, 8)
+                addView(ctx.softButton(getString(R.string.fl_take_photo), heightDp = 44, sizeSp = 15) { askCamera() },
+                    lp(0, ctx.dp(44), 1f).apply { rightMargin = ctx.dp(8) })
                 addView(ctx.softButton(getString(R.string.fl_upload), heightDp = 44, sizeSp = 15) {
                     pick.launch(arrayOf("image/jpeg", "image/png", "application/pdf"))
-                }, lp(MATCH, ctx.dp(44)))
+                }, lp(0, ctx.dp(44), 1f))
             }, lp(MATCH, WRAP))
         })
         frame.hideNavWhileScrolling(lazy.view)
@@ -117,7 +139,7 @@ class FilesFragment : OpsPageFragment() {
 
     private fun render(s: FilesViewModel.State) {
         val ctx = requireContext()
-        val topKey = listOf(s.filter, s.summary)
+        val topKey = listOf(s.filter, s.summary, s.pending)
         if (topKey != topBar.tag) {
             topBar.tag = topKey
             topBar.removeAllViews()
@@ -125,14 +147,17 @@ class FilesFragment : OpsPageFragment() {
             topBar.addView(chipRow(listOf(
                 getString(R.string.fl_all_n, s.summary.files), getString(R.string.fl_pictures_n, s.summary.images),
                 getString(R.string.fl_pdfs_n, s.summary.pdfs), getString(R.string.fl_idle_n, s.summary.idle),
+                getString(R.string.fl_pending_n, s.pending),
             ), s.filter) { vm.setFilter(it) })
             topBar.addView(searchBox(getString(R.string.fl_search), vm.query.value) { vm.setQuery(it) })
         }
         val key = listOf(s.filter, s.query, s.files)
         val same = key == lastKey
         lastKey = key
-        val rows: List<() -> View> = s.files.map { f -> { row(f) } }
-        val tail = if (rows.isEmpty() && !s.loading) listOf<() -> View>({ emptyRow(getString(R.string.fl_empty)) }) else emptyList()
+        val rows: List<() -> View> = if (s.loading && s.files.isEmpty()) {
+            ctx.shimmerRows(ShimmerKind.LIST, 8)
+        } else s.files.map { f -> { row(f) } }
+        val tail = if (s.files.isEmpty() && !s.loading) listOf<() -> View>({ emptyRow(getString(R.string.fl_empty)) }) else emptyList()
         lazy.submit(emptyList(), rows, tail, same)
     }
 
@@ -154,7 +179,7 @@ class FilesFragment : OpsPageFragment() {
 
     private fun thumb(f: ShopFileDto, sizeDp: Int): View {
         val ctx = requireContext()
-        return if (f.kind == "IMAGE") ctx.productPhoto(f.url, 8, 2)
+        return if (f.kind == "IMAGE") ctx.productPhoto(f.url, 8, 2, PhotoSize.SMALL)
         else ctx.icon(R.drawable.ic_tb_file_text, UiColors.Price, sizeDp).apply {
             background = ctx.roundedDp(UiColors.SoftRed, 8)
             padDp(sizeDp / 5)
@@ -170,7 +195,7 @@ class FilesFragment : OpsPageFragment() {
                 addView(ctx.vertical {
                     val (fg, bg) = if (f.usedBy > 0) doneColors() else neutralColors()
                     addView(titleRow(f.name, if (f.usedBy > 0) getString(R.string.fl_used_n, f.usedBy) else getString(R.string.fl_idle), fg, bg))
-                    addView(ctx.text(listOf(getString(if (f.kind == "PDF") R.string.fl_pdf else R.string.fl_picture), size(f.size.toLong()), time(f.uploadedAt)).joinToString(" · "),
+                    addView(ctx.text(listOf(getString(if (f.kind == "PDF") R.string.fl_pdf else R.string.fl_picture), reviewLabel(f), size(f.size.toLong()), time(f.uploadedAt)).joinToString(" · "),
                         12, UiColors.Grey, maxLines = 1) { padDp(0, 4, 0, 0) })
                     f.uploader?.let { addView(ctx.text(getString(R.string.fl_by, it), 12, UiColors.Grey, maxLines = 1)) }
                 }, lp(0, WRAP, 1f))
@@ -183,8 +208,10 @@ class FilesFragment : OpsPageFragment() {
         val ctx = requireContext()
         val usedList = ctx.vertical()
         formModal(f.name, null, getString(R.string.fl_open), fields = {
-            if (f.kind == "IMAGE") addView(ctx.productPhoto(f.url, 10, 4).apply { background = ctx.roundedDp(UiColors.PageGrey, 10) }, lp(MATCH, ctx.dp(200)))
+            if (f.kind == "IMAGE") addView(ctx.productPhoto(f.url, 10, 4, PhotoSize.MEDIUM).apply { background = ctx.roundedDp(UiColors.PageGrey, 10) }, lp(MATCH, ctx.dp(200)))
             addView(line(getString(R.string.fl_kind), getString(if (f.kind == "PDF") R.string.fl_pdf else R.string.fl_picture)))
+            if (f.kind == "IMAGE") addView(line(getString(R.string.fl_review), reviewLabel(f)))
+            if (f.reviewStatus == "REJECTED" && !f.rejectReason.isNullOrBlank()) addView(line(getString(R.string.fl_reject_reason), f.rejectReason!!))
             addView(line(getString(R.string.fl_size), size(f.size.toLong())))
             addView(line(getString(R.string.fl_uploaded), time(f.uploadedAt)))
             f.uploader?.let { addView(line(getString(R.string.hs_by), it)) }
@@ -201,7 +228,7 @@ class FilesFragment : OpsPageFragment() {
             }, lp(MATCH, WRAP))
             action(R.string.fl_share) { open(f, share = true) }
             action(R.string.fl_rename) { rename(f) }
-            if (f.kind == "IMAGE" && RoleAccess.editProducts) action(R.string.fl_use_on_product) { pickProduct(f) }
+            if (f.kind == "IMAGE" && f.reviewStatus == "APPROVED" && RoleAccess.editProducts) action(R.string.fl_use_on_product) { pickProduct(f) }
             if (f.usedBy == 0) action(R.string.fl_delete, UiColors.Price) { delete(f) }
         }) { open(f, share = false) }
         if (f.kind == "IMAGE" && f.usedBy > 0) viewLifecycleOwner.lifecycleScope.launch {
@@ -230,7 +257,7 @@ class FilesFragment : OpsPageFragment() {
                 onClick {
                     closeForm()
                     formModal(getString(R.string.fl_take_off), getString(R.string.fl_take_off_detail, f.name, p.name), getString(R.string.fl_take_off), fields = {}) { showError ->
-                        vm.removePicture(p.id) { done(it, showError, R.string.op_saved) }
+                        vm.removeOnePicture(p.id, f.key) { done(it, showError, R.string.op_saved) }
                     }
                 }
             })
@@ -302,13 +329,44 @@ class FilesFragment : OpsPageFragment() {
         load()
     }
 
-    private fun upload(uri: Uri) {
+    private fun askCamera() {
+        val ctx = requireContext()
+        if (ContextCompat.checkSelfPermission(ctx, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) launchCamera()
+        else cameraPermission.launch(Manifest.permission.CAMERA)
+    }
+
+    private fun launchCamera() {
+        val ctx = requireContext()
+        try {
+            val dir = File(ctx.cacheDir, "camera").apply { mkdirs() }
+            val file = File(dir, "photo_${System.currentTimeMillis()}.jpg")
+            if (!file.exists() && !file.createNewFile()) {
+                Toast.makeText(ctx, R.string.fl_no_camera, Toast.LENGTH_LONG).show()
+                return
+            }
+            cameraFile = file
+            val uri = FileProvider.getUriForFile(ctx, ctx.packageName + ".files", file)
+            takePicture.launch(uri)
+        } catch (_: ActivityNotFoundException) {
+            Toast.makeText(ctx, R.string.fl_no_camera, Toast.LENGTH_LONG).show()
+        } catch (_: Exception) {
+            Toast.makeText(ctx, R.string.fl_no_camera, Toast.LENGTH_LONG).show()
+        }
+    }
+
+    private fun reviewLabel(f: ShopFileDto): String = when (f.reviewStatus) {
+        "PENDING" -> getString(R.string.fl_status_pending)
+        "REJECTED" -> getString(R.string.fl_status_rejected)
+        else -> getString(R.string.fl_status_approved)
+    }
+
+    private fun upload(uri: Uri, forcedType: String? = null) {
         val ctx = requireContext()
         Toast.makeText(ctx, R.string.fl_uploading, Toast.LENGTH_SHORT).show()
         viewLifecycleOwner.lifecycleScope.launch {
             val msg: Int? = withContext(Dispatchers.IO) {
                 val cr = ctx.contentResolver
-                val type = cr.getType(uri)
+                val type = forcedType ?: cr.getType(uri)
                 val max = when (type) {
                     "image/jpeg", "image/png" -> FileRepository.IMAGE_MAX
                     "application/pdf" -> FileRepository.PDF_MAX
@@ -332,7 +390,7 @@ class FilesFragment : OpsPageFragment() {
                 }.getOrNull() ?: return@withContext R.string.fl_too_large
                 when (val r = vm.uploadNow(name, type, bytes)) {
                     is ApiResult.Failure -> r.messageRes()
-                    else -> R.string.fl_uploaded_done
+                    else -> if (type == "application/pdf") R.string.fl_uploaded_done else R.string.fl_uploaded_pending
                 }
             }
             if (view != null && msg != null) Toast.makeText(ctx, msg, Toast.LENGTH_LONG).show()
@@ -384,7 +442,7 @@ class FilesViewModel @Inject constructor(
     private val repo: FileRepository,
     private val products: ProductRepository,
 ) : ViewModel() {
-    data class State(val filter: Int, val query: String, val summary: FilesSummaryDto, val files: List<ShopFileDto>, val loading: Boolean)
+    data class State(val filter: Int, val query: String, val summary: FilesSummaryDto, val files: List<ShopFileDto>, val pending: Int, val loading: Boolean)
 
     private val filter = saved.getStateFlow(KEY_FILTER, 0)
     val query: StateFlow<String> = saved.getStateFlow(KEY_QUERY, "")
@@ -397,11 +455,13 @@ class FilesViewModel @Inject constructor(
                 1 -> x.kind == "IMAGE"
                 2 -> x.kind == "PDF"
                 3 -> x.usedBy == 0
+                4 -> x.kind == "IMAGE" && x.reviewStatus == "PENDING"
                 else -> true
             } && (s.isEmpty() || x.name.contains(s, true))
         }
-        State(f, q, summary, shown, st.loading)
-    }.stateIn(viewModelScope, SharingStarted.Eagerly, State(0, "", FilesSummaryDto(), emptyList(), true))
+        val pending = files.count { it.kind == "IMAGE" && it.reviewStatus == "PENDING" }
+        State(f, q, summary, shown, pending, st.loading)
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, State(0, "", FilesSummaryDto(), emptyList(), 0, true))
 
     init {
         repo.summary.ensure()
@@ -418,6 +478,7 @@ class FilesViewModel @Inject constructor(
     fun delete(key: String, done: (ApiResult<*>) -> Unit) = run({ repo.delete(key) }, done)
     fun setPicture(productId: Long, key: String, done: (ApiResult<*>) -> Unit) = run({ repo.setPicture(productId, key) }, done)
     fun removePicture(productId: Long, done: (ApiResult<*>) -> Unit) = run({ repo.removePicture(productId) }, done)
+    fun removeOnePicture(productId: Long, key: String, done: (ApiResult<*>) -> Unit) = run({ repo.removeOnePicture(productId, key) }, done)
 
     suspend fun uploadNow(name: String, type: String, bytes: ByteArray): ApiResult<*> = repo.upload(name, type, bytes)
     suspend fun products(key: String) = repo.products(key)
@@ -433,5 +494,22 @@ class FilesViewModel @Inject constructor(
     private companion object {
         const val KEY_FILTER = "filter"
         const val KEY_QUERY = "query"
+    }
+}
+
+/**
+ * [ActivityResultContracts.TakePicture] does not grant the camera write access to a FileProvider URI.
+ * Without that (and without a camera app at all) the launch throws and the process dies.
+ */
+private class CaptureToFile : ActivityResultContracts.TakePicture() {
+    override fun createIntent(context: Context, input: Uri): Intent {
+        val intent = super.createIntent(context, input)
+        val flags = Intent.FLAG_GRANT_WRITE_URI_PERMISSION or Intent.FLAG_GRANT_READ_URI_PERMISSION
+        intent.addFlags(flags)
+        intent.clipData = ClipData.newUri(context.contentResolver, "photo", input)
+        context.packageManager.queryIntentActivities(intent, PackageManager.MATCH_DEFAULT_ONLY).forEach { ri ->
+            context.grantUriPermission(ri.activityInfo.packageName, input, flags)
+        }
+        return intent
     }
 }

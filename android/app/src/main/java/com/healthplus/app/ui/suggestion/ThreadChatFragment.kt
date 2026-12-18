@@ -3,7 +3,7 @@ package com.healthplus.app.ui.suggestion
 import android.os.Bundle
 import android.view.MotionEvent
 import android.view.ViewGroup
-import android.widget.ProgressBar
+import com.healthplus.app.ui.kit.shimmerFooter
 import android.text.InputFilter
 import android.text.InputType
 import android.view.Gravity
@@ -224,9 +224,7 @@ class ThreadChatFragment : PageFragment() {
             padDp(0, 4, 0, 8)
         }, lp(MATCH, WRAP))
         messages.forEach { m -> list.addView(bubble(m).apply { tag = m.id }) }
-        list.addView(if (checking) ctx.frame {
-            addView(ProgressBar(ctx), flp(ctx.dp(24), ctx.dp(24), Gravity.CENTER))
-        } else ctx.text(getString(R.string.sb_pull_newer), 12, UiColors.Grey) {
+        list.addView(if (checking) ctx.shimmerFooter() else ctx.text(getString(R.string.sb_pull_newer), 12, UiColors.Grey) {
             gravity = Gravity.CENTER
             padDp(0, 8, 0, 4)
         }, lp(MATCH, if (checking) ctx.dp(40) else WRAP))

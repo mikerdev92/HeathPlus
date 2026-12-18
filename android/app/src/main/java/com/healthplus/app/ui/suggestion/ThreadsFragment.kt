@@ -14,7 +14,7 @@ import android.view.View
 import android.widget.FrameLayout
 import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
-import android.widget.ProgressBar
+import com.healthplus.app.ui.kit.shimmerCompact
 import android.widget.TextView
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
@@ -215,11 +215,8 @@ class ThreadsFragment : MainPageFragment() {
             return
         }
         val search = ctx.iconButton(R.drawable.ic_tb_search, UiColors.Title, getString(R.string.search)) { vm.setSearching(true) }
-        val reload: View = if (refreshing) ctx.frame {
-            contentDescription = getString(R.string.reload)
-            addView(ProgressBar(ctx), flp(ctx.dp(18), ctx.dp(18), Gravity.CENTER))
-            layoutParams = lp(ctx.dp(48), ctx.dp(48))
-        } else ctx.iconButton(R.drawable.ic_tb_refresh, UiColors.Title, getString(R.string.reload)) { reload() }
+        val reload: View = if (refreshing) ctx.shimmerCompact().apply { contentDescription = getString(R.string.reload) }
+        else ctx.iconButton(R.drawable.ic_tb_refresh, UiColors.Title, getString(R.string.reload)) { reload() }
         frame.setHeader(whiteHeader(getString(when (channel) {
             ThreadChannel.USERS -> SuggestionBoxItem.USERS_COMPANY.label
             ThreadChannel.ADMIN -> SuggestionBoxItem.COMPANY_ADMIN.label

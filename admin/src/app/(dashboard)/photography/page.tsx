@@ -1,6 +1,7 @@
 "use client";
 
-import { Alert, App, Button, Card, DatePicker, Form, Input, Modal, Popconfirm, Table, Tabs, Tag, Typography } from "antd";
+import { Alert, App, Button, Card, DatePicker, Form, Input, Modal, Popconfirm, Tabs, Tag, Typography } from "antd";
+import { HpTable } from "@/components/skeletons";
 import type { ColumnsType } from "antd/es/table";
 import dayjs, { type Dayjs } from "dayjs";
 import { useState } from "react";
@@ -94,7 +95,7 @@ export default function PhotographyPage() {
         items={(["SUBMITTED", "ACCEPTED", "PROGRESSING"] as const).map((s) => ({ key: s, label: t(`photo.status.${s}`) }))}
       />
       <Input.Search allowClear placeholder={t("queue.search")} style={{ width: 280, marginBottom: 12 }} onSearch={(v) => { setQ(v.trim()); toFirst(); }} />
-      <Table<PhotoRequest>
+      <HpTable<PhotoRequest>
         rowKey="id"
         columns={columns}
         dataSource={data?.items}

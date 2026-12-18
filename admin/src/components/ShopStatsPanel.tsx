@@ -1,7 +1,8 @@
 "use client";
 
 import { ReloadOutlined } from "@ant-design/icons";
-import { Alert, Button, Skeleton, Space } from "antd";
+import { Alert, Button, Space } from "antd";
+import { SkelChart } from "@/components/skeletons";
 import { useState } from "react";
 import { ErrorState } from "@/components/ErrorState";
 import { RangeFilter } from "@/components/RangeFilter";
@@ -23,7 +24,7 @@ export function ShopStatsPanel({ shopId }: { shopId: number }) {
         <Button icon={<ReloadOutlined />} loading={loading} onClick={reload}>{t("common.refresh")}</Button>
       </Space>
       {error && data && <Alert type="error" showIcon message={error.message} />}
-      {error && !data ? <ErrorState error={error} onRetry={reload} /> : !data ? <Skeleton active paragraph={{ rows: 8 }} /> : <StatsCharts data={data} loading={loading} />}
+      {error && !data ? <ErrorState error={error} onRetry={reload} /> : !data ? <SkelChart /> : <StatsCharts data={data} loading={loading} />}
     </Space>
   );
 }

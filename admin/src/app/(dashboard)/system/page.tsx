@@ -1,7 +1,8 @@
 "use client";
 
 import { ReloadOutlined } from "@ant-design/icons";
-import { Button, Card, Progress, Space, Switch, Table, Typography } from "antd";
+import { Button, Card, Progress, Space, Switch, Typography } from "antd";
+import { HpTable } from "@/components/skeletons";
 import type { ColumnsType } from "antd/es/table";
 import dayjs from "dayjs";
 import { useEffect, useState } from "react";
@@ -70,7 +71,7 @@ export default function SystemPage() {
       }
     >
       <Typography.Paragraph type="secondary">{t("system.hint")}</Typography.Paragraph>
-      <Table<ServiceHealth> rowKey="name" columns={columns} dataSource={data?.services} pagination={false} loading={loading && !data} scroll={{ x: 1400 }} />
+      <HpTable<ServiceHealth> rowKey="name" columns={columns} dataSource={data?.services} pagination={false} loading={loading && !data} scroll={{ x: 1400 }} />
     </Card>
   );
 }

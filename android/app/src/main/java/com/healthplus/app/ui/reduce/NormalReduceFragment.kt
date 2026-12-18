@@ -10,7 +10,7 @@ import android.view.Gravity
 import android.view.View
 import android.widget.FrameLayout
 import android.widget.LinearLayout
-import android.widget.ProgressBar
+import com.healthplus.app.ui.kit.shimmerCompact
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.appcompat.widget.AppCompatCheckBox
@@ -130,7 +130,7 @@ class NormalReduceFragment : MainPageFragment() {
             return
         }
         val reload: View = if (refreshing) {
-            ctx.frame { addView(ProgressBar(ctx), flp(dp(18), dp(18), Gravity.CENTER)); layoutParams = lp(dp(48), dp(48)) }
+            ctx.shimmerCompact()
         } else {
             ctx.iconButton(R.drawable.ic_tb_refresh, UiColors.Title, getString(R.string.reload)) { vm.reload() }
         }

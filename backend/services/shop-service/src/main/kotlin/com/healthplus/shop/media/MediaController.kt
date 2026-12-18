@@ -34,19 +34,21 @@ class MediaController(
     private val jdbc: JdbcTemplate,
     private val shops: com.healthplus.shop.domain.ShopRepository,
     private val names: com.healthplus.shop.staff.ActorNames,
+    private val variants: MediaVariants,
 ) {
 
     @GetMapping("/{key:[A-Za-z0-9._-]+}")
-    @Operation(summary = "A stored picture (public)")
-    fun get(@PathVariable key: String): ResponseEntity<ByteArray> {
+    @Operation(summary = "A stored picture (public). Optional size=s (320px) or size=m (960px); omit for the original.")
+    fun get(@PathVariable key: String, @RequestParam(name = "size", required = false) size: String?): ResponseEntity<ByteArray> {
         val row = jdbc.query("SELECT content_type, content FROM media_files WHERE media_key = ?", { rs, _ ->
             rs.getString(1) to rs.getBytes(2)
         }, key).firstOrNull()?.takeIf { it.first.startsWith("image/") } ?: throw ApiException.notFound("Picture")
+        val body = variants.bytes(key, row.first, row.second, size)
         return ResponseEntity.ok()
             .contentType(MediaType.parseMediaType(row.first))
             .cacheControl(CacheControl.maxAge(7, TimeUnit.DAYS).cachePublic())
-            .eTag("\"$key\"")
-            .body(row.second)
+            .eTag(variants.tag(key, size))
+            .body(body)
     }
 
     @PostMapping(consumes = [MediaType.MULTIPART_FORM_DATA_VALUE])
@@ -67,7 +69,7 @@ class MediaController(
             ?: shops.findByOwnerUserId(user)?.id
         val name = file.originalFilename?.substringAfterLast('/')?.substringAfterLast('\\')?.trim()?.take(200)?.ifEmpty { null }
         jdbc.update(
-            "INSERT INTO media_files (media_key, content_type, byte_size, content, uploaded_by, created_at, shop_id, file_name, uploader_name) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            "INSERT INTO media_files (media_key, content_type, byte_size, content, uploaded_by, created_at, shop_id, file_name, uploader_name, review_status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'PENDING')",
             key, type, bytes.size, bytes, user, Timestamp.from(Instant.now()), shopId, name, names.of(user, shopId),
         )
         return ApiResponse.ok(MediaView(key, PATH + key, bytes.size))

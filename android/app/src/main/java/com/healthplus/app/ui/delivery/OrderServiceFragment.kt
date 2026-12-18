@@ -8,7 +8,9 @@ import android.widget.Toast
 import android.view.Gravity
 import android.view.View
 import android.widget.LinearLayout
-import android.widget.ProgressBar
+import com.healthplus.app.ui.kit.ShimmerKind
+import com.healthplus.app.ui.kit.shimmerCompact
+import com.healthplus.app.ui.kit.shimmerRows
 import androidx.annotation.StringRes
 import androidx.appcompat.widget.AppCompatCheckBox
 import androidx.fragment.app.viewModels
@@ -127,8 +129,7 @@ class OrderServiceFragment : MainPageFragment() {
             return
         }
         if (vm.loading.value) {
-            lazy.submit(head + listOf({ ctx.frame { padDp(0, 40); addView(android.widget.ProgressBar(ctx), flp(dp(32), dp(32), Gravity.CENTER)) } }),
-                emptyList(), emptyList(), false)
+            lazy.submit(head, ctx.shimmerRows(ShimmerKind.ORDER, 6), emptyList(), false)
             return
         }
         head += {
@@ -419,7 +420,7 @@ class OrderServiceFragment : MainPageFragment() {
             return
         }
         val reload: View = if (refreshing) {
-            ctx.frame { addView(ProgressBar(ctx), flp(dp(18), dp(18), Gravity.CENTER)); layoutParams = lp(dp(48), dp(48)) }
+            ctx.shimmerCompact()
         } else {
             ctx.iconButton(R.drawable.ic_tb_refresh, UiColors.Title, getString(R.string.reload)) { vm.reload() }
         }

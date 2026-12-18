@@ -160,7 +160,7 @@ class HistoryService(private val jdbc: JdbcTemplate, private val shops: ShopRepo
             SELECT 0 h_id, m.created_at h_at, 'UPLOAD' h_kind, m.file_name h_subject, m.media_key h_ref, NULL h_detail,
                    m.content_type h_extra, m.uploader_name h_actor, m.byte_size h_amount, m.uploaded_by h_actor_id, NULL h_roles
             FROM media_files m WHERE m.shop_id = ?""", listOf(shopId)),
-        ) + audit(shopId, types = listOf("File"), notActions = listOf("FILE_UPLOAD"))
+        ) + audit(shopId, types = listOf("File"), notActions = listOf("FILE_UPLOAD", "FILE_APPROVE", "FILE_REJECT"))
         HistoryType.FINANCIAL -> listOf(
             Source("b", """
                 SELECT b.id h_id, b.issued_at h_at, 'BILL_' || b.kind h_kind, NULL h_subject, b.bill_no h_ref, b.pay_method h_detail,

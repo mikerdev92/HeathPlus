@@ -59,10 +59,12 @@ spring:
         - id: shop
           uri: ${SHOP_SERVICE_URL:http://localhost:8084}
           predicates:
-            - "Path=/api/shop/**,/api/admin/dashboard/**,/api/admin/stats/**,/api/admin/notifications/**,/api/admin/shops/**,/api/admin/listings/**,/api/admin/submissions/**,/api/admin/products/**,/api/admin/orders/**,/api/admin/reviews/**,/api/admin/messages/**,/api/admin/threads/**,/api/admin/audit/**,/api/admin/permissions/**,/api/admin/settings/**,/api/admin/bills/**,/api/admin/deposits/**,/api/admin/ads/**,/api/admin/classification-products/**,/api/admin/preferentials/**,/api/admin/min-price-requests/**,/api/admin/photo-requests/**,/api/admin/faq/**"
+            - "Path=/api/shop/**,/api/admin/dashboard/**,/api/admin/locations/**,/api/admin/stats/**,/api/admin/notifications/**,/api/admin/shops/**,/api/admin/listings/**,/api/admin/submissions/**,/api/admin/products/**,/api/admin/orders/**,/api/admin/reviews/**,/api/admin/messages/**,/api/admin/threads/**,/api/admin/audit/**,/api/admin/permissions/**,/api/admin/settings/**,/api/admin/bills/**,/api/admin/deposits/**,/api/admin/ads/**,/api/admin/classification-products/**,/api/admin/preferentials/**,/api/admin/min-price-requests/**,/api/admin/photo-requests/**,/api/admin/media/**,/api/admin/faq/**"
           filters:
             - name: CircuitBreaker
               args: { name: shop, fallbackUri: "forward:/fallback" }
+          metadata:
+            response-timeout: 30000
 
 resilience4j:
   circuitbreaker:
@@ -76,6 +78,9 @@ resilience4j:
     configs:
       default:
         timeout-duration: 5s
+    instances:
+      shop:
+        timeout-duration: 30s
 
 healthplus:
   jwt:

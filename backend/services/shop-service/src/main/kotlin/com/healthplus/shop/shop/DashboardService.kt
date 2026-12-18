@@ -131,6 +131,11 @@ class Buckets(val start: ZonedDateTime, val end: ZonedDateTime, val granularity:
                 DateRange.THIS_MONTH -> today.withDayOfMonth(1) to today
                 DateRange.LAST_30_DAYS -> today.minusDays(29) to today
                 DateRange.LAST_90_DAYS -> today.minusDays(89) to today
+                DateRange.THIS_YEAR -> today.withDayOfYear(1) to today
+                DateRange.LAST_YEAR -> {
+                    val y = today.year - 1
+                    java.time.LocalDate.of(y, 1, 1) to java.time.LocalDate.of(y, 12, 31)
+                }
                 DateRange.CUSTOM -> custom(from, to, today)
             }
             val start = first.atStartOfDay(now.zone)

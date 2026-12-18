@@ -1,6 +1,7 @@
 "use client";
 
-import { Alert, App, Button, Card, Form, Input, InputNumber, Select, Skeleton, Switch, Typography } from "antd";
+import { Alert, App, Button, Card, Form, Input, InputNumber, Select, Switch, Typography } from "antd";
+import { SkelForm } from "@/components/skeletons";
 import { useEffect, useState } from "react";
 import { ErrorState } from "@/components/ErrorState";
 import { dateTime } from "@/components/format";
@@ -28,7 +29,7 @@ export default function SettingsPage() {
   }, [data, form]);
 
   if (error && !data) return <ErrorState error={error} onRetry={reload} />;
-  if (!data) return <Skeleton active />;
+  if (!data) return <SkelForm fields={8} />;
 
   async function save(values: Values) {
     setSaving(true);

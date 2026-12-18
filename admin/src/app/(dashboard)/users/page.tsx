@@ -1,6 +1,7 @@
 "use client";
 
-import { Alert, App, Button, Card, DatePicker, Descriptions, Drawer, Form, Input, Modal, Popconfirm, Select, Space, Table, Tag, Tooltip } from "antd";
+import { Alert, App, Button, Card, DatePicker, Descriptions, Drawer, Form, Input, Modal, Popconfirm, Select, Space, Tag, Tooltip } from "antd";
+import { HpTable } from "@/components/skeletons";
 import type { ColumnsType } from "antd/es/table";
 import dayjs from "dayjs";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -166,7 +167,7 @@ export default function UsersPage() {
           action={<Button size="small" onClick={() => { setShop(undefined); toFirst(); }}>{t("users.allShops")}</Button>}
         />
       )}
-      <Table<User>
+      <HpTable<User>
         rowKey="id"
         columns={columns}
         dataSource={users}

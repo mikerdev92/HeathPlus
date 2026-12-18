@@ -37,7 +37,7 @@ class ShopSeed(
         val price: BigDecimal, val approvedAt: Instant,
     )
 
-    private class Customer(val name: String, val phone: String, val address: String)
+    private class Customer(val name: String, val phone: String, val address: String, val province: String, val city: String, val district: String)
 
     private class Delivered(val orderNo: String, val client: String, val arrivedAt: Instant, val item: Listing, val quantity: Int, val unitPrice: BigDecimal)
 
@@ -81,8 +81,8 @@ class ShopSeed(
         val manual = Int.MAX_VALUE
         fun batch(sql: String) = Batch(c, sql, size = manual)
         shops = batch(
-            "INSERT INTO shops (id, owner_user_id, name, owner_name, phone, address, hours, rating, balance, products_permitted, status, created_at, updated_at, version) " +
-                "VALUES (?, ?, ?, ?, ?, ?, ?, 0, 0, ?, ?, ?, ?, 0)",
+            "INSERT INTO shops (id, owner_user_id, name, owner_name, phone, address, country, province, city, district, hours, rating, balance, products_permitted, status, created_at, updated_at, version) " +
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0, ?, ?, ?, ?, 0)",
         )
         products = batch(
             "INSERT INTO products (id, shop_id, product_no, name, description, kind, image_url, review_status, listing_status, price, min_price, stock, sales, " +
@@ -94,10 +94,10 @@ class ShopSeed(
         inventory = batch("INSERT INTO inventory_changes (id, shop_id, product_id, before_qty, after_qty, reason, note, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
         prices = batch("INSERT INTO price_changes (id, shop_id, product_id, before_price, after_price, reason, note, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
         orders = batch(
-            "INSERT INTO orders (id, shop_id, order_no, status, badges, client_name, contact_name, contact_phone, contact_phone2, address, building, " +
+            "INSERT INTO orders (id, shop_id, order_no, status, badges, client_name, contact_name, contact_phone, contact_phone2, address, country, province, city, district, building, " +
                 "admin_info, additional_info, reason, payment_method, paid, delivery_method, sales_price, delivery_fee, item_count, has_preferential, " +
                 "has_bundle, created_at, updated_at, accepted_at, delivery_request_at, arrived_at, canceled_at, version) " +
-                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0)",
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0)",
         )
         items = batch(
             "INSERT INTO order_items (id, order_id, product_id, product_no, product_name, kind, inventory_id, quantity, unit_price, preferential) " +
@@ -179,9 +179,10 @@ class ShopSeed(
         val created = owner.createdAt.plus(rng.nextLong(1, 10), ChronoUnit.DAYS)
         val status = if (id == 1L) "ACTIVE" else listOf("ACTIVE", "SUSPENDED", "CLOSED")[rng.weighted(90, 7, 3)]
         val city = rng.pick(Data.cities)
-        val name = "${rng.pick(Data.shopPrefixes)} ${rng.pick(Data.shopSuffixes)} (${rng.pick(city.districts)})"
+        val district = rng.pick(city.districts)
+        val name = "${rng.pick(Data.shopPrefixes)} ${rng.pick(Data.shopSuffixes)} (${district})"
         val hours = rng.pick(listOf("08:00-22:00", "09:00-21:00", "00:00-24:00", "08:30-20:30"))
-        shops.add(id, owner.id, name, owner.displayName, owner.mobile!!, rng.address(), hours, 500, status, created, created.plus(rng.nextLong(0, 100), ChronoUnit.DAYS).coerceAtMost(now))
+        shops.add(id, owner.id, name, owner.displayName, owner.mobile!!, rng.address(city), "China", city.province, city.name, district, hours, 500, status, created, created.plus(rng.nextLong(0, 100), ChronoUnit.DAYS).coerceAtMost(now))
         return id to created
     }
 
@@ -286,7 +287,10 @@ class ShopSeed(
     private fun orders(shopId: Long, listings: List<Listing>, busy: Boolean): List<Delivered> {
         if (listings.isEmpty()) return emptyList()
         val count = if (busy) 900 else rng.nextInt(150, 301)
-        val customers = List(if (busy) 220 else count / 2) { Customer(rng.personName(), rng.mobile(), rng.address()) }
+        val customers = List(if (busy) 220 else count / 2) {
+            val city = rng.pick(Data.cities)
+            Customer(rng.personName(), rng.mobile(), rng.address(city), city.province, city.name, rng.pick(city.districts))
+        }
         val seen = HashSet<Customer>()
         val delivered = ArrayList<Delivered>()
         val times = List(count) { orderTime(busy) }.sorted()
@@ -398,7 +402,7 @@ class ShopSeed(
             val contactName = if (rng.nextInt(100) < 85) customer.name else rng.personName()
             orders.add(
                 id, shopId, orderNo, status, str(badges.joinToString(",").ifEmpty { null }), customer.name, contactName, customer.phone,
-                str(if (rng.nextInt(100) < 15) rng.mobile() else null), customer.address, str(if (rng.nextBoolean()) rng.building() else null),
+                str(if (rng.nextInt(100) < 15) rng.mobile() else null), customer.address, "China", customer.province, customer.city, customer.district, str(if (rng.nextBoolean()) rng.building() else null),
                 str(rng.pick(Data.adminInfo)), str(rng.pick(Data.orderNotes)), str(reason), payment, paid, delivery, sales, fee, quantityTotal,
                 preferentialAny, rng.nextInt(100) < 5, created, timeline.last().third, ts(acceptedAt), deliveryRequest, ts(arrivedAt), ts(canceledAt),
             )

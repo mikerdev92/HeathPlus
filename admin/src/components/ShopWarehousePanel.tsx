@@ -1,7 +1,8 @@
 "use client";
 
 import { ReloadOutlined } from "@ant-design/icons";
-import { Alert, Button, Card, Col, Row, Skeleton, Space, Statistic, Table, Tag, Typography } from "antd";
+import { Alert, Button, Card, Col, Row, Space, Statistic, Tag, Typography } from "antd";
+import { HpTable, SkelDashboard } from "@/components/skeletons";
 import { ErrorState } from "@/components/ErrorState";
 import { dateTime, money } from "@/components/format";
 import { useRemote } from "@/hooks/useRemote";
@@ -17,7 +18,7 @@ export function ShopWarehousePanel({ shopId }: { shopId: number }) {
   const { t } = useI18n();
   const { data, loading, error, reload } = useRemote(() => shopsApi.warehouse(shopId), [shopId]);
   if (error && !data) return <ErrorState error={error} onRetry={reload} />;
-  if (!data) return <Skeleton active paragraph={{ rows: 8 }} />;
+  if (!data) return <SkelDashboard />;
   const { storage: s, consignment: c } = data;
   const tile = (title: string, value: number | string, color?: string) => (
     <Col xs={12} md={6}>
@@ -49,7 +50,7 @@ export function ShopWarehousePanel({ shopId }: { shopId: number }) {
         {tile(t("wh.pendingRequests"), c.pendingInventory + c.pendingPrice + c.pendingPayment)}
         {tile(t("wh.owed"), money(c.owed), c.owed > 0 ? "#cf1322" : undefined)}
       </Row>
-      <Table<ShopConsignor>
+      <HpTable<ShopConsignor>
         rowKey="id"
         size="small"
         dataSource={data.consignors}

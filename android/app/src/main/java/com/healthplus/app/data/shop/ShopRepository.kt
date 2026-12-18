@@ -128,7 +128,7 @@ class ShopRepository @Inject constructor(
     /** Withdraws a request that has not been accepted yet. */
     suspend fun cancelPhotoRequest(id: Long): ApiResult<*> = photoSync.write { api.cancelPhoto(id) }
 
-    /** Provinces with their cities and districts, for the shoot address. */
+    /** China provinces with cities and districts, for every address picker. */
     fun regions(): List<Region> = ShootRegions.ALL
 
     // ---- Lowest price management ----

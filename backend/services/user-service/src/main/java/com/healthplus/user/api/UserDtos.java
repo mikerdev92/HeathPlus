@@ -30,6 +30,9 @@ public final class UserDtos {
         }
     }
 
+    public record UserStatsView(long total, long active, long inactive, long newInPeriod) implements Serializable {
+    }
+
     /**
      * Internal (auth-service → user-service). Either a staff account ({@code email}) or an app user
      * ({@code cid} + {@code netId} and the registration fields).

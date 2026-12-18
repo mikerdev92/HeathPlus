@@ -131,3 +131,142 @@ function Legend({ series, hover, labels }: { series: Series[]; hover: number | n
     </div>
   );
 }
+
+const PIE_COLORS = ["#1677ff", "#52c41a", "#faad14", "#ff4d4f", "#13c2c2", "#722ed1", "#eb2f96", "#2f54eb"];
+
+export function PieChart({ items, donut = false }: { items: { name: string; value: number }[]; donut?: boolean }) {
+  const [hover, setHover] = useState<number | null>(null);
+  const total = items.reduce((s, i) => s + Math.max(0, i.value), 0);
+  if (!items.length || total <= 0) return <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} />;
+  const size = 220;
+  const cx = 110;
+  const cy = 110;
+  const r = 80;
+  const inner = donut ? 48 : 0;
+  let a0 = -Math.PI / 2;
+  const slices = items.map((it, i) => {
+    const frac = it.value / total;
+    const a1 = a0 + frac * Math.PI * 2;
+    const large = a1 - a0 > Math.PI ? 1 : 0;
+    const x0 = cx + r * Math.cos(a0);
+    const y0 = cy + r * Math.sin(a0);
+    const x1 = cx + r * Math.cos(a1);
+    const y1 = cy + r * Math.sin(a1);
+    const ix0 = cx + inner * Math.cos(a0);
+    const iy0 = cy + inner * Math.sin(a0);
+    const ix1 = cx + inner * Math.cos(a1);
+    const iy1 = cy + inner * Math.sin(a1);
+    const d = donut
+      ? `M${x0},${y0} A${r},${r} 0 ${large} 1 ${x1},${y1} L${ix1},${iy1} A${inner},${inner} 0 ${large} 0 ${ix0},${iy0} Z`
+      : `M${cx},${cy} L${x0},${y0} A${r},${r} 0 ${large} 1 ${x1},${y1} Z`;
+    const mid = (a0 + a1) / 2;
+    a0 = a1;
+    return { ...it, d, color: PIE_COLORS[i % PIE_COLORS.length], mid };
+  });
+  return (
+    <div style={{ display: "flex", gap: 16, alignItems: "center", flexWrap: "wrap" }}>
+      <svg viewBox={`0 0 ${size} ${size}`} width={size} height={size} role="img">
+        {slices.map((s, i) => (
+          <path
+            key={s.name}
+            d={s.d}
+            fill={s.color}
+            opacity={hover === null || hover === i ? 1 : 0.45}
+            onMouseEnter={() => setHover(i)}
+            onMouseLeave={() => setHover(null)}
+          />
+        ))}
+        {donut && (
+          <text x={cx} y={cy + 4} textAnchor="middle" fontSize={13} fill="var(--hp-text-1)">
+            {hover !== null ? format(items[hover].value) : format(total)}
+          </text>
+        )}
+      </svg>
+      <div style={{ fontSize: 12, color: "var(--hp-text-2)" }}>
+        {slices.map((s, i) => (
+          <div key={s.name} style={{ marginBottom: 6, fontWeight: hover === i ? 600 : 400 }}>
+            <span style={{ display: "inline-block", width: 10, height: 10, background: s.color, borderRadius: 2, marginRight: 6 }} />
+            {s.name}: {format(s.value)} ({total ? ((s.value / total) * 100).toFixed(1) : 0}%)
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+export function DonutChart({ items }: { items: { name: string; value: number }[] }) {
+  return <PieChart items={items} donut />;
+}
+
+export function StackedBarChart({ labels, series, width = 640 }: { labels: string[]; series: Series[]; width?: number }) {
+  const [hover, setHover] = useState<number | null>(null);
+  if (!labels.length) return <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} />;
+  const totals = labels.map((_, i) => series.reduce((s, ser) => s + (ser.values[i] ?? 0), 0));
+  const max = niceMax(Math.max(...totals, 0));
+  const plotH = H - PAD.top - PAD.bottom;
+  const slot = (width - PAD.left - PAD.right) / labels.length;
+  const barW = Math.max(4, slot * 0.55);
+  return (
+    <div>
+      <svg viewBox={`0 0 ${width} ${H}`} width="100%" role="img" onMouseLeave={() => setHover(null)}>
+        <Axes max={max} width={width} labels={labels} />
+        {labels.map((_, i) => {
+          let y = PAD.top + plotH;
+          return (
+            <g key={i} onMouseEnter={() => setHover(i)}>
+              <rect x={PAD.left + slot * i} y={PAD.top} width={slot} height={plotH} fill={hover === i ? "var(--hp-hover)" : "transparent"} />
+              {series.map((s) => {
+                const h = ((s.values[i] ?? 0) / max) * plotH;
+                y -= h;
+                return <rect key={s.name} x={PAD.left + slot * i + slot * 0.22} y={y} width={barW} height={h} fill={s.color} />;
+              })}
+            </g>
+          );
+        })}
+      </svg>
+      <Legend series={series} hover={hover} labels={labels} />
+    </div>
+  );
+}
+
+export function DualLineChart({
+  labels,
+  current,
+  previous,
+  width = 640,
+}: {
+  labels: string[];
+  current: Series;
+  previous: Series;
+  width?: number;
+}) {
+  const [hover, setHover] = useState<number | null>(null);
+  if (!labels.length) return <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} />;
+  const max = niceMax(Math.max(...current.values, ...previous.values, 0));
+  const plotH = H - PAD.top - PAD.bottom;
+  const slot = (width - PAD.left - PAD.right) / labels.length;
+  const pts = (values: number[]) => values.map((v, i) => [PAD.left + slot * (i + 0.5), PAD.top + plotH - (v / max) * plotH] as const);
+  const pathOf = (pts: readonly (readonly [number, number])[]) => pts.map(([x, y], i) => `${i ? "L" : "M"}${x},${y}`).join(" ");
+  const cur = pts(current.values);
+  const prev = pts(previous.values);
+  const area = `${pathOf(cur)} L${cur[cur.length - 1][0]},${PAD.top + plotH} L${cur[0][0]},${PAD.top + plotH} Z`;
+  return (
+    <div>
+      <svg viewBox={`0 0 ${width} ${H}`} width="100%" role="img" onMouseLeave={() => setHover(null)}>
+        <Axes max={max} width={width} labels={labels} />
+        <path d={area} fill={current.color} opacity={0.1} />
+        <path d={pathOf(prev)} fill="none" stroke={previous.color} strokeWidth={2} strokeDasharray="5 4" />
+        <path d={pathOf(cur)} fill="none" stroke={current.color} strokeWidth={2} />
+        {labels.map((_, i) => (
+          <rect key={i} x={PAD.left + slot * i} y={PAD.top} width={slot} height={plotH} fill="transparent" onMouseEnter={() => setHover(i)} />
+        ))}
+        {hover !== null && <circle cx={cur[hover][0]} cy={cur[hover][1]} r={4} fill={current.color} />}
+      </svg>
+      <Legend series={[current, previous]} hover={hover} labels={labels} />
+    </div>
+  );
+}
+
+export function AreaChart({ labels, series, width = 640 }: { labels: string[]; series: Series; width?: number }) {
+  return <LineChart labels={labels} series={series} width={width} />;
+}

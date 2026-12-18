@@ -1,6 +1,7 @@
 "use client";
 
-import { Alert, App, Button, Card, Form, Input, InputNumber, Modal, Popconfirm, Select, Space, Table, Tag, Typography } from "antd";
+import { Alert, App, Button, Card, Form, Input, InputNumber, Modal, Popconfirm, Select, Space, Tag, Typography } from "antd";
+import { HpTable } from "@/components/skeletons";
 import { PlusOutlined } from "@ant-design/icons";
 import type { ColumnsType } from "antd/es/table";
 import { useMemo, useState } from "react";
@@ -128,7 +129,7 @@ export default function FaqPage() {
           </Button>
         )}
       </Space>
-      <Table
+      <HpTable
         rowKey="id"
         columns={columns}
         dataSource={rows}

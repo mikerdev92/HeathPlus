@@ -12,6 +12,7 @@ const HREF: Record<string, (n: AppNotification) => string> = {
   STAFF_PREFERENTIAL: () => "/preferentials",
   STAFF_MIN_PRICE: () => "/min-prices",
   STAFF_PHOTO: () => "/photography",
+  STAFF_IMAGE: () => "/images",
   STAFF_SUGGESTION: () => "/threads",
   STAFF_AD: () => "/ads",
 };

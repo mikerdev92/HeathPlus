@@ -1,6 +1,7 @@
 "use client";
 
-import { Descriptions, Drawer, Skeleton, Table, Typography } from "antd";
+import { Descriptions, Drawer, Table, Typography } from "antd";
+import { SkelForm } from "@/components/skeletons";
 import { ErrorState } from "@/components/ErrorState";
 import { StatusTag } from "@/components/StatusTag";
 import { dateTime, money } from "@/components/format";
@@ -17,7 +18,7 @@ export function ProductDrawer({ id, onClose, extra }: { id: number | null; onClo
       {error ? (
         <ErrorState error={error} onRetry={reload} />
       ) : !data || data.id !== id ? (
-        <Skeleton active />
+        <SkelForm fields={8} />
       ) : (
         <>
           <Descriptions column={2} size="small" bordered>

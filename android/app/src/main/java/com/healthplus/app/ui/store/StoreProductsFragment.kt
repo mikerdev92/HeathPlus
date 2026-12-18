@@ -5,7 +5,6 @@ import android.view.Gravity
 import android.view.View
 import android.view.inputmethod.EditorInfo
 import android.widget.LinearLayout
-import android.widget.ProgressBar
 import android.widget.ScrollView
 import android.widget.TextView
 import androidx.fragment.app.viewModels
@@ -40,7 +39,10 @@ import com.healthplus.app.ui.kit.loadFailedBox
 import com.healthplus.app.ui.kit.lp
 import com.healthplus.app.ui.kit.offlineStrip
 import com.healthplus.app.ui.kit.padDp
+import com.healthplus.app.ui.kit.ShimmerKind
 import com.healthplus.app.ui.kit.plainField
+import com.healthplus.app.ui.kit.shimmer
+import com.healthplus.app.ui.kit.shimmerFooter
 import com.healthplus.app.ui.kit.roundedDp
 import com.healthplus.app.ui.kit.showOffline
 import com.healthplus.app.ui.kit.text
@@ -198,8 +200,16 @@ class StoreProductsFragment : MainPageFragment() {
             renderChips(s)
             offline.showOffline(s.status.savedAt)
             countText.text = if (s.page > 0) getString(R.string.sp_count, s.total) else ""
-            if (shown !== s.items) {
+            if (s.loading && s.items.isEmpty()) {
+                if (shown !== null) shown = null
+                if (grid.childCount == 0 || grid.tag != "skel") {
+                    grid.removeAllViews()
+                    grid.tag = "skel"
+                    grid.addView(ctx.shimmer(ShimmerKind.PRODUCT_GRID, 6))
+                }
+            } else if (shown !== s.items) {
                 shown = s.items
+                grid.tag = null
                 grid.removeAllViews()
                 grid.addView(ctx.productGrid(s.items) { nav.openStoreProduct(it.id) })
             }
@@ -286,7 +296,8 @@ class StoreProductsFragment : MainPageFragment() {
         footer.removeAllViews()
         val failure = s.status.failure
         when {
-            s.loading -> footer.addView(ProgressBar(ctx), lp(ctx.dp(32), ctx.dp(32)))
+            s.loading && s.items.isNotEmpty() -> footer.addView(ctx.shimmerFooter(), lp(MATCH, WRAP))
+            s.loading -> {}
             failure != null && s.items.isEmpty() -> footer.addView(ctx.loadFailedBox(getString(failure.messageRes()), vm::reload), lp(MATCH, WRAP))
             s.page > 0 && s.items.isEmpty() -> footer.addView(ctx.emptyState(R.drawable.ic_tb_search, getString(R.string.store_empty)))
             s.page > 0 && s.items.size >= s.total -> footer.addView(ctx.text(getString(R.string.sp_end), 12, UiColors.Grey), lp(WRAP, WRAP))

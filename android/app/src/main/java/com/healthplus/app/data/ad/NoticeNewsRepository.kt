@@ -93,13 +93,13 @@ class NoticeNewsRepository @Inject constructor(private val api: ShopFeatureApi, 
         sync(kind).write { api.censorNews(CensorNewsBody(title.trim(), content.trim(), description.trim(), withContact, withImages)) }
 
     /** Publication censorship image ad creating request: waits for the admin's review (no payment). */
-    suspend fun requestImage(kind: AdKind, positionName: String, additional: String, contact: String, description: String): ApiResult<*> =
-        sync(kind).write { api.censorImage(CensorImageBody(positionName, additional.trim(), contact.trim(), description.trim())) }
+    suspend fun requestImage(kind: AdKind, positionName: String, additional: String, contact: String, description: String, imageKey: String): ApiResult<*> =
+        sync(kind).write { api.censorImage(CensorImageBody(positionName, additional.trim(), contact.trim(), description.trim(), imageKey)) }
 
     /** News / image service request: charged once (the classification's price, or points) and waits for confirmation. */
     suspend fun request(kind: AdKind, noticeId: Long, from: String, to: String, classification: AdClassification,
-                        position: String? = null, byPoints: Boolean = false): ApiResult<*> =
-        sync(kind).write { api.requestAd(AdRequestBody(kind.name, noticeId, from, to, classification.name, position, byPoints)) }
+                        position: String? = null, byPoints: Boolean = false, imageKey: String? = null): ApiResult<*> =
+        sync(kind).write { api.requestAd(AdRequestBody(kind.name, noticeId, from, to, classification.name, position, byPoints, imageKey)) }
 
     companion object {
         /** Admin account the approved image is sent to. */
@@ -121,5 +121,5 @@ private fun AdDto.toDomain() = NoticeNews(
     displayTo = displayTo, todayVisitors = todayVisitors, totalVisitors = totalVisitors, paid = paid,
     status = enumOr(status, NoticeNewsStatus.SUBMITTED), rejectReason = rejectReason,
     classification = enumOrNull<AdClassification>(classification), byPoints = byPoints, description = description,
-    withContact = withContact, withImages = withImages, additionalInfo = additionalInfo, contactInfo = contactInfo,
+    withContact = withContact, withImages = withImages, additionalInfo = additionalInfo, contactInfo = contactInfo, imageUrl = imageUrl,
 )

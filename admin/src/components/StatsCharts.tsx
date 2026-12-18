@@ -7,7 +7,7 @@ import { useI18n } from "@/i18n/I18nProvider";
 import type { PlatformDashboard } from "@/lib/types";
 
 /** Orders and sales charts with their totals, for the platform or one shop. */
-export function StatsCharts({ data, loading }: { data: PlatformDashboard; loading: boolean }) {
+export function StatsCharts({ data }: { data: PlatformDashboard; loading?: boolean }) {
   const { t } = useI18n();
   const o = data.orderStats;
   const s = data.salesStats;
@@ -17,7 +17,7 @@ export function StatsCharts({ data, loading }: { data: PlatformDashboard; loadin
   return (
     <Row gutter={[16, 16]}>
       <Col xs={24} xl={12}>
-        <Card title={`${t("dashboard.ordersChart")} · ${per}`} extra={period} loading={loading}>
+        <Card title={`${t("dashboard.ordersChart")} · ${per}`} extra={period}>
           <BarChart
             labels={o.points.map((p) => p.label)}
             series={[
@@ -35,7 +35,7 @@ export function StatsCharts({ data, loading }: { data: PlatformDashboard; loadin
         </Card>
       </Col>
       <Col xs={24} xl={12}>
-        <Card title={`${t("dashboard.salesChart")} · ${per}`} extra={period} loading={loading}>
+        <Card title={`${t("dashboard.salesChart")} · ${per}`} extra={period}>
           <LineChart labels={s.points.map((p) => p.label)} series={{ name: t("dashboard.turnover"), color: "#1677ff", values: s.points.map((p) => Number(p.amount)) }} />
           <Row gutter={16} style={{ marginTop: 12 }}>
             <Col xs={12} md={8}><Statistic title={t("dashboard.turnover")} value={money(s.turnover)} /></Col>

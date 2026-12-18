@@ -92,16 +92,23 @@ class FileController(private val files: FileService, private val context: ShopCo
     }
 
     @PutMapping("/listings/{id:\\d+}/picture")
-    @Operation(summary = "Set a listing's picture to one of the shop's pictures")
+    @Operation(summary = "Add an approved picture to a listing (cover if it has none); only approved pictures")
     fun setPicture(caller: Caller, @PathVariable id: Long, @Valid @RequestBody req: PictureRequest): ApiResponse<Unit> {
         files.setPicture(caller, context.writable(caller).id, id, req.key)
         return ApiResponse.ok(Unit)
     }
 
     @DeleteMapping("/listings/{id:\\d+}/picture")
-    @Operation(summary = "Take a listing's picture off")
+    @Operation(summary = "Take every picture off a listing")
     fun removePicture(caller: Caller, @PathVariable id: Long): ApiResponse<Unit> {
         files.setPicture(caller, context.writable(caller).id, id, null)
+        return ApiResponse.ok(Unit)
+    }
+
+    @DeleteMapping("/listings/{id:\\d+}/pictures/{key:[A-Za-z0-9._-]+}")
+    @Operation(summary = "Take one picture off a listing")
+    fun removeOnePicture(caller: Caller, @PathVariable id: Long, @PathVariable key: String): ApiResponse<Unit> {
+        files.removePicture(caller, context.writable(caller).id, id, key)
         return ApiResponse.ok(Unit)
     }
 }

@@ -5,7 +5,9 @@ import android.os.Bundle
 import android.view.Gravity
 import android.view.View
 import android.widget.LinearLayout
-import android.widget.ProgressBar
+import com.healthplus.app.ui.kit.ShimmerKind
+import com.healthplus.app.ui.kit.shimmerCompact
+import com.healthplus.app.ui.kit.shimmerRows
 import android.widget.ScrollView
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
@@ -129,7 +131,7 @@ class ReviewProductsFragment : MainPageFragment() {
             return
         }
         val reload: View = if (refreshing) {
-            ctx.frame { addView(ProgressBar(ctx), flp(dp(18), dp(18), Gravity.CENTER)); layoutParams = lp(dp(48), dp(48)) }
+            ctx.shimmerCompact()
         } else {
             ctx.iconButton(R.drawable.ic_tb_refresh, UiColors.Title, getString(R.string.reload)) { vm.reload() }
         }
@@ -158,7 +160,7 @@ class ReviewProductsFragment : MainPageFragment() {
         if (failure != null) {
             lazy.submit(listOf { ctx.loadFailedBox(getString(failure.messageRes())) { vm.reload() } }, emptyList(), emptyList(), same)
         } else if (vm.loading.value) {
-            lazy.submit(listOf { ctx.frame { addView(ProgressBar(ctx), flp(dp(32), dp(32), Gravity.CENTER)); padDp(0, 24) } }, emptyList(), emptyList(), same)
+            lazy.submit(emptyList(), ctx.shimmerRows(ShimmerKind.PRODUCT, 8), emptyList(), same)
         } else if (result.page.items.isEmpty()) {
             lazy.submit(listOf { ctx.text(getString(R.string.approved_empty), 14, UiColors.Grey) { padDp(0, 24) } }, emptyList(), emptyList(), same)
         } else {

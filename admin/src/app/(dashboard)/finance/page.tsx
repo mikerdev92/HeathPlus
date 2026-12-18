@@ -1,6 +1,7 @@
 "use client";
 
-import { Alert, App, Badge, Button, Card, Input, Popconfirm, Table, Tabs, Tag, Typography } from "antd";
+import { Alert, App, Badge, Button, Card, Input, Popconfirm, Tabs, Tag, Typography } from "antd";
+import { HpTable } from "@/components/skeletons";
 import type { ColumnsType } from "antd/es/table";
 import { useState } from "react";
 import { ShopLink } from "@/components/DecideButtons";
@@ -81,7 +82,7 @@ function Bills() {
         }))}
       />
       <Input.Search allowClear placeholder={t("finance.number")} style={{ width: 280, marginBottom: 12 }} onSearch={(v) => { setQ(v.trim()); toFirst(); }} />
-      <Table<Bill>
+      <HpTable<Bill>
         rowKey="number"
         columns={columns}
         dataSource={data?.page.items}
@@ -167,7 +168,7 @@ function Deposits() {
         onChange={(k) => { setStatus(k as DepositStatus); toFirst(); }}
         items={(["PENDING", "COMPLETED", "FAILED"] as const).map((s) => ({ key: s, label: t(`status.${s}`) }))}
       />
-      <Table<Deposit>
+      <HpTable<Deposit>
         rowKey="id"
         columns={columns}
         dataSource={data?.items}

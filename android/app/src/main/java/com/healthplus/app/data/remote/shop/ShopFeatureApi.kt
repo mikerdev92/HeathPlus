@@ -184,15 +184,16 @@ data class AdDto(
     val id: Long, val kind: String, val title: String, val content: String = "", val requestedAt: String, val displayFrom: String, val displayTo: String,
     val todayVisitors: Int = 0, val totalVisitors: Int = 0, val paid: Double = 0.0, val status: String, val rejectReason: String? = null,
     val classification: String? = null, val byPoints: Boolean = false, val description: String? = null, val withContact: Boolean = false,
-    val withImages: Boolean = false, val additionalInfo: String? = null, val contactInfo: String? = null,
+    val withImages: Boolean = false, val additionalInfo: String? = null, val contactInfo: String? = null, val imageUrl: String? = null,
 )
 @Serializable data class ShopNoticeDto(val id: Long, val title: String, val content: String)
 @Serializable
 data class AdRequestBody(
     val kind: String, val noticeId: Long?, val from: String, val to: String, val classification: String, val position: String? = null, val byPoints: Boolean = false,
+    val imageKey: String? = null,
 )
 @Serializable data class CensorNewsBody(val title: String, val content: String, val description: String, val withContact: Boolean, val withImages: Boolean)
-@Serializable data class CensorImageBody(val positionName: String, val additional: String, val contact: String, val description: String)
+@Serializable data class CensorImageBody(val positionName: String, val additional: String, val contact: String, val description: String, val imageKey: String)
 @Serializable data class ThemeDto(val id: Long, val name: String, val description: String, val icon: String, val classifications: Int = 0)
 @Serializable
 data class ClassServiceDto(val id: Long, val group: String, val name: String, val kind: String, val products: Long = 0, val inService: Boolean = false, val until: String? = null)

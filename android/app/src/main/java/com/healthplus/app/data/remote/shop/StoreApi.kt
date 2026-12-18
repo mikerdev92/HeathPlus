@@ -173,6 +173,8 @@ data class StoreProductDetailDto(
     val ownShop: Boolean = false,
     /** Hints the shop gives with the product. */
     val hints: List<String> = emptyList(),
+    /** Gallery URLs, cover first. */
+    val images: List<String> = emptyList(),
 )
 
 @Serializable
@@ -206,10 +208,18 @@ data class CartChangeDto(val quantity: Int? = null, val selected: Boolean? = nul
 data class CartSelectDto(val selected: Boolean)
 
 @Serializable
-data class AddressDto(val id: Long, val name: String, val phone: String, val address: String, val building: String? = null, val isDefault: Boolean = false)
+data class AddressDto(
+    val id: Long, val name: String, val phone: String, val address: String,
+    val country: String? = null, val province: String? = null, val city: String? = null, val district: String? = null,
+    val building: String? = null, val isDefault: Boolean = false,
+)
 
 @Serializable
-data class AddressBodyDto(val name: String, val phone: String, val address: String, val building: String?, val isDefault: Boolean)
+data class AddressBodyDto(
+    val name: String, val phone: String, val address: String,
+    val country: String? = null, val province: String? = null, val city: String? = null, val district: String? = null,
+    val building: String?, val isDefault: Boolean,
+)
 
 @Serializable
 data class LineDto(val productId: Long, val variantId: Long?, val quantity: Int)
@@ -284,6 +294,10 @@ data class BuyerOrderDto(
     val contactName: String,
     val contactPhone: String,
     val address: String,
+    val country: String? = null,
+    val province: String? = null,
+    val city: String? = null,
+    val district: String? = null,
     val building: String? = null,
     val note: String? = null,
     val salesPrice: Double,

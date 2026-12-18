@@ -155,6 +155,8 @@ class Ad(
     @Column(name = "with_images") var withImages: Boolean = false,
     @Column(name = "additional_info") var additionalInfo: String? = null,
     @Column(name = "contact_info") var contactInfo: String? = null,
+    /** Approved picture shown by an image ad (`/api/shop/media/{key}`). */
+    @Column(name = "image_url") var imageUrl: String? = null,
     @Id @GeneratedValue(strategy = GenerationType.IDENTITY) val id: Long? = null,
 ) {
     @Version var version: Long = 0

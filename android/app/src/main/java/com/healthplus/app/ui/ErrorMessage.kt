@@ -51,6 +51,9 @@ fun ApiResult.Failure.messageRes(): Int = when (code) {
     "FILE_IN_USE" -> R.string.error_file_in_use
     "BAD_TYPE" -> R.string.error_bad_type
     "BAD_SIZE" -> R.string.error_bad_size
+    "IMAGE_NOT_APPROVED" -> R.string.error_image_not_approved
+    "TOO_MANY_IMAGES" -> R.string.error_too_many_images
+    "IMAGE_REQUIRED" -> R.string.error_image_required
     "LISTING_GONE" -> R.string.error_listing_gone
     "EXPIRED" -> R.string.error_expired
     "NOT_ENOUGH_STOCK" -> R.string.error_not_enough_stock

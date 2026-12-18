@@ -2,7 +2,9 @@ package com.healthplus.app.ui.store
 
 import android.app.Dialog
 import android.content.Context
+import android.view.GestureDetector
 import android.view.Gravity
+import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
 import android.widget.ImageView
@@ -21,6 +23,7 @@ import com.healthplus.app.ui.kit.asCard
 import com.healthplus.app.ui.kit.asPressableCard
 import com.healthplus.app.ui.kit.circle
 import com.healthplus.app.ui.kit.elevate
+import com.healthplus.app.ui.kit.PhotoSize
 import com.healthplus.app.ui.kit.mediaUrl
 import com.healthplus.app.ui.kit.primaryBackground
 import com.healthplus.app.ui.kit.productPhoto
@@ -73,12 +76,59 @@ internal fun kindStyle(name: String): Triple<Int, Int, Int> = when (kindOf(name)
 }
 
 /** The product photo (whole package on white), or a soft-coloured placeholder with its kind's icon. */
-internal fun Context.storeImage(kind: String, imageUrl: String?, iconDp: Int = 36, radiusDp: Int = 12): View {
-    if (mediaUrl(imageUrl) != null) return productPhoto(imageUrl, radiusDp)
+internal fun Context.storeImage(kind: String, imageUrl: String?, iconDp: Int = 36, radiusDp: Int = 12, size: PhotoSize = PhotoSize.SMALL): View {
+    if (mediaUrl(imageUrl) != null) return productPhoto(imageUrl, radiusDp, size = size)
     val (bg, fg, icon) = kindStyle(kind)
     return frame {
         background = roundedDp(bg, radiusDp)
         addView(icon(icon, fg, iconDp), flp(dp(iconDp), dp(iconDp), Gravity.CENTER))
+    }
+}
+
+/** Product details: swipe or tap the sides to move through the listing's pictures. */
+internal fun Context.productImageSlide(kind: String, urls: List<String>): View {
+    val photos = urls.filter { mediaUrl(it) != null }.distinct()
+    if (photos.size <= 1) {
+        return frame {
+            setBackgroundColor(UiColors.White)
+            addView(storeImage(kind, photos.firstOrNull(), 96, 0, PhotoSize.MEDIUM).apply { if (this is ImageView) padDp(24, 16, 24, 36) }, flp())
+        }
+    }
+    val host = this
+    val stage = frame { setBackgroundColor(UiColors.White) }
+    val dots = horizontal { gravity = Gravity.CENTER }
+    var index = 0
+    fun show() {
+        stage.removeAllViews()
+        val img = productPhoto(photos[index], 0, 0, PhotoSize.MEDIUM).apply { padDp(24, 16, 24, 36); isClickable = false }
+        stage.addView(img, flp())
+        dots.removeAllViews()
+        photos.forEachIndexed { i, _ ->
+            dots.addView(View(host).apply {
+                background = circle(if (i == index) UiColors.Blue else UiColors.Border)
+            }, lp(dp(6), dp(6)).apply { leftMargin = dp(3); rightMargin = dp(3) })
+        }
+    }
+    val detector = GestureDetector(this, object : GestureDetector.SimpleOnGestureListener() {
+        override fun onDown(e: MotionEvent) = true
+        override fun onFling(e1: MotionEvent?, e2: MotionEvent, velocityX: Float, velocityY: Float): Boolean {
+            if (kotlin.math.abs(velocityX) < kotlin.math.abs(velocityY) || kotlin.math.abs(velocityX) < 400) return false
+            index = if (velocityX < 0) (index + 1) % photos.size else (index - 1 + photos.size) % photos.size
+            show()
+            return true
+        }
+        override fun onSingleTapUp(e: MotionEvent): Boolean {
+            val w = stage.width.takeIf { it > 0 } ?: return false
+            index = if (e.x > w / 2f) (index + 1) % photos.size else (index - 1 + photos.size) % photos.size
+            show()
+            return true
+        }
+    })
+    stage.setOnTouchListener { _, e -> detector.onTouchEvent(e) }
+    show()
+    return vertical {
+        addView(stage, lp(MATCH, dp(320)))
+        addView(dots, lp(MATCH, WRAP).apply { topMargin = dp(-24); bottomMargin = dp(12) })
     }
 }
 

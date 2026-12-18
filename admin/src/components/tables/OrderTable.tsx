@@ -1,6 +1,7 @@
 "use client";
 
-import { Button, Card, DatePicker, Descriptions, Drawer, Input, Select, Skeleton, Space, Table, Tabs, Tag, Timeline, Typography } from "antd";
+import { Button, Card, DatePicker, Descriptions, Drawer, Input, Select, Space, Table, Tabs, Tag, Timeline, Typography } from "antd";
+import { HpTable, SkelForm } from "@/components/skeletons";
 import type { ColumnsType } from "antd/es/table";
 import type { Dayjs } from "dayjs";
 import { useState } from "react";
@@ -114,7 +115,7 @@ export function OrderTable({ shopId }: { shopId?: number }) {
           ]}
         />
       </Space>
-      <Table<Order>
+      <HpTable<Order>
         rowKey="id"
         columns={columns}
         dataSource={data?.page.items}
@@ -142,7 +143,7 @@ function OrderDrawer({ id, onClose }: { id: number | null; onClose: () => void }
       {error ? (
         <ErrorState error={error} onRetry={reload} />
       ) : !data || data.id !== id ? (
-        <Skeleton active />
+        <SkelForm fields={8} />
       ) : (
         <>
           <Descriptions column={2} size="small" bordered>
@@ -156,8 +157,7 @@ function OrderDrawer({ id, onClose }: { id: number | null; onClose: () => void }
               {data.contactPhone2 ? ` / ${data.contactPhone2}` : ""}
             </Descriptions.Item>
             <Descriptions.Item label={t("orders.address")} span={2}>
-              {data.address}
-              {data.building ? `, ${data.building}` : ""}
+              {[data.province, data.city, data.district, data.address, data.building].filter(Boolean).join(" · ")}
             </Descriptions.Item>
             <Descriptions.Item label={t("orders.payment")}>
               {data.paymentMethod} · {t(data.paid ? "orders.paid" : "orders.unpaid")}

@@ -5,7 +5,6 @@ import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
-import android.widget.ProgressBar
 import android.widget.TextView
 import androidx.fragment.app.viewModels
 import androidx.recyclerview.widget.LinearLayoutManager
@@ -22,10 +21,17 @@ import com.healthplus.app.ui.kit.dp
 import com.healthplus.app.ui.kit.flp
 import com.healthplus.app.ui.kit.frame
 import com.healthplus.app.ui.kit.hideKeyboard
+import com.healthplus.app.ui.kit.horizontal
+import com.healthplus.app.ui.kit.icon
 import com.healthplus.app.ui.kit.lp
 import com.healthplus.app.ui.kit.onBack
 import com.healthplus.app.ui.kit.onClick
+import com.healthplus.app.ui.kit.ShimmerKind
 import com.healthplus.app.ui.kit.padDp
+import com.healthplus.app.ui.kit.shimmer
+import com.healthplus.app.ui.kit.shimmerFooter
+import com.healthplus.app.ui.kit.setIcon
+import com.healthplus.app.ui.kit.spring
 import com.healthplus.app.ui.kit.text
 import com.healthplus.app.ui.kit.vertical
 import com.healthplus.app.ui.main.PageFragment
@@ -48,7 +54,7 @@ class NoticeListFragment : PageFragment() {
     private val adapter = NoticeAdapter { nav.openNotice(it) }
     private lateinit var refresh: SwipeRefreshLayout
     private lateinit var message: TextView
-    private lateinit var spinner: ProgressBar
+    private lateinit var skeleton: View
 
     override fun build(frame: PageFrame, savedInstanceState: Bundle?) {
         val ctx = requireContext()
@@ -66,14 +72,14 @@ class NoticeListFragment : PageFragment() {
         }
         frame.hideNavWhileScrolling(list)
         message = ctx.text("", 14, UiColors.Grey) { gravity = Gravity.CENTER_HORIZONTAL; padDp(16, 120, 16, 0) }
-        spinner = ProgressBar(ctx)
+        skeleton = ctx.shimmer(ShimmerKind.NOTICE, 8)
         refresh = SwipeRefreshLayout(ctx).apply {
             setColorSchemeColors(UiColors.Blue)
             setOnRefreshListener { vm.refresh() }
             addView(ctx.frame {
                 addView(list, flp())
                 addView(message, flp(MATCH, WRAP))
-                addView(spinner, flp(ctx.dp(40), ctx.dp(40), Gravity.CENTER))
+                addView(skeleton, flp())
             }, ViewGroup.LayoutParams(MATCH, MATCH))
         }
         frame.setBody(refresh)
@@ -82,7 +88,7 @@ class NoticeListFragment : PageFragment() {
         collect(vm.state) { s ->
             adapter.submit(s.notices, footerSpinner = s.loading && s.notices.isNotEmpty())
             refresh.isRefreshing = false
-            spinner.visibility = if (s.loading && s.notices.isEmpty()) View.VISIBLE else View.GONE
+            skeleton.visibility = if (s.loading && s.notices.isEmpty()) View.VISIBLE else View.GONE
             val empty = s.notices.isEmpty() && !s.loading
             message.visibility = if (empty) View.VISIBLE else View.GONE
             if (empty) message.text = getString(s.error ?: if (s.query.isBlank()) R.string.no_notices else R.string.no_search_results)
@@ -138,9 +144,7 @@ private class NoticeAdapter(private val onOpen: (Long) -> Unit) : RecyclerView.A
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RecyclerView.ViewHolder {
         val ctx = parent.context
         if (viewType == 1) {
-            return object : RecyclerView.ViewHolder(ctx.frame {
-                padDp(16)
-                addView(ProgressBar(ctx), FrameLayout.LayoutParams(ctx.dp(24), ctx.dp(24), Gravity.CENTER))
+            return object : RecyclerView.ViewHolder(ctx.shimmerFooter().apply {
                 layoutParams = RecyclerView.LayoutParams(MATCH, WRAP)
             }) {}
         }
@@ -154,28 +158,35 @@ private class NoticeAdapter(private val onOpen: (Long) -> Unit) : RecyclerView.A
     private class NoticeHolder(private val root: FrameLayout) : RecyclerView.ViewHolder(root) {
         private val ctx = root.context
         private val title = ctx.text("", 14, maxLines = 1)
-        private val date = ctx.text("", 12)
+        private val clock = ctx.icon(R.drawable.ic_tb_clock, UiColors.Grey, 12)
+        private val date = ctx.text("", 11)
         private val badge = NoticeCornerBadge(ctx)
 
         init {
             root.addView(ctx.vertical {
                 addView(ctx.vertical {
-                    padDp(16, 12, 40, 12)
+                    padDp(16, 12)
                     addView(title)
-                    addView(date, lp().apply { topMargin = ctx.dp(4) })
+                    addView(ctx.horizontal {
+                        addView(ctx.spring())
+                        addView(clock, lp(ctx.dp(12), ctx.dp(12)))
+                        addView(date, lp(WRAP, WRAP).apply { leftMargin = ctx.dp(4) })
+                    }, lp().apply { topMargin = ctx.dp(8) })
                 })
                 addView(ctx.divider())
             }, flp(MATCH, WRAP))
-            root.addView(badge, flp(ctx.dp(34), ctx.dp(34), Gravity.BOTTOM or Gravity.END) { bottomMargin = 1 })
+            root.addView(badge, flp(ctx.dp(34), ctx.dp(34), Gravity.BOTTOM or Gravity.START) { bottomMargin = 1 })
             root.background = com.healthplus.app.ui.kit.selectable(ctx)
         }
 
         fun bind(n: Notice, onOpen: (Long) -> Unit) {
             title.text = n.title
             title.setTextColor(if (n.read) READ else UiColors.Title)
-            title.typeface = com.healthplus.app.ui.kit.AppFonts.of(title.context, !n.read)
+            title.typeface = com.healthplus.app.ui.kit.AppFonts.of(ctx, !n.read)
             date.text = n.publishedLabel
-            date.setTextColor(if (n.read) READ else tone(0xFF5F6670.toInt()))
+            val muted = if (n.read) READ else UiColors.Grey
+            date.setTextColor(muted)
+            clock.setIcon(R.drawable.ic_tb_clock, muted)
             badge.bind(n)
             root.onClick { onOpen(n.id) }
         }

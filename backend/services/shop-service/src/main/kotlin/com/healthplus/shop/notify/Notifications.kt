@@ -190,9 +190,12 @@ class NotificationRules(
             "PREFERENTIAL_ADD", "PREFERENTIAL_SET" -> staff("STAFF_PREFERENTIAL", shopId, null)
             "MIN_PRICE_REQUEST" -> staff("STAFF_MIN_PRICE", shopId, null, "count" to id?.split(',')?.size)
             "PHOTO_REQUEST_CREATE" -> staff("STAFF_PHOTO", shopId, id, "number" to e.detail)
+            "FILE_UPLOAD" -> staff("STAFF_IMAGE", shopId, id, "name" to e.detail)
             "THREAD_CREATE" -> staff("STAFF_SUGGESTION", shopId, id, "title" to e.detail)
             else -> when {
                 e.action == "AD_REQUEST" -> staff("STAFF_AD", shopId, id, "kind" to e.detail?.substringBefore(' '))
+                e.action == "FILE_APPROVE" && shopId != null -> notifier.toShop(shopId, "IMAGE_APPROVED", mapOf("name" to e.detail), id)
+                e.action == "FILE_REJECT" && shopId != null -> notifier.toShop(shopId, "IMAGE_REJECTED", mapOf("name" to e.detail), id)
                 e.action.startsWith("AD_") && e.action != "AD_REMOVE" && byPlatform && shopId != null ->
                     notifier.toShop(shopId, "AD_STATUS", mapOf("status" to e.action.removePrefix("AD_"), "reason" to e.detail), id)
                 e.action.startsWith("PHOTO_REQUEST_") && byPlatform && shopId != null && e.action.removePrefix("PHOTO_REQUEST_") in PHOTO_STATES ->

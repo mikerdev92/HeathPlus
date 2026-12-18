@@ -1,6 +1,7 @@
 "use client";
 
-import { App, Button, Card, Checkbox, DatePicker, Form, Input, Modal, Popconfirm, Space, Table, Tag, Typography } from "antd";
+import { App, Button, Card, Checkbox, DatePicker, Form, Input, Modal, Popconfirm, Space, Tag, Typography } from "antd";
+import { HpTable } from "@/components/skeletons";
 import type { ColumnsType } from "antd/es/table";
 import dayjs, { type Dayjs } from "dayjs";
 import { useState } from "react";
@@ -112,7 +113,7 @@ export default function NoticesPage() {
       }
     >
       <Input.Search allowClear placeholder={t("notices.search")} style={{ width: 300, marginBottom: 12 }} onSearch={(v) => { setQ(v.trim()); toFirst(); }} />
-      <Table<Notice>
+      <HpTable<Notice>
         rowKey="id"
         columns={columns}
         dataSource={data?.items}

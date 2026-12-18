@@ -49,6 +49,7 @@ data class NoticeNews(
     /** Publication censorship image ad: additional info and contact info sent with the request. */
     val additionalInfo: String? = null,
     val contactInfo: String? = null,
+    val imageUrl: String? = null,
 )
 
 /** Publication censorship image ad positions and the image size (pixels) each needs. */

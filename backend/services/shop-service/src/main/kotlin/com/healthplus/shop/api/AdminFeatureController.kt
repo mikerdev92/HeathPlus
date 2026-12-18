@@ -6,6 +6,10 @@ import com.healthplus.shop.ads.AdDecisionRequest
 import com.healthplus.shop.ads.AdQuery
 import com.healthplus.shop.ads.AdService
 import com.healthplus.shop.ads.AdView
+import com.healthplus.shop.domain.MediaReviewStatus
+import com.healthplus.shop.media.AdminMediaView
+import com.healthplus.shop.media.FileService
+import com.healthplus.shop.media.MediaDecisionRequest
 import com.healthplus.shop.ads.ClassProductDecision
 import com.healthplus.shop.ads.ClassProductQueueView
 import com.healthplus.shop.ads.ClassificationService
@@ -77,6 +81,7 @@ class AdminFeatureController(
     private val preferential: PreferentialService,
     private val extras: ProductExtrasService,
     private val faq: FaqService,
+    private val files: FileService,
 ) {
     @GetMapping("/bills")
     fun bills(
@@ -179,6 +184,21 @@ class AdminFeatureController(
     @Operation(summary = "Accept a request (with the expected shoot date) or start it")
     fun movePhoto(caller: Caller, @PathVariable id: Long, @RequestBody req: PhotoMoveRequest): ApiResponse<PhotoRequestView> =
         ApiResponse.ok(extras.movePhotoRequest(caller.requireStaff(), id, req.status, req.expectedDate))
+
+    @GetMapping("/media")
+    @Operation(summary = "Shop-uploaded pictures waiting for, or already given, an approval")
+    fun media(
+        caller: Caller, @RequestParam(required = false) status: MediaReviewStatus?, @RequestParam(required = false) q: String?,
+        @RequestParam(defaultValue = "1") @Min(1) page: Int, @RequestParam(defaultValue = "20") @Min(1) @Max(100) size: Int,
+    ): ApiResponse<PageResult<AdminMediaView>> {
+        caller.requireStaff()
+        return ApiResponse.ok(files.adminPage(status, q, page, size))
+    }
+
+    @PostMapping("/media/{key:[A-Za-z0-9._-]+}/decide")
+    @Operation(summary = "Approve a picture for products and ads, or reject it with a reason")
+    fun decideMedia(caller: Caller, @PathVariable key: String, @Valid @RequestBody req: MediaDecisionRequest): ApiResponse<AdminMediaView> =
+        ApiResponse.ok(files.decide(caller.requireStaff(), key, req))
 
     @GetMapping("/faq")
     fun faq(caller: Caller): ApiResponse<List<FaqView>> {

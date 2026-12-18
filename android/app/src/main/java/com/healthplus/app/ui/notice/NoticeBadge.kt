@@ -11,25 +11,30 @@ import com.healthplus.app.domain.Notice
 import com.healthplus.app.ui.kit.UiColors
 
 /**
- * Triangle badge for the bottom-right corner of a notice: red "!" for Important, blue "N" for New (unread).
- * Important wins when both apply. Draws nothing for a read, normal notice.
+ * Folded-corner badge at the bottom-left of a notice row. Tiny letters (e.g. IM) instead of "!".
+ * Drawn only for an unread important notice.
  */
 class NoticeCornerBadge(context: Context) : View(context) {
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
     private val mark = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = UiColors.OnColor
         typeface = com.healthplus.app.ui.kit.AppFonts.bold(context)
-        textSize = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 12f, resources.displayMetrics)
-        textAlign = Paint.Align.RIGHT
+        textSize = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 8f, resources.displayMetrics)
+        textAlign = Paint.Align.LEFT
     }
     private val path = Path()
     private var symbol: String? = null
 
     fun bind(notice: Notice) {
-        when {
-            notice.important -> { fill.color = UiColors.PanelRed; symbol = "!"; contentDescription = context.getString(R.string.badge_important) }
-            !notice.read -> { fill.color = UiColors.Blue; symbol = "N"; contentDescription = context.getString(R.string.badge_new) }
-            else -> { symbol = null; contentDescription = null }
+        if (notice.important && !notice.read) {
+            fill.color = UiColors.PanelRed
+            symbol = context.getString(R.string.badge_important_mark)
+            contentDescription = context.getString(R.string.badge_important)
+            visibility = VISIBLE
+        } else {
+            symbol = null
+            contentDescription = null
+            visibility = GONE
         }
         invalidate()
     }
@@ -39,9 +44,12 @@ class NoticeCornerBadge(context: Context) : View(context) {
         val w = width.toFloat()
         val h = height.toFloat()
         path.reset()
-        path.moveTo(w, 0f); path.lineTo(w, h); path.lineTo(0f, h); path.close()
+        path.moveTo(0f, 0f)
+        path.lineTo(0f, h)
+        path.lineTo(w, h)
+        path.close()
         canvas.drawPath(path, fill)
         val d = resources.displayMetrics.density
-        canvas.drawText(s, w - 6 * d, h - 4 * d, mark)
+        canvas.drawText(s, 4 * d, h - 4 * d, mark)
     }
 }

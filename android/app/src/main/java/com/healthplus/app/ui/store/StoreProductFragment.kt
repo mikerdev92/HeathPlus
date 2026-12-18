@@ -5,7 +5,7 @@ import android.view.Gravity
 import android.view.View
 import android.widget.FrameLayout
 import android.widget.LinearLayout
-import android.widget.ProgressBar
+import com.healthplus.app.ui.kit.shimmerProductDetail
 import androidx.fragment.app.viewModels
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
@@ -143,10 +143,10 @@ class StoreProductFragment : MainPageFragment() {
         frame.setHeader(whiteHeader(getString(if (vm.preview) R.string.listing_preview else R.string.sp_detail_title), onBack = { nav.back() }).view)
         body = ctx.vertical { setBackgroundColor(UiColors.PageGrey) }
         footer = ctx.horizontal { setBackgroundColor(UiColors.White); padDp(14, 10, 14, 10) }
-        val spinner = ProgressBar(ctx)
+        val skeleton = ctx.shimmerProductDetail()
         val content = ctx.frame {
             addView(ctx.vScroll(body).apply { setBackgroundColor(UiColors.PageGrey) }, flp())
-            addView(spinner, flp(ctx.dp(40), ctx.dp(40), Gravity.CENTER))
+            addView(skeleton, flp())
         }
         frame.setBody(ctx.vertical {
             addView(content, lp(MATCH, 0, 1f))
@@ -155,7 +155,7 @@ class StoreProductFragment : MainPageFragment() {
         })
         collect(kotlinx.coroutines.flow.combine(vm.loaded, vm.variantId, vm.quantity, vm.busy) { l, v, q, b -> listOf(l, v, q, b) }) {
             val l = vm.loaded.value
-            spinner.visibility = if (l == null) View.VISIBLE else View.GONE
+            skeleton.visibility = if (l == null) View.VISIBLE else View.GONE
             render(l)
         }
         collect(vm.cartCount) { renderFooter(vm.loaded.value?.data) }
@@ -185,10 +185,8 @@ class StoreProductFragment : MainPageFragment() {
         val price = variant?.price ?: p.price
         val stock = variant?.stock ?: p.stock
 
-        body.addView(ctx.frame {
-            setBackgroundColor(UiColors.White)
-            addView(ctx.storeImage(p.kind, p.imageUrl, 96, 0).apply { if (this is android.widget.ImageView) padDp(24, 16, 24, 36) }, flp())
-        }, lp(MATCH, ctx.dp(320)))
+        val gallery = d.images.ifEmpty { listOfNotNull(p.imageUrl) }
+        body.addView(ctx.productImageSlide(p.kind, gallery), lp(MATCH, WRAP))
         val (kindBg, kindFg, _) = kindStyle(p.kind)
         body.addView(ctx.vertical {
             background = ctx.roundedDp(UiColors.White, 24).apply {

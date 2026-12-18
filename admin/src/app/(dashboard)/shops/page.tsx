@@ -1,6 +1,7 @@
 "use client";
 
-import { Button, Card, Dropdown, Input, Rate, Select, Space, Table, Tag, Tooltip } from "antd";
+import { Button, Card, Dropdown, Input, Rate, Select, Space, Tag, Tooltip } from "antd";
+import { HpTable } from "@/components/skeletons";
 import type { ColumnsType } from "antd/es/table";
 import Link from "next/link";
 import { useState } from "react";
@@ -38,7 +39,7 @@ export default function ShopsPage() {
     { title: t("shops.name"), dataIndex: "name", sorter: true, render: (v, s) => <Link href={`/shops/${s.id}`}>{v}</Link> },
     { title: t("shops.owner"), dataIndex: "ownerName", width: 120 },
     { title: t("shops.phone"), dataIndex: "phone", width: 130 },
-    { title: t("shops.address"), dataIndex: "address", ellipsis: true },
+    { title: t("shops.address"), dataIndex: "address", ellipsis: true, render: (v: string, s) => [s.province, s.city, s.district, v].filter(Boolean).join(" · ") },
     {
       title: t("shops.rating"),
       dataIndex: "rating",
@@ -114,7 +115,7 @@ export default function ShopsPage() {
           options={[{ value: "running", label: t("shops.running") }, { value: "stopped", label: t("shops.stopped") }]}
         />
       </Space>
-      <Table<Shop>
+      <HpTable<Shop>
         rowKey="id"
         columns={columns}
         dataSource={data?.items}

@@ -40,7 +40,9 @@ import com.healthplus.app.ui.kit.horizontal
 import com.healthplus.app.ui.kit.icon
 import com.healthplus.app.ui.kit.lp
 import com.healthplus.app.ui.kit.onClick
+import com.healthplus.app.ui.kit.ShimmerKind
 import com.healthplus.app.ui.kit.padDp
+import com.healthplus.app.ui.kit.shimmerRows
 import com.healthplus.app.ui.kit.pressable
 import com.healthplus.app.ui.kit.roundedDp
 import com.healthplus.app.ui.kit.selectable
@@ -202,8 +204,9 @@ class OrderProcessingFragment : OpsPageFragment() {
         val key = listOf(s.tab, s.sub, s.query, s.selected, s.from, s.to, s.exportStatus)
         val same = key == lastKey
         lastKey = key
+        val shown = if (s.loading && rows.isEmpty()) requireContext().shimmerRows(ShimmerKind.ORDER, 6) else rows
         val tail = if (rows.isEmpty() && !s.loading) listOf<() -> View>({ emptyRow(getString(R.string.wh_empty)) }) else emptyList()
-        lazy.submit(emptyList(), rows, tail, same)
+        lazy.submit(emptyList(), shown, tail, same)
         renderBottom(s)
     }
 

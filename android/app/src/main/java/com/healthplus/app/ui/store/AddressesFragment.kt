@@ -7,7 +7,8 @@ import android.view.Gravity
 import android.view.View
 import android.widget.EditText
 import android.widget.LinearLayout
-import android.widget.ProgressBar
+import com.healthplus.app.ui.kit.ShimmerKind
+import com.healthplus.app.ui.kit.shimmer
 import androidx.appcompat.widget.AppCompatCheckBox
 import androidx.fragment.app.viewModels
 import androidx.lifecycle.ViewModel
@@ -18,7 +19,10 @@ import com.healthplus.app.data.remote.Loaded
 import com.healthplus.app.data.remote.shop.AddressBodyDto
 import com.healthplus.app.data.remote.shop.AddressDto
 import com.healthplus.app.data.store.StoreRepository
+import com.healthplus.app.data.shop.ShootRegions
 import com.healthplus.app.ui.common.confirmPopup
+import com.healthplus.app.ui.common.locationLabel
+import com.healthplus.app.ui.common.locationPicker
 import com.healthplus.app.ui.kit.MATCH
 import com.healthplus.app.ui.kit.UiColors
 import com.healthplus.app.ui.kit.WRAP
@@ -111,7 +115,7 @@ class AddressesFragment : MainPageFragment() {
         collect(vm.loaded) { l ->
             list.removeAllViews()
             if (l == null) {
-                list.addView(ProgressBar(ctx), lp(ctx.dp(40), ctx.dp(40)).apply { gravity = Gravity.CENTER_HORIZONTAL; topMargin = ctx.dp(60) })
+                list.addView(ctx.shimmer(ShimmerKind.LIST, 4))
                 return@collect
             }
             offline.showOffline(if (l.fromCache) l.savedAt else null)
@@ -147,11 +151,11 @@ class AddressesFragment : MainPageFragment() {
                 addView(ctx.text(a.phone, 14, UiColors.Grey, maxLines = 1), lp(0, WRAP, 1f).apply { leftMargin = ctx.dp(10) })
                 if (a.isDefault) addView(ctx.chip(getString(R.string.ad_default), UiColors.Blue, UiColors.SoftBlue, sizeSp = 11))
             })
-            addView(ctx.text(listOfNotNull(a.address, a.building).joinToString(", "), 13, UiColors.Title), lp().apply { topMargin = ctx.dp(4) })
+            addView(ctx.text(listOfNotNull(listOfNotNull(a.province, a.city, a.district).joinToString(" / ").ifEmpty { null }, a.address, a.building).joinToString(", "), 13, UiColors.Title), lp().apply { topMargin = ctx.dp(4) })
             addView(ctx.horizontal {
                 gravity = Gravity.END or Gravity.CENTER_VERTICAL
                 if (!a.isDefault) addView(link(R.string.ad_set_default) {
-                    vm.save(a.id, AddressBodyDto(a.name, a.phone, a.address, a.building, true)) { ctx.toastFailure(it) }
+                    vm.save(a.id, AddressBodyDto(a.name, a.phone, a.address, a.country, a.province, a.city, a.district, a.building, true)) { ctx.toastFailure(it) }
                 })
                 addView(link(R.string.edit) { edit(a) })
                 addView(link(R.string.delete) {
@@ -180,14 +184,31 @@ class AddressesFragment : MainPageFragment() {
         val phone = field(R.string.ad_phone, a?.phone, InputType.TYPE_CLASS_PHONE, 11).mobileInput()
         val address = field(R.string.ad_address, a?.address, max = 300)
         val building = field(R.string.ad_building, a?.building, max = 200)
+        var location = ShootRegions.find(a?.province, a?.city, a?.district)
+        val locationValue = ctx.text(if (location.size == 3) location.locationLabel(ctx) else getString(R.string.address_select), 14, if (location.size == 3) UiColors.Title else UiColors.Grey)
+        val locationBox = ctx.inputBox(locationValue).apply {
+            onClick {
+                track(ctx.locationPicker(location) { picked ->
+                    location = picked
+                    locationValue.text = picked.locationLabel(ctx)
+                    locationValue.setTextColor(UiColors.Title)
+                })
+            }
+        }
         val boxes = listOf(name, phone, address, building).map { ctx.inputBox(it) }
         val default = AppCompatCheckBox(ctx).apply { isChecked = a?.isDefault ?: false; text = getString(R.string.ad_make_default); typeface = com.healthplus.app.ui.kit.AppFonts.of(ctx, false) }
         val error = ctx.text("", 12, UiColors.Price).apply { visibility = View.GONE }
         val form = ctx.vertical {
-            listOf(R.string.ad_name, R.string.ad_phone, R.string.ad_address, R.string.ad_building).forEachIndexed { i, label ->
-                addView(ctx.text(getString(label), 13, UiColors.Title, bold = true), lp().apply { if (i > 0) topMargin = ctx.dp(10) })
-                addView(boxes[i], lp().apply { topMargin = ctx.dp(4) })
-            }
+            addView(ctx.text(getString(R.string.ad_name), 13, UiColors.Title, bold = true))
+            addView(boxes[0], lp().apply { topMargin = ctx.dp(4) })
+            addView(ctx.text(getString(R.string.ad_phone), 13, UiColors.Title, bold = true), lp().apply { topMargin = ctx.dp(10) })
+            addView(boxes[1], lp().apply { topMargin = ctx.dp(4) })
+            addView(ctx.text(getString(R.string.address_select), 13, UiColors.Title, bold = true), lp().apply { topMargin = ctx.dp(10) })
+            addView(locationBox, lp().apply { topMargin = ctx.dp(4) })
+            addView(ctx.text(getString(R.string.ad_address), 13, UiColors.Title, bold = true), lp().apply { topMargin = ctx.dp(10) })
+            addView(boxes[2], lp().apply { topMargin = ctx.dp(4) })
+            addView(ctx.text(getString(R.string.ad_building), 13, UiColors.Title, bold = true), lp().apply { topMargin = ctx.dp(10) })
+            addView(boxes[3], lp().apply { topMargin = ctx.dp(4) })
             addView(default, lp().apply { topMargin = ctx.dp(8) })
             addView(error)
         }
@@ -195,14 +216,16 @@ class AddressesFragment : MainPageFragment() {
             val n = name.text.toString().trim()
             val p = phone.text.toString().trim()
             val ad = address.text.toString().trim()
+            val locBad = location.size != 3
             val problems = listOf(n.isEmpty(), !com.healthplus.app.domain.Validation.MOBILE.matches(p), ad.isEmpty(), false)
             problems.forEachIndexed { i, bad -> boxes[i].setError(bad) }
-            if (problems.any { it }) {
-                error.text = getString(if (problems[1] && !problems[0] && !problems[2]) R.string.ad_phone_invalid else R.string.ad_required)
+            locationBox.setError(locBad)
+            if (problems.any { it } || locBad) {
+                error.text = getString(if (locBad) R.string.addr_required else if (problems[1] && !problems[0] && !problems[2]) R.string.ad_phone_invalid else R.string.ad_required)
                 error.visibility = View.VISIBLE
                 return@formDialog
             }
-            vm.save(a?.id, AddressBodyDto(n, p, ad, building.text.toString().trim().ifEmpty { null }, default.isChecked)) { r ->
+            vm.save(a?.id, AddressBodyDto(n, p, ad, country = "China", province = location[0].en, city = location[1].en, district = location[2].en, building = building.text.toString().trim().ifEmpty { null }, isDefault = default.isChecked)) { r ->
                 if (r is ApiResult.Success) {
                     dialog.dismiss()
                     // Added from checkout: use it for the order.

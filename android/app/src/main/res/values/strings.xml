@@ -77,6 +77,7 @@
     <string name="previous_notice">Previous notice</string>
     <string name="next_notice">Next notice</string>
     <string name="badge_important">Important</string>
+    <string name="badge_important_mark">IM</string>
     <string name="badge_new">New</string>
     <string name="no_notices">No notices yet.</string>
     <string name="no_search_results">No notices match your search.</string>
@@ -943,6 +944,9 @@
     <string name="img_days">Display days</string>
     <string name="img_days_hint">You have to set at least 1 day.</string>
     <string name="img_err_position">Select the ad position.</string>
+    <string name="img_picture">Approved picture</string>
+    <string name="img_err_picture">Choose an approved picture from Files.</string>
+    <string name="img_no_approved">No approved pictures yet. Upload or take one in Files and wait for approval.</string>
     <string name="img_bill_payment">Payment</string>
     <string name="img_position">Ad position</string>
     <string name="img_bill">Bill</string>
@@ -1482,9 +1486,13 @@
     <string name="shoot_description_hint">What should be shot, and anything else we should know</string>
     <string name="shoot_prepare">Please prepare the shooting environment in advance: backdrop paper, lighting, stands and other supports.</string>
     <string name="address_select">Select address</string>
+    <string name="address_country">Country</string>
     <string name="address_province">Province</string>
     <string name="address_city">City</string>
     <string name="address_district">District</string>
+    <string name="address_search">Search</string>
+    <string name="address_none">No matching places</string>
+    <string name="addr_required">Choose province, city and district</string>
     <string name="shoot_edit_title">Edit Shoot Request</string>
     <string name="shoot_saved">Shoot request saved</string>
     <string name="photo_request_sent">Photography request submitted</string>
@@ -2579,6 +2587,19 @@
     <!-- Files -->
     <string name="menu_files">Files</string>
     <string name="fl_upload">Upload a file</string>
+    <string name="fl_take_photo">Take a photo</string>
+    <string name="fl_camera_denied">Camera permission is needed to take a picture.</string>
+    <string name="fl_no_camera">No camera app is available on this device.</string>
+    <string name="fl_pending_n">Waiting %1$d</string>
+    <string name="fl_review">Review</string>
+    <string name="fl_status_pending">Waiting for approval</string>
+    <string name="fl_status_approved">Approved</string>
+    <string name="fl_status_rejected">Rejected</string>
+    <string name="fl_reject_reason">Reject reason</string>
+    <string name="fl_uploaded_pending">Submitted for approval</string>
+    <string name="error_image_not_approved">Only pictures the admin has approved can be used on products and ads.</string>
+    <string name="error_too_many_images">A product can show at most 8 pictures.</string>
+    <string name="error_image_required">Choose an approved picture.</string>
     <string name="fl_all_n">All %1$d</string>
     <string name="fl_pictures_n">Pictures %1$d</string>
     <string name="fl_pdfs_n">PDFs %1$d</string>

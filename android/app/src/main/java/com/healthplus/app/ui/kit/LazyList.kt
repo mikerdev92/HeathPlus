@@ -5,7 +5,6 @@ import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.widget.LinearLayout
-import android.widget.ProgressBar
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 
@@ -95,8 +94,7 @@ class LazyList(
             }
             if (viewType == SPINNER) {
                 root.gravity = Gravity.CENTER_HORIZONTAL
-                root.padDp(0, 12)
-                root.addView(ProgressBar(ctx), LinearLayout.LayoutParams(ctx.dp(24), ctx.dp(24)))
+                root.addView(ctx.shimmerFooter())
             }
             return Holder(root)
         }

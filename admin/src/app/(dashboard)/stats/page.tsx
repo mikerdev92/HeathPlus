@@ -1,7 +1,8 @@
 "use client";
 
 import { DownloadOutlined, LineChartOutlined, ReloadOutlined } from "@ant-design/icons";
-import { App, Button, Card, Col, Input, Row, Select, Space, Statistic, Table, Tooltip, Typography } from "antd";
+import { App, Button, Card, Col, Input, Row, Select, Space, Statistic, Tooltip, Typography } from "antd";
+import { HpTable, SkelBox } from "@/components/skeletons";
 import type { ColumnsType } from "antd/es/table";
 import Link from "next/link";
 import { useState } from "react";
@@ -112,21 +113,31 @@ export default function ShopStatsPage() {
       </Space>
 
       <Row gutter={[16, 16]}>
-        {[
-          { title: t("stats.shopsCol"), value: tot?.shops ?? 0, foot: t("stats.activeOf", { n: tot?.activeShops ?? 0 }) },
-          { title: t("dashboard.submitted"), value: tot?.submitted ?? 0, foot: t("dashboard.items", { n: (tot?.items ?? 0).toLocaleString() }) },
-          { title: t("dashboard.completed"), value: tot?.completed ?? 0 },
-          { title: t("dashboard.canceled"), value: tot?.canceled ?? 0, foot: tot?.submitted ? pct(tot.canceled / tot.submitted) : undefined },
-          { title: t("dashboard.turnover"), value: money(tot?.turnover ?? 0) },
-          { title: t("dashboard.deliveryFee"), value: money(tot?.deliveryFees ?? 0) },
-        ].map((k) => (
-          <Col key={k.title} xs={12} md={8} xl={4}>
-            <Card size="small" loading={loading && !data}>
-              <Statistic title={k.title} value={k.value} />
-              {k.foot && <Typography.Text type="secondary">{k.foot}</Typography.Text>}
-            </Card>
-          </Col>
-        ))}
+        {!data
+          ? Array.from({ length: 6 }, (_, i) => (
+              <Col key={i} xs={12} md={8} xl={4}>
+                <div className="hp-skel-card">
+                  <SkelBox width="50%" height={12} />
+                  <div style={{ height: 12 }} />
+                  <SkelBox width="70%" height={28} />
+                </div>
+              </Col>
+            ))
+          : [
+              { title: t("stats.shopsCol"), value: tot?.shops ?? 0, foot: t("stats.activeOf", { n: tot?.activeShops ?? 0 }) },
+              { title: t("dashboard.submitted"), value: tot?.submitted ?? 0, foot: t("dashboard.items", { n: (tot?.items ?? 0).toLocaleString() }) },
+              { title: t("dashboard.completed"), value: tot?.completed ?? 0 },
+              { title: t("dashboard.canceled"), value: tot?.canceled ?? 0, foot: tot?.submitted ? pct(tot.canceled / tot.submitted) : undefined },
+              { title: t("dashboard.turnover"), value: money(tot?.turnover ?? 0) },
+              { title: t("dashboard.deliveryFee"), value: money(tot?.deliveryFees ?? 0) },
+            ].map((k) => (
+              <Col key={k.title} xs={12} md={8} xl={4}>
+                <Card size="small">
+                  <Statistic title={k.title} value={k.value} />
+                  {k.foot && <Typography.Text type="secondary">{k.foot}</Typography.Text>}
+                </Card>
+              </Col>
+            ))}
       </Row>
 
       <Card
@@ -146,7 +157,7 @@ export default function ShopStatsPage() {
           </Space>
         }
       >
-        <Table<ShopStatsRow>
+        <HpTable<ShopStatsRow>
           rowKey="shopId"
           size="small"
           loading={loading}

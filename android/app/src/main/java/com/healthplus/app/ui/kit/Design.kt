@@ -12,11 +12,6 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.annotation.DrawableRes
 import androidx.core.view.ViewCompat
-import com.bumptech.glide.Glide
-import com.bumptech.glide.load.resource.bitmap.FitCenter
-import com.bumptech.glide.load.resource.bitmap.RoundedCorners
-import com.bumptech.glide.load.resource.drawable.DrawableTransitionOptions
-import com.healthplus.app.BuildConfig
 
 /*
  * The app's design language on top of ViewKit: gradients, soft shadows, rounded cards, section titles and
@@ -65,10 +60,19 @@ fun View.asPressableCard(radiusDp: Number = CARD_RADIUS, elevationDp: Number = 2
     elevate(elevationDp)
 }
 
-/** Thin shadow line under a white header (instead of a hard divider). */
-fun Context.headerShadow(): View = View(this).apply {
-    background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(0x14000000, 0x00000000))
-    layoutParams = LinearLayout.LayoutParams(MATCH, dp(4))
+/** Height of the opacity fade under the header and above the navigation bar. */
+const val EDGE_SHADOW_DP = 12
+
+/**
+ * Opacity fade at the edges of the page: under the header ([down] = true) and above the
+ * navigation bar ([down] = false). Same strength so both ends match.
+ */
+fun Context.edgeShadow(down: Boolean): View = View(this).apply {
+    val dark = 0x3A000000
+    background = GradientDrawable(
+        GradientDrawable.Orientation.TOP_BOTTOM,
+        if (down) intArrayOf(dark, 0) else intArrayOf(0, dark),
+    )
 }
 
 /** Round soft-coloured badge holding an icon (category tiles, list rows, empty states). */
@@ -109,30 +113,17 @@ fun Context.tag(label: String, fg: Int, bg: Int): TextView = text(label, 10, fg,
 }
 
 /**
- * Pictures from the API are stored as paths ("/api/shop/media/…"); they are fetched from the API's host.
- * Full URLs are used as they are.
+ * A product picture: the whole package on white (fit, not cropped), rounded. Lists load only the
+ * small thumbnail; medium/large views show that thumbnail immediately then crossfade the sharper file.
  */
-fun mediaUrl(url: String?): String? = when {
-    url.isNullOrBlank() -> null
-    url.startsWith("/") -> BuildConfig.API_BASE_URL.trimEnd('/') + url
-    else -> url
-}
-
-/**
- * A product picture: the whole package on white (fit, not cropped), rounded, fading in. Product photos are
- * square packshots on white, so fitting keeps the brand and name readable.
- */
-fun Context.productPhoto(url: String?, radiusDp: Int = 12, paddingDp: Int = 6): ImageView = ImageView(this).apply {
-    scaleType = ImageView.ScaleType.FIT_CENTER
+fun Context.productPhoto(
+    url: String?,
+    radiusDp: Int = 12,
+    paddingDp: Int = 6,
+    size: PhotoSize = PhotoSize.SMALL,
+    scale: PhotoScale = PhotoScale.FIT,
+): ImageView = ImageView(this).apply {
     setBackgroundColor(UiColors.White)
     padDp(paddingDp)
-    val resolved = mediaUrl(url)
-    if (resolved != null) {
-        // Glide's RoundedCorners refuses a radius of 0 (it throws), so square pictures (e.g. the product page's
-        // full-width photo) are only fitted.
-        val request = Glide.with(this).load(resolved)
-        (if (radiusDp > 0) request.transform(FitCenter(), RoundedCorners(dp(radiusDp))) else request.transform(FitCenter()))
-            .transition(DrawableTransitionOptions.withCrossFade())
-            .into(this)
-    }
+    loadPhoto(url, size, radiusDp, scale)
 }

@@ -150,6 +150,7 @@ class ProductExtrasService(
     private val em: EntityManager,
     private val audit: Auditor,
     private val clock: Clock,
+    private val files: com.healthplus.shop.media.FileService,
 ) {
     // ---- Trash classifications ----
 
@@ -433,6 +434,8 @@ class ProductExtrasService(
                 ProductVariant(v.spec, v.swatch, c?.price ?: v.price, c?.stock?.takeIf { it > 0 } ?: 1, i)
             }.toMutableList()
             products.save(copy)
+            files.copyImages(src.id!!, copy.id!!)
+            copy
         }
         audit.record(caller, "PRODUCT_DUPLICATE", "Product", created.joinToString(",") { it.id.toString() }, shopId, "from=" + req.items.joinToString(",") { it.productId.toString() })
         return DuplicateResult(created.map { it.view() })

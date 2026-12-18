@@ -1,6 +1,7 @@
 "use client";
 
-import { Card, DatePicker, Input, InputNumber, Select, Space, Table, Typography } from "antd";
+import { Card, DatePicker, Input, InputNumber, Select, Space, Typography } from "antd";
+import { HpTable } from "@/components/skeletons";
 import type { ColumnsType } from "antd/es/table";
 import type { Dayjs } from "dayjs";
 import { useState } from "react";
@@ -65,7 +66,7 @@ export default function AuditPage() {
         <InputNumber placeholder={t("common.shopId")} min={1} style={{ width: 120 }} value={shopId} onChange={(v) => { setShopId(v); toFirst(); }} />
         <DatePicker.RangePicker value={range} onChange={(v) => { setRange(v); toFirst(); }} />
       </Space>
-      <Table<AuditEntry>
+      <HpTable<AuditEntry>
         rowKey="id"
         size="small"
         columns={columns}

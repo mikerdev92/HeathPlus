@@ -7,6 +7,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.healthplus.app.R
+import com.healthplus.app.data.shop.ShootRegions
 import com.healthplus.app.data.shop.ShopRepository
 import com.healthplus.app.domain.PhotoRequest
 import com.healthplus.app.domain.PhotoStatus
@@ -22,8 +23,8 @@ import kotlinx.coroutines.flow.stateIn
 import javax.inject.Inject
 
 /**
- * The "Request for a Shoot" form as typed. [kind] is a [ProductKind] name or ""; [address] is the chosen
- * province, city and district (complete when it has all three).
+ * The "Request for a Shoot" form as typed. [kind] is a [ProductKind] name or ""; [address] is
+ * [province, city, district] (complete when it has all three).
  */
 data class ShootForm(
     val productCount: String = "",
@@ -90,14 +91,12 @@ class PhotographyViewModel @Inject constructor(
         _shoot.value = shootOriginal
     }
 
-    /** "Guangdong / Shenzhen / Nanshan" back to its province, city and district (empty when not found). */
+    /** "Guangdong / Shenzhen / Nanshan" (or a leading China) back to [province, city, district]. */
     private fun regionPath(address: String): List<Region> {
-        val names = address.split(" / ")
-        if (names.size != 3) return emptyList()
-        val p = shop.regions().firstOrNull { it.en == names[0] } ?: return emptyList()
-        val c = p.children.firstOrNull { it.en == names[1] } ?: return emptyList()
-        val d = c.children.firstOrNull { it.en == names[2] } ?: return emptyList()
-        return listOf(p, c, d)
+        val names = address.split(" / ").map { it.trim() }.filter { it.isNotEmpty() }
+        val rest = if (names.firstOrNull() == ShootRegions.CHINA.en) names.drop(1) else names
+        if (rest.size < 3) return emptyList()
+        return ShootRegions.find(rest[0], rest[1], rest[2]).takeIf { it.size == 3 }.orEmpty()
     }
 
     fun regions(): List<Region> = shop.regions()

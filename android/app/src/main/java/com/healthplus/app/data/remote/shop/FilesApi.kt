@@ -28,6 +28,7 @@ interface FilesApi {
     @Streaming @GET("api/shop/files/{key}/content") suspend fun content(@Path("key") key: String): Response<ResponseBody>
     @PUT("api/shop/listings/{id}/picture") suspend fun setPicture(@Path("id") id: Long, @Body body: PictureBody): ApiEnvelope<Unit?>
     @DELETE("api/shop/listings/{id}/picture") suspend fun removePicture(@Path("id") id: Long): ApiEnvelope<Unit?>
+    @DELETE("api/shop/listings/{id}/pictures/{key}") suspend fun removeOnePicture(@Path("id") id: Long, @Path("key") key: String): ApiEnvelope<Unit?>
 }
 
 @Serializable
@@ -38,6 +39,7 @@ data class FilesSummaryDto(val files: Int = 0, val images: Int = 0, val pdfs: In
 data class ShopFileDto(
     val key: String, val name: String, val kind: String, val contentType: String, val size: Int, val uploadedAt: String,
     val uploader: String? = null, val url: String, val usedBy: Int = 0,
+    val reviewStatus: String = "APPROVED", val rejectReason: String? = null,
 )
 
 @Serializable data class FileProductDto(val id: Long, val productNo: String, val name: String)

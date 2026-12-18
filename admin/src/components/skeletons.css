@@ -1,0 +1,115 @@
+@keyframes hp-shimmer {
+  0% {
+    background-position: 100% 0;
+  }
+  100% {
+    background-position: -100% 0;
+  }
+}
+
+.hp-skel {
+  background-image: linear-gradient(90deg, var(--hp-skel-base, #e6ebf2) 0%, var(--hp-skel-shine, #f7f9fc) 45%, var(--hp-skel-base, #e6ebf2) 90%);
+  background-size: 200% 100%;
+  background-color: var(--hp-skel-base, #e6ebf2);
+  animation: hp-shimmer 1.4s ease-in-out infinite;
+  pointer-events: none;
+}
+
+:root[data-theme="dark"] .hp-skel {
+  background-image: linear-gradient(90deg, #1f1f1f 0%, #2e2e2e 45%, #1f1f1f 90%);
+  background-color: #1f1f1f;
+}
+
+.hp-skel-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 100%;
+}
+
+.hp-skel-row {
+  display: grid;
+  gap: 12px;
+}
+
+.hp-skel-stats {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.hp-skel-charts {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.hp-skel-card {
+  background: var(--hp-surface);
+  border: 1px solid var(--hp-split);
+  border-radius: 8px;
+  padding: 16px;
+}
+
+.hp-skel-list-row {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--hp-split);
+}
+
+.hp-skel-table-head,
+.hp-skel-table-row {
+  grid-template-columns: repeat(auto-fit, minmax(80px, 1fr));
+  align-items: center;
+  padding: 12px 8px;
+  border-bottom: 1px solid var(--hp-split);
+}
+
+.hp-skel-table-head {
+  background: var(--hp-hover);
+  border-radius: 8px 8px 0 0;
+}
+
+.hp-skel-layout {
+  display: flex;
+  min-height: 100vh;
+  background: var(--hp-bg-layout);
+}
+
+.hp-skel-sider {
+  width: 232px;
+  padding: 24px 16px;
+  background: var(--hp-surface);
+  border-right: 1px solid var(--hp-split);
+}
+
+.hp-skel-main {
+  flex: 1;
+  min-width: 0;
+}
+
+.hp-skel-top {
+  height: 64px;
+  display: flex;
+  align-items: center;
+  padding: 0 24px;
+  background: var(--hp-surface);
+}
+
+.hp-skel-body {
+  padding: 24px;
+}
+
+@media (max-width: 991px) {
+  .hp-skel-stats,
+  .hp-skel-charts {
+    grid-template-columns: 1fr;
+  }
+  .hp-skel-sider {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hp-skel {
+    animation: none;
+  }
+}

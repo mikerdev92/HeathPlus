@@ -77,6 +77,7 @@
     <string name="previous_notice">上一条公告</string>
     <string name="next_notice">下一条公告</string>
     <string name="badge_important">重要</string>
+    <string name="badge_important_mark">重</string>
     <string name="badge_new">新</string>
     <string name="no_notices">暂无公告。</string>
     <string name="no_search_results">没有符合搜索条件的公告。</string>
@@ -921,6 +922,9 @@
     <string name="img_days">展示天数</string>
     <string name="img_days_hint">展示天数至少为 1 天。</string>
     <string name="img_err_position">请选择广告位置。</string>
+    <string name="img_picture">已审核图片</string>
+    <string name="img_err_picture">请从文件中选择一张已审核通过的图片。</string>
+    <string name="img_no_approved">还没有已审核的图片。请在「文件」中上传或拍摄，等待审核通过后再使用。</string>
     <string name="img_bill_payment">支付方式</string>
     <string name="img_position">广告位置</string>
     <string name="img_bill">账单</string>
@@ -1440,9 +1444,13 @@
     <string name="shoot_description_hint">需要拍摄的内容及其他注意事项</string>
     <string name="shoot_prepare">请提前准备好拍摄环境：背景纸、灯光、支架等支撑物。</string>
     <string name="address_select">选择地址</string>
+    <string name="address_country">国家</string>
     <string name="address_province">省</string>
     <string name="address_city">市</string>
     <string name="address_district">区</string>
+    <string name="address_search">搜索</string>
+    <string name="address_none">没有匹配的地点</string>
+    <string name="addr_required">请选择省、市和区</string>
     <string name="shoot_edit_title">编辑拍摄申请</string>
     <string name="shoot_saved">拍摄申请已保存</string>
     <string name="photo_request_sent">拍摄申请已提交</string>
@@ -2534,6 +2542,19 @@
     <!-- Files -->
     <string name="menu_files">文件</string>
     <string name="fl_upload">上传文件</string>
+    <string name="fl_take_photo">拍照</string>
+    <string name="fl_camera_denied">拍照需要相机权限。</string>
+    <string name="fl_no_camera">此设备没有可用的相机应用。</string>
+    <string name="fl_pending_n">待审核 %1$d</string>
+    <string name="fl_review">审核</string>
+    <string name="fl_status_pending">待审核</string>
+    <string name="fl_status_approved">已通过</string>
+    <string name="fl_status_rejected">已拒绝</string>
+    <string name="fl_reject_reason">拒绝原因</string>
+    <string name="fl_uploaded_pending">已提交审核</string>
+    <string name="error_image_not_approved">只有管理员审核通过的图片才能用于商品和广告。</string>
+    <string name="error_too_many_images">一个商品最多 8 张图片。</string>
+    <string name="error_image_required">请选择一张已审核的图片。</string>
     <string name="fl_all_n">全部 %1$d</string>
     <string name="fl_pictures_n">图片 %1$d</string>
     <string name="fl_pdfs_n">PDF %1$d</string>

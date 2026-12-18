@@ -63,7 +63,7 @@ enum class MessageSender { SHOP, OTHER }
 enum class MessageReview { PENDING, APPROVED, REJECTED }
 
 /** Date ranges of the Home charts. */
-enum class DateRange { TODAY, YESTERDAY, LAST_7_DAYS, THIS_WEEK, THIS_MONTH, LAST_30_DAYS, LAST_90_DAYS, CUSTOM }
+enum class DateRange { TODAY, YESTERDAY, LAST_7_DAYS, THIS_WEEK, THIS_MONTH, LAST_30_DAYS, LAST_90_DAYS, THIS_YEAR, LAST_YEAR, CUSTOM }
 
 /** Period filter of the History pages. */
 enum class HistoryPeriod { ALL, TODAY, THIS_WEEK, THIS_MONTH, LAST_30_DAYS }
@@ -92,6 +92,9 @@ enum class LowestPosition(val perDay: java.math.BigDecimal) {
 enum class PriceRequestStatus { SUBMITTED, REJECTED }
 
 enum class PhotoStatus { SUBMITTED, ACCEPTED, PROGRESSING }
+
+/** Shop-uploaded pictures: pending until an admin approves them for products and ads. */
+enum class MediaReviewStatus { PENDING, APPROVED, REJECTED }
 
 enum class AdKind(val isImage: Boolean, val censorship: Boolean) {
     NEWS(false, false), IMAGE(true, false), CENSOR_NEWS(false, true), CENSOR_IMAGE(true, true),

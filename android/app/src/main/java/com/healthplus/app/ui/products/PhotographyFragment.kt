@@ -29,6 +29,7 @@ import com.healthplus.app.R
 import com.healthplus.app.domain.PhotoRequest
 import com.healthplus.app.domain.PhotoStatus
 import com.healthplus.app.ui.common.confirmPopup
+import com.healthplus.app.ui.common.locationPicker
 import com.healthplus.app.ui.kit.LazyList
 import com.healthplus.app.ui.kit.MATCH
 import com.healthplus.app.ui.kit.UiColors
@@ -44,7 +45,9 @@ import com.healthplus.app.ui.kit.horizontal
 import com.healthplus.app.ui.kit.icon
 import com.healthplus.app.ui.kit.lp
 import com.healthplus.app.ui.kit.onClick
+import com.healthplus.app.ui.kit.ShimmerKind
 import com.healthplus.app.ui.kit.padDp
+import com.healthplus.app.ui.kit.shimmerRows
 import com.healthplus.app.ui.kit.pressable
 import com.healthplus.app.ui.kit.selectable
 import com.healthplus.app.ui.kit.text
@@ -90,7 +93,7 @@ class PhotographyFragment : MainPageFragment() {
                 })
             }, lp(MATCH, 0, 1f))
         })
-        collect(vm.requests) { render() }
+        collect(kotlinx.coroutines.flow.combine(vm.requests, vm.sync) { _, _ -> }) { render() }
         // Reopen the shoot request modal after rotation (its values are kept in the view model).
         if (vm.shootOpen) showShootModal()
     }
@@ -111,7 +114,9 @@ class PhotographyFragment : MainPageFragment() {
         // Only the rows on screen are built; more load as the list scrolls (see LazyList).
         val same = status == lastStatus
         lastStatus = status
-        if (requests.isEmpty()) {
+        if (requests.isEmpty() && vm.sync.value.loading) {
+            lazy.submit(emptyList(), ctx.shimmerRows(ShimmerKind.LIST, 6), emptyList(), same)
+        } else if (requests.isEmpty()) {
             lazy.submit(listOf { ctx.text(getString(R.string.photo_empty), 14, UiColors.Grey) { padDp(0, 24) } }, emptyList(), emptyList(), same)
         } else {
             lazy.submit(emptyList(), requests.map { r -> { requestRow(r) } }, emptyList(), same)
@@ -281,7 +286,12 @@ class PhotographyFragment : MainPageFragment() {
             addView(fieldLabel(R.string.shoot_quantity, required = true))
             addView(quantityBox); addView(quantityError)
             addView(fieldLabel(R.string.shoot_address, required = true))
-            addView(selectBox(addressValue) { showAddressSheet { refresh() } })
+            addView(selectBox(addressValue) {
+                track(ctx.locationPicker(vm.shoot.value.address) { path ->
+                    vm.updateShoot { copy(address = path) }
+                    refresh()
+                })
+            })
             addView(fieldLabel(R.string.shoot_building))
             addView(textField(f.building, R.string.shoot_building_hint, 100) { vm.updateShoot { copy(building = it) } })
             addView(fieldLabel(R.string.shoot_way))
@@ -386,70 +396,6 @@ class PhotographyFragment : MainPageFragment() {
             }
             addView(View(ctx), lp(MATCH, dp(12)))
         }
-        sheet = track(ctx.bottomSheet(content))
-    }
-
-    /**
-     * Address in three steps in one bottom sheet: Province, then City, then District. The steps at the top show
-     * what is picked so far; tapping one goes back to that level. Picking a district sets the address.
-     */
-    private fun showAddressSheet(onPicked: () -> Unit) {
-        val ctx = requireContext()
-        lateinit var sheet: android.app.Dialog
-        // Picked so far (starts from the current address, so it can be changed one level at a time).
-        val path = vm.shoot.value.address.toMutableList()
-        var level = if (path.size == 3) 2 else path.size
-        val steps = ctx.horizontal { padDp(8, 0) }
-        val options = ctx.vertical()
-        val levels = listOf(R.string.address_province, R.string.address_city, R.string.address_district)
-
-        fun render() {
-            steps.removeAllViews()
-            for (l in 0..minOf(path.size, 2)) {
-                val on = l == level
-                val name = path.getOrNull(l)?.let(::regionName) ?: getString(levels[l])
-                steps.addView(ctx.vertical {
-                    gravity = Gravity.CENTER_HORIZONTAL
-                    background = selectable(ctx)
-                    padDp(10, 0)
-                    onClick { level = l; render() }
-                    addView(ctx.text(name, 14, if (on) UiColors.Blue else UiColors.Title, bold = on, maxLines = 1) { padDp(0, 12) }, lp(WRAP, WRAP))
-                    addView(View(ctx).apply { setBackgroundColor(if (on) UiColors.Blue else 0) }, lp(MATCH, dp(2)))
-                }, lp(WRAP, WRAP))
-            }
-            options.removeAllViews()
-            val choices = if (level == 0) vm.regions() else path[level - 1].children
-            choices.forEachIndexed { i, region ->
-                if (i > 0) options.addView(ctx.divider())
-                val on = path.getOrNull(level) == region
-                options.addView(ctx.horizontal {
-                    padDp(16, 14)
-                    background = selectable(ctx)
-                    onClick {
-                        // Choosing at a level clears the levels below it.
-                        while (path.size > level) path.removeAt(path.size - 1)
-                        path += region
-                        if (level == 2) {
-                            vm.updateShoot { copy(address = path.toList()) }
-                            onPicked()
-                            sheet.dismiss()
-                        } else {
-                            level++
-                            render()
-                        }
-                    }
-                    addView(ctx.text(regionName(region), 15, if (on) UiColors.Blue else UiColors.Title, bold = on), lp(0, WRAP, 1f))
-                    if (on) addView(ctx.icon(R.drawable.ic_tb_check, UiColors.Blue, 18))
-                })
-            }
-        }
-        val content = ctx.vertical {
-            addView(ctx.text(getString(R.string.address_select), 16, UiColors.Title, bold = true) { padDp(16, 20, 16, 4) })
-            addView(ctx.hScroll(steps).apply { isHorizontalScrollBarEnabled = false })
-            addView(ctx.divider())
-            addView(ctx.vScroll(options), lp(MATCH, dp(320)))
-        }
-        render()
         sheet = track(ctx.bottomSheet(content))
     }
 

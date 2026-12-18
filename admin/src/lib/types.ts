@@ -67,7 +67,17 @@ export type Notice = {
 export type NoticeRequest = { title: string; body: string; important: boolean; publishedAt: string | null };
 
 // ---- Commerce (shop-service) ----
-export type DateRange = "TODAY" | "YESTERDAY" | "LAST_7_DAYS" | "THIS_WEEK" | "THIS_MONTH" | "LAST_30_DAYS" | "LAST_90_DAYS" | "CUSTOM";
+export type DateRange =
+  | "TODAY"
+  | "YESTERDAY"
+  | "LAST_7_DAYS"
+  | "THIS_WEEK"
+  | "THIS_MONTH"
+  | "LAST_30_DAYS"
+  | "LAST_90_DAYS"
+  | "THIS_YEAR"
+  | "LAST_YEAR"
+  | "CUSTOM";
 /** A preset range, or CUSTOM with from / to dates (YYYY-MM-DD, inclusive). */
 export type RangeQuery = { range: DateRange; from?: string; to?: string };
 export type ShopStatus = "ACTIVE" | "SUSPENDED" | "CLOSED";
@@ -95,6 +105,109 @@ export type OrderStats = {
 };
 export type SalesStats = { range: DateRange; periodStart: string; periodEnd: string; points: { label: string; amount: number }[]; turnover: number; orders: number };
 export type TopShop = { shopId: number; name: string; orders: number; turnover: number };
+export type NamedCount = { name: string; value: number };
+export type CountDelta = { current: number; previous: number; change: number; changePct: number | null };
+export type MoneyDelta = { current: number; previous: number; change: number; changePct: number | null };
+export type ProductPerf = { id: number; name: string; kind: string; sales: number; revenue: number; stock: number };
+export type ProductMetrics = {
+  total: number;
+  active: number;
+  inactive: number;
+  outOfStock: number;
+  byKind: NamedCount[];
+  byListing: Counts;
+  bestSellers: ProductPerf[];
+};
+export type ShopMetrics = {
+  total: number;
+  active: number;
+  suspended: number;
+  closed: number;
+  revenue: number;
+  newInPeriod: number;
+  withOrders: number;
+};
+export type UserMetrics = {
+  total: number;
+  active: number;
+  inactive: number;
+  newInPeriod: number;
+  buyers: number;
+  shopOwners: number;
+  staff: number;
+};
+export type SalesMetrics = {
+  orders: number;
+  revenue: number;
+  deliveryFees: number;
+  shippingCosts: number;
+  cogs: number;
+  profit: number;
+  avgOrder: number;
+  items: number;
+};
+export type PriceMetrics = {
+  listed: number;
+  withMinPrice: number;
+  avgPrice: number;
+  avgMinPrice: number;
+  discounted: number;
+  changesInPeriod: number;
+  promotionalOrders: number;
+};
+export type VisitorMetrics = {
+  total: number;
+  wired: number;
+  mobile: number;
+  productViews: number;
+  shopsWithTraffic: number;
+  productsViewed: number;
+};
+export type AddressMetrics = {
+  shops: number;
+  orders: number;
+  buyerAddresses: number;
+  byCountry: NamedCount[];
+  byProvince: NamedCount[];
+  byCity: NamedCount[];
+};
+export type DeliveryMetrics = {
+  total: number;
+  pending: number;
+  processing: number;
+  delivered: number;
+  delayed: number;
+  failed: number;
+  returned: number;
+};
+export type PeriodComparison = {
+  currentStart: string;
+  currentEnd: string;
+  previousStart: string;
+  previousEnd: string;
+  revenue: MoneyDelta;
+  orders: CountDelta;
+  completed: CountDelta;
+  canceled: CountDelta;
+  users: CountDelta;
+  visitors: CountDelta;
+  productsSold: CountDelta;
+  newShops: CountDelta;
+};
+export type DualChartPoint = { label: string; current: number; previous: number };
+export type StackedPoint = { label: string; values: Record<string, number> };
+export type DashboardCharts = {
+  salesVsPrevious: DualChartPoint[];
+  visitorsOverTime: DualChartPoint[];
+  usersOverTime: NamedCount[];
+  stackedOrders: StackedPoint[];
+  orderStatus: NamedCount[];
+  deliveryStatus: NamedCount[];
+  productKinds: NamedCount[];
+  userTypes: NamedCount[];
+  salesByKind: NamedCount[];
+  shopStatus: NamedCount[];
+};
 export type PlatformDashboard = {
   shops: Counts;
   orders: Counts;
@@ -110,6 +223,28 @@ export type PlatformDashboard = {
   shop?: { id: number; name: string; status: ShopStatus } | null;
   /** What one chart point covers. */
   granularity: "HOUR" | "DAY" | "MONTH";
+  products?: ProductMetrics | null;
+  shopMetrics?: ShopMetrics | null;
+  users?: UserMetrics | null;
+  sales?: SalesMetrics | null;
+  prices?: PriceMetrics | null;
+  visitors?: VisitorMetrics | null;
+  addresses?: AddressMetrics | null;
+  deliveries?: DeliveryMetrics | null;
+  comparison?: PeriodComparison | null;
+  charts?: DashboardCharts | null;
+};
+export type DashboardQuery = RangeQuery & {
+  shopId?: number | null;
+  country?: string;
+  province?: string;
+  city?: string;
+  district?: string;
+  productId?: number | null;
+  kind?: ProductKind;
+  orderStatus?: OrderStatus;
+  deliveryStatus?: string;
+  userType?: string;
 };
 
 export type ShopStatsSort = "TURNOVER" | "SUBMITTED" | "COMPLETED" | "CANCELED" | "CANCEL_RATE" | "AVG_ORDER" | "ITEMS" | "DELIVERY_FEES" | "NAME";
@@ -153,6 +288,10 @@ export type Shop = {
   ownerName: string;
   phone: string;
   address: string;
+  country?: string;
+  province?: string | null;
+  city?: string | null;
+  district?: string | null;
   hours: string;
   rating: number;
   balance: number;
@@ -164,7 +303,12 @@ export type Shop = {
   operationStoppedAt?: string | null;
   operationStopOrders?: number | null;
 };
-export type ShopUpdate = Pick<Shop, "name" | "ownerName" | "phone" | "address" | "hours" | "productsPermitted">;
+export type ShopUpdate = Pick<Shop, "name" | "ownerName" | "phone" | "address" | "hours" | "productsPermitted"> & {
+  country?: string;
+  province?: string | null;
+  city?: string | null;
+  district?: string | null;
+};
 
 export type Variant = { id: number; spec: string; swatch: number | null; price: number | null; stock: number | null };
 export type Product = {
@@ -223,6 +367,10 @@ export type Order = {
   contactPhone: string;
   contactPhone2: string | null;
   address: string;
+  country?: string;
+  province?: string | null;
+  city?: string | null;
+  district?: string | null;
   building: string | null;
   adminInfo: string | null;
   additionalInfo: string | null;
@@ -404,6 +552,22 @@ export type Ad = {
   withImages: boolean;
   additionalInfo: string | null;
   contactInfo: string | null;
+  imageUrl?: string | null;
+};
+
+export type MediaReviewStatus = "PENDING" | "APPROVED" | "REJECTED";
+export type AdminMedia = {
+  key: string;
+  shopId: number | null;
+  shopName: string | null;
+  name: string;
+  url: string;
+  size: number;
+  uploadedAt: string;
+  uploader: string | null;
+  reviewStatus: MediaReviewStatus;
+  rejectReason: string | null;
+  usedBy: number;
 };
 
 export type ClassProductStatus = "SUBMITTED" | "APPROVED" | "REJECTED";

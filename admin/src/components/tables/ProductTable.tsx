@@ -1,6 +1,7 @@
 "use client";
 
-import { App, Button, Card, Input, Popconfirm, Select, Space, Table, Tabs } from "antd";
+import { App, Button, Card, Input, Popconfirm, Select, Space, Tabs } from "antd";
+import { HpTable } from "@/components/skeletons";
 import type { ColumnsType } from "antd/es/table";
 import { useState } from "react";
 import { BulkBar } from "@/components/BulkBar";
@@ -201,7 +202,7 @@ export function ProductTable({ mode, shopId }: { mode: "review" | "listings"; sh
           </Button>
         )}
       </BulkBar>
-      <Table<Product>
+      <HpTable<Product>
         rowKey="id"
         size="middle"
         columns={columns}

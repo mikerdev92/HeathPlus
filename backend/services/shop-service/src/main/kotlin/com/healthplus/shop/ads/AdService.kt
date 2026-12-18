@@ -42,6 +42,7 @@ data class AdView(
     val displayFrom: LocalDate, val displayTo: LocalDate, val todayVisitors: Int, val totalVisitors: Int, val paid: BigDecimal,
     val status: AdStatus, val rejectReason: String?, val classification: AdClassification?, val byPoints: Boolean,
     val description: String?, val withContact: Boolean, val withImages: Boolean, val additionalInfo: String?, val contactInfo: String?,
+    val imageUrl: String? = null,
 )
 
 data class ShopNoticeView(val id: Long, val title: String, val content: String)
@@ -58,6 +59,8 @@ data class AdRequest(
     /** Image ads: where it is shown (one of [AdService.IMAGE_POSITIONS]). */
     @field:Size(max = 40) val position: String? = null,
     val byPoints: Boolean = false,
+    /** Image ads: an approved picture of this shop. */
+    @field:Size(max = 120) val imageKey: String? = null,
 )
 
 /** Publication censorship news request (no payment). */
@@ -75,6 +78,7 @@ data class CensorImageRequest(
     @field:Size(max = 1000) val additional: String = "",
     @field:Size(max = 200) val contact: String = "",
     @field:Size(max = 1000) val description: String = "",
+    @field:NotBlank @field:Size(max = 120) val imageKey: String = "",
 )
 
 /** Admin decision. */
@@ -89,6 +93,7 @@ class AdService(
     private val queries: Queries,
     private val audit: Auditor,
     private val clock: Clock,
+    private val files: com.healthplus.shop.media.FileService,
 ) {
     private fun today(): LocalDate = LocalDate.ofInstant(Instant.now(clock), FinanceService.ZONE)
 
@@ -143,12 +148,18 @@ class AdService(
         checkPeriod(req.from!!, req.to!!)
         val position = req.position?.trim()?.takeIf { it.isNotEmpty() }
         if (kind.isImage && position !in IMAGE_POSITIONS) throw ApiException.badRequest("VALIDATION_FAILED", "position: must be one of $IMAGE_POSITIONS")
+        val imageUrl = if (kind.isImage) {
+            val key = req.imageKey?.trim()?.takeIf { it.isNotEmpty() }
+                ?: throw ApiException.badRequest("IMAGE_REQUIRED", "Choose an approved picture")
+            com.healthplus.shop.media.MediaController.PATH + files.requireApprovedImage(shopId, key).key
+        } else null
         val price = req.classification!!.price
         val a = ads.save(
             Ad(
                 shopId = shopId, kind = kind, title = if (position != null) "$position: ${n.title}" else n.title, content = n.content,
                 status = if (kind.censorship) AdStatus.SUBMITTED else AdStatus.PAY_CONFIRM, requestedAt = Instant.now(clock),
                 displayFrom = req.from, displayTo = req.to, paid = price, classification = req.classification, byPoints = req.byPoints,
+                imageUrl = imageUrl,
             ),
         )
         if (!req.byPoints && !kind.censorship) finance.issue(shopId, if (kind.isImage) BillKind.IMAGE_AD else BillKind.NOTICE_NEWS, price, SOURCE, a.id)
@@ -175,11 +186,15 @@ class AdService(
         val today = today()
         val desc = req.description.trim()
         val add = req.additional.trim()
+        val key = req.imageKey.trim()
+        if (key.isEmpty()) throw ApiException.badRequest("IMAGE_REQUIRED", "Choose an approved picture")
+        val imageUrl = com.healthplus.shop.media.MediaController.PATH + files.requireApprovedImage(shopId, key).key
         val a = ads.save(
             Ad(
                 shopId = shopId, kind = AdKind.CENSOR_IMAGE, title = "${req.positionName.trim()}: ${desc.ifEmpty { add }.take(40)}".take(200),
                 content = add.ifEmpty { null }, status = AdStatus.SUBMITTED, requestedAt = Instant.now(clock), displayFrom = today, displayTo = today,
                 description = desc.ifEmpty { null }, additionalInfo = add.ifEmpty { null }, contactInfo = req.contact.trim().ifEmpty { null },
+                imageUrl = imageUrl,
             ),
         )
         audit.record(caller, "AD_REQUEST", "Ad", a.id, shopId, "CENSOR_IMAGE")
@@ -268,5 +283,6 @@ fun Ad.view(today: LocalDate): AdView {
     return AdView(
         id!!, shopId, kind, title, content.orEmpty(), requestedAt, displayFrom, displayTo, if (visitorsDay == today) todayVisitors else 0,
         totalVisitors, paid, shown, rejectReason, classification, byPoints, description, withContact, withImages, additionalInfo, contactInfo,
+        imageUrl,
     )
 }

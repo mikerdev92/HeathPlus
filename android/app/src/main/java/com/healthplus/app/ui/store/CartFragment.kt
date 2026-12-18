@@ -4,7 +4,8 @@ import android.os.Bundle
 import android.view.Gravity
 import android.view.View
 import android.widget.LinearLayout
-import android.widget.ProgressBar
+import com.healthplus.app.ui.kit.ShimmerKind
+import com.healthplus.app.ui.kit.shimmer
 import androidx.fragment.app.viewModels
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -92,7 +93,6 @@ class CartFragment : MainPageFragment() {
         list = ctx.vertical { setBackgroundColor(UiColors.PageGrey); padDp(12) }
         bar = ctx.horizontal { setBackgroundColor(UiColors.White); padDp(12, 8) }
         val offline = ctx.offlineStrip(vm::load)
-        val spinner = ProgressBar(ctx)
         val scroll = ctx.vScroll(ctx.vertical {
             addView(offline, lp())
             addView(list, lp())
@@ -100,13 +100,11 @@ class CartFragment : MainPageFragment() {
         frame.setBody(ctx.vertical {
             addView(ctx.frame {
                 addView(scroll, flp())
-                addView(spinner, flp(ctx.dp(40), ctx.dp(40), Gravity.CENTER))
             }, lp(MATCH, 0, 1f))
             addView(ctx.divider())
             addView(bar, lp(MATCH, WRAP))
         })
         collect(kotlinx.coroutines.flow.combine(vm.cart, vm.status, vm.busy) { c, s, b -> Triple(c, s, b) }) { (c, s, _) ->
-            spinner.visibility = if (c == null && s.loading) View.VISIBLE else View.GONE
             offline.showOffline(s.savedAt)
             render(c, s)
         }
@@ -119,7 +117,10 @@ class CartFragment : MainPageFragment() {
         val f = s.failure
         if (c == null) {
             bar.visibility = View.GONE
-            if (f != null && !s.loading) list.addView(ctx.loadFailedBox(getString(f.messageRes()), vm::load), lp(MATCH, WRAP).apply { topMargin = ctx.dp(60) })
+            when {
+                f != null && !s.loading -> list.addView(ctx.loadFailedBox(getString(f.messageRes()), vm::load), lp(MATCH, WRAP).apply { topMargin = ctx.dp(60) })
+                else -> list.addView(ctx.shimmer(ShimmerKind.CART, 4))
+            }
             return
         }
         if (c.lines.isEmpty()) {

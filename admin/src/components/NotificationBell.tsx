@@ -1,7 +1,8 @@
 "use client";
 
 import { BellOutlined, CheckOutlined } from "@ant-design/icons";
-import { Badge, Button, Empty, List, Popover, Space, Spin, Typography } from "antd";
+import { Badge, Button, Empty, List, Popover, Space, Typography } from "antd";
+import { SkelList } from "@/components/skeletons";
 import dayjs from "dayjs";
 import relativeTime from "dayjs/plugin/relativeTime";
 import Link from "next/link";
@@ -85,7 +86,7 @@ export function NotificationBell() {
         </Button>
       </Space>
       {loading && !items ? (
-        <div style={{ textAlign: "center", padding: 24 }}><Spin /></div>
+        <SkelList rows={4} />
       ) : !items?.length ? (
         <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t("notif.empty")} />
       ) : (

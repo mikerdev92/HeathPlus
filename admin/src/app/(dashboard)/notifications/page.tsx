@@ -2,6 +2,7 @@
 
 import { BellOutlined, CheckOutlined, ReloadOutlined } from "@ant-design/icons";
 import { App, Badge, Button, Card, List, Segmented, Space, Typography } from "antd";
+import { SkelList } from "@/components/skeletons";
 import dayjs from "dayjs";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -63,8 +64,11 @@ export default function NotificationsPage() {
         </Space>
       }
     >
+      {loading && !data ? (
+        <SkelList rows={8} />
+      ) : (
       <List
-        loading={loading}
+        loading={false}
         dataSource={data?.items}
         locale={{ emptyText: t(filter === "unread" ? "notif.emptyUnread" : "notif.empty") }}
         pagination={{
@@ -88,6 +92,7 @@ export default function NotificationsPage() {
           );
         }}
       />
+      )}
     </Card>
   );
 }

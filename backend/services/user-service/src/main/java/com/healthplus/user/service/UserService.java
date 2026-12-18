@@ -190,6 +190,16 @@ public class UserService {
         }
     }
 
+    @Transactional(readOnly = true)
+    public com.healthplus.user.api.UserDtos.UserStatsView stats(java.time.Instant from, java.time.Instant to) {
+        long total = repository.count();
+        long active = repository.countByStatus(UserProfile.Status.ACTIVE);
+        long inactive = repository.countByStatus(UserProfile.Status.DISABLED);
+        long created = from == null || to == null ? 0
+                : repository.countByCreatedAtGreaterThanEqualAndCreatedAtLessThan(from, to);
+        return new com.healthplus.user.api.UserDtos.UserStatsView(total, active, inactive, created);
+    }
+
     @Transactional
     @CacheEvict(cacheNames = CACHE, key = "#id")
     public UserView updateStatus(long id, UserProfile.Status status) {

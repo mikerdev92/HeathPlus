@@ -84,6 +84,11 @@ class StoreController(private val store: StoreService, private val qa: com.healt
 
     // ---- Addresses ----
 
+    @GetMapping("/locations")
+    @Operation(summary = "Country → province → city catalog for address pickers")
+    fun locations(caller: Caller): ApiResponse<com.healthplus.shop.geo.LocationCatalog> =
+        ApiResponse.ok(com.healthplus.shop.geo.Locations.CATALOG)
+
     @GetMapping("/addresses")
     fun addresses(caller: Caller): ApiResponse<List<AddressView>> = ApiResponse.ok(store.addresses(caller))
 

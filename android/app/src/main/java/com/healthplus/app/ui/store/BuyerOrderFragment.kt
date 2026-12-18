@@ -4,7 +4,8 @@ import android.os.Bundle
 import android.view.Gravity
 import android.view.View
 import android.widget.LinearLayout
-import android.widget.ProgressBar
+import com.healthplus.app.ui.kit.ShimmerKind
+import com.healthplus.app.ui.kit.shimmer
 import androidx.fragment.app.viewModels
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
@@ -84,7 +85,7 @@ class BuyerOrderFragment : MainPageFragment() {
         bar.removeAllViews()
         bar.visibility = View.GONE
         if (l == null) {
-            body.addView(ProgressBar(ctx), lp(ctx.dp(40), ctx.dp(40)).apply { gravity = Gravity.CENTER_HORIZONTAL; topMargin = ctx.dp(60) })
+            body.addView(ctx.shimmer(ShimmerKind.ORDER, 3))
             return
         }
         val o = l.data
@@ -109,7 +110,7 @@ class BuyerOrderFragment : MainPageFragment() {
                 addView(ctx.icon(R.drawable.ic_tb_map_pin, UiColors.Blue, 20))
                 addView(ctx.vertical {
                     addView(ctx.text("${o.contactName}  ${o.contactPhone}", 14, UiColors.Title, bold = true, maxLines = 1))
-                    addView(ctx.text(listOfNotNull(o.address, o.building).joinToString(", "), 13, UiColors.Grey))
+                    addView(ctx.text(listOfNotNull(listOfNotNull(o.province, o.city, o.district).joinToString(" / ").ifEmpty { null }, o.address, o.building).joinToString(", "), 13, UiColors.Grey))
                 }, lp(0, WRAP, 1f).apply { leftMargin = ctx.dp(10) })
             })
         }, lp().apply { topMargin = ctx.dp(10) })

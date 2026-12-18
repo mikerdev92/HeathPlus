@@ -4,7 +4,9 @@ import android.os.Bundle
 import android.view.Gravity
 import android.view.View
 import android.widget.LinearLayout
-import android.widget.ProgressBar
+import com.healthplus.app.ui.kit.ShimmerKind
+import com.healthplus.app.ui.kit.shimmer
+import com.healthplus.app.ui.kit.shimmerFooter
 import androidx.fragment.app.viewModels
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
@@ -122,7 +124,11 @@ class BuyerOrdersFragment : MainPageFragment() {
         collect(vm.state) { s ->
             renderTabs(s)
             offline.showOffline(s.status.savedAt)
-            if (shown !== s.items) {
+            if (s.loading && s.items.isEmpty()) {
+                shown = null
+                list.removeAllViews()
+                list.addView(ctx.shimmer(ShimmerKind.ORDER, 5))
+            } else if (shown !== s.items) {
                 shown = s.items
                 list.removeAllViews()
                 s.items.forEachIndexed { i, o -> list.addView(orderCard(o), lp().apply { if (i > 0) topMargin = ctx.dp(10) }) }
@@ -130,7 +136,8 @@ class BuyerOrdersFragment : MainPageFragment() {
             footer.removeAllViews()
             val f = s.status.failure
             when {
-                s.loading -> footer.addView(ProgressBar(ctx), lp(ctx.dp(32), ctx.dp(32)))
+                s.loading && s.items.isNotEmpty() -> footer.addView(ctx.shimmerFooter(), lp(MATCH, WRAP))
+                s.loading -> {}
                 f != null && s.items.isEmpty() -> footer.addView(ctx.loadFailedBox(getString(f.messageRes()), vm::reload), lp(MATCH, WRAP))
                 s.page > 0 && s.items.isEmpty() -> footer.addView(ctx.vertical {
                     gravity = Gravity.CENTER_HORIZONTAL

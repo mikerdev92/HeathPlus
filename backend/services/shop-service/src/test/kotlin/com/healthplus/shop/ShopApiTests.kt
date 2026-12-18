@@ -54,7 +54,7 @@ import kotlin.test.assertTrue
 
 /** Tables of V3 that point at shops, products or staff: emptied first. */
 val FEATURE_TABLES = listOf(
-    "bills", "wallet_deposits", "lowest_requests", "min_price_requests", "photo_requests", "trash_classes", "ads", "shop_notices",
+    "product_images", "bills", "wallet_deposits", "lowest_requests", "min_price_requests", "photo_requests", "trash_classes", "ads", "shop_notices",
     "classification_products", "shop_classifications", "bundle_items", "bundles", "preferentials", "price_reductions", "score_entries",
     "delivery_settings", "delivery_regions", "management_info", "product_daily_visits", "product_hourly_visits", "search_words",
     "staff_daily_work", "shop_hourly_visits",

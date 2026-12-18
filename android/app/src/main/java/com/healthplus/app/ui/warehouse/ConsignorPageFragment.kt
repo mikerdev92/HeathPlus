@@ -33,7 +33,9 @@ import com.healthplus.app.ui.kit.horizontal
 import com.healthplus.app.ui.kit.icon
 import com.healthplus.app.ui.kit.lp
 import com.healthplus.app.ui.kit.onClick
+import com.healthplus.app.ui.kit.ShimmerKind
 import com.healthplus.app.ui.kit.padDp
+import com.healthplus.app.ui.kit.shimmerRows
 import com.healthplus.app.ui.kit.pressable
 import com.healthplus.app.ui.kit.roundedDp
 import com.healthplus.app.ui.kit.selectable
@@ -115,13 +117,14 @@ class ConsignorPageFragment : OpsPageFragment() {
         val key = listOf(s.tab, m?.consignorId)
         val same = key == lastKey
         lastKey = key
+        val shown = if (s.loading && rows.isEmpty()) requireContext().shimmerRows(ShimmerKind.LIST, 6) else rows
         val tail = when {
             s.loading -> emptyList()
             m == null -> listOf<() -> View>({ emptyRow(getString(R.string.cp_none)) })
             rows.isEmpty() -> listOf<() -> View>({ emptyRow(getString(if (s.tab == ConsignorTab.PRODUCTS) R.string.cp_no_goods else R.string.wh_empty)) })
             else -> emptyList()
         }
-        lazy.submit(emptyList(), rows, tail, same)
+        lazy.submit(emptyList(), shown, tail, same)
     }
 
     /** Shop name (switcher), commission, owed balance and Request payment. */

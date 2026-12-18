@@ -46,7 +46,8 @@ import com.healthplus.app.ui.navigation.nav
 import com.healthplus.app.core.ApiResult
 import com.healthplus.app.ui.kit.loadFailedBox
 import com.healthplus.app.ui.messageRes
-import android.widget.ProgressBar
+import com.healthplus.app.ui.kit.ShimmerKind
+import com.healthplus.app.ui.kit.shimmer
 import com.healthplus.app.ui.kit.flp
 import com.healthplus.app.ui.kit.frame
 import dagger.hilt.android.AndroidEntryPoint
@@ -88,7 +89,7 @@ class ProductEditFragment : PageFragment() {
         // The form is built once the listing's details have loaded; a spinner or the failure (with Retry) until then.
         collect(vm.load) { r ->
             when (r) {
-                null -> frame.setBody(ctx.frame { addView(ProgressBar(ctx), flp(dp(36), dp(36), Gravity.CENTER)) })
+                null -> frame.setBody(ctx.shimmer(ShimmerKind.FORM))
                 is ApiResult.Failure -> frame.setBody(ctx.frame {
                     addView(ctx.loadFailedBox(getString(r.messageRes())) { vm.reload() }, flp(MATCH, WRAP, Gravity.CENTER))
                 })
