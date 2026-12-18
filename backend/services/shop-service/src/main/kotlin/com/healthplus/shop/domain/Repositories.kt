@@ -153,17 +153,19 @@ interface FeedbackRepository : JpaRepository<Feedback, Long>, JpaSpecificationEx
     fun countByStatusOf(@Param("shopId") shopId: Long): List<KeyCount>
 }
 
-interface ProductQuestionRepository : JpaRepository<ProductQuestion, Long> {
-    fun findByShopId(shopId: Long, pageable: Pageable): Page<ProductQuestion>
-    fun findByShopIdAndStatusIn(shopId: Long, statuses: Collection<QuestionStatus>, pageable: Pageable): Page<ProductQuestion>
+interface ProductQuestionRepository : JpaRepository<ProductQuestion, Long>, JpaSpecificationExecutor<ProductQuestion> {
+    fun findByShopIdAndReview(shopId: Long, review: MessageReview, pageable: Pageable): Page<ProductQuestion>
+    fun findByShopIdAndReviewAndStatusIn(shopId: Long, review: MessageReview, statuses: Collection<QuestionStatus>, pageable: Pageable): Page<ProductQuestion>
+    fun findByThreadMessageId(threadMessageId: Long): ProductQuestion?
 
-    /** A product page: answered questions, plus the caller's own still waiting. */
+    /** A product page: answered questions (approved), plus the caller's own still waiting or rejected. */
     @org.springframework.data.jpa.repository.Query(
         "select q from ProductQuestion q where q.productId = :productId and (q.answer is not null or q.userId = :userId)",
     )
     fun visibleOn(productId: Long, userId: Long, pageable: Pageable): Page<ProductQuestion>
 
     fun countByUserIdAndAskedAtAfter(userId: Long, after: java.time.Instant): Long
+    fun countByReview(review: MessageReview): Long
 }
 
 interface ShopRoleRepository : JpaRepository<ShopRole, Long> {
@@ -207,6 +209,9 @@ interface ThreadMessageRepository : JpaRepository<ThreadMessage, Long>, JpaSpeci
 
     @Query("select count(m) from ThreadMessage m where m.review = 'PENDING' and m.shopId = :shopId")
     fun countPendingOf(@Param("shopId") shopId: Long): Long
+
+    @Query("select count(m) from ThreadMessage m where m.threadId = :threadId and m.review = 'PENDING' and m.id <> :exceptId")
+    fun countPendingExcept(@Param("threadId") threadId: Long, @Param("exceptId") exceptId: Long): Long
 }
 
 interface AuditRepository : JpaRepository<AuditEntry, Long>, JpaSpecificationExecutor<AuditEntry> {

@@ -224,7 +224,7 @@ class NotificationsFragment : MainPageFragment() {
             if (id == null) return
             if (!AppMode.isUser) nav.switchToUser()
             // The link is the product for an answered question, the order otherwise.
-            if (n.type == "QUESTION_ANSWERED") nav.openStoreProduct(id) else nav.openBuyerOrder(id)
+            if (n.type == "QUESTION_ANSWERED" || n.type == "QUESTION_REJECTED") nav.openStoreProduct(id) else nav.openBuyerOrder(id)
             return
         }
         if (AppMode.hasShop != true) return

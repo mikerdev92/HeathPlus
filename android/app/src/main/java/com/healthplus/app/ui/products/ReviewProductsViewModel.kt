@@ -114,6 +114,14 @@ class ReviewProductsViewModel @Inject constructor(
     fun restore(productId: Long) = act { repo.restoreSubmission(productId) }
     fun delete(productId: Long) = act { repo.deleteSubmission(productId) }
 
+    fun setPrice(productId: Long, yuan: Double, priceNumber: String, priceApprovalNumber: String, priceApprovalDate: String) =
+        act { repo.setSubmissionPrice(productId, yuan, priceNumber, priceApprovalNumber, priceApprovalDate) }
+    fun setStock(productId: Long, stock: Int, reason: String) = act { repo.setSubmissionStock(productId, stock, reason) }
+    fun setVariantPrices(productId: Long, prices: Map<Long, Double>, priceNumber: String, priceApprovalNumber: String, priceApprovalDate: String) =
+        act { repo.setSubmissionVariantPrices(productId, prices, priceNumber, priceApprovalNumber, priceApprovalDate) }
+    fun setVariantStocks(productId: Long, stocks: Map<Long, Int>, reason: String) =
+        act { repo.setSubmissionVariantStocks(productId, stocks, reason) }
+
     /** Fetch the page again from the server (the spinner shows until it arrives). */
     fun reload() {
         if (_refreshing.value) return
@@ -122,7 +130,7 @@ class ReviewProductsViewModel @Inject constructor(
     }
 
     /** Runs a change on the server; the list reloads once it is saved. */
-    private fun act(block: suspend () -> ApiResult<Unit>) {
+    private fun act(block: suspend () -> ApiResult<*>) {
         viewModelScope.launch { (block() as? ApiResult.Failure)?.let { _errors.tryEmit(it) } }
     }
 

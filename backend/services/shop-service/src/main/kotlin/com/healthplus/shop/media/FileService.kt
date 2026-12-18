@@ -2,6 +2,8 @@ package com.healthplus.shop.media
 
 import com.healthplus.common.api.PageResult
 import com.healthplus.common.error.ApiException
+import com.healthplus.shop.change.queued
+import com.healthplus.shop.product.view
 import com.healthplus.shop.domain.MediaReviewStatus
 import com.healthplus.shop.domain.ProductRepository
 import com.healthplus.shop.staff.ActorNames
@@ -57,7 +59,8 @@ data class MediaDecisionRequest(
 /**
  * Files (app sidebar): the shop's uploaded files, kept in media_files with their shop. Pictures are served publicly at
  * /api/shop/media/{key} (product pictures); PDFs only to the shop, through /files/{key}/content.
- * Pictures start PENDING and can be used on products and ads only after an admin approves them.
+ * Pictures start DRAFT (no admin notice). The shop submits the ones it wants; then they are PENDING
+ * until an admin approves them for products and ads.
  */
 @Service
 @Transactional(readOnly = true)
@@ -67,10 +70,13 @@ class FileService(
     private val names: ActorNames,
     private val audit: Auditor,
     private val clock: Clock,
+    @org.springframework.context.annotation.Lazy private val changes: com.healthplus.shop.change.ChangeRequestService,
 ) {
     private fun used(alias: String) =
         """((SELECT COUNT(*) FROM product_images pi JOIN products p ON p.id = pi.product_id
             WHERE p.shop_id = $alias.shop_id AND pi.media_key = $alias.media_key)
+          + (SELECT COUNT(*) FROM product_variants v JOIN products p ON p.id = v.product_id
+            WHERE p.shop_id = $alias.shop_id AND v.image_url = '${MediaController.PATH}' || $alias.media_key)
           + (SELECT COUNT(*) FROM ads a WHERE a.shop_id = $alias.shop_id AND a.image_url = '${MediaController.PATH}' || $alias.media_key))"""
 
     private fun view(rs: ResultSet): ShopFileView {
@@ -189,30 +195,42 @@ class FileService(
         return PageResult(items, total, pg, sz)
     }
 
-    /** JPEG or PNG up to 2 MB, PDF up to 5 MB; the shop keeps at most [LIMIT_BYTES]. Pictures wait for approval. */
+    /** JPEG or PNG up to 2 MB; the shop keeps at most [LIMIT_BYTES]. Pictures stay DRAFT until the shop submits them. */
     @Transactional
     fun upload(caller: Caller, shopId: Long, file: MultipartFile): ShopFileView {
         val type = file.contentType
-        val (ext, max) = when (type) {
-            "image/jpeg" -> "jpg" to IMAGE_MAX
-            "image/png" -> "png" to IMAGE_MAX
-            PDF -> "pdf" to PDF_MAX
-            else -> throw ApiException.badRequest("BAD_TYPE", "Only JPEG, PNG or PDF files")
+        val ext = when (type) {
+            "image/jpeg" -> "jpg"
+            "image/png" -> "png"
+            else -> throw ApiException.badRequest("BAD_TYPE", "Only JPEG or PNG pictures")
         }
-        if (file.isEmpty || file.size > max) throw ApiException.badRequest("BAD_SIZE", "The file is too large")
+        if (file.isEmpty || file.size > IMAGE_MAX) throw ApiException.badRequest("BAD_SIZE", "The file is too large")
         val bytes = file.bytes
-        if (type == PDF && !(bytes.size > 4 && String(bytes, 0, 5, Charsets.US_ASCII) == "%PDF-")) throw ApiException.badRequest("BAD_TYPE", "Not a PDF file")
         val used = jdbc.queryForObject("SELECT NVL(SUM(byte_size), 0) FROM media_files WHERE shop_id = ?", Long::class.java, shopId) ?: 0L
         if (used + bytes.size > LIMIT_BYTES) throw ApiException.conflict("STORAGE_FULL", "The shop's file storage is full; delete idle files first")
         val key = "f${UUID.randomUUID().toString().replace("-", "")}.$ext" // ≤ 40 chars: audit_log.entity_id
         val name = cleanName(file.originalFilename) ?: key
-        val status = if (type == PDF) MediaReviewStatus.APPROVED else MediaReviewStatus.PENDING
         jdbc.update(
             """INSERT INTO media_files (media_key, content_type, byte_size, content, uploaded_by, created_at, shop_id, file_name, uploader_name, review_status)
                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
-            key, type, bytes.size, bytes, caller.userId, Timestamp.from(Instant.now(clock)), shopId, name, names.of(caller.userId, shopId), status.name,
+            key, type, bytes.size, bytes, caller.userId, Timestamp.from(Instant.now(clock)), shopId, name, names.of(caller.userId, shopId),
+            MediaReviewStatus.DRAFT.name,
         )
-        if (status == MediaReviewStatus.PENDING) audit.record(caller, "FILE_UPLOAD", "File", key, shopId, name)
+        return file(shopId, key)
+    }
+
+    /** DRAFT or REJECTED picture → PENDING and notify staff. Does not run on upload. */
+    @Transactional
+    fun submit(caller: Caller, shopId: Long, key: String): ShopFileView {
+        val f = file(shopId, key)
+        if (f.kind != FileKind.IMAGE) throw ApiException.badRequest("BAD_TYPE", "Only a picture can be submitted")
+        if (f.reviewStatus == MediaReviewStatus.PENDING) return f
+        if (f.reviewStatus == MediaReviewStatus.APPROVED) throw ApiException.conflict("ALREADY_DECIDED", "This picture is already approved")
+        if (f.reviewStatus != MediaReviewStatus.DRAFT && f.reviewStatus != MediaReviewStatus.REJECTED) {
+            throw ApiException.conflict("NOT_SUBMITTABLE", "Only pictures that are not submitted or were rejected can be sent for approval")
+        }
+        jdbc.update("UPDATE media_files SET review_status = ?, reject_reason = NULL WHERE shop_id = ? AND media_key = ?", MediaReviewStatus.PENDING.name, shopId, key)
+        audit.record(caller, "FILE_UPLOAD", "File", key, shopId, f.name)
         return file(shopId, key)
     }
 
@@ -234,6 +252,26 @@ class FileService(
         audit.record(caller, "FILE_DELETE", "File", key, shopId, f.name)
     }
 
+    /** Public media URL of an approved picture of this shop. */
+    fun approvedUrl(shopId: Long, key: String): String = MediaController.PATH + requireApprovedImage(shopId, key).key
+
+    /** Adds [key] to the product gallery if it is not there yet (cover unchanged). */
+    fun addGallery(productId: Long, key: String) {
+        val current = keysOf(productId)
+        if (key in current) return
+        if (current.size >= MAX_IMAGES) throw ApiException.badRequest("TOO_MANY_IMAGES", "A product can show at most $MAX_IMAGES pictures")
+        replaceImages(productId, current + key)
+    }
+
+    /** Replaces the product gallery with [keys] (empty = none). Cover is the first key. */
+    fun setGallery(shopId: Long, productId: Long, keys: List<String>): List<String> {
+        val unique = keys.map { it.trim() }.filter { it.isNotEmpty() }.distinct()
+        if (unique.size > MAX_IMAGES) throw ApiException.badRequest("TOO_MANY_IMAGES", "A product can show at most $MAX_IMAGES pictures")
+        unique.forEach { requireApprovedImage(shopId, it) }
+        replaceImages(productId, unique)
+        return unique
+    }
+
     /** An approved picture of this shop, or IMAGE_NOT_APPROVED / BAD_TYPE. */
     fun requireApprovedImage(shopId: Long, key: String): ShopFileView {
         val f = file(shopId, key)
@@ -246,8 +284,13 @@ class FileService(
 
     /** Products → pictures: add an approved picture to the gallery (cover if it has none). */
     @Transactional
-    fun setPicture(caller: Caller, shopId: Long, productId: Long, key: String?) {
+    fun setPicture(caller: Caller, shopId: Long, productId: Long, key: String?, applyApproved: Boolean = false): com.healthplus.shop.product.ProductView {
         val p = products.findByIdAndShopId(productId, shopId) ?: throw ApiException.notFound("Product")
+        if (changes.shouldQueue(applyApproved)) {
+            return p.view().queued(
+                changes.submit(caller, shopId, com.healthplus.shop.change.ChangeKind.LISTING_PICTURE, "Product", productId, "${p.name}: picture", mapOf("key" to key)),
+            )
+        }
         if (key == null) {
             replaceImages(p.id!!, emptyList())
             p.imageUrl = null
@@ -262,16 +305,23 @@ class FileService(
         }
         p.updatedAt = Instant.now(clock)
         audit.record(caller, "LISTING_PICTURE", "Product", productId, shopId, key?.let { file(shopId, it).name } ?: "none")
+        return p.view()
     }
 
     @Transactional
-    fun removePicture(caller: Caller, shopId: Long, productId: Long, key: String) {
+    fun removePicture(caller: Caller, shopId: Long, productId: Long, key: String, applyApproved: Boolean = false): com.healthplus.shop.product.ProductView {
         val p = products.findByIdAndShopId(productId, shopId) ?: throw ApiException.notFound("Product")
+        if (changes.shouldQueue(applyApproved)) {
+            return p.view().queued(
+                changes.submit(caller, shopId, com.healthplus.shop.change.ChangeKind.LISTING_PICTURE_REMOVE, "Product", productId, "${p.name}: remove picture", mapOf("key" to key)),
+            )
+        }
         val next = keysOf(p.id!!).filter { it != key }
         replaceImages(p.id!!, next)
         p.imageUrl = next.firstOrNull()?.let { MediaController.PATH + it }
         p.updatedAt = Instant.now(clock)
         audit.record(caller, "LISTING_PICTURE", "Product", productId, shopId, "remove $key")
+        return p.view()
     }
 
     /** Copy a source product's gallery onto a newly created listing (catalog keys need not belong to this shop). */
@@ -293,6 +343,7 @@ class FileService(
         ).firstOrNull() ?: throw ApiException.notFound("File")
         val f = row.first
         if (f.kind != FileKind.IMAGE) throw ApiException.badRequest("BAD_TYPE", "Only pictures are reviewed")
+        if (f.reviewStatus == MediaReviewStatus.DRAFT) throw ApiException.conflict("NOT_UNDER_REVIEW", "The shop has not submitted this picture")
         val approved = req.approved!!
         if (!approved && req.reason.isNullOrBlank()) throw ApiException.badRequest("VALIDATION_FAILED", "reason: required to reject")
         if (f.reviewStatus == MediaReviewStatus.APPROVED && approved) return adminView(key)

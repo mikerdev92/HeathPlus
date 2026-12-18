@@ -25,6 +25,8 @@ import com.healthplus.app.ui.common.confirmPopup
 import com.healthplus.app.ui.common.locationLabel
 import com.healthplus.app.ui.common.locationPicker
 import com.healthplus.app.ui.kit.MATCH
+import com.healthplus.app.ui.kit.toastResult
+import com.healthplus.app.ui.kit.isPendingChange
 import com.healthplus.app.ui.kit.UiColors
 import com.healthplus.app.ui.kit.WRAP
 import com.healthplus.app.ui.kit.circle
@@ -102,10 +104,13 @@ class OrderDetailFragment : PageFragment() {
     }
 
     /** Runs a change on the server; on success [onDone], otherwise the error as a toast. */
-    private fun change(call: suspend () -> ApiResult<Unit>, onDone: () -> Unit) {
+    private fun change(call: suspend () -> ApiResult<*>, onDone: () -> Unit) {
         viewLifecycleOwner.lifecycleScope.launch {
             when (val r = call()) {
-                is ApiResult.Success -> if (view != null) onDone()
+                is ApiResult.Success -> if (view != null) {
+                    if (r.data.isPendingChange()) context?.toastResult(r)
+                    else onDone()
+                }
                 is ApiResult.Failure -> context?.let { Toast.makeText(it, r.messageRes(), Toast.LENGTH_LONG).show() }
             }
         }

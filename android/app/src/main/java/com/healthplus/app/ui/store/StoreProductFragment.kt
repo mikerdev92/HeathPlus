@@ -329,13 +329,19 @@ class StoreProductFragment : MainPageFragment() {
                 addView(ctx.text("A", 12, UiColors.Teal, bold = true) { gravity = Gravity.CENTER; background = com.healthplus.app.ui.kit.circle(UiColors.SoftTeal) },
                     lp(ctx.dp(22), ctx.dp(22)).apply { rightMargin = ctx.dp(8) })
                 if (q.answer != null) addView(ctx.text(q.answer, 14, UiColors.Body), lp(0, WRAP, 1f))
-                else addView(ctx.text(getString(R.string.qa_waiting), 13, UiColors.Amber), lp(0, WRAP, 1f))
+                else addView(ctx.text(waitingLabel(q), 13, if (q.review == "REJECTED") UiColors.Price else UiColors.Amber), lp(0, WRAP, 1f))
             }, lp().apply { topMargin = ctx.dp(6) })
         }
         if (items.size > QA_COLLAPSED) box.addView(ctx.text(getString(if (qaExpanded) R.string.qa_show_less else R.string.qa_show_all, items.size), 13, UiColors.Blue, bold = true) {
             padDp(0, 10, 0, 0)
             onClick { qaExpanded = !qaExpanded; fillQuestions() }
         })
+    }
+
+    private fun waitingLabel(q: com.healthplus.app.data.remote.shop.StoreQuestionDto): String = when (q.review) {
+        "PENDING" -> getString(R.string.qa_waiting_review)
+        "REJECTED" -> q.rejectReason?.takeIf { it.isNotBlank() } ?: getString(R.string.qa_rejected)
+        else -> getString(R.string.qa_waiting)
     }
 
     private fun addHint(box: LinearLayout, text: String) =

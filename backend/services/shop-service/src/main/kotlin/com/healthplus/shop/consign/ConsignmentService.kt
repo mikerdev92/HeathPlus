@@ -53,6 +53,7 @@ import javax.validation.constraints.Size
 data class ConsignorView(
     val id: Long, val shopId: Long, val username: String, val name: String, val phone: String?, val commissionRate: BigDecimal,
     val status: ConsignorStatus, val note: String?, val products: Long, val balance: BigDecimal, val createdAt: Instant,
+    val review: com.healthplus.shop.domain.MessageReview? = null,
 )
 
 data class ConsignSummaryView(
@@ -140,6 +141,7 @@ class ConsignmentService(
     private val queries: Queries,
     private val audit: Auditor,
     private val clock: Clock,
+    @org.springframework.context.annotation.Lazy private val changes: com.healthplus.shop.change.ChangeRequestService,
 ) {
     // ---- Shop side ----
 
@@ -169,10 +171,14 @@ class ConsignmentService(
     }
 
     @Transactional
-    fun create(caller: Caller, shopId: Long, body: ConsignorBody): ConsignorView {
+    fun create(caller: Caller, shopId: Long, body: ConsignorBody, applyApproved: Boolean = false): ConsignorView {
         val username = body.username.trim()
         if (consignors.existsByShopIdAndUsernameIgnoreCase(shopId, username)) {
             throw ApiException.conflict("CONSIGNOR_EXISTS", "This Net ID is already one of your consignors")
+        }
+        if (changes.shouldQueue(applyApproved)) {
+            val ack = changes.submit(caller, shopId, com.healthplus.shop.change.ChangeKind.CONSIGNOR_CREATE, "Consignor", null, username, body)
+            return ConsignorView(0, shopId, username, body.name.clean() ?: username, body.phone.clean(), body.commissionRate!!, ConsignorStatus.ACTIVE, body.note.clean(), 0, BigDecimal.ZERO, Instant.now(clock), ack.review)
         }
         val now = Instant.now(clock)
         val c = consignors.save(
@@ -185,9 +191,13 @@ class ConsignmentService(
 
     /** The Net ID cannot change (it is who the consignor is); everything else can. */
     @Transactional
-    fun update(caller: Caller, shopId: Long, id: Long, body: ConsignorBody): ConsignorView {
+    fun update(caller: Caller, shopId: Long, id: Long, body: ConsignorBody, applyApproved: Boolean = false): ConsignorView {
         val c = consignor(shopId, id)
         if (!c.username.equals(body.username.trim(), true)) throw ApiException.badRequest("USERNAME_FIXED", "A consignor's Net ID cannot be changed")
+        if (changes.shouldQueue(applyApproved)) {
+            val ack = changes.submit(caller, shopId, com.healthplus.shop.change.ChangeKind.CONSIGNOR_UPDATE, "Consignor", id, c.username, body)
+            return c.view(productCounts(shopId)[c.id] ?: 0, entries.balance(c.id!!)).copy(review = ack.review)
+        }
         c.name = body.name.clean() ?: c.username
         c.phone = body.phone.clean()
         c.commissionRate = body.commissionRate!!.setScale(2, RoundingMode.HALF_UP)
@@ -199,8 +209,12 @@ class ConsignmentService(
 
     /** Disabled: the consignor can still see their account but cannot send requests. */
     @Transactional
-    fun setStatus(caller: Caller, shopId: Long, id: Long, status: ConsignorStatus): ConsignorView {
+    fun setStatus(caller: Caller, shopId: Long, id: Long, status: ConsignorStatus, applyApproved: Boolean = false): ConsignorView {
         val c = consignor(shopId, id)
+        if (changes.shouldQueue(applyApproved)) {
+            val ack = changes.submit(caller, shopId, com.healthplus.shop.change.ChangeKind.CONSIGNOR_STATUS, "Consignor", id, "${c.username} $status", ConsignorStatusBody(status))
+            return c.view(productCounts(shopId)[c.id] ?: 0, entries.balance(c.id!!)).copy(review = ack.review)
+        }
         c.status = status
         c.updatedAt = Instant.now(clock)
         audit.record(caller, "CONSIGNOR_STATUS", "Consignor", c.id, shopId, "${c.username} $status")
@@ -228,9 +242,13 @@ class ConsignmentService(
 
     /** Marks a listing as a consignor's goods, or ([AssignBody.consignorId] null) as the shop's own again. */
     @Transactional
-    fun assign(caller: Caller, shopId: Long, productId: Long, consignorId: Long?): ConsignProductView {
+    fun assign(caller: Caller, shopId: Long, productId: Long, consignorId: Long?, applyApproved: Boolean = false): ConsignProductView {
         val p = listings.listing(shopId, productId)
         val c = consignorId?.let { consignor(shopId, it) }
+        if (changes.shouldQueue(applyApproved)) {
+            changes.submit(caller, shopId, com.healthplus.shop.change.ChangeKind.CONSIGN_ASSIGN, "Product", productId, c?.username ?: "own", AssignBody(consignorId))
+            return p.consignView(c?.name)
+        }
         p.consignorId = c?.id
         p.updatedAt = Instant.now(clock)
         audit.record(caller, "CONSIGN_ASSIGN", "Product", p.id, shopId, c?.username ?: "own")
@@ -251,8 +269,12 @@ class ConsignmentService(
 
     /** Applies the request: stock, price, or a payout from the shop wallet. */
     @Transactional
-    fun approve(caller: Caller, shopId: Long, kind: ConsignRequestKind, id: Long): ConsignRequestView {
+    fun approve(caller: Caller, shopId: Long, kind: ConsignRequestKind, id: Long, applyApproved: Boolean = false): ConsignRequestView {
         val r = pendingRequest(shopId, kind, id)
+        if (changes.shouldQueue(applyApproved)) {
+            changes.submit(caller, shopId, com.healthplus.shop.change.ChangeKind.CONSIGN_APPROVE, "ConsignRequest", id, "${kind.name} #${r.id}", mapOf("kind" to kind.name))
+            return requestViews(listOf(r)).first()
+        }
         val c = consignor(shopId, r.consignorId)
         val now = Instant.now(clock)
         when (r.kind) {
@@ -289,9 +311,14 @@ class ConsignmentService(
     }
 
     @Transactional
-    fun reject(caller: Caller, shopId: Long, kind: ConsignRequestKind, id: Long, reason: String?): ConsignRequestView {
+    fun reject(caller: Caller, shopId: Long, kind: ConsignRequestKind, id: Long, reason: String?, applyApproved: Boolean = false): ConsignRequestView {
         val r = pendingRequest(shopId, kind, id)
         r.rejectReason = reason.clean() ?: throw ApiException.badRequest("VALIDATION_FAILED", "Enter why the request is rejected")
+        if (changes.shouldQueue(applyApproved)) {
+            r.rejectReason = null
+            changes.submit(caller, shopId, com.healthplus.shop.change.ChangeKind.CONSIGN_REJECT, "ConsignRequest", id, "${kind.name} #${r.id}", mapOf("kind" to kind.name, "reason" to reason))
+            return requestViews(listOf(r)).first()
+        }
         r.status = ConsignRequestStatus.REJECTED
         r.decidedBy = caller.userId
         r.decidedAt = Instant.now(clock)

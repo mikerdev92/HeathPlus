@@ -52,6 +52,8 @@ import type {
   Product,
   ProductKind,
   QueueItem,
+  AdminChange,
+  AdminQuestion,
   ReviewPage,
   ReviewStatus,
   Shop,
@@ -301,6 +303,23 @@ export const messagesApi = {
   approve: (id: number) => send<Message>("POST", `/api/admin/messages/${id}/approve`),
   reject: (id: number) => send<Message>("POST", `/api/admin/messages/${id}/reject`),
   bulk: (action: "approve" | "reject", ids: number[]) => send<BulkResult>("POST", `/api/admin/messages/bulk/${action}`, { ids }),
+};
+
+export const changesApi = {
+  list: (q: { review?: MessageReview; kind?: string; q?: string; page: number; size: number }) =>
+    get<PageResult<AdminChange>>("/api/admin/changes", q),
+  decide: (id: number, approved: boolean, reason?: string) =>
+    send<AdminChange>("POST", `/api/admin/changes/${id}/decide`, { approved, reason }),
+  bulk: (action: "approve" | "reject", ids: number[], reason?: string) =>
+    send<BulkResult>("POST", `/api/admin/changes/bulk/${action}`, { ids, reason }),
+};
+
+export const questionsApi = {
+  list: (q: { review?: MessageReview; q?: string; page: number; size: number }) => get<PageResult<AdminQuestion>>("/api/admin/questions", q),
+  decide: (id: number, approved: boolean, reason?: string) =>
+    send<AdminQuestion>("POST", `/api/admin/questions/${id}/decide`, { approved, reason }),
+  bulk: (action: "approve" | "reject", ids: number[], reason?: string) =>
+    send<BulkResult>("POST", `/api/admin/questions/bulk/${action}`, { ids, reason }),
 };
 
 export const threadsApi = {

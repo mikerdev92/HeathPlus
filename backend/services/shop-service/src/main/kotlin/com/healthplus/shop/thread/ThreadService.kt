@@ -96,6 +96,7 @@ class ThreadService(
     private val queries: Queries,
     private val audit: Auditor,
     private val clock: Clock,
+    @org.springframework.context.annotation.Lazy private val questions: com.healthplus.shop.qa.QuestionService,
 ) {
     @Transactional(readOnly = true)
     fun page(query: ThreadQuery, zone: ZoneId, page: Int, size: Int): ThreadPageView {
@@ -256,6 +257,7 @@ class ThreadService(
         m.review = if (approve) MessageReview.APPROVED else MessageReview.REJECTED
         m.reviewedBy = caller.userId
         m.reviewedAt = Instant.now(clock)
+        questions.onMessageReviewed(m.id!!, approve, caller)
         val t = threads.findById(m.threadId).orElseThrow { ApiException.notFound("Thread") }
         // Users box: once nothing waits any more, the conversation is back to Discussing.
         if (t.status == ThreadStatus.WAITING && messages.count { r, _, cb ->

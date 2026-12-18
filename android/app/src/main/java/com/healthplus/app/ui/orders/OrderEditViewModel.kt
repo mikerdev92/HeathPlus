@@ -66,7 +66,7 @@ class OrderEditViewModel @Inject constructor(
     }
 
     /** Sends the edit; the result says whether the server accepted it. */
-    suspend fun save(): com.healthplus.app.core.ApiResult<Unit> {
+    suspend fun save(): com.healthplus.app.core.ApiResult<*> {
         val o = order ?: return com.healthplus.app.core.ApiResult.Failure(com.healthplus.app.core.ApiResult.Kind.UNKNOWN, "NOT_FOUND")
         return repo.editProducts(
             id = o.id,

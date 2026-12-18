@@ -24,7 +24,7 @@ import com.healthplus.app.ui.kit.hideKeyboard
 import com.healthplus.app.ui.kit.lp
 import com.healthplus.app.ui.kit.onClick
 import com.healthplus.app.ui.kit.padDp
-import com.healthplus.app.ui.kit.roundedDp
+import com.healthplus.app.ui.kit.primaryBackground
 import com.healthplus.app.ui.kit.statusBar
 import com.healthplus.app.ui.kit.text
 import com.healthplus.app.ui.kit.vScroll
@@ -46,7 +46,7 @@ class LoginFragment : Fragment() {
         val buttonLabel = ctx.text(getString(R.string.sign_in), 15, UiColors.OnColor, bold = true) { gravity = Gravity.CENTER }
         val spinner = ProgressBar(ctx).apply { visibility = View.GONE }
         val button = ctx.frame {
-            background = ctx.roundedDp(UiColors.Blue, 20)
+            background = primaryBackground(ctx, 20)
             addView(buttonLabel, flp(MATCH, MATCH))
             addView(spinner, flp(ctx.dp(20), ctx.dp(20), Gravity.CENTER))
             onClick {

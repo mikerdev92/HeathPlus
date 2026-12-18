@@ -93,8 +93,8 @@ enum class PriceRequestStatus { SUBMITTED, REJECTED }
 
 enum class PhotoStatus { SUBMITTED, ACCEPTED, PROGRESSING }
 
-/** Shop-uploaded pictures: pending until an admin approves them for products and ads. */
-enum class MediaReviewStatus { PENDING, APPROVED, REJECTED }
+/** Shop-uploaded pictures: DRAFT until the shop submits, then PENDING until an admin approves them for products and ads. */
+enum class MediaReviewStatus { DRAFT, PENDING, APPROVED, REJECTED }
 
 enum class AdKind(val isImage: Boolean, val censorship: Boolean) {
     NEWS(false, false), IMAGE(true, false), CENSOR_NEWS(false, true), CENSOR_IMAGE(true, true),

@@ -1,6 +1,7 @@
 "use client";
 
 import { Alert, App, Button, Card, Input, Popconfirm, Select, Space, Tabs, Typography } from "antd";
+import { QuestionTable } from "@/components/tables/QuestionTable";
 import { HpTable } from "@/components/skeletons";
 import type { ColumnsType } from "antd/es/table";
 import { useState } from "react";
@@ -19,6 +20,7 @@ export default function MessagesPage() {
   const { t } = useI18n();
   const { can } = useAuth();
   const { message, modal } = App.useApp();
+  const [kind, setKind] = useState<"messages" | "questions">("messages");
   const [review, setReview] = useState<MessageReview>("PENDING");
   const [channel, setChannel] = useState<ThreadChannel>();
   const [q, setQ] = useState("");
@@ -108,7 +110,19 @@ export default function MessagesPage() {
 
   return (
     <Card>
-      <Alert type="info" showIcon message={t("messages.queueHint")} style={{ marginBottom: 12 }} />
+      <Tabs
+        activeKey={kind}
+        onChange={(k) => setKind(k as "messages" | "questions")}
+        items={[
+          { key: "messages", label: t("messages.channel.USERS") },
+          { key: "questions", label: t("nav.questions") },
+        ]}
+        style={{ marginBottom: 8 }}
+      />
+      {kind === "questions" ? <QuestionTable /> : null}
+      {kind === "messages" ? <Alert type="info" showIcon message={t("messages.queueHint")} style={{ marginBottom: 12 }} /> : null}
+      {kind !== "messages" ? null : (
+      <>
       <Tabs
         activeKey={review}
         onChange={(k) => {
@@ -153,6 +167,8 @@ export default function MessagesPage() {
         }}
         scroll={{ x: 1100 }}
       />
+      </>
+      )}
     </Card>
   );
 }

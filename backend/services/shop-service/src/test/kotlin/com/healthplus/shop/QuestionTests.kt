@@ -23,7 +23,7 @@ import org.springframework.test.web.servlet.request
 import java.time.LocalDate
 import kotlin.test.assertEquals
 
-/** Product Q&A: a shopper asks on the product page, the shop (or staff with PRODUCT_QA) answers, everyone sees it. */
+/** Product Q&A: a shopper asks, admin approves, then the shop (or staff with PRODUCT_QA) answers. */
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
@@ -80,18 +80,34 @@ class QuestionTests {
     @Test
     fun `a shopper asks, the shop answers, and every shopper sees the answer`() {
         val (shop, product) = product()
-        val q = ask(product, "Can children take this?").andExpect {
+        val asked = ask(product, "Can children take this?").andExpect {
             status { isOk() }; jsonPath("$.data.mine") { value(true) }; jsonPath("$.data.userName") { value("Li Na") }
-        }.data()["id"].asLong()
+            jsonPath("$.data.review") { value("PENDING") }
+        }.data()
+        val q = asked["id"].asLong()
 
-        // The shop sees it (with the asker's age) and is notified; other shoppers do not see it until it is answered.
+        // Admin sees it; the shop does not, until it is approved. Other shoppers do not see it until it is answered.
+        call(HttpMethod.GET, "/api/admin/questions?review=PENDING", 1, roles = "OPERATOR").andExpect { jsonPath("$.data.total") { value(1) } }
+        call(HttpMethod.GET, "/api/admin/messages?channel=USERS&review=PENDING", 1, roles = "OPERATOR").andExpect { jsonPath("$.data.total") { value(1) } }
+        call(HttpMethod.GET, "/api/shop/questions?open=true").andExpect { jsonPath("$.data.total") { value(0) } }
+        assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM notifications WHERE type = 'PRODUCT_QUESTION' AND shop_id = ?", Int::class.java, shop))
+        call(HttpMethod.GET, "/api/shop/store/products/$product/questions", other).andExpect { jsonPath("$.data.total") { value(0) } }
+        call(HttpMethod.GET, "/api/shop/store/products/$product/questions", buyer).andExpect {
+            jsonPath("$.data.total") { value(1) }; jsonPath("$.data.items[0].review") { value("PENDING") }
+        }
+
+        call(HttpMethod.POST, "/api/shop/questions/$q/answer", body = mapOf("answer" to "From 4 years.")).andExpect {
+            status { isConflict() }; jsonPath("$.error.code") { value("NOT_APPROVED") }
+        }
+        call(HttpMethod.POST, "/api/admin/questions/$q/decide", 1, roles = "OPERATOR", body = mapOf("approved" to true))
+            .andExpect { jsonPath("$.data.review") { value("APPROVED") } }
+
         call(HttpMethod.GET, "/api/shop/questions?open=true").andExpect {
             jsonPath("$.data.total") { value(1) }; jsonPath("$.data.items[0].userAge") { value(30) }
             jsonPath("$.data.items[0].productId") { value(product) }; jsonPath("$.data.items[0].status") { value("PENDING") }
         }
         assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM notifications WHERE type = 'PRODUCT_QUESTION' AND shop_id = ?", Int::class.java, shop))
         call(HttpMethod.GET, "/api/shop/store/products/$product/questions", other).andExpect { jsonPath("$.data.total") { value(0) } }
-        call(HttpMethod.GET, "/api/shop/store/products/$product/questions").andExpect { jsonPath("$.data.total") { value(0) } }
 
         call(HttpMethod.PATCH, "/api/shop/questions/$q/status", body = mapOf("status" to "RESOLVED")).andExpect { status { isConflict() }; jsonPath("$.error.code") { value("ANSWER_FIRST") } }
         call(HttpMethod.PATCH, "/api/shop/questions/$q/status", body = mapOf("status" to "DISCUSSING")).andExpect { jsonPath("$.data.status") { value("DISCUSSING") } }
@@ -122,6 +138,8 @@ class QuestionTests {
     fun `staff answer with PRODUCT_QA, not without it`() {
         val (shop, product) = product()
         val q = ask(product, "Does it contain gluten?").data()["id"].asLong()
+        call(HttpMethod.POST, "/api/admin/questions/$q/decide", 1, roles = "OPERATOR", body = mapOf("approved" to true))
+            .andExpect { jsonPath("$.data.review") { value("APPROVED") } }
         val role = call(HttpMethod.POST, "/api/shop/roles", body = mapOf("name" to "QA", "permissions" to listOf("PRODUCT_QA")))
             .andExpect { status { isCreated() } }.data()["id"].asLong()
         call(HttpMethod.POST, "/api/shop/staff", body = mapOf(

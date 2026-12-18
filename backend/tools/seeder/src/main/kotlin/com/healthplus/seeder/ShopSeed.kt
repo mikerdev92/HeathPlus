@@ -90,7 +90,7 @@ class ShopSeed(
                 "min_buy_count, search_words, ban_reason, reject_reason, scheduled_shipment, submitted_at, approved_at, created_at, updated_at, version) " +
                 "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0)",
         )
-        variants = batch("INSERT INTO product_variants (id, product_id, spec, swatch, price, stock, position) VALUES (?, ?, ?, ?, ?, ?, ?)")
+        variants = batch("INSERT INTO product_variants (id, product_id, spec, swatch, price, stock, position, inventory_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
         inventory = batch("INSERT INTO inventory_changes (id, shop_id, product_id, before_qty, after_qty, reason, note, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
         prices = batch("INSERT INTO price_changes (id, shop_id, product_id, before_price, after_price, reason, note, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
         orders = batch(
@@ -235,7 +235,8 @@ class ShopSeed(
                 rng.nextInt(100) < 10, submitted, ts(approved), submitted, updated,
             )
             variantRows.forEachIndexed { pos, (v, vStock) ->
-                variants.add(++variantId, id, v.first, num(v.second), v.third, vStock, pos)
+                val vid = ++variantId
+                variants.add(vid, id, v.first, num(v.second), v.third, vStock, pos, "INV" + (30_000_000 + vid))
             }
 
             if (approved != null) {

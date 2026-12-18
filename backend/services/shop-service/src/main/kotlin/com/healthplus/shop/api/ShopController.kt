@@ -218,12 +218,14 @@ class ShopController(
     @PostMapping("/listings/{id:\\d+}/restore")
     fun restoreListing(caller: Caller, @PathVariable id: Long): ApiResponse<ProductView> = ApiResponse.ok(listings.restore(caller, context.writable(caller).id, id))
 
+    @PostMapping("/listings/{id:\\d+}/unban")
+    @Operation(summary = "Ask to put a banned listing back on sale")
+    fun unbanListing(caller: Caller, @PathVariable id: Long): ApiResponse<ProductView> = ApiResponse.ok(listings.unban(caller, context.writable(caller).id, id))
+
     @DeleteMapping("/listings/{id:\\d+}")
     @Operation(summary = "Delete a listing in Trash for good")
-    fun deleteListing(caller: Caller, @PathVariable id: Long): ApiResponse<Unit> {
-        listings.delete(caller, context.writable(caller).id, id)
-        return ApiResponse.ok(Unit)
-    }
+    fun deleteListing(caller: Caller, @PathVariable id: Long): ApiResponse<ProductView> =
+        ApiResponse.ok(listings.delete(caller, context.writable(caller).id, id))
 
     @GetMapping("/listings/{id:\\d+}/inventory-history")
     fun inventoryHistory(
@@ -270,6 +272,16 @@ class ShopController(
     @PutMapping("/submissions/{id:\\d+}")
     fun updateDraft(caller: Caller, @PathVariable id: Long, @Valid @RequestBody req: DraftRequest): ApiResponse<ProductView> =
         ApiResponse.ok(submissions.updateDraft(caller, context.writable(caller).id, id, req))
+
+    @PatchMapping("/submissions/{id:\\d+}/price")
+    @Operation(summary = "Under review: set the price, or each option's price")
+    fun setSubmissionPrice(caller: Caller, @PathVariable id: Long, @Valid @RequestBody req: PriceRequest): ApiResponse<ProductView> =
+        ApiResponse.ok(submissions.setPrice(caller, context.writable(caller).id, id, req))
+
+    @PatchMapping("/submissions/{id:\\d+}/inventory")
+    @Operation(summary = "Under review: set inventory (reason required), or each option's inventory")
+    fun setSubmissionInventory(caller: Caller, @PathVariable id: Long, @Valid @RequestBody req: InventoryRequest): ApiResponse<ProductView> =
+        ApiResponse.ok(submissions.setInventory(caller, context.writable(caller).id, id, req))
 
     @PostMapping("/submissions/{id:\\d+}/submit")
     fun submit(caller: Caller, @PathVariable id: Long): ApiResponse<ProductView> = ApiResponse.ok(submissions.submit(caller, context.writable(caller).id, id))
@@ -419,20 +431,16 @@ class ShopController(
         ApiResponse.ok(staff.update(caller, context.writable(caller).id, id, req))
 
     @PostMapping("/staff/{id:\\d+}/password")
-    fun resetPassword(caller: Caller, @PathVariable id: Long, @Valid @RequestBody req: PasswordRequest): ApiResponse<Unit> {
-        staff.resetPassword(caller, context.writable(caller).id, id, req.password)
-        return ApiResponse.ok(Unit)
-    }
+    fun resetPassword(caller: Caller, @PathVariable id: Long, @Valid @RequestBody req: PasswordRequest): ApiResponse<StaffView> =
+        ApiResponse.ok(staff.resetPassword(caller, context.writable(caller).id, id, req.password))
 
     @PatchMapping("/staff/{id:\\d+}/status")
     fun staffStatus(caller: Caller, @PathVariable id: Long, @Valid @RequestBody req: StatusRequest): ApiResponse<StaffView> =
         ApiResponse.ok(staff.setStatus(caller, context.writable(caller).id, id, req.status!!))
 
     @DeleteMapping("/staff/{id:\\d+}")
-    fun deleteStaff(caller: Caller, @PathVariable id: Long): ApiResponse<Unit> {
-        staff.delete(caller, context.writable(caller).id, id)
-        return ApiResponse.ok(Unit)
-    }
+    fun deleteStaff(caller: Caller, @PathVariable id: Long): ApiResponse<StaffView> =
+        ApiResponse.ok(staff.delete(caller, context.writable(caller).id, id))
 
     @GetMapping("/roles")
     fun roles(caller: Caller): ApiResponse<List<RoleView>> = ApiResponse.ok(staff.roles(context.of(caller).id))
@@ -451,10 +459,8 @@ class ShopController(
         ApiResponse.ok(staff.updateRole(caller, context.writable(caller).id, roleId, req))
 
     @DeleteMapping("/roles/{roleId}")
-    fun deleteRole(caller: Caller, @PathVariable roleId: Long): ApiResponse<Unit> {
-        staff.deleteRole(caller, context.writable(caller).id, roleId)
-        return ApiResponse.ok(Unit)
-    }
+    fun deleteRole(caller: Caller, @PathVariable roleId: Long): ApiResponse<RoleView> =
+        ApiResponse.ok(staff.deleteRole(caller, context.writable(caller).id, roleId))
 
     // ---- Suggestion Box ----
 

@@ -4,6 +4,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.healthplus.app.core.ApiResult
+import com.healthplus.app.ui.kit.isPendingChange
 import com.healthplus.app.data.remote.Loaded
 import com.healthplus.app.data.shop.ProductRepository
 import com.healthplus.app.data.shop.ShopRepository
@@ -90,8 +91,15 @@ class ApprovedProductsViewModel @Inject constructor(
     /** A change the server refused or that could not be sent (shown as a toast). */
     val errors: SharedFlow<ApiResult.Failure> = _errors.asSharedFlow()
 
-    private fun run(call: suspend () -> ApiResult<Unit>) {
-        viewModelScope.launch { (call() as? ApiResult.Failure)?.let { _errors.tryEmit(it) } }
+    private fun run(call: suspend () -> ApiResult<*>) {
+        viewModelScope.launch {
+            when (val r = call()) {
+                is ApiResult.Failure -> _errors.tryEmit(r)
+                is ApiResult.Success -> if (r.data.isPendingChange()) {
+                    _errors.tryEmit(ApiResult.Failure(ApiResult.Kind.UNKNOWN, "PENDING_CHANGE"))
+                }
+            }
+        }
     }
 
     fun setStatus(s: ListingStatus?) = set(KEY_STATUS, s?.name ?: "")
@@ -118,12 +126,14 @@ class ApprovedProductsViewModel @Inject constructor(
     }
 
     /** Each change is saved on the server; the list reloads once it is (see [ProductRepository.changes]). */
-    fun setPrice(productId: Long, yuan: Double) = run { products.setListingPrice(productId, yuan) }
+    fun setPrice(productId: Long, yuan: Double, priceNumber: String, priceApprovalNumber: String, priceApprovalDate: String) =
+        run { products.setListingPrice(productId, yuan, priceNumber, priceApprovalNumber, priceApprovalDate) }
 
     /** A listing's options with their current price and inventory. */
     fun variants(productId: Long) = products.listingVariants(productId)
 
-    fun setVariantPrices(productId: Long, prices: Map<Long, Double>) = run { products.setVariantPrices(productId, prices) }
+    fun setVariantPrices(productId: Long, prices: Map<Long, Double>, priceNumber: String, priceApprovalNumber: String, priceApprovalDate: String) =
+        run { products.setVariantPrices(productId, prices, priceNumber, priceApprovalNumber, priceApprovalDate) }
 
     fun setVariantStocks(productId: Long, stocks: Map<Long, Int>, reason: String) =
         run { products.setVariantStocks(productId, stocks, reason) }
@@ -134,7 +144,7 @@ class ApprovedProductsViewModel @Inject constructor(
     fun delete(productId: Long) = run { products.deleteListing(productId) }
     fun setFeatured(productId: Long, on: Boolean) = run { products.setFeatured(productId, on) }
     fun resetChanges(productId: Long) = run { products.resetChanges(productId) }
-    fun setHints(productId: Long, hints: List<String>, done: (ApiResult<Unit>) -> Unit) {
+    fun setHints(productId: Long, hints: List<String>, done: (ApiResult<*>) -> Unit) {
         viewModelScope.launch { done(products.setHints(productId, hints)) }
     }
     suspend fun exportProducts() = products.exportProducts()
@@ -142,6 +152,9 @@ class ApprovedProductsViewModel @Inject constructor(
 
     /** Take a listing out of Trash: it sells again. */
     fun restore(productId: Long) = run { products.restoreFromTrash(productId) }
+
+    /** Ask to put a banned listing back on sale. */
+    fun unban(productId: Long) = run { products.unbanListing(productId) }
 
     fun trashClasses() = shop.trashClasses()
     fun trashClassOf(productId: Long) = shop.listingTrashClass(productId)

@@ -107,8 +107,13 @@ data class ShopProduct(
     val stock: Int,
     val kind: ProductKind,
     val imageUrl: String? = null,
+    /** Gallery URLs, cover first. */
+    val images: List<String> = emptyList(),
     /** The same product in other colours, sizes, etc. Each has its own price and stock. */
     val variants: List<ProductVariant> = emptyList(),
+    val priceNumber: String = "",
+    val approvalNumber: String = "",
+    val priceApprovalDate: String = "",
 )
 
 /**
@@ -122,6 +127,7 @@ data class ProductVariant(
     val stock: Int,
     val swatch: Long? = null,
     val imageUrl: String? = null,
+    val inventoryId: String = "",
 )
 
 /** One option of a listing with its own price (yuan, null = no price) and inventory (null = none set). */
@@ -159,6 +165,10 @@ data class Listing(
     val hints: List<String> = emptyList(),
     /** When the last edit was ("yyyy-MM-dd HH:mm"), while Reset can undo it; null = nothing to reset. */
     val resettableSince: String? = null,
+    /** True while a price / inventory / edit / trash change waits for Administration Department approval. */
+    val pending: Boolean = false,
+    /** Gallery URLs, cover first. */
+    val images: List<String> = emptyList(),
 )
 
 /** Sort orders for approved listings. */
@@ -246,6 +256,7 @@ data class Submission(
     val rejectReason: String? = null,
     /** The product already has a shipment scheduled (the Filter sidebar's "Only items scheduled for shipment"). */
     val scheduledShipment: Boolean = false,
+    val inventoryId: String = "",
 )
 
 /** One page of products under review plus how many each status tab holds (null key = All, which excludes Trash). */
@@ -262,6 +273,21 @@ data class DraftInput(
     val price: Double?,
     val stock: Int?,
     val approvalNumber: String,
+    val imageKey: String? = null,
+    val imageUrl: String? = null,
+    val imageKeys: List<String> = emptyList(),
+    val imageUrls: List<String> = emptyList(),
+    val variants: List<DraftVariantInput> = emptyList(),
+    val priceNumber: String = "",
+    val priceApprovalDate: String = "",
+)
+
+data class DraftVariantInput(
+    val spec: String,
+    val price: Double?,
+    val stock: Int?,
+    val imageKey: String? = null,
+    val imageUrl: String? = null,
 )
 
 /** Where a photography request stands (the Photography page's tabs). */

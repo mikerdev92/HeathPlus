@@ -14,7 +14,7 @@ import { useAuth } from "@/lib/auth";
 import type { AdminMedia, MediaReviewStatus } from "@/lib/types";
 import { useState } from "react";
 
-const colors: Record<MediaReviewStatus, string> = { PENDING: "gold", APPROVED: "green", REJECTED: "red" };
+const colors: Record<MediaReviewStatus, string> = { DRAFT: "default", PENDING: "gold", APPROVED: "green", REJECTED: "red" };
 
 function sizeLabel(bytes: number): string {
   if (bytes >= 1024 * 1024) return `${(bytes / 1048576).toFixed(1)} MB`;

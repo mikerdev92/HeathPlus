@@ -1,7 +1,7 @@
 "use client";
 
 import { BellOutlined, CheckOutlined } from "@ant-design/icons";
-import { Badge, Button, Empty, List, Popover, Space, Typography } from "antd";
+import { App, Badge, Button, Empty, List, Popover, Space, Typography } from "antd";
 import { SkelList } from "@/components/skeletons";
 import dayjs from "dayjs";
 import relativeTime from "dayjs/plugin/relativeTime";
@@ -18,24 +18,38 @@ dayjs.extend(relativeTime);
 /** Polls the unread count every 30 s (and when the tab comes back); the newest notifications open under the bell. */
 export function NotificationBell() {
   const { t } = useI18n();
+  const { message } = App.useApp();
   const router = useRouter();
   const [count, setCount] = useState(0);
   const [open, setOpen] = useState(false);
   const [items, setItems] = useState<AppNotification[] | null>(null);
   const [loading, setLoading] = useState(false);
   const latest = useRef<number | null>(null);
+  const primed = useRef(false);
 
   const poll = useCallback(async () => {
     try {
       const u = await notificationsApi.unread();
       setCount(u.count);
-      // Something new arrived while the list is open: show it.
-      if (latest.current !== null && u.latestId !== latest.current) setItems(null);
+      if (primed.current && u.latestId != null && u.latestId !== latest.current) {
+        setItems(null);
+        try {
+          const p = await notificationsApi.list({ page: 1, size: 1 });
+          const n = p.items[0];
+          if (n) {
+            const d = describe(n, t);
+            message.info({ content: `${d.title}. ${d.text}`, key: "hp-notif", duration: 5 });
+          }
+        } catch {
+          // Count still updates; the bell shows the rest.
+        }
+      }
+      primed.current = true;
       latest.current = u.latestId;
     } catch {
       // Optional; pages show their own errors.
     }
-  }, []);
+  }, [message, t]);
 
   useEffect(() => {
     poll();

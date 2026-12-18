@@ -1,6 +1,7 @@
 package com.healthplus.shop.order
 
 import com.healthplus.common.api.PageResult
+import com.healthplus.shop.change.queued
 import com.healthplus.common.error.ApiException
 import com.healthplus.shop.domain.HistoryReason
 import com.healthplus.shop.domain.ManagementInfoRepository
@@ -134,6 +135,7 @@ class OrderProcessingService(
     private val audit: Auditor,
     private val clock: Clock,
     private val returnRequests: ReturnRequestRepository,
+    @org.springframework.context.annotation.Lazy private val changes: com.healthplus.shop.change.ChangeRequestService,
 ) {
     // ---- Lists ----
 
@@ -223,7 +225,11 @@ class OrderProcessingService(
 
     /** The documents were sent to the printer: printed now, one more print each. Returns the orders with their products. */
     @Transactional
-    fun markPrinted(caller: Caller, shopId: Long, ids: List<Long>): List<OrderView> {
+    fun markPrinted(caller: Caller, shopId: Long, ids: List<Long>, applyApproved: Boolean = false): List<OrderView> {
+        if (changes.shouldQueue(applyApproved) && ids.isNotEmpty()) {
+            val ack = changes.submit(caller, shopId, com.healthplus.shop.change.ChangeKind.ORDER_PRINT, "Order", ids.first(), "Print ${ids.size} orders", IdsRequest(ids))
+            return load(shopId, ids).map { it.view(withHistory = false).queued(ack) }
+        }
         val now = Instant.now(clock)
         return load(shopId, ids).map { o ->
             if (o.status == OrderStatus.CANCELED) conflict("Order ${o.orderNo} is canceled")
@@ -238,7 +244,11 @@ class OrderProcessingService(
 
     /** Sets or clears the printed mark by hand (a document lost, or printed elsewhere). */
     @Transactional
-    fun setPrintStatus(caller: Caller, shopId: Long, ids: List<Long>, printed: Boolean): List<OrderView> {
+    fun setPrintStatus(caller: Caller, shopId: Long, ids: List<Long>, printed: Boolean, applyApproved: Boolean = false): List<OrderView> {
+        if (changes.shouldQueue(applyApproved) && ids.isNotEmpty()) {
+            val ack = changes.submit(caller, shopId, com.healthplus.shop.change.ChangeKind.ORDER_PRINT, "Order", ids.first(), if (printed) "Mark printed" else "Mark not printed", PrintStatusRequest(ids, printed))
+            return load(shopId, ids).map { it.view(withHistory = false).queued(ack) }
+        }
         val now = Instant.now(clock)
         return load(shopId, ids).map { o ->
             if (printed && o.printedAt == null) {
@@ -257,10 +267,13 @@ class OrderProcessingService(
     // ---- Packing ----
 
     @Transactional
-    fun pack(caller: Caller, shopId: Long, id: Long): OrderView {
+    fun pack(caller: Caller, shopId: Long, id: Long, applyApproved: Boolean = false): OrderView {
         val o = orderService.order(shopId, id)
         if (o.status != OrderStatus.ACCEPTED) conflict("Only accepted orders that are not out for delivery can be packed")
         if (o.packedAt != null) conflict("The order is already packed")
+        if (changes.shouldQueue(applyApproved)) {
+            return o.view(withHistory = true).queued(changes.submit(caller, shopId, com.healthplus.shop.change.ChangeKind.ORDER_PACK, "Order", id, o.orderNo, null))
+        }
         val now = Instant.now(clock)
         o.packedAt = now
         o.packedBy = actorName(caller, shopId)
@@ -271,10 +284,13 @@ class OrderProcessingService(
     }
 
     @Transactional
-    fun unpack(caller: Caller, shopId: Long, id: Long): OrderView {
+    fun unpack(caller: Caller, shopId: Long, id: Long, applyApproved: Boolean = false): OrderView {
         val o = orderService.order(shopId, id)
         if (o.packedAt == null) conflict("The order is not packed")
         if (o.status != OrderStatus.ACCEPTED) conflict("The order is already out for delivery")
+        if (changes.shouldQueue(applyApproved)) {
+            return o.view(withHistory = true).queued(changes.submit(caller, shopId, com.healthplus.shop.change.ChangeKind.ORDER_UNPACK, "Order", id, o.orderNo, null))
+        }
         val now = Instant.now(clock)
         o.packedAt = null
         o.packedBy = null
@@ -291,9 +307,13 @@ class OrderProcessingService(
      * shipment one of them is already in, else starts one numbered after the oldest order.
      */
     @Transactional
-    fun shipTogether(caller: Caller, shopId: Long, ids: List<Long>): ShipmentGroupView {
+    fun shipTogether(caller: Caller, shopId: Long, ids: List<Long>, applyApproved: Boolean = false): ShipmentGroupView {
         val list = load(shopId, ids.distinct())
         if (list.size < 2) throw ApiException.badRequest("VALIDATION_FAILED", "ids: choose at least two orders")
+        if (changes.shouldQueue(applyApproved)) {
+            val ack = changes.submit(caller, shopId, com.healthplus.shop.change.ChangeKind.ORDER_SHIP, "Order", list.first().id, "Ship ${list.size} together", IdsRequest(ids.distinct()))
+            return ShipmentGroupView(null, list.map { it.view(withHistory = false).queued(ack) })
+        }
         list.firstOrNull { it.status !in OPEN_STATUSES }?.let { conflict("Order ${it.orderNo} is out for delivery or canceled") }
         val keys = list.map { OrderService.shipKey(it.contactPhone, it.address, it.building) + "|" + it.deliveryMethod }.toSet()
         if (keys.size > 1) throw ApiException.conflict("NOT_SAME_ADDRESS", "The orders go to different addresses, phones or delivery methods")
@@ -312,10 +332,13 @@ class OrderProcessingService(
     }
 
     @Transactional
-    fun leaveShipment(caller: Caller, shopId: Long, id: Long): OrderView {
+    fun leaveShipment(caller: Caller, shopId: Long, id: Long, applyApproved: Boolean = false): OrderView {
         val o = orderService.order(shopId, id)
         if (o.shipmentNo == null) conflict("The order is not in a shipment")
         if (o.status !in OPEN_STATUSES) conflict("The order is already out for delivery")
+        if (changes.shouldQueue(applyApproved)) {
+            return o.view(withHistory = true).queued(changes.submit(caller, shopId, com.healthplus.shop.change.ChangeKind.ORDER_LEAVE_SHIPMENT, "Order", id, o.orderNo, null))
+        }
         val now = Instant.now(clock)
         orderService.leaveShipment(o, now)
         o.updatedAt = now
@@ -331,9 +354,12 @@ class OrderProcessingService(
      * returns; a consignor gives back what the sale owed them; the buyer is told.
      */
     @Transactional
-    fun returnItems(caller: Caller, shopId: Long, id: Long, req: ReturnRequest): OrderView {
+    fun returnItems(caller: Caller, shopId: Long, id: Long, req: ReturnRequest, applyApproved: Boolean = false): OrderView {
         val o = orderService.order(shopId, id)
         if (o.arrivedAt == null || o.status == OrderStatus.CANCELED) conflict("Only delivered orders can take returns")
+        if (changes.shouldQueue(applyApproved)) {
+            return o.view(withHistory = true).queued(changes.submit(caller, shopId, com.healthplus.shop.change.ChangeKind.ORDER_RETURN, "Order", id, o.orderNo, req))
+        }
         val byId = o.items.associateBy { it.id }
         val lines = req.lines.groupBy { it.itemId!! }.mapValues { (_, v) -> v.sumOf { it.quantity!! } }
         lines.forEach { (itemId, q) ->
@@ -374,9 +400,12 @@ class OrderProcessingService(
 
     /** Says no to the shopper's waiting return request, with a [RejectReturnRequest.note] they see. */
     @Transactional
-    fun rejectReturn(caller: Caller, shopId: Long, id: Long, req: RejectReturnRequest): OrderView {
+    fun rejectReturn(caller: Caller, shopId: Long, id: Long, req: RejectReturnRequest, applyApproved: Boolean = false): OrderView {
         val o = orderService.order(shopId, id)
         val row = returnRequests.findFirstByOrderIdAndStatus(id, ReturnRequestStatus.PENDING) ?: throw ApiException.notFound("Return request")
+        if (changes.shouldQueue(applyApproved)) {
+            return o.view(withHistory = true).queued(changes.submit(caller, shopId, com.healthplus.shop.change.ChangeKind.ORDER_REJECT_RETURN, "Order", id, o.orderNo, req))
+        }
         val now = Instant.now(clock)
         val note = req.note.trim()
         row.status = ReturnRequestStatus.REJECTED

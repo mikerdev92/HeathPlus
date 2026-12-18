@@ -93,8 +93,8 @@ class EmployeeRepository @Inject constructor(
         }
     }
 
-    private suspend fun <T> change(call: suspend () -> ApiEnvelope<T>): ApiResult<Unit> = when (val r = safeApiCall(call)) {
-        is ApiResult.Success -> { _changes.value++; ApiResult.Success(Unit) }
+    private suspend fun <T> change(call: suspend () -> ApiEnvelope<T>): ApiResult<Any?> = when (val r = safeApiCall(call)) {
+        is ApiResult.Success -> { _changes.value++; ApiResult.Success(r.data) }
         is ApiResult.Failure -> r
     }
 
@@ -118,11 +118,12 @@ private fun StaffDto.toEmployee() = Employee(
     id = id, name = name, username = username, roleId = roleId,
     lastJoinedAt = lastJoinedAt?.let(IsoTime::localMinute) ?: EmployeeRepository.NEVER,
     device = device ?: EmployeeRepository.NEVER, status = status(status), phones = phones, joinDevice = device(joinDevice),
+    pending = review == "PENDING",
 )
 
 private fun StaffDto.toDeliverer() = Deliverer(
     id = id, name = name, username = username, roleId = roleId, phones = phones, deliveries = deliveries, score = score,
-    status = status(status), joinDevice = device(joinDevice),
+    status = status(status), joinDevice = device(joinDevice), pending = review == "PENDING",
 )
 
 private fun RoleDto.toDomain() = ShopRole(

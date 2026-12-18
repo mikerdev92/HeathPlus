@@ -33,6 +33,7 @@ data class Employee(
     val phones: List<String>,
     /** Null until the employee has signed in. */
     val joinDevice: JoinDevice? = null,
+    val pending: Boolean = false,
 )
 
 /**
@@ -49,6 +50,7 @@ data class Deliverer(
     val score: Double,
     val status: EmployeeStatus,
     val joinDevice: JoinDevice? = null,
+    val pending: Boolean = false,
 )
 
 /**

@@ -250,16 +250,22 @@ class ShopFeatureTests {
 
         // Options: a price above the original's is refused; inventory not set becomes 1.
         products.findWithVariants(listOf(theirs)).first().let {
-            it.variants.add(com.healthplus.shop.domain.ProductVariant("Blue", price = java.math.BigDecimal("45.00"), stock = 3))
+            it.variants.add(com.healthplus.shop.domain.ProductVariant("Blue", price = java.math.BigDecimal("45.00"), stock = 3, inventoryId = "INVBLUE1"))
             products.save(it)
         }
         val option = products.findWithVariants(listOf(theirs)).first().variants.first().id!!
         fun dup(price: Double, stock: Int) = call(HttpMethod.POST, "/api/shop/duplicates",
             body = mapOf("items" to listOf(mapOf("productId" to theirs, "variants" to listOf(mapOf("variantId" to option, "price" to price, "stock" to stock))))))
         dup(50.0, 2).andExpect { status { isBadRequest() }; jsonPath("$.error.code") { value("PRICE_ABOVE_ORIGINAL") } }
-        dup(40.0, 0).andExpect {
+        val copyId = dup(40.0, 0).andExpect {
             jsonPath("$.data.created[0].variants[0].price") { value(40.0) }; jsonPath("$.data.created[0].variants[0].stock") { value(1) }
-        }
+            jsonPath("$.data.created[0].variants[0].inventoryId") { exists() }
+        }.data()["created"][0]["id"].asLong()
+        val copied = products.findWithVariants(listOf(copyId)).first()
+        val sourceInv = products.findWithVariants(listOf(theirs)).first().variants.first().inventoryId
+        assertTrue(copied.variants[0].inventoryId.startsWith("INV"))
+        assertTrue(copied.variants[0].inventoryId != sourceInv)
+        assertTrue(copied.variants[0].inventoryId != copied.inventoryId)
     }
 
     @Test

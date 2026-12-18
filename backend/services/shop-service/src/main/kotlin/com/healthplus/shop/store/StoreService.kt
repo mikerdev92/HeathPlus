@@ -531,7 +531,7 @@ class StoreService(
             o.badgeSet = badges
             o.buyerUserId = userId
             lines.forEach { l ->
-                o.items += OrderItem(l.product.id, l.product.productNo, (l.product.name + (l.spec?.let { " ($it)" } ?: "")).take(200), l.product.kind, l.product.inventoryId, l.quantity, l.unitPrice)
+                o.items += OrderItem(l.product.id, l.product.productNo, (l.product.name + (l.spec?.let { " ($it)" } ?: "")).take(200), l.product.kind, l.inventoryId, l.quantity, l.unitPrice)
                 // Stock leaves the shop now; a cancel puts it back (OrderService.cancel).
                 listings.changeStock(l.product, (l.product.stock ?: 0) - l.quantity, HistoryReason.REQUEST, "Order ${o.orderNo}")
                 l.variant?.let { v -> v.stock?.let { v.stock = (it - l.quantity).coerceAtLeast(0) } }
@@ -639,6 +639,7 @@ class StoreService(
     private class Line(val cartLineId: Long?, val product: Product, val variant: com.healthplus.shop.domain.ProductVariant?, val quantity: Int) {
         val spec: String? get() = variant?.spec
         val unitPrice: BigDecimal get() = variant?.price ?: product.price!!
+        val inventoryId: String get() = variant?.inventoryId?.takeIf { it.isNotBlank() } ?: product.inventoryId
     }
 
     /** Lines by shop, checked: sellable, not the caller's own shop, enough stock, at least the minimum count. */

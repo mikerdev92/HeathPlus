@@ -98,7 +98,7 @@ interface ShopFeatureApi {
     @GET("api/shop/region-services") suspend fun regions(): ApiEnvelope<List<RegionServiceDto>>
     @POST("api/shop/region-services") suspend fun addRegion(@Body body: RegionServiceBody): ApiEnvelope<RegionServiceDto>
     @PUT("api/shop/region-services/{id}") suspend fun editRegion(@Path("id") id: Long, @Body body: RegionServiceBody): ApiEnvelope<RegionServiceDto>
-    @DELETE("api/shop/region-services/{id}") suspend fun deleteRegion(@Path("id") id: Long): ApiEnvelope<JsonElement>
+    @DELETE("api/shop/region-services/{id}") suspend fun deleteRegion(@Path("id") id: Long): ApiEnvelope<RegionServiceDto>
     @GET("api/shop/management-info") suspend fun managementInfo(): ApiEnvelope<ManagementInfoDto>
     @PUT("api/shop/management-info") suspend fun saveManagementInfo(@Body body: ManagementInfoDto): ApiEnvelope<ManagementInfoDto>
     @GET("api/shop/faq") suspend fun faq(): ApiEnvelope<List<FaqDto>>
@@ -235,9 +235,10 @@ data class ReductionDto(val id: Long, val product: ProductDto, val price: Double
 data class DeliverySettingsDto(
     val currency: String = "RMB", val regions: List<String> = emptyList(), val normal: DeliveryOptionDto, val outFee: Double? = null,
     val usePaid: Boolean = false, val paid: DeliveryOptionDto, val freeShipping: String, val freeFrom: Double? = null,
+    val review: String? = null,
 )
 @Serializable
-data class RegionServiceDto(val id: Long, val name: String, val places: List<String> = emptyList(), val normal: DeliveryOptionDto, val paid: DeliveryOptionDto? = null, val noDelivery: Boolean = false)
+data class RegionServiceDto(val id: Long, val name: String, val places: List<String> = emptyList(), val normal: DeliveryOptionDto, val paid: DeliveryOptionDto? = null, val noDelivery: Boolean = false, val review: String? = null)
 @Serializable
 data class RegionServiceBody(val name: String, val places: List<String>, val normal: DeliveryOptionDto, val paid: DeliveryOptionDto?, val noDelivery: Boolean)
 @Serializable

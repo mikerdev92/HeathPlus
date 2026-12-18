@@ -23,6 +23,8 @@ fun Context.describe(n: NotificationDto): NotificationText {
         "ORDER_RECEIVED" -> R.string.notif_order_received to getString(R.string.notif_order_received_text, s("orderNo"))
         "PRODUCT_QUESTION" -> R.string.notif_product_question to getString(R.string.notif_product_question_text, s("product"))
         "QUESTION_ANSWERED" -> R.string.notif_question_answered to getString(R.string.notif_question_answered_text, s("product"))
+        "QUESTION_REJECTED" -> R.string.notif_question_rejected to getString(R.string.notif_question_rejected_text, s("product"))
+        "CHANGE_REJECTED" -> R.string.notif_change_rejected to getString(R.string.notif_change_rejected_text, s("reason").ifBlank { s("summary") })
         "PRODUCT_APPROVED" -> R.string.notif_product_approved to getString(R.string.notif_product_approved_text, s("product"))
         "PRODUCT_REJECTED" -> R.string.notif_product_rejected to getString(R.string.notif_product_rejected_text, s("product"))
         "LISTING_BANNED" -> R.string.notif_listing_banned to getString(R.string.notif_listing_banned_text, s("product"))

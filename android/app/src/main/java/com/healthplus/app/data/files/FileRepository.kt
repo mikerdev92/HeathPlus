@@ -39,6 +39,8 @@ class FileRepository @Inject constructor(
         api.upload(MultipartBody.Part.createFormData("file", name, RequestBody.create(MediaType.parse(type), bytes)))
     }
 
+    suspend fun submit(key: String): ApiResult<*> = files.write { api.submit(key) }
+
     suspend fun rename(key: String, name: String): ApiResult<*> = files.write { api.rename(key, RenameFileBody(name)) }
 
     suspend fun delete(key: String): ApiResult<*> = files.write(summary) { api.delete(key) }
@@ -68,6 +70,5 @@ class FileRepository @Inject constructor(
 
     companion object {
         const val IMAGE_MAX = 2L * 1024 * 1024
-        const val PDF_MAX = 5L * 1024 * 1024
     }
 }

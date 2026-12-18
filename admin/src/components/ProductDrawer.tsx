@@ -72,6 +72,7 @@ export function ProductDrawer({ id, onClose, extra }: { id: number | null; onClo
                       </span>
                     ),
                   },
+                  { title: t("products.inventoryId"), dataIndex: "inventoryId", render: (v: string | undefined) => v || "—" },
                   { title: t("products.price"), dataIndex: "price", render: money },
                   { title: t("products.stock"), dataIndex: "stock" },
                 ]}

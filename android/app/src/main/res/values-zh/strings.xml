@@ -1331,6 +1331,18 @@
     <string name="price_approval_number_hint">价格审批编号</string>
     <string name="price_approval_date">审批日期</string>
     <string name="edit_product_number">商品编号</string>
+    <string name="edit_picture">图片</string>
+    <string name="edit_pictures">图片</string>
+    <string name="edit_pictures_count">%1$d/%2$d</string>
+    <string name="edit_add_picture">添加</string>
+    <string name="edit_picture_done">完成</string>
+    <string name="edit_select_picture">选择图片</string>
+    <string name="edit_change_picture">更换图片</string>
+    <string name="edit_add_option">添加规格</string>
+    <string name="edit_add_similar">添加同类商品</string>
+    <string name="edit_remove_option">删除</string>
+    <string name="edit_option_spec">规格</string>
+    <string name="edit_option_hint">例如 60片</string>
     <string name="inventory_auto_placeholder">1</string>
     <string name="inventory_auto_note">如不设置库存，将自动设为 1。</string>
     <string name="additional_info_hint">成分、用法、储存、注意事项…</string>
@@ -1353,6 +1365,7 @@
     <string name="min_buy_n">每单最少 %1$d 件</string>
     <string name="restore">恢复</string>
     <string name="listing_restore_confirm">将此商品从回收站恢复？恢复后将重新上架销售。</string>
+    <string name="listing_unban_confirm">申请将此商品恢复上架？需平台审核通过后才会重新销售。</string>
     <string name="inventory_total">库存合计</string>
     <string name="trash_management">回收站管理</string>
     <string name="trash_rule">在所属分类设定的期间内未补充库存的商品将自动隐藏（移入回收站）。补充库存后将自动重新显示。</string>
@@ -2250,6 +2263,7 @@
     <string name="cp_to_you">你的收入</string>
     <string name="cp_at">日期</string>
     <string name="error_already_decided">此项已被处理。</string>
+    <string name="error_not_approved">该咨询尚未通过审批。</string>
     <string name="error_listing_gone">该商品已下架。</string>
     <string name="error_expired">有效期已过。</string>
     <string name="error_not_enough_stock">库存不足。</string>
@@ -2541,16 +2555,19 @@
 
     <!-- Files -->
     <string name="menu_files">文件</string>
-    <string name="fl_upload">上传文件</string>
+    <string name="fl_upload">上传图片</string>
     <string name="fl_take_photo">拍照</string>
     <string name="fl_camera_denied">拍照需要相机权限。</string>
     <string name="fl_no_camera">此设备没有可用的相机应用。</string>
     <string name="fl_pending_n">待审核 %1$d</string>
+    <string name="fl_draft_n">草稿 %1$d</string>
     <string name="fl_review">审核</string>
+    <string name="fl_status_draft">未提交</string>
     <string name="fl_status_pending">待审核</string>
     <string name="fl_status_approved">已通过</string>
     <string name="fl_status_rejected">已拒绝</string>
     <string name="fl_reject_reason">拒绝原因</string>
+    <string name="fl_submit">提交审核</string>
     <string name="fl_uploaded_pending">已提交审核</string>
     <string name="error_image_not_approved">只有管理员审核通过的图片才能用于商品和广告。</string>
     <string name="error_too_many_images">一个商品最多 8 张图片。</string>
@@ -2599,6 +2616,7 @@
     <string name="error_file_in_use">仍有商品在使用此图片，请先将其移除。</string>
     <string name="error_bad_type">仅支持 JPEG、PNG 或 PDF 文件。</string>
     <string name="error_bad_size">文件过大。</string>
+    <string name="error_not_submittable">此文件无法提交审批。</string>
     <string name="hk_file_rename">文件重命名</string>
     <string name="hk_file_delete">文件删除</string>
     <string name="hk_file_upload">上传文件</string>
@@ -2808,7 +2826,7 @@
     <string name="qa_ask_title">向店铺提问</string>
     <string name="qa_ask_hint">关于此商品的问题</string>
     <string name="qa_send">发送</string>
-    <string name="qa_sent">问题已发送，店铺回答后会通知您。</string>
+    <string name="qa_sent">问题已发送。管理部门审批后会发给店铺。</string>
     <string name="qa_too_short">请至少输入 2 个字</string>
     <string name="qa_too_many">您今天已提问 20 次，请明天再试。</string>
     <string name="qa_none_ask">暂无问题，有任何疑问都可以向店铺提问。</string>
@@ -2816,7 +2834,11 @@
     <string name="qa_loading">加载中…</string>
     <string name="qa_load_failed">问答加载失败</string>
     <string name="qa_waiting">等待店铺回答</string>
-    <string name="qa_show_all">查看全部 %1$d 条</string>
+    <string name="qa_waiting_review">等待审批</string>
+    <string name="change_sent">已提交审批</string>
+    <string name="change_pending">待审批</string>
+    <string name="qa_rejected">该问题未获通过</string>
+    <string name="qa_show_all">查看全部（%1$d）</string>
     <string name="qa_show_less">收起</string>
     <string name="qa_answer">回答</string>
     <string name="qa_edit_answer">修改回答</string>
@@ -2830,6 +2852,10 @@
     <string name="notif_question_answered">您的问题已有回答</string>
     <string name="notif_question_answered_text">店铺回答了您关于「%1$s」的问题。</string>
     <!-- 退货申请 -->
+    <string name="notif_question_rejected">问题未获通过</string>
+    <string name="notif_question_rejected_text">您关于「%1$s」的问题未获通过。</string>
+    <string name="notif_change_rejected">变更未获通过</string>
+    <string name="notif_change_rejected_text">您的申请未获通过：%1$s</string>
     <string name="rr_request">退货</string>
     <string name="rr_send">提交申请</string>
     <string name="rr_policy">请选择要退回的商品并说明原因。店铺审核同意后会为您退款。收货后 7 天内可申请退货。</string>

@@ -18,3 +18,7 @@ healthplus:
   operations:
     # Tests run the automatic stop directly (ShopOperationService.stopOverdueShops).
     auto-stop: false
+  shop:
+    changes:
+      # Existing suites apply at once; ChangeRequestTests turns the gate on.
+      gate: false

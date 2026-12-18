@@ -69,7 +69,7 @@ class MediaController(
             ?: shops.findByOwnerUserId(user)?.id
         val name = file.originalFilename?.substringAfterLast('/')?.substringAfterLast('\\')?.trim()?.take(200)?.ifEmpty { null }
         jdbc.update(
-            "INSERT INTO media_files (media_key, content_type, byte_size, content, uploaded_by, created_at, shop_id, file_name, uploader_name, review_status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'PENDING')",
+            "INSERT INTO media_files (media_key, content_type, byte_size, content, uploaded_by, created_at, shop_id, file_name, uploader_name, review_status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'DRAFT')",
             key, type, bytes.size, bytes, user, Timestamp.from(Instant.now()), shopId, name, names.of(user, shopId),
         )
         return ApiResponse.ok(MediaView(key, PATH + key, bytes.size))

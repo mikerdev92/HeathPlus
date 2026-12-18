@@ -39,8 +39,11 @@ interface ShopProductApi {
     @POST("api/shop/listings/{id}/restore")
     suspend fun restoreListing(@Path("id") id: Long): ApiEnvelope<ProductDto>
 
+    @POST("api/shop/listings/{id}/unban")
+    suspend fun unbanListing(@Path("id") id: Long): ApiEnvelope<ProductDto>
+
     @retrofit2.http.DELETE("api/shop/listings/{id}")
-    suspend fun deleteListing(@Path("id") id: Long): ApiEnvelope<Unit?>
+    suspend fun deleteListing(@Path("id") id: Long): ApiEnvelope<ProductDto>
 
     @retrofit2.http.DELETE("api/shop/submissions/{id}")
     suspend fun deleteSubmission(@Path("id") id: Long): ApiEnvelope<Unit?>
@@ -93,6 +96,12 @@ interface ShopProductApi {
     @PUT("api/shop/submissions/{id}")
     suspend fun updateDraft(@Path("id") id: Long, @Body body: DraftDto): ApiEnvelope<ProductDto>
 
+    @PATCH("api/shop/submissions/{id}/price")
+    suspend fun setSubmissionPrice(@Path("id") id: Long, @Body body: PriceDto): ApiEnvelope<ProductDto>
+
+    @PATCH("api/shop/submissions/{id}/inventory")
+    suspend fun setSubmissionInventory(@Path("id") id: Long, @Body body: InventoryDto): ApiEnvelope<ProductDto>
+
     /** submit / withdraw / trash / restore */
     @POST("api/shop/submissions/{id}/{action}")
     suspend fun submissionAction(@Path("id") id: Long, @Path("action") action: String): ApiEnvelope<JsonElement>
@@ -102,7 +111,10 @@ interface ShopProductApi {
 data class TabbedPageDto<T>(val page: PageDto<T>, val counts: Map<String, Long> = emptyMap())
 
 @Serializable
-data class VariantDto(val id: Long, val spec: String, val swatch: Long? = null, val price: Double? = null, val stock: Int? = null)
+data class VariantDto(
+    val id: Long, val spec: String, val swatch: Long? = null, val price: Double? = null, val stock: Int? = null,
+    val inventoryId: String = "", val imageUrl: String? = null,
+)
 
 @Serializable
 data class ProductDto(
@@ -134,6 +146,12 @@ data class ProductDto(
     /** When the last edit was, while Reset can still undo it. */
     val resettableSince: String? = null,
     val images: List<String> = emptyList(),
+    /** PENDING while a shop change waits for Administration Department approval. */
+    val review: String? = null,
+    val pendingKind: String? = null,
+    val pendingSummary: String? = null,
+    val priceNumber: String? = null,
+    val priceApprovalDate: String? = null,
 )
 
 @Serializable
@@ -157,6 +175,18 @@ data class ListingDetailsDto(
     val searchWords: String? = null,
     val price: Double? = null,
     val stock: Int? = null,
+    val imageKey: String? = null,
+    val imageKeys: List<String>? = null,
+    val variants: List<ListingVariantEditDto> = emptyList(),
+)
+
+@Serializable
+data class ListingVariantEditDto(
+    val id: Long = 0,
+    val price: Double? = null,
+    val stock: Int? = null,
+    val imageKey: String? = null,
+    val spec: String? = null,
 )
 
 @Serializable
@@ -169,7 +199,13 @@ data class VariantPriceDto(val id: Long, val price: Double)
 data class VariantStockDto(val id: Long, val stock: Int)
 
 @Serializable
-data class PriceDto(val price: Double? = null, val variants: List<VariantPriceDto> = emptyList())
+data class PriceDto(
+    val price: Double? = null,
+    val variants: List<VariantPriceDto> = emptyList(),
+    val priceNumber: String? = null,
+    val priceApprovalNumber: String? = null,
+    val priceApprovalDate: String? = null,
+)
 
 @Serializable
 data class InventoryDto(val stock: Int? = null, val variants: List<VariantStockDto> = emptyList(), val reason: String)
@@ -195,4 +231,12 @@ data class DraftDto(
     val price: Double? = null,
     val stock: Int? = null,
     val approvalNumber: String,
+    val imageKey: String? = null,
+    val imageKeys: List<String>? = null,
+    val variants: List<DraftVariantDto> = emptyList(),
+    val priceNumber: String = "",
+    val priceApprovalDate: String? = null,
 )
+
+@Serializable
+data class DraftVariantDto(val spec: String, val price: Double? = null, val stock: Int? = null, val imageKey: String? = null)

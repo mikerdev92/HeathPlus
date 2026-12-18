@@ -51,6 +51,8 @@ import com.healthplus.app.ui.kit.setTextKeepCursor
 import com.healthplus.app.ui.kit.text
 import com.healthplus.app.ui.kit.vScroll
 import com.healthplus.app.ui.kit.vertical
+import com.healthplus.app.ui.kit.withAlpha
+import android.graphics.drawable.GradientDrawable
 import com.healthplus.app.ui.main.MainPageFragment
 import com.healthplus.app.ui.main.PageFrame
 import com.healthplus.app.ui.main.whiteSearchHeader
@@ -103,8 +105,8 @@ class DuplicateProductsFragment : MainPageFragment() {
             addView(ctx.frame {
                 addView(scroll, flp())
                 addView(lazy.view, flp())
+                addView(bottomBar, flp(MATCH, WRAP, Gravity.BOTTOM))
             }, lp(MATCH, 0, 1f))
-            addView(bottomBar)
         })
         onBack({ vm.reviewing.value }) { vm.backToSearch() }
         onBack({ vm.headerSearch.value && !vm.reviewing.value }) { vm.setHeaderSearch(false) }
@@ -216,6 +218,7 @@ class DuplicateProductsFragment : MainPageFragment() {
                 vm.startReview()
             })
         }
+        padListForBar(selected.isNotEmpty())
     }
 
     /** The page's search box (search icon + field); Search on the keyboard submits. */
@@ -279,10 +282,19 @@ class DuplicateProductsFragment : MainPageFragment() {
         }
     }
 
+    private fun padListForBar(on: Boolean) {
+        val ctx = requireContext()
+        lazy.view.setPadding(ctx.dp(16), ctx.dp(12), ctx.dp(16), ctx.dp(if (on) 84 else 16))
+    }
+
     private fun bottomButton(label: String, onClick: () -> Unit): View {
         val ctx = requireContext()
-        // No strip behind the button: it sits on the page's own background.
+        // Overlay: products show through a fade; only the pill is solid.
         return ctx.vertical {
+            background = GradientDrawable(
+                GradientDrawable.Orientation.TOP_BOTTOM,
+                intArrayOf(withAlpha(UiColors.White, 0), withAlpha(UiColors.White, 0x99)),
+            )
             addView(ctx.blackButton(label, onClick), lp(MATCH, ctx.dp(40)).apply {
                 leftMargin = ctx.dp(16); rightMargin = ctx.dp(16); topMargin = ctx.dp(12); bottomMargin = ctx.dp(16)
             })
@@ -335,6 +347,7 @@ class DuplicateProductsFragment : MainPageFragment() {
         val items: List<() -> View> = products.map { p -> { reviewRow(p, edits[p.id] ?: defaultSettings(p)) } }
         lazy.submit(head, items, listOf { ctx.divider() }, same)
         bottomBar.removeAllViews()
+        padListForBar(true)
         bottomBar.addView(bottomButton(getString(R.string.dup_duplicate_items, products.size)) {
             vm.duplicate { r ->
                 val c = context ?: return@duplicate

@@ -17,11 +17,12 @@ import retrofit2.http.Path
 import retrofit2.http.Query
 import retrofit2.http.Streaming
 
-/** Files (sidebar): the shop's pictures and PDFs. */
+/** Files (sidebar): the shop's pictures. */
 interface FilesApi {
     @GET("api/shop/files/summary") suspend fun summary(): ApiEnvelope<FilesSummaryDto>
     @GET("api/shop/files") suspend fun files(@Query("page") page: Int, @Query("size") size: Int): ApiEnvelope<PageDto<ShopFileDto>>
     @Multipart @POST("api/shop/files") suspend fun upload(@Part file: MultipartBody.Part): ApiEnvelope<ShopFileDto>
+    @POST("api/shop/files/{key}/submit") suspend fun submit(@Path("key") key: String): ApiEnvelope<ShopFileDto>
     @PATCH("api/shop/files/{key}") suspend fun rename(@Path("key") key: String, @Body body: RenameFileBody): ApiEnvelope<ShopFileDto>
     @DELETE("api/shop/files/{key}") suspend fun delete(@Path("key") key: String): ApiEnvelope<Unit?>
     @GET("api/shop/files/{key}/products") suspend fun products(@Path("key") key: String): ApiEnvelope<List<FileProductDto>>

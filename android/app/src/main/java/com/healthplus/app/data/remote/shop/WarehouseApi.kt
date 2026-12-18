@@ -84,6 +84,7 @@ data class ReceiptDto(
     val id: Long, val productId: Long, val productName: String, val quantity: Int, val batchNo: String? = null, val expiryDate: String? = null,
     val supplier: String? = null, val note: String? = null, val status: String, val rejectReason: String? = null, val createdAt: String,
     val decidedAt: String? = null,
+    val review: String? = null,
 )
 
 @Serializable
@@ -98,6 +99,7 @@ data class ReasonBody(val reason: String? = null)
 data class ReturnDto(
     val id: Long, val orderId: Long, val orderNo: String, val productId: Long? = null, val productName: String, val quantity: Int,
     val reason: String? = null, val status: String, val note: String? = null, val createdAt: String, val decidedAt: String? = null,
+    val review: String? = null,
 )
 
 @Serializable
@@ -110,6 +112,7 @@ data class ConsignSummaryDto(
 data class ConsignorDto(
     val id: Long, val shopId: Long, val username: String, val name: String, val phone: String? = null, val commissionRate: Double,
     val status: String, val note: String? = null, val products: Long = 0, val balance: Double = 0.0, val createdAt: String,
+    val review: String? = null,
 )
 
 @Serializable

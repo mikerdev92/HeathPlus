@@ -215,6 +215,7 @@ export type PlatformDashboard = {
   submissions: Counts;
   reviews: Counts;
   pendingMessages: number;
+  pendingChanges?: number;
   orderStats: OrderStats;
   salesStats: SalesStats;
   topShops: TopShop[];
@@ -310,7 +311,7 @@ export type ShopUpdate = Pick<Shop, "name" | "ownerName" | "phone" | "address" |
   district?: string | null;
 };
 
-export type Variant = { id: number; spec: string; swatch: number | null; price: number | null; stock: number | null };
+export type Variant = { id: number; spec: string; swatch: number | null; price: number | null; stock: number | null; inventoryId?: string };
 export type Product = {
   id: number;
   shopId: number;
@@ -452,6 +453,36 @@ export type Message = {
   approved: boolean;
 };
 export type QueueItem = { message: Message; thread: Thread; shopName: string };
+export type AdminChange = {
+  id: number;
+  shopId: number;
+  shopName: string | null;
+  kind: string;
+  entityType: string;
+  entityId: number | null;
+  summary: string | null;
+  review: MessageReview;
+  rejectReason: string | null;
+  createdAt: string;
+  decidedAt: string | null;
+  payload?: Record<string, unknown> | null;
+};
+
+export type AdminQuestion = {
+  id: number;
+  shopId: number;
+  shopName: string | null;
+  productId: number | null;
+  productName: string;
+  userName: string;
+  content: string;
+  askedAt: string;
+  review: MessageReview;
+  rejectReason: string | null;
+  status: string;
+  answer: string | null;
+  threadMessageId: number | null;
+};
 
 export type AuditEntry = {
   id: number;
@@ -555,7 +586,7 @@ export type Ad = {
   imageUrl?: string | null;
 };
 
-export type MediaReviewStatus = "PENDING" | "APPROVED" | "REJECTED";
+export type MediaReviewStatus = "DRAFT" | "PENDING" | "APPROVED" | "REJECTED";
 export type AdminMedia = {
   key: string;
   shopId: number | null;

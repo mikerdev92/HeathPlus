@@ -339,6 +339,8 @@ data class StoreQuestionDto(
     val answer: String? = null,
     val answeredAt: String? = null,
     val mine: Boolean = false,
+    val review: String = "APPROVED",
+    val rejectReason: String? = null,
 )
 
 @Serializable

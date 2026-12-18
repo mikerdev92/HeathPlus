@@ -183,15 +183,16 @@ fun circle(fill: Int, stroke: Int? = null, strokeWidth: Int = 0) = GradientDrawa
     if (stroke != null) setStroke(strokeWidth, stroke)
 }
 
-/** Background that darkens while pressed (API 19 has no ripple). */
+/** Background that darkens while pressed (API 19 has no ripple). Coloured fills use the Done-button opacity gradient. */
 fun Context.pressable(fill: Int, radiusDp: Number = 0, stroke: Int? = null, strokeDp: Number = 1, pressed: Int = pressedOf(fill)) =
     StateListDrawable().apply {
-        addState(intArrayOf(android.R.attr.state_pressed), roundedDp(pressed, radiusDp, stroke, strokeDp))
-        addState(intArrayOf(), roundedDp(fill, radiusDp, stroke, strokeDp))
+        addState(intArrayOf(android.R.attr.state_pressed), opacityFill(fill, radiusDp, stroke, strokeDp, pressed = true, pressedFill = pressed))
+        addState(intArrayOf(), opacityFill(fill, radiusDp, stroke, strokeDp))
     }
 
 private fun pressedOf(c: Int): Int =
-    if (Color.alpha(c) == 0) 0x14000000 else Color.rgb((Color.red(c) * 0.9).toInt(), (Color.green(c) * 0.9).toInt(), (Color.blue(c) * 0.9).toInt())
+    if (Color.alpha(c) == 0) 0x14000000
+    else Color.argb(Color.alpha(c), (Color.red(c) * 0.9).toInt(), (Color.green(c) * 0.9).toInt(), (Color.blue(c) * 0.9).toInt())
 
 fun selectable(context: Context): Drawable? = themeDrawable(context, android.R.attr.selectableItemBackground)
 fun selectableBorderless(context: Context): Drawable? =

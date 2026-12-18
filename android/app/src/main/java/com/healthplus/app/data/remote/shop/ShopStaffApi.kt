@@ -2,7 +2,6 @@ package com.healthplus.app.data.remote.shop
 
 import com.healthplus.app.data.remote.ApiEnvelope
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.JsonElement
 import retrofit2.http.Body
 import retrofit2.http.DELETE
 import retrofit2.http.GET
@@ -32,14 +31,14 @@ interface ShopStaffApi {
     suspend fun update(@Path("id") id: Long, @Body body: StaffUpdateDto): ApiEnvelope<StaffDto>
 
     @POST("api/shop/staff/{id}/password")
-    suspend fun resetPassword(@Path("id") id: Long, @Body body: PasswordDto): ApiEnvelope<JsonElement>
+    suspend fun resetPassword(@Path("id") id: Long, @Body body: PasswordDto): ApiEnvelope<StaffDto>
 
     @DELETE("api/shop/staff/{id}")
-    suspend fun delete(@Path("id") id: Long): ApiEnvelope<JsonElement>
+    suspend fun delete(@Path("id") id: Long): ApiEnvelope<StaffDto>
 
     /** Staff approval status: ban (DISABLED) or allow again (ACTIVE). */
     @retrofit2.http.PATCH("api/shop/staff/{id}/status")
-    suspend fun setStatus(@Path("id") id: Long, @Body body: StaffStatusDto): ApiEnvelope<JsonElement>
+    suspend fun setStatus(@Path("id") id: Long, @Body body: StaffStatusDto): ApiEnvelope<StaffDto>
 
     @GET("api/shop/roles")
     suspend fun roles(): ApiEnvelope<List<RoleDto>>
@@ -48,7 +47,7 @@ interface ShopStaffApi {
     suspend fun addRole(@Body body: RoleCreateDto): ApiEnvelope<RoleDto>
 
     @DELETE("api/shop/roles/{id}")
-    suspend fun deleteRole(@Path("id") id: Long): ApiEnvelope<JsonElement>
+    suspend fun deleteRole(@Path("id") id: Long): ApiEnvelope<RoleDto>
 }
 
 @Serializable
@@ -65,10 +64,13 @@ data class StaffDto(
     val lastJoinedAt: String? = null,
     val deliveries: Int = 0,
     val score: Double = 0.0,
+    val review: String? = null,
+    val pendingKind: String? = null,
+    val pendingSummary: String? = null,
 )
 
 @Serializable
-data class RoleDto(val id: Long, val name: String, val builtIn: String? = null, val permissions: List<String> = emptyList(), val employees: Long = 0)
+data class RoleDto(val id: Long, val name: String, val builtIn: String? = null, val permissions: List<String> = emptyList(), val employees: Long = 0, val review: String? = null)
 
 @Serializable
 data class StaffCreateDto(val kind: String, val username: String, val roleId: Long, val password: String, val phones: List<String>)

@@ -2,9 +2,12 @@ package com.healthplus.app.ui.products
 
 import android.app.Dialog
 import android.os.Bundle
+import android.text.InputType
 import android.view.Gravity
 import android.view.View
+import android.widget.EditText
 import android.widget.LinearLayout
+import android.widget.TextView
 import com.healthplus.app.ui.kit.ShimmerKind
 import com.healthplus.app.ui.kit.shimmerCompact
 import com.healthplus.app.ui.kit.shimmerRows
@@ -16,6 +19,7 @@ import androidx.fragment.app.viewModels
 import com.healthplus.app.R
 import com.healthplus.app.domain.ListingFilter
 import com.healthplus.app.domain.ListingSort
+import com.healthplus.app.domain.ListingVariant
 import com.healthplus.app.domain.ProductKind
 import com.healthplus.app.domain.ReviewStatus
 import com.healthplus.app.domain.Submission
@@ -37,6 +41,9 @@ import com.healthplus.app.ui.kit.flp
 import com.healthplus.app.ui.kit.footerButtons
 import com.healthplus.app.ui.kit.frame
 import com.healthplus.app.ui.kit.hScroll
+import com.healthplus.app.ui.kit.inputBox
+import com.healthplus.app.ui.kit.plainField
+import com.healthplus.app.ui.kit.setError
 import com.healthplus.app.ui.kit.horizontal
 import com.healthplus.app.ui.kit.icon
 import com.healthplus.app.ui.kit.iconButton
@@ -279,7 +286,7 @@ class ReviewProductsFragment : MainPageFragment() {
                 gravity = Gravity.TOP
                 addView(ctx.vertical {
                     gravity = Gravity.CENTER_HORIZONTAL
-                    addView(ctx.productImage(s.product, 76), lp(dp(76), dp(76)))
+                    addView(ctx.productListImage(s.product, 76), lp(dp(76), dp(76)))
                     addView(reviewChip(s.status), lp(WRAP, WRAP).apply { topMargin = dp(6) })
                 }, lp(dp(76), WRAP))
                 addView(ctx.vertical {
@@ -305,46 +312,43 @@ class ReviewProductsFragment : MainPageFragment() {
     }
 
     /**
-     * Draft: Edit, Submit, Trash. Updating: Edit, Withdraw. Reviewing: Withdraw. Rejected: Edit, Resubmit, Trash.
-     * Trash: Restore. Everything but Edit asks first.
+     * Same row as Approved listings: Price, Inventory, then Submit / Resubmit / Withdraw / Restore, then Trash.
+     * Tapping the card still opens Edit for drafts, rejected and updating products.
      */
     private fun actions(s: Submission): View {
         val ctx = requireContext()
         val id = s.product.id
-        val edit = getString(R.string.edit) to { openEdit(id) }
-        val submit = { label: Int -> getString(label) to { confirm(R.drawable.ic_tb_circle_check, R.string.review_submit_confirm, s, label) { vm.submit(id) } } }
-        val withdraw = getString(R.string.review_withdraw) to {
-            confirm(R.drawable.ic_tb_refresh, R.string.review_withdraw_confirm, s, R.string.review_withdraw) { vm.withdraw(id) }
-        }
-        // Only what the staff member's role allows: Product registration for edit / submit / withdraw.
-        val load = com.healthplus.app.data.store.RoleAccess.loadProducts
-        val buttons: List<Pair<String, () -> Unit>> = when (s.status) {
-            ReviewStatus.DRAFT -> if (load) listOf(edit, submit(R.string.review_submit)) else emptyList()
-            ReviewStatus.UPDATING -> if (load) listOf(edit, withdraw) else emptyList()
-            ReviewStatus.REVIEWING -> if (load) listOf(withdraw) else emptyList()
-            ReviewStatus.REJECTED -> if (load) listOf(edit, submit(R.string.review_resubmit)) else emptyList()
-            // In Trash: Delete for good and Restore, each if the role allows it (Restore last: it is the blue one).
-            ReviewStatus.TRASH -> listOfNotNull(
-                if (com.healthplus.app.data.store.RoleAccess.deleteProducts) getString(R.string.delete) to {
-                    confirm(R.drawable.ic_tb_trash, R.string.listing_delete_confirm, s, R.string.delete) { vm.delete(id) }
-                } else null,
-                if (com.healthplus.app.data.store.RoleAccess.restoreProducts) getString(R.string.restore) to {
-                    confirm(R.drawable.ic_tb_refresh, R.string.review_restore_confirm, s, R.string.restore) { vm.restore(id) }
-                } else null,
-            )
-        }
-        val canTrash = (s.status == ReviewStatus.DRAFT || s.status == ReviewStatus.REJECTED) && com.healthplus.app.data.store.RoleAccess.moveToTrash
+        val ra = com.healthplus.app.data.store.RoleAccess
+        val inTrash = s.status == ReviewStatus.TRASH
         return ctx.horizontal {
-            buttons.forEachIndexed { i, (label, action) ->
-                // The main action of the row (Submit, Resubmit, Withdraw, Restore) is blue.
-                val blue = i == buttons.lastIndex && label != getString(R.string.edit) && label != getString(R.string.delete)
-                addView(lowButton(text = label, textColor = if (blue) UiColors.Blue else UiColors.Title, onClick = action),
-                    lp(0, dp(30), 1f).apply { if (i > 0) leftMargin = dp(6) })
+            fun gap() = lp(0, dp(30), 1f).apply { if (childCount > 0) leftMargin = dp(6) }
+            if (ra.setPrice) addView(lowButton(text = getString(R.string.sort_price)) { openPrice(s) }, gap())
+            if (ra.adjustStock) addView(lowButton(text = getString(R.string.sort_inventory)) { openInventory(s) }, gap())
+            if (inTrash) {
+                if (ra.deleteProducts) addView(lowButton(text = getString(R.string.delete)) {
+                    confirm(R.drawable.ic_tb_trash, R.string.listing_delete_confirm, s, R.string.delete) { vm.delete(id) }
+                }, gap())
+                if (ra.restoreProducts) addView(lowButton(text = getString(R.string.restore), textColor = UiColors.Blue) {
+                    confirm(R.drawable.ic_tb_refresh, R.string.review_restore_confirm, s, R.string.restore) { vm.restore(id) }
+                }, gap())
+            } else {
+                if (ra.loadProducts) when (s.status) {
+                    ReviewStatus.DRAFT -> addView(lowButton(text = getString(R.string.review_submit), textColor = UiColors.Blue) {
+                        confirm(R.drawable.ic_tb_circle_check, R.string.review_submit_confirm, s, R.string.review_submit) { vm.submit(id) }
+                    }, gap())
+                    ReviewStatus.REJECTED -> addView(lowButton(text = getString(R.string.review_resubmit), textColor = UiColors.Blue) {
+                        confirm(R.drawable.ic_tb_circle_check, R.string.review_submit_confirm, s, R.string.review_resubmit) { vm.submit(id) }
+                    }, gap())
+                    ReviewStatus.UPDATING, ReviewStatus.REVIEWING -> addView(lowButton(text = getString(R.string.review_withdraw)) {
+                        confirm(R.drawable.ic_tb_refresh, R.string.review_withdraw_confirm, s, R.string.review_withdraw) { vm.withdraw(id) }
+                    }, gap())
+                    else -> {}
+                }
+                if (ra.moveToTrash) addView(lowButton(icon = R.drawable.ic_tb_trash, tint = PriceColor,
+                    description = getString(R.string.listing_move_to_trash)) {
+                    confirm(R.drawable.ic_tb_trash, R.string.review_trash_confirm, s, R.string.listing_move_to_trash, UiColors.Price) { vm.trash(id) }
+                }, gap())
             }
-            if (canTrash) addView(lowButton(icon = R.drawable.ic_tb_trash, tint = PriceColor,
-                description = getString(R.string.listing_move_to_trash)) {
-                confirm(R.drawable.ic_tb_trash, R.string.review_trash_confirm, s, R.string.listing_move_to_trash, UiColors.Price) { vm.trash(id) }
-            }, lp(0, dp(30), 1f).apply { if (buttons.isNotEmpty()) leftMargin = dp(6) })
         }
     }
 
@@ -410,6 +414,205 @@ class ReviewProductsFragment : MainPageFragment() {
             addView(ctx.text(value, 12, color, bold = bold, maxLines = 1), lp(0, WRAP, 1f))
             layoutParams = lp().apply { topMargin = dp(2) }
         }
+    }
+
+    private fun Submission.options(): List<ListingVariant> = product.variants.map { v ->
+        ListingVariant(v, v.price.removePrefix("¥").removePrefix("$").toDoubleOrNull(), v.stock)
+    }
+
+    private fun openSubmissionModal(s: Submission, body: View, onOk: () -> Unit): TextView {
+        val ctx = requireContext()
+        val (footer, ok) = ctx.footerButtons(getString(R.string.cancel), getString(R.string.ok), onCancel = { closeModals() }, onOk = onOk)
+        val content = ctx.vertical {
+            addView(ctx.vertical {
+                gravity = Gravity.CENTER_HORIZONTAL
+                padDp(16, 16, 16, 12)
+                addView(ctx.text(getString(R.string.dup_product_number, s.product.number), 18, UiColors.Title, bold = true) { gravity = Gravity.CENTER })
+                addView(ctx.text(s.product.name, 15, UiColors.Title, bold = true, maxLines = 2) { gravity = Gravity.CENTER },
+                    lp(WRAP, WRAP).apply { topMargin = dp(6) })
+            })
+            addView(ctx.divider())
+            addView(ctx.vScroll(ctx.vertical { padDp(16); addView(body) }), lp(MATCH, 0, 1f))
+            addView(ctx.divider())
+            addView(footer)
+        }
+        showModal(content, dismissOnBackdrop = false) {}
+        return ok
+    }
+
+    private fun openPrice(s: Submission) {
+        val variants = s.options()
+        if (variants.size > 1) return openVariantPrices(s, variants)
+        val ctx = requireContext()
+        val error = ctx.text(getString(R.string.dup_price_invalid), 12, PriceColor) { visibility = View.GONE; padDp(64, 4, 0, 0) }
+        lateinit var ok: TextView
+        lateinit var box: LinearLayout
+        val field: EditText = ctx.plainField("0.00", 16, InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL) { v ->
+            val valid = v.trim().toDoubleOrNull()?.let { it > 0.0 } == true
+            ok.isEnabled = valid
+            error.visibility = if (v.isNotBlank() && !valid) View.VISIBLE else View.GONE
+            box.setError(v.isNotBlank() && !valid)
+        }
+        box = ctx.inputBox(field, 48) { addView(ctx.text("¥", 16) { padDp(0, 0, 4, 0) }) }
+        val (metaView, meta) = ctx.priceApprovalBlock(s.product.priceNumber, s.product.approvalNumber, s.product.priceApprovalDate)
+        val body = ctx.vertical {
+            addView(ctx.horizontal {
+                addView(ctx.text(getString(R.string.listing_price), 15, UiColors.Title, bold = true), lp(dp(64), WRAP))
+                addView(box, lp(0, WRAP, 1f))
+            })
+            addView(error)
+            addView(metaView)
+        }
+        ok = openSubmissionModal(s, body) {
+            field.text.toString().trim().toDoubleOrNull()?.let {
+                vm.setPrice(s.product.id, it, meta.number.text.toString().trim(), meta.approval.text.toString().trim(), meta.date)
+            }
+            closeModals()
+        }
+        field.setText(s.price?.removePrefix("¥")?.removePrefix("$").orEmpty())
+        field.setSelection(field.text.length)
+    }
+
+    private fun openInventory(s: Submission) {
+        val variants = s.options()
+        if (variants.size > 1) return openVariantStocks(s, variants)
+        val ctx = requireContext()
+        lateinit var ok: TextView
+        lateinit var count: EditText
+        lateinit var reason: EditText
+        fun check() { ok.isEnabled = count.text.toString().toIntOrNull() != null && reason.text.toString().isNotBlank() }
+        count = ctx.plainField("0", 14, InputType.TYPE_CLASS_NUMBER) { check() }
+        reason = ctx.plainField(getString(R.string.inventory_reason_hint), 14, InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE,
+            singleLine = false) { check() }
+        count.filters = arrayOf(android.text.InputFilter.LengthFilter(7))
+        reason.filters = arrayOf(android.text.InputFilter.LengthFilter(200))
+        fun labeled(@StringRes label: Int, field: View) = ctx.horizontal {
+            addView(ctx.text(getString(label), 12, UiColors.Grey), lp(dp(84), WRAP))
+            addView(ctx.inputBox(field, 40), lp(0, WRAP, 1f))
+        }
+        val body = ctx.horizontal {
+            gravity = Gravity.TOP
+            addView(ctx.vertical {
+                gravity = Gravity.CENTER_HORIZONTAL
+                addView(ctx.productImage(s.product, 84), lp(dp(84), dp(84)))
+                addView(reviewChip(s.status), lp(WRAP, WRAP).apply { topMargin = dp(6) })
+            })
+            addView(ctx.vertical {
+                addView(infoLine(R.string.listing_inventory_id, s.inventoryId.ifBlank { "—" }))
+                addView(labeled(R.string.listing_inventory, count), lp().apply { topMargin = dp(8) })
+                addView(labeled(R.string.inventory_reason, reason), lp().apply { topMargin = dp(8) })
+            }, lp(0, WRAP, 1f).apply { leftMargin = dp(12) })
+        }
+        ok = openSubmissionModal(s, body) {
+            val n = count.text.toString().toIntOrNull() ?: return@openSubmissionModal
+            vm.setStock(s.product.id, n, reason.text.toString().trim())
+            closeModals()
+        }
+        count.setText(s.stock?.toString().orEmpty())
+        check()
+    }
+
+    private fun variantRow(s: Submission, v: ListingVariant, field: View): View {
+        val ctx = requireContext()
+        return ctx.horizontal {
+            gravity = Gravity.CENTER_VERTICAL
+            padDp(0, 10)
+            addView(ctx.vertical {
+                gravity = Gravity.CENTER_HORIZONTAL
+                addView(ctx.variantImage(s.product, v.variant, 60), lp(dp(60), dp(60)))
+                addView(ctx.text(v.variant.spec, 11, UiColors.Title, maxLines = 2) { gravity = Gravity.CENTER },
+                    lp(WRAP, WRAP).apply { topMargin = dp(4) })
+            }, lp(dp(84), WRAP))
+            addView(field, lp(0, WRAP, 1f).apply { leftMargin = dp(12) })
+        }
+    }
+
+    private fun openVariantPrices(s: Submission, variants: List<ListingVariant>) {
+        val ctx = requireContext()
+        lateinit var ok: TextView
+        lateinit var meta: PriceApprovalInputs
+        val fields = mutableListOf<Pair<ListingVariant, EditText>>()
+        fun valid(t: String) = t.trim().toDoubleOrNull()?.let { it > 0.0 } == true
+        fun check() { ok.isEnabled = fields.all { valid(it.second.text.toString()) } }
+        val body = ctx.vertical {
+            variants.forEachIndexed { i, v ->
+                if (i > 0) addView(ctx.divider(tone(0xFFF0F1F3.toInt())))
+                lateinit var box: LinearLayout
+                val error = ctx.text(getString(R.string.dup_price_invalid), 11, PriceColor) { visibility = View.GONE; padDp(0, 4, 0, 0) }
+                val f = ctx.plainField("0.00", 15, InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL) { t ->
+                    val bad = t.isNotBlank() && !valid(t)
+                    box.setError(bad); box.gravity = Gravity.CENTER_VERTICAL
+                    error.visibility = if (bad) View.VISIBLE else View.GONE
+                    check()
+                }
+                f.filters = arrayOf(android.text.InputFilter.LengthFilter(9))
+                box = ctx.inputBox(f, 42) { gravity = Gravity.CENTER_VERTICAL; addView(ctx.text("¥", 15) { padDp(0, 0, 4, 0) }) }
+                fields += v to f
+                addView(variantRow(s, v, ctx.vertical {
+                    addView(ctx.text(getString(R.string.listing_price), 12, UiColors.Grey), lp().apply { bottomMargin = dp(4) })
+                    addView(box)
+                    addView(error)
+                }))
+            }
+            val pair = ctx.priceApprovalBlock(s.product.priceNumber, s.product.approvalNumber, s.product.priceApprovalDate)
+            meta = pair.second
+            addView(pair.first)
+        }
+        ok = openSubmissionModal(s, body) {
+            vm.setVariantPrices(
+                s.product.id,
+                fields.associate { (v, f) -> v.variant.id to f.text.toString().trim().toDouble() },
+                meta.number.text.toString().trim(), meta.approval.text.toString().trim(), meta.date,
+            )
+            closeModals()
+        }
+        fields.forEach { (v, f) -> f.setText(v.price?.let { String.format(java.util.Locale.US, "%.2f", it) }.orEmpty()) }
+        check()
+    }
+
+    private fun openVariantStocks(s: Submission, variants: List<ListingVariant>) {
+        val ctx = requireContext()
+        lateinit var ok: TextView
+        lateinit var reason: EditText
+        val total = ctx.text("", 15, UiColors.Title, bold = true)
+        val fields = mutableListOf<Pair<ListingVariant, EditText>>()
+        fun check() {
+            val counts = fields.map { it.second.text.toString().toIntOrNull() }
+            total.text = counts.sumOf { it ?: 0 }.toString()
+            ok.isEnabled = counts.all { it != null } && reason.text.toString().isNotBlank()
+        }
+        reason = ctx.plainField(getString(R.string.inventory_reason_hint), 14,
+            InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE, singleLine = false) { check() }
+        reason.filters = arrayOf(android.text.InputFilter.LengthFilter(200))
+        val body = ctx.vertical {
+            variants.forEachIndexed { i, v ->
+                if (i > 0) addView(ctx.divider(tone(0xFFF0F1F3.toInt())), lp().apply { topMargin = dp(8) })
+                val f = ctx.plainField("0", 15, InputType.TYPE_CLASS_NUMBER) { check() }
+                f.filters = arrayOf(android.text.InputFilter.LengthFilter(7))
+                fields += v to f
+                val invId = v.variant.inventoryId.ifBlank { s.inventoryId }
+                addView(variantRow(s, v, ctx.vertical {
+                    addView(infoLine(R.string.listing_inventory_id, invId.ifBlank { "—" }), lp().apply { bottomMargin = dp(8) })
+                    addView(ctx.text(getString(R.string.listing_inventory), 12, UiColors.Grey), lp().apply { bottomMargin = dp(4) })
+                    addView(ctx.inputBox(f, 42) { gravity = Gravity.CENTER_VERTICAL })
+                }))
+            }
+            addView(ctx.divider())
+            addView(ctx.horizontal {
+                padDp(0, 10)
+                addView(ctx.text(getString(R.string.inventory_total), 14, UiColors.Grey), lp(0, WRAP, 1f))
+                addView(total)
+            })
+            addView(ctx.text(getString(R.string.inventory_reason), 12, UiColors.Grey), lp().apply { bottomMargin = dp(4) })
+            addView(ctx.inputBox(reason, 64))
+        }
+        ok = openSubmissionModal(s, body) {
+            val counts = fields.associate { (v, f) -> v.variant.id to (f.text.toString().toIntOrNull() ?: return@openSubmissionModal) }
+            vm.setVariantStocks(s.product.id, counts, reason.text.toString().trim())
+            closeModals()
+        }
+        fields.forEach { (v, f) -> f.setText(v.stock?.toString().orEmpty()) }
+        check()
     }
 
     /** Low (30 dp) bordered button with a label or an icon. */

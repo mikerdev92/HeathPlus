@@ -16,11 +16,13 @@ export function DecideButtons({
   reasonRequired = true,
   decide,
   onDone,
+  success,
 }: {
   name: string;
   reasonRequired?: boolean;
   decide: (approve: boolean, reason?: string) => Promise<unknown>;
   onDone: () => Promise<void> | void;
+  success?: (approved: boolean) => string;
 }) {
   const { t } = useI18n();
   const { message } = App.useApp();
@@ -29,7 +31,7 @@ export function DecideButtons({
   async function run(approve: boolean, reason?: string) {
     try {
       await decide(approve, reason || undefined);
-      message.success(t("common.done"));
+      message.success(success?.(approve) ?? t("common.done"));
       setRejecting(false);
       await onDone();
     } catch (e) {

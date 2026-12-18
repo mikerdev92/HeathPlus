@@ -1,6 +1,7 @@
 package com.healthplus.app.ui.kit
 
 import android.content.Context
+import android.graphics.Color
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.StateListDrawable
@@ -11,6 +12,7 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.annotation.DrawableRes
+import androidx.core.graphics.ColorUtils
 import androidx.core.view.ViewCompat
 
 /*
@@ -32,11 +34,56 @@ fun Context.gradient(colors: IntArray, radiusDp: Number = 0, orientation: Gradie
 fun Context.brandGradient(radiusDp: Number = 0, orientation: GradientDrawable.Orientation = GradientDrawable.Orientation.TL_BR) =
     gradient(intArrayOf(UiColors.BlueLight, UiColors.Blue, UiColors.BlueDark), radiusDp, orientation)
 
-/** Primary button background: brand gradient, darker while pressed, grey while disabled. */
-fun primaryBackground(context: Context): Drawable = StateListDrawable().apply {
-    addState(intArrayOf(-android.R.attr.state_enabled), context.roundedDp(UiColors.Disabled, BUTTON_RADIUS))
-    addState(intArrayOf(android.R.attr.state_pressed), context.gradient(intArrayOf(UiColors.Blue, UiColors.BlueDark), BUTTON_RADIUS))
-    addState(intArrayOf(), context.gradient(intArrayOf(UiColors.BlueLight, UiColors.Blue), BUTTON_RADIUS, GradientDrawable.Orientation.LEFT_RIGHT))
+/** Opacity of coloured action-button fills so the page shows through a little, like Done. */
+private const val BUTTON_FILL_ALPHA = 0xE6
+
+fun withAlpha(c: Int, alpha: Int = BUTTON_FILL_ALPHA): Int =
+    Color.argb(alpha, Color.red(c), Color.green(c), Color.blue(c))
+
+private fun lighten(c: Int, by: Float = 0.12f): Int {
+    val hsl = FloatArray(3)
+    ColorUtils.colorToHSL(c, hsl)
+    hsl[2] = (hsl[2] + by).coerceAtMost(0.92f)
+    return ColorUtils.HSLToColor(hsl)
+}
+
+/** Pale cards and outlines stay solid; vivid fills (Blue, red …) get the Done-button opacity gradient. */
+private fun isSurfaceFill(c: Int): Boolean {
+    if (Color.alpha(c) == 0) return true
+    val hsl = FloatArray(3)
+    ColorUtils.colorToHSL(c, hsl)
+    return hsl[2] >= 0.82f || hsl[1] < 0.15f
+}
+
+/**
+ * Button fill: a left→right opacity gradient for action colours (same look as Done),
+ * a flat colour for white/grey surfaces and outlined chips.
+ */
+fun Context.opacityFill(
+    fill: Int,
+    radiusDp: Number,
+    stroke: Int? = null,
+    strokeDp: Number = 1,
+    pressed: Boolean = false,
+    pressedFill: Int? = null,
+): Drawable {
+    if (isSurfaceFill(fill)) {
+        val c = if (pressed) (pressedFill ?: fill) else fill
+        return roundedDp(c, radiusDp, stroke, strokeDp)
+    }
+    val a = if (pressed) 0xC8 else BUTTON_FILL_ALPHA
+    val start = withAlpha(if (pressed) fill else lighten(fill), a)
+    val end = withAlpha(fill, if (pressed) 0xD4 else 0xF2)
+    return gradient(intArrayOf(start, end), radiusDp, GradientDrawable.Orientation.LEFT_RIGHT).apply {
+        if (stroke != null) setStroke(maxOf(1, dp(strokeDp)), stroke)
+    }
+}
+
+/** Primary button background: brand opacity gradient, darker while pressed, grey while disabled. */
+fun primaryBackground(context: Context, radiusDp: Number = BUTTON_RADIUS): Drawable = StateListDrawable().apply {
+    addState(intArrayOf(-android.R.attr.state_enabled), context.roundedDp(UiColors.Disabled, radiusDp))
+    addState(intArrayOf(android.R.attr.state_pressed), context.opacityFill(UiColors.Blue, radiusDp, pressed = true))
+    addState(intArrayOf(), context.opacityFill(UiColors.Blue, radiusDp))
 }
 
 /** Soft drop shadow (elevation on API 21+). */

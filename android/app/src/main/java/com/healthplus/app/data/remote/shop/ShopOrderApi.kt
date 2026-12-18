@@ -146,6 +146,9 @@ data class OrderDto(
     val shippingCost: Double? = null,
     /** Order processing → Returns: the shopper's waiting return request. */
     val returnRequest: ReturnRequestDto? = null,
+    val review: String? = null,
+    val pendingKind: String? = null,
+    val pendingSummary: String? = null,
 )
 
 @Serializable

@@ -37,11 +37,11 @@ import javax.validation.Valid
 import javax.validation.constraints.Max
 import javax.validation.constraints.Min
 
-/** Files (app sidebar): the shop's pictures and PDFs; idle ones (used by no product) can be deleted. */
+/** Files (app sidebar): the shop's pictures; idle ones (used by no product) can be deleted. */
 @RestController
 @RequestMapping("/api/shop")
 @Validated
-@Tag(name = "Files", description = "The shop's uploaded pictures and PDFs")
+@Tag(name = "Files", description = "The shop's uploaded pictures")
 class FileController(private val files: FileService, private val context: ShopContext) {
 
     @GetMapping("/files/summary")
@@ -93,22 +93,16 @@ class FileController(private val files: FileService, private val context: ShopCo
 
     @PutMapping("/listings/{id:\\d+}/picture")
     @Operation(summary = "Add an approved picture to a listing (cover if it has none); only approved pictures")
-    fun setPicture(caller: Caller, @PathVariable id: Long, @Valid @RequestBody req: PictureRequest): ApiResponse<Unit> {
-        files.setPicture(caller, context.writable(caller).id, id, req.key)
-        return ApiResponse.ok(Unit)
-    }
+    fun setPicture(caller: Caller, @PathVariable id: Long, @Valid @RequestBody req: PictureRequest): ApiResponse<com.healthplus.shop.product.ProductView> =
+        ApiResponse.ok(files.setPicture(caller, context.writable(caller).id, id, req.key))
 
     @DeleteMapping("/listings/{id:\\d+}/picture")
     @Operation(summary = "Take every picture off a listing")
-    fun removePicture(caller: Caller, @PathVariable id: Long): ApiResponse<Unit> {
-        files.setPicture(caller, context.writable(caller).id, id, null)
-        return ApiResponse.ok(Unit)
-    }
+    fun removePicture(caller: Caller, @PathVariable id: Long): ApiResponse<com.healthplus.shop.product.ProductView> =
+        ApiResponse.ok(files.setPicture(caller, context.writable(caller).id, id, null))
 
     @DeleteMapping("/listings/{id:\\d+}/pictures/{key:[A-Za-z0-9._-]+}")
     @Operation(summary = "Take one picture off a listing")
-    fun removeOnePicture(caller: Caller, @PathVariable id: Long, @PathVariable key: String): ApiResponse<Unit> {
-        files.removePicture(caller, context.writable(caller).id, id, key)
-        return ApiResponse.ok(Unit)
-    }
+    fun removeOnePicture(caller: Caller, @PathVariable id: Long, @PathVariable key: String): ApiResponse<com.healthplus.shop.product.ProductView> =
+        ApiResponse.ok(files.removePicture(caller, context.writable(caller).id, id, key))
 }

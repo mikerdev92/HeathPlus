@@ -1370,6 +1370,18 @@
     <string name="price_approval_number_hint">Price approval number</string>
     <string name="price_approval_date">Approval date</string>
     <string name="edit_product_number">Product No.</string>
+    <string name="edit_picture">Picture</string>
+    <string name="edit_pictures">Pictures</string>
+    <string name="edit_pictures_count">%1$d/%2$d</string>
+    <string name="edit_add_picture">Add</string>
+    <string name="edit_picture_done">Done</string>
+    <string name="edit_select_picture">Select picture</string>
+    <string name="edit_change_picture">Change picture</string>
+    <string name="edit_add_option">Add option</string>
+    <string name="edit_add_similar">Add similar product</string>
+    <string name="edit_remove_option">Remove</string>
+    <string name="edit_option_spec">Option</string>
+    <string name="edit_option_hint">e.g. 60 tablets</string>
     <string name="inventory_auto_placeholder">1</string>
     <string name="inventory_auto_note">If you don\'t set the inventory, it is set to 1 automatically.</string>
     <string name="additional_info_hint">Ingredients, usage, storage, cautions…</string>
@@ -1392,6 +1404,7 @@
     <string name="min_buy_n">Min. %1$d per order</string>
     <string name="restore">Restore</string>
     <string name="listing_restore_confirm">Restore this product from Trash? It will be on sale again.</string>
+    <string name="listing_unban_confirm">Ask to put this product back on sale? The platform must approve it.</string>
     <string name="inventory_total">Total inventory</string>
     <string name="trash_management">Trash management</string>
     <string name="trash_rule">Listings that get no new inventory within the period set for their classification are hidden automatically (moved to Trash). Once inventory is added, they are shown again automatically.</string>
@@ -2295,6 +2308,7 @@
     <string name="cp_to_you">To you</string>
     <string name="cp_at">Date</string>
     <string name="error_already_decided">This has already been handled.</string>
+    <string name="error_not_approved">This question is not yet approved.</string>
     <string name="error_listing_gone">The product is no longer listed.</string>
     <string name="error_expired">The expiry date has already passed.</string>
     <string name="error_not_enough_stock">Not enough stock for that.</string>
@@ -2586,16 +2600,19 @@
 
     <!-- Files -->
     <string name="menu_files">Files</string>
-    <string name="fl_upload">Upload a file</string>
+    <string name="fl_upload">Upload a picture</string>
     <string name="fl_take_photo">Take a photo</string>
     <string name="fl_camera_denied">Camera permission is needed to take a picture.</string>
     <string name="fl_no_camera">No camera app is available on this device.</string>
     <string name="fl_pending_n">Waiting %1$d</string>
+    <string name="fl_draft_n">Draft %1$d</string>
     <string name="fl_review">Review</string>
+    <string name="fl_status_draft">Not submitted</string>
     <string name="fl_status_pending">Waiting for approval</string>
     <string name="fl_status_approved">Approved</string>
     <string name="fl_status_rejected">Rejected</string>
     <string name="fl_reject_reason">Reject reason</string>
+    <string name="fl_submit">Submit for approval</string>
     <string name="fl_uploaded_pending">Submitted for approval</string>
     <string name="error_image_not_approved">Only pictures the admin has approved can be used on products and ads.</string>
     <string name="error_too_many_images">A product can show at most 8 pictures.</string>
@@ -2605,7 +2622,7 @@
     <string name="fl_pdfs_n">PDFs %1$d</string>
     <string name="fl_idle_n">Idle %1$d</string>
     <string name="fl_search">Search file name</string>
-    <string name="fl_empty">No files yet. Upload pictures for your products, or PDFs such as licences.</string>
+    <string name="fl_empty">No pictures yet. Take a photo or upload one, then submit it for approval.</string>
     <string name="fl_storage">Storage: %1$s of %2$s</string>
     <string name="fl_used_n">On %1$d products</string>
     <string name="fl_idle">Idle</string>
@@ -2642,8 +2659,9 @@
     <string name="fl_no_app">No app can open this file.</string>
     <string name="error_storage_full">The shop\'s file storage is full. Delete idle files first.</string>
     <string name="error_file_in_use">Products still show this picture. Take it off them first.</string>
-    <string name="error_bad_type">Only JPEG, PNG or PDF files.</string>
+    <string name="error_bad_type">Only JPEG or PNG pictures.</string>
     <string name="error_bad_size">The file is too large.</string>
+    <string name="error_not_submittable">This file cannot be submitted for approval.</string>
     <string name="hk_file_rename">File renamed</string>
     <string name="hk_file_delete">File deleted</string>
     <string name="hk_file_upload">File uploaded</string>
@@ -2855,7 +2873,7 @@
     <string name="qa_ask_title">Ask the shop</string>
     <string name="qa_ask_hint">Your question about this product</string>
     <string name="qa_send">Send</string>
-    <string name="qa_sent">Question sent. You will be notified when the shop answers.</string>
+    <string name="qa_sent">Question sent. It goes to the shop after the Administration Department approves it.</string>
     <string name="qa_too_short">Please write at least 2 characters</string>
     <string name="qa_too_many">You have asked 20 questions today. Please try again tomorrow.</string>
     <string name="qa_none_ask">No questions yet. Ask the shop anything about this product.</string>
@@ -2863,7 +2881,11 @@
     <string name="qa_loading">Loading…</string>
     <string name="qa_load_failed">Questions could not be loaded</string>
     <string name="qa_waiting">Waiting for the shop\'s answer</string>
-    <string name="qa_show_all">Show all %1$d</string>
+    <string name="qa_waiting_review">Waiting for approval</string>
+    <string name="change_sent">Sent for approval</string>
+    <string name="change_pending">Pending</string>
+    <string name="qa_rejected">The question was not approved</string>
+    <string name="qa_show_all">Show all (%1$d)</string>
     <string name="qa_show_less">Show less</string>
     <string name="qa_answer">Answer</string>
     <string name="qa_edit_answer">Edit answer</string>
@@ -2877,6 +2899,10 @@
     <string name="notif_question_answered">Your question was answered</string>
     <string name="notif_question_answered_text">The shop answered your question about %1$s.</string>
     <!-- Return requests -->
+    <string name="notif_question_rejected">Question not approved</string>
+    <string name="notif_question_rejected_text">Your question about %1$s was not approved.</string>
+    <string name="notif_change_rejected">Change not approved</string>
+    <string name="notif_change_rejected_text">Your request was not approved: %1$s</string>
     <string name="rr_request">Return</string>
     <string name="rr_send">Send request</string>
     <string name="rr_policy">Choose what to send back and why. The shop reviews the request and refunds you when it approves. Returns can be asked for within 7 days of delivery.</string>

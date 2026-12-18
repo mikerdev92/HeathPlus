@@ -33,6 +33,7 @@ import com.healthplus.app.ui.kit.icon
 import com.healthplus.app.ui.kit.lp
 import com.healthplus.app.ui.kit.onClick
 import com.healthplus.app.ui.kit.padDp
+import com.healthplus.app.ui.kit.pressable
 import com.healthplus.app.ui.kit.roundedDp
 import com.healthplus.app.ui.kit.screenHeight
 import com.healthplus.app.ui.kit.screenWidth
@@ -86,7 +87,8 @@ fun Context.confirmPopup(
             dialog.dismiss()
             onConfirm()
         })
-        ok.background = if (accent == UiColors.Blue) com.healthplus.app.ui.kit.primaryBackground(context) else roundedDp(accent, com.healthplus.app.ui.kit.BUTTON_RADIUS)
+        ok.background = if (accent == UiColors.Blue) com.healthplus.app.ui.kit.primaryBackground(context)
+        else pressable(accent, com.healthplus.app.ui.kit.BUTTON_RADIUS)
         buttons.setPadding(0, 0, 0, 0)
         addView(buttons, lp().apply { topMargin = dp(20) })
     }

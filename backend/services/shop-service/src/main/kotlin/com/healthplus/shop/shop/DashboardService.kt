@@ -3,6 +3,7 @@ package com.healthplus.shop.shop
 import com.healthplus.common.api.PageResult
 import com.healthplus.common.error.ApiException
 import com.healthplus.shop.domain.DateRange
+import com.healthplus.shop.domain.MessageReview
 import com.healthplus.shop.domain.OrderChartRow
 import com.healthplus.shop.domain.OrderRepository
 import com.healthplus.shop.domain.ProductQuestion
@@ -201,8 +202,8 @@ class DashboardService(
     @Transactional(readOnly = true)
     fun questions(shopId: Long, page: Int, size: Int, open: Boolean = false): PageResult<QuestionView> {
         val pageable = pageRequest(page, size, Sort.by(Sort.Order.desc("askedAt"), Sort.Order.desc("id")))
-        val found = if (open) questions.findByShopIdAndStatusIn(shopId, QuestionStatus.entries - QuestionStatus.RESOLVED, pageable)
-        else questions.findByShopId(shopId, pageable)
+        val found = if (open) questions.findByShopIdAndReviewAndStatusIn(shopId, MessageReview.APPROVED, QuestionStatus.entries - QuestionStatus.RESOLVED, pageable)
+        else questions.findByShopIdAndReview(shopId, MessageReview.APPROVED, pageable)
         return found.toResult { it.view() }
     }
 

@@ -21,7 +21,10 @@ import javax.validation.constraints.Size
 
 // ---- Views (android domain/Shop.kt: ShopProduct, ProductVariant, Listing, Submission, histories) ----
 
-data class VariantView(val id: Long, val spec: String, val swatch: Long?, val price: BigDecimal?, val stock: Int?) : java.io.Serializable
+data class VariantView(
+    val id: Long, val spec: String, val swatch: Long?, val price: BigDecimal?, val stock: Int?,
+    val inventoryId: String = "", val imageUrl: String? = null,
+) : java.io.Serializable
 
 data class ProductView(
     val id: Long,
@@ -58,6 +61,14 @@ data class ProductView(
     val resettableSince: Instant? = null,
     /** Gallery URLs, cover first. Empty when the listing has no pictures. */
     val images: List<String> = emptyList(),
+    /** A shop change waiting for Administration Department approval (null = none). */
+    val review: com.healthplus.shop.domain.MessageReview? = null,
+    val pendingKind: String? = null,
+    val pendingSummary: String? = null,
+    /** Price filing number (Price No.). */
+    val priceNumber: String? = null,
+    /** yyyy-MM-dd; null when none is set. */
+    val priceApprovalDate: String? = null,
 ) : java.io.Serializable
 
 data class ListingDetailsView(
@@ -100,6 +111,10 @@ data class VariantStock(@field:NotNull val id: Long?, @field:Min(0) val stock: I
 data class PriceRequest(
     @field:DecimalMin("0.01") @field:Digits(integer = 10, fraction = 2) val price: BigDecimal? = null,
     @field:Valid val variants: List<VariantPrice> = emptyList(),
+    @field:Size(max = 40) val priceNumber: String? = null,
+    @field:Size(max = 40) val priceApprovalNumber: String? = null,
+    /** yyyy-MM-dd; empty clears it. Null leaves the stored date as it is. */
+    @field:Size(max = 10) val priceApprovalDate: String? = null,
 )
 
 /** Inventory modal: a reason is required. */
@@ -123,6 +138,20 @@ data class ListingDetailsRequest(
     @field:Size(max = 200) val searchWords: String? = null,
     @field:NotNull @field:DecimalMin("0.01") @field:Digits(integer = 10, fraction = 2) val price: BigDecimal?,
     @field:Min(0) val stock: Int? = null,
+    /** Approved picture to use as the listing cover when the product has no options. */
+    @field:Size(max = 120) val imageKey: String? = null,
+    /** Product slideshow; null = leave the gallery as it is, empty = clear it. */
+    @field:Size(max = 8) val imageKeys: List<String>? = null,
+    @field:Valid val variants: List<ListingVariantEdit> = emptyList(),
+)
+
+/** One option on Product Edit: its own price, inventory and picture. id 0 / null = a new similar product. */
+data class ListingVariantEdit(
+    val id: Long? = null,
+    @field:Size(max = 60) val spec: String? = null,
+    @field:DecimalMin("0.01") @field:Digits(integer = 10, fraction = 2) val price: BigDecimal? = null,
+    @field:Min(0) val stock: Int? = null,
+    @field:Size(max = 120) val imageKey: String? = null,
 )
 
 /** Create draft page (android DraftInput). */
@@ -134,6 +163,18 @@ data class DraftRequest(
     @field:DecimalMin("0.01") @field:Digits(integer = 10, fraction = 2) val price: BigDecimal? = null,
     @field:Min(0) val stock: Int? = null,
     @field:Size(max = 40) val approvalNumber: String = "",
+    @field:Size(max = 120) val imageKey: String? = null,
+    @field:Size(max = 8) val imageKeys: List<String>? = null,
+    @field:Valid val variants: List<DraftVariantRequest> = emptyList(),
+    @field:Size(max = 40) val priceNumber: String = "",
+    @field:Size(max = 10) val priceApprovalDate: String? = null,
+)
+
+data class DraftVariantRequest(
+    @field:NotBlank @field:Size(max = 60) val spec: String,
+    @field:DecimalMin("0.01") @field:Digits(integer = 10, fraction = 2) val price: BigDecimal? = null,
+    @field:Min(0) val stock: Int? = null,
+    @field:Size(max = 120) val imageKey: String? = null,
 )
 
 data class ReasonRequest(@field:NotBlank @field:Size(max = 300) val reason: String)
@@ -144,14 +185,14 @@ data class BulkReasonRequest(@field:Size(min = 1, max = 200) val ids: List<Long>
 
 data class BulkResult(val succeeded: List<Long>, val failed: Map<Long, String>)
 
-fun ProductVariant.view() = VariantView(id!!, spec, swatch, price, stock)
+fun ProductVariant.view() = VariantView(id!!, spec, swatch, price, stock, inventoryId, imageUrl)
 
 fun Product.view(withVariants: Boolean = true) = ProductView(
     id!!, shopId, productNo, name, description.orEmpty(), kind, imageUrl, inventoryId, listingStatus, reviewStatus, price, minPrice,
     stock, sales, currency, submittedAt, approvedAt, banReason, rejectReason, scheduledShipment,
     if (withVariants) variants.map { it.view() } else emptyList(),
     priceApprovalNo, trashClassId, costPrice, recommended, hintList(), editBackupAt,
-)
+).copy(priceNumber = priceNo, priceApprovalDate = priceApprovalDate?.toString())
 
 /** The product's hints, one per line in the column. */
 fun Product.hintList(): List<String> = hints?.lines()?.map { it.trim() }?.filter { it.isNotEmpty() }.orEmpty()

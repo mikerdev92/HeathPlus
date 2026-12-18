@@ -14,6 +14,8 @@ import com.healthplus.app.data.remote.shop.InventoryDto
 import com.healthplus.app.data.remote.shop.InventoryHistoryDto
 import com.healthplus.app.data.remote.shop.ListingDetailDto
 import com.healthplus.app.data.remote.shop.ListingDetailsDto
+import com.healthplus.app.data.remote.shop.ListingVariantEditDto
+import com.healthplus.app.data.remote.shop.DraftVariantDto
 import com.healthplus.app.data.remote.shop.PriceDto
 import com.healthplus.app.data.remote.shop.PriceHistoryDto
 import com.healthplus.app.data.remote.shop.ProductDto
@@ -23,6 +25,7 @@ import com.healthplus.app.data.remote.shop.VariantPriceDto
 import com.healthplus.app.data.remote.shop.VariantStockDto
 import com.healthplus.app.domain.Currency
 import com.healthplus.app.domain.DraftInput
+import com.healthplus.app.domain.DraftVariantInput
 import com.healthplus.app.domain.HistoryPeriod
 import com.healthplus.app.domain.HistoryReason
 import com.healthplus.app.domain.InventoryChange
@@ -123,14 +126,26 @@ class ProductRepository @Inject constructor(
     /** Options by listing id: (variant, price or null, inventory or null). */
     private val optionsById = ConcurrentHashMap<Long, List<Triple<ProductVariant, Double?, Int?>>>()
 
-    suspend fun setListingPrice(productId: Long, yuan: Double) = change { api.setPrice(productId, PriceDto(price = yuan)) }
+    suspend fun setListingPrice(
+        productId: Long, yuan: Double,
+        priceNumber: String? = null, priceApprovalNumber: String? = null, priceApprovalDate: String? = null,
+    ) = change {
+        api.setPrice(productId, PriceDto(price = yuan, priceNumber = priceNumber, priceApprovalNumber = priceApprovalNumber, priceApprovalDate = priceApprovalDate))
+    }
 
     suspend fun setListingStock(productId: Long, stock: Int, reason: String) =
         change { api.setInventory(productId, InventoryDto(stock = stock, reason = reason)) }
 
     /** Each option's price; the listing shows the lowest. */
-    suspend fun setVariantPrices(productId: Long, prices: Map<Long, Double>) =
-        change { api.setPrice(productId, PriceDto(variants = prices.map { (id, p) -> VariantPriceDto(id, p) })) }
+    suspend fun setVariantPrices(
+        productId: Long, prices: Map<Long, Double>,
+        priceNumber: String? = null, priceApprovalNumber: String? = null, priceApprovalDate: String? = null,
+    ) = change {
+        api.setPrice(productId, PriceDto(
+            variants = prices.map { (id, p) -> VariantPriceDto(id, p) },
+            priceNumber = priceNumber, priceApprovalNumber = priceApprovalNumber, priceApprovalDate = priceApprovalDate,
+        ))
+    }
 
     /** Each option's inventory; the listing shows the total. */
     suspend fun setVariantStocks(productId: Long, stocks: Map<Long, Int>, reason: String) =
@@ -140,8 +155,13 @@ class ProductRepository @Inject constructor(
 
     suspend fun restoreFromTrash(productId: Long) = change { api.restoreListing(productId) }
 
+    suspend fun unbanListing(productId: Long) = change { api.unbanListing(productId) }
+
     /** Saves the Product Edit page: details, price and inventory (null inventory = 1, as the page explains). */
-    suspend fun saveListing(productId: Long, value: ListingDetails, price: Double, stock: Int?) = change {
+    suspend fun saveListing(
+        productId: Long, value: ListingDetails, price: Double, stock: Int?,
+        imageKey: String? = null, imageKeys: List<String>? = null, variants: List<ListingVariantEditDto> = emptyList(),
+    ) = change {
         api.saveListing(productId, ListingDetailsDto(
             currency = value.currency.name,
             priceNumber = value.priceNumber.trim().ifEmpty { null },
@@ -155,6 +175,9 @@ class ProductRepository @Inject constructor(
             searchWords = value.searchQuery.trim().ifEmpty { null },
             price = price,
             stock = stock,
+            imageKey = imageKey,
+            imageKeys = imageKeys,
+            variants = variants,
         ))
     }
 
@@ -231,6 +254,29 @@ class ProductRepository @Inject constructor(
         if (it is ApiResult.Success) drafts[id] = input
     }
 
+    suspend fun setSubmissionPrice(
+        productId: Long, yuan: Double,
+        priceNumber: String? = null, priceApprovalNumber: String? = null, priceApprovalDate: String? = null,
+    ) = change {
+        api.setSubmissionPrice(productId, PriceDto(price = yuan, priceNumber = priceNumber, priceApprovalNumber = priceApprovalNumber, priceApprovalDate = priceApprovalDate))
+    }
+
+    suspend fun setSubmissionStock(productId: Long, stock: Int, reason: String) =
+        change { api.setSubmissionInventory(productId, InventoryDto(stock = stock, reason = reason)) }
+
+    suspend fun setSubmissionVariantPrices(
+        productId: Long, prices: Map<Long, Double>,
+        priceNumber: String? = null, priceApprovalNumber: String? = null, priceApprovalDate: String? = null,
+    ) = change {
+        api.setSubmissionPrice(productId, PriceDto(
+            variants = prices.map { (id, p) -> VariantPriceDto(id, p) },
+            priceNumber = priceNumber, priceApprovalNumber = priceApprovalNumber, priceApprovalDate = priceApprovalDate,
+        ))
+    }
+
+    suspend fun setSubmissionVariantStocks(productId: Long, stocks: Map<Long, Int>, reason: String) =
+        change { api.setSubmissionInventory(productId, InventoryDto(variants = stocks.map { (id, n) -> VariantStockDto(id, n) }, reason = reason)) }
+
     suspend fun submitForReview(productId: Long) = change { api.submissionAction(productId, "submit") }
     suspend fun withdrawReview(productId: Long) = change { api.submissionAction(productId, "withdraw") }
     suspend fun trashSubmission(productId: Long) = change { api.submissionAction(productId, "trash") }
@@ -247,21 +293,23 @@ class ProductRepository @Inject constructor(
     suspend fun exportProducts(): ApiResult<ByteArray> = fileCall { api.exportProducts() }
     suspend fun exportInventory(): ApiResult<ByteArray> = fileCall { api.exportInventory() }
 
-    private suspend fun <T> change(call: suspend () -> ApiEnvelope<T>): ApiResult<Unit> = when (val r = safeApiCall(call)) {
-        is ApiResult.Success -> { _changes.value++; ApiResult.Success(Unit) }
+    private suspend fun <T> change(call: suspend () -> ApiEnvelope<T>): ApiResult<Any?> = when (val r = safeApiCall(call)) {
+        is ApiResult.Success -> { _changes.value++; ApiResult.Success(r.data) }
         is ApiResult.Failure -> r
     }
 
     private fun ProductDto.toListing(): Listing {
         trashClassById[id] = trashClassId ?: OTHER_TRASH_CLASS
         optionsById[id] = this.variants.map { v ->
-            Triple(ProductVariant(v.id, v.spec, v.price?.let(::yuan).orEmpty(), v.stock ?: 0, v.swatch), v.price, v.stock)
+            Triple(ProductVariant(v.id, v.spec, v.price?.let(::yuan).orEmpty(), v.stock ?: 0, v.swatch, inventoryId = v.inventoryId, imageUrl = v.imageUrl), v.price, v.stock)
         }
         return Listing(
             product = toProduct(), inventoryId = inventoryId,
             status = runCatching { ListingStatus.valueOf(listingStatus.orEmpty()) }.getOrDefault(ListingStatus.SELLING),
             price = price?.let(::yuan), stock = stock, sales = sales, approvedAt = IsoTime.localDay(approvedAt ?: submittedAt),
             banReason = banReason, featured = featured, hints = hints, resettableSince = resettableSince?.let(IsoTime::localMinute),
+            pending = review == "PENDING",
+            images = images.ifEmpty { listOfNotNull(imageUrl) },
         )
     }
 
@@ -287,7 +335,11 @@ internal fun ProductDto.toProduct() = ShopProduct(
     id = id, number = number, name = name, description = description,
     price = price?.let { currency(currency).symbol + String.format(Locale.US, "%.2f", it) }.orEmpty(),
     stock = stock ?: 0, kind = runCatching { ProductKind.valueOf(kind) }.getOrDefault(ProductKind.CARE), imageUrl = imageUrl,
-    variants = variants.map { v -> ProductVariant(v.id, v.spec, v.price?.let(ProductRepository::yuan).orEmpty(), v.stock ?: 0, v.swatch) },
+    images = images.ifEmpty { listOfNotNull(imageUrl) },
+    variants = variants.map { v -> ProductVariant(v.id, v.spec, v.price?.let(ProductRepository::yuan).orEmpty(), v.stock ?: 0, v.swatch, inventoryId = v.inventoryId, imageUrl = v.imageUrl) },
+    priceNumber = priceNumber.orEmpty(),
+    approvalNumber = approvalNumber.orEmpty(),
+    priceApprovalDate = priceApprovalDate.orEmpty(),
 )
 
 private fun ProductDto.toSubmission() = Submission(
@@ -298,15 +350,37 @@ private fun ProductDto.toSubmission() = Submission(
     submittedAt = IsoTime.localDay(submittedAt),
     rejectReason = rejectReason,
     scheduledShipment = scheduledShipment,
+    inventoryId = inventoryId,
 )
 
 private fun ProductDto.toDraftInput() = DraftInput(
     name = name, kind = runCatching { ProductKind.valueOf(kind) }.getOrDefault(ProductKind.CARE), description = description,
     currency = currency(currency), price = price, stock = stock,
     approvalNumber = approvalNumber.orEmpty(),
+    imageKey = mediaKeyOf(imageUrl),
+    imageUrl = imageUrl,
+    imageKeys = images.mapNotNull { mediaKeyOf(it) }.ifEmpty { listOfNotNull(mediaKeyOf(imageUrl)) },
+    imageUrls = images.ifEmpty { listOfNotNull(imageUrl) },
+    variants = variants.map { DraftVariantInput(it.spec, it.price, it.stock, mediaKeyOf(it.imageUrl), it.imageUrl) },
+    priceNumber = priceNumber.orEmpty(),
+    priceApprovalDate = priceApprovalDate.orEmpty(),
 )
 
-private fun DraftInput.toDto() = DraftDto(name.trim(), kind.name, description.trim(), currency.name, price, stock, approvalNumber.trim())
+private fun DraftInput.toDto() = DraftDto(
+    name.trim(), kind.name, description.trim(), currency.name, price, stock, approvalNumber.trim(),
+    imageKey = imageKey,
+    imageKeys = imageKeys,
+    variants = variants.map { DraftVariantDto(it.spec, it.price, it.stock, it.imageKey) },
+    priceNumber = priceNumber,
+    priceApprovalDate = priceApprovalDate.ifEmpty { null },
+)
+
+internal fun mediaKeyOf(url: String?): String? {
+    if (url.isNullOrBlank()) return null
+    val marker = "/api/shop/media/"
+    val i = url.indexOf(marker)
+    return if (i >= 0) url.substring(i + marker.length).substringBefore('?').ifEmpty { null } else null
+}
 
 private fun ListingDetailsDto.toDomain() = ListingDetails(
     currency = currency(currency),
@@ -326,5 +400,5 @@ internal fun ProductDto.toPlainListing() = Listing(
     product = toProduct(), inventoryId = inventoryId,
     status = runCatching { ListingStatus.valueOf(listingStatus.orEmpty()) }.getOrDefault(ListingStatus.SELLING),
     price = price?.let(ProductRepository::yuan), stock = stock, sales = sales, approvedAt = IsoTime.localDay(approvedAt ?: submittedAt),
-    banReason = banReason,
+    banReason = banReason, pending = review == "PENDING",
 )

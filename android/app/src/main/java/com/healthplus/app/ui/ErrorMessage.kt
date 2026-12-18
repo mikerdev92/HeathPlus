@@ -41,6 +41,7 @@ fun ApiResult.Failure.messageRes(): Int = when (code) {
     "ORDERS_OVERDUE" -> R.string.error_orders_overdue
     "SHOP_SUSPENDED", "MAINTENANCE" -> R.string.error_shop_read_only
     "ALREADY_DECIDED" -> R.string.error_already_decided
+    "NOT_APPROVED" -> R.string.error_not_approved
     "NOT_PACKED" -> R.string.error_not_packed
     "NOT_SAME_ADDRESS" -> R.string.error_not_same_address
     "OTHER_SHIPMENT" -> R.string.error_other_shipment
@@ -52,6 +53,7 @@ fun ApiResult.Failure.messageRes(): Int = when (code) {
     "BAD_TYPE" -> R.string.error_bad_type
     "BAD_SIZE" -> R.string.error_bad_size
     "IMAGE_NOT_APPROVED" -> R.string.error_image_not_approved
+    "NOT_SUBMITTABLE", "NOT_UNDER_REVIEW" -> R.string.error_not_submittable
     "TOO_MANY_IMAGES" -> R.string.error_too_many_images
     "IMAGE_REQUIRED" -> R.string.error_image_required
     "LISTING_GONE" -> R.string.error_listing_gone
@@ -62,6 +64,7 @@ fun ApiResult.Failure.messageRes(): Int = when (code) {
     "CONSIGNOR_DISABLED" -> R.string.error_consignor_disabled
     "NOT_CONSIGNOR" -> R.string.error_not_consignor
     "BELOW_MIN_PRICE" -> R.string.error_below_min_price
+    "PENDING_CHANGE" -> R.string.change_sent
     "SAME_PRICE" -> R.string.error_same_price
     "CONSIGNOR_EXISTS" -> R.string.cs_exists
     "PAYMENT_PENDING" -> R.string.cp_payment_pending

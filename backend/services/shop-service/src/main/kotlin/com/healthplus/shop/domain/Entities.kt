@@ -122,6 +122,8 @@ class ProductVariant(
     var price: BigDecimal? = null,
     var stock: Int? = null,
     var position: Int = 0,
+    @Column(name = "inventory_id") var inventoryId: String = "",
+    @Column(name = "image_url") var imageUrl: String? = null,
     @Id @GeneratedValue(strategy = GenerationType.IDENTITY) val id: Long? = null,
 )
 
@@ -302,6 +304,11 @@ class ProductQuestion(
     @Column(name = "product_id") val productId: Long? = null,
     @Column(name = "user_id") val userId: Long? = null,
 ) {
+    /** PENDING until an admin approves; the shop only sees APPROVED questions. */
+    @Enumerated(EnumType.STRING) var review: MessageReview = MessageReview.APPROVED
+    @Column(name = "reject_reason") var rejectReason: String? = null
+    /** Users ↔ Company message created for the same ask, so admin can decide it there too. */
+    @Column(name = "thread_message_id") var threadMessageId: Long? = null
     /** The shop's reply, shown to every shopper on the product's page. */
     var answer: String? = null
     @Column(name = "answered_by") var answeredBy: Long? = null

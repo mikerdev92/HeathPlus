@@ -420,10 +420,8 @@ class ShopFeatureController(
         ApiResponse.ok(settings.saveRegion(caller, write(caller), id, req))
 
     @DeleteMapping("/region-services/{id}")
-    fun deleteRegion(caller: Caller, @PathVariable id: Long): ApiResponse<Unit> {
-        settings.deleteRegion(caller, write(caller), id)
-        return ApiResponse.ok(Unit)
-    }
+    fun deleteRegion(caller: Caller, @PathVariable id: Long): ApiResponse<RegionServiceView> =
+        ApiResponse.ok(settings.deleteRegion(caller, write(caller), id))
 
     @GetMapping("/management-info")
     fun managementInfo(caller: Caller): ApiResponse<ManagementInfoBody> = ApiResponse.ok(settings.managementInfo(read(caller)))

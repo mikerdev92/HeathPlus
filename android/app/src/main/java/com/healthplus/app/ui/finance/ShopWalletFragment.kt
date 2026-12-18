@@ -40,6 +40,7 @@ import com.healthplus.app.ui.kit.lp
 import com.healthplus.app.ui.kit.onClick
 import com.healthplus.app.ui.kit.padDp
 import com.healthplus.app.ui.kit.plainField
+import com.healthplus.app.ui.kit.pressable
 import com.healthplus.app.ui.kit.roundedDp
 import com.healthplus.app.ui.kit.selectable
 import com.healthplus.app.ui.kit.text
@@ -243,7 +244,7 @@ class ShopWalletFragment : MainPageFragment() {
         val fg = if (filled) UiColors.OnColor else UiColors.Blue
         return ctx.horizontal {
             gravity = Gravity.CENTER
-            background = if (filled) ctx.roundedDp(UiColors.Blue, 10) else ctx.roundedDp(UiColors.White, 10, UiColors.Blue)
+            background = if (filled) ctx.pressable(UiColors.Blue, 10) else ctx.pressable(UiColors.White, 10, UiColors.Blue)
             padDp(12, 13)
             addView(ctx.icon(icon, fg, 18), lp(ctx.dp(18), ctx.dp(18)))
             addView(ctx.text(getString(label), 15, fg, bold = true, maxLines = 1), lp(WRAP, WRAP).apply { leftMargin = ctx.dp(6) })

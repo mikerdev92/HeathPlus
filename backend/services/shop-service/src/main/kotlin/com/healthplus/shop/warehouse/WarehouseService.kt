@@ -68,11 +68,13 @@ data class StockItemView(
 data class ReceiptView(
     val id: Long, val productId: Long, val productName: String, val quantity: Int, val batchNo: String?, val expiryDate: LocalDate?,
     val supplier: String?, val note: String?, val status: ReceiptStatus, val rejectReason: String?, val createdAt: Instant, val decidedAt: Instant?,
+    val review: com.healthplus.shop.domain.MessageReview? = null,
 )
 
 data class ReturnView(
     val id: Long, val orderId: Long, val orderNo: String, val productId: Long?, val productName: String, val quantity: Int, val reason: String?,
     val status: ReturnStatus, val note: String?, val createdAt: Instant, val decidedAt: Instant?,
+    val review: com.healthplus.shop.domain.MessageReview? = null,
 )
 
 data class ReceiptBody(
@@ -102,6 +104,7 @@ class WarehouseService(
     private val queries: Queries,
     private val audit: Auditor,
     private val clock: Clock,
+    @org.springframework.context.annotation.Lazy private val changes: com.healthplus.shop.change.ChangeRequestService,
 ) {
     @Transactional(readOnly = true)
     fun summary(shopId: Long, low: Int): StorageSummaryView {
@@ -177,21 +180,26 @@ class WarehouseService(
 
     /** Checked and correct: the quantity goes into stock (inventory history: Product add). */
     @Transactional
-    fun verify(caller: Caller, shopId: Long, id: Long): ReceiptView = decideReceipt(caller, shopId, id, "RECEIPT_VERIFY") { r, p ->
+    fun verify(caller: Caller, shopId: Long, id: Long, applyApproved: Boolean = false): ReceiptView = decideReceipt(caller, shopId, id, "RECEIPT_VERIFY", applyApproved) { r, p ->
         r.status = ReceiptStatus.VERIFIED
         listings.changeStock(p!!, (p.stock ?: 0) + r.quantity, HistoryReason.PRODUCT_ADD, listOfNotNull("Receipt #${r.id}", r.batchNo?.let { "batch $it" }).joinToString(", "))
         p.updatedAt = Instant.now(clock)
     }
 
     @Transactional
-    fun reject(caller: Caller, shopId: Long, id: Long, reason: String?): ReceiptView = decideReceipt(caller, shopId, id, "RECEIPT_REJECT") { r, _ ->
+    fun reject(caller: Caller, shopId: Long, id: Long, reason: String?, applyApproved: Boolean = false): ReceiptView = decideReceipt(caller, shopId, id, "RECEIPT_REJECT", applyApproved, ReasonBody(reason)) { r, _ ->
         r.status = ReceiptStatus.REJECTED
         r.rejectReason = reason.clean() ?: throw ApiException.badRequest("VALIDATION_FAILED", "Enter why the goods are rejected")
     }
 
-    private fun decideReceipt(caller: Caller, shopId: Long, id: Long, action: String, block: (StockReceipt, Product?) -> Unit): ReceiptView {
+    private fun decideReceipt(caller: Caller, shopId: Long, id: Long, action: String, applyApproved: Boolean = false, payload: Any? = null, block: (StockReceipt, Product?) -> Unit): ReceiptView {
         val r = receipts.findByIdAndShopId(id, shopId) ?: throw ApiException.notFound("Receipt")
         if (r.status != ReceiptStatus.PENDING) throw ApiException.conflict("ALREADY_DECIDED", "This receipt has already been handled")
+        val kind = runCatching { com.healthplus.shop.change.ChangeKind.valueOf(action) }.getOrNull()
+        if (kind != null && changes.shouldQueue(applyApproved)) {
+            val ack = changes.submit(caller, shopId, kind, "StockReceipt", id, "${r.productName} ×${r.quantity}", payload)
+            return r.view().copy(review = ack.review)
+        }
         val p = products.findByIdAndShopId(r.productId, shopId)?.takeIf { it.listingStatus != null }
         if (p == null && action == "RECEIPT_VERIFY") throw ApiException.conflict("LISTING_GONE", "The product is no longer listed; reject the receipt")
         block(r, p)
@@ -218,7 +226,7 @@ class WarehouseService(
 
     /** Back into stock (inventory history: Cancel). */
     @Transactional
-    fun restock(caller: Caller, shopId: Long, id: Long, note: String?): ReturnView = decideReturn(caller, shopId, id, "RETURN_RESTOCK", note) { r ->
+    fun restock(caller: Caller, shopId: Long, id: Long, note: String?, applyApproved: Boolean = false): ReturnView = decideReturn(caller, shopId, id, "RETURN_RESTOCK", note, applyApproved) { r ->
         val p = r.productId?.let { products.findByIdAndShopId(it, shopId) }?.takeIf { it.listingStatus != null }
             ?: throw ApiException.conflict("LISTING_GONE", "The product is no longer listed; discard the return")
         listings.changeStock(p, (p.stock ?: 0) + r.quantity, HistoryReason.CANCEL, "Return of order ${r.orderNo}")
@@ -228,13 +236,18 @@ class WarehouseService(
 
     /** Damaged or unsellable: stock does not change. */
     @Transactional
-    fun discard(caller: Caller, shopId: Long, id: Long, note: String?): ReturnView = decideReturn(caller, shopId, id, "RETURN_DISCARD", note) { r ->
+    fun discard(caller: Caller, shopId: Long, id: Long, note: String?, applyApproved: Boolean = false): ReturnView = decideReturn(caller, shopId, id, "RETURN_DISCARD", note, applyApproved) { r ->
         r.status = ReturnStatus.DISCARDED
     }
 
-    private fun decideReturn(caller: Caller, shopId: Long, id: Long, action: String, note: String?, block: (OrderReturn) -> Unit): ReturnView {
+    private fun decideReturn(caller: Caller, shopId: Long, id: Long, action: String, note: String?, applyApproved: Boolean = false, block: (OrderReturn) -> Unit): ReturnView {
         val r = returns.findByIdAndShopId(id, shopId) ?: throw ApiException.notFound("Return")
         if (r.status != ReturnStatus.PENDING) throw ApiException.conflict("ALREADY_DECIDED", "This return has already been handled")
+        val kind = runCatching { com.healthplus.shop.change.ChangeKind.valueOf(action) }.getOrNull()
+        if (kind != null && changes.shouldQueue(applyApproved)) {
+            val ack = changes.submit(caller, shopId, kind, "OrderReturn", id, "${r.orderNo} ${r.productName}", ReasonBody(note))
+            return r.view().copy(review = ack.review)
+        }
         block(r)
         r.note = note.clean()
         r.decidedBy = caller.userId

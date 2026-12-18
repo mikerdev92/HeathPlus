@@ -191,6 +191,7 @@ class NotificationRules(
             "MIN_PRICE_REQUEST" -> staff("STAFF_MIN_PRICE", shopId, null, "count" to id?.split(',')?.size)
             "PHOTO_REQUEST_CREATE" -> staff("STAFF_PHOTO", shopId, id, "number" to e.detail)
             "FILE_UPLOAD" -> staff("STAFF_IMAGE", shopId, id, "name" to e.detail)
+            "QUESTION_ASK" -> staff("STAFF_QUESTION", shopId, id, "product" to e.detail)
             "THREAD_CREATE" -> staff("STAFF_SUGGESTION", shopId, id, "title" to e.detail)
             else -> when {
                 e.action == "AD_REQUEST" -> staff("STAFF_AD", shopId, id, "kind" to e.detail?.substringBefore(' '))

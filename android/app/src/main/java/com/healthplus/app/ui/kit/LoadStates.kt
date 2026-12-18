@@ -58,11 +58,28 @@ fun androidx.fragment.app.Fragment.syncStatusView(
     return box
 }
 
-/** Shows a failed write's reason, or [ok] (when given) on success. */
+/** True when the server queued the write for Administration Department approval. */
+fun Any?.isPendingChange(): Boolean {
+    fun reviewOf(v: Any?): String? = when (v) {
+        null -> null
+        is List<*> -> v.firstNotNullOfOrNull { reviewOf(it) }
+        is kotlinx.serialization.json.JsonObject -> v["review"]?.let { el ->
+            (el as? kotlinx.serialization.json.JsonPrimitive)?.content ?: el.toString().trim('"')
+        }
+        is Map<*, *> -> v["review"]?.toString()
+        else -> runCatching {
+            v.javaClass.methods.firstOrNull { it.name == "getReview" && it.parameterCount == 0 }?.invoke(v) as? String
+        }.getOrNull()
+    }
+    return reviewOf(this) == "PENDING"
+}
+
+/** Shows a failed write's reason, "sent for approval" when queued, or [ok] (when given) on success. */
 fun android.content.Context.toastResult(r: com.healthplus.app.core.ApiResult<*>, @androidx.annotation.StringRes ok: Int? = null) {
     val res = when (r) {
         is com.healthplus.app.core.ApiResult.Failure -> r.messageRes()
-        else -> ok ?: return
+        is com.healthplus.app.core.ApiResult.Success -> if (r.data.isPendingChange()) com.healthplus.app.R.string.change_sent else ok ?: return
+        else -> return
     }
     android.widget.Toast.makeText(this, res, android.widget.Toast.LENGTH_SHORT).show()
 }

@@ -1,6 +1,7 @@
 package com.healthplus.shop.order
 
 import com.healthplus.common.api.PageResult
+import com.healthplus.shop.change.queued
 import com.healthplus.common.error.ApiException
 import com.healthplus.common.validation.Patterns
 import com.healthplus.shop.domain.DeliveryMethod
@@ -102,6 +103,9 @@ data class OrderView(
     val shippingCost: BigDecimal? = null,
     /** The shopper's waiting return request (Returns list only). */
     val returnRequest: ReturnRequestView? = null,
+    val review: com.healthplus.shop.domain.MessageReview? = null,
+    val pendingKind: String? = null,
+    val pendingSummary: String? = null,
 )
 
 /** Assign a deliverer (before delivery) or change them (during delivery); null takes the assignment away. */
@@ -185,6 +189,7 @@ class OrderService(
     private val staff: com.healthplus.shop.domain.StaffRepository,
     private val shippingCosts: ShippingCosts,
     private val clock: Clock,
+    @org.springframework.context.annotation.Lazy private val changes: com.healthplus.shop.change.ChangeRequestService,
 ) {
     /** One tab of the Orders page plus the count of every tab (CANCELED orders are not in the app's tabs). */
     @Transactional(readOnly = true)
@@ -233,8 +238,12 @@ class OrderService(
         val notProcessed = query.shopId?.let { id ->
             queries.count(Order::class.java) { r, cq, cb -> listOf(cb.equal(r.get<Long>("shopId"), id), cb.equal(r.get<OrderStatus>("status"), OrderStatus.NOT_PROCESSED)) }
         } ?: (counts[OrderStatus.NOT_PROCESSED.name] ?: 0L)
+        val pending = query.shopId?.let { sid -> changes.pendingFor(sid, "Order", result.content.mapNotNull { it.id }) }.orEmpty()
         return OrderPageView(
-            result.toResult { (withItems[it.id] ?: it).view(withHistory = false) },
+            result.toResult {
+                val v = (withItems[it.id] ?: it).view(withHistory = false)
+                pending[it.id]?.let { r -> v.queued(r) } ?: v
+            },
             OrderStatus.values().associate { it.name to (counts[it.name] ?: 0L) },
             notProcessed,
         )
@@ -290,7 +299,7 @@ class OrderService(
     // ---- Changes. Each writes the order's history in the same transaction. ----
 
     @Transactional
-    fun accept(caller: Caller, shopId: Long, id: Long): OrderView = change(caller, shopId, id, "ORDER_ACCEPT") { o, now ->
+    fun accept(caller: Caller, shopId: Long, id: Long, applyApproved: Boolean = false): OrderView = change(caller, shopId, id, "ORDER_ACCEPT", applyApproved) { o, now ->
         if (o.status !in setOf(OrderStatus.NOT_PROCESSED, OrderStatus.PAID)) conflict("Only new or paid orders can be accepted")
         o.status = OrderStatus.ACCEPTED
         o.acceptedAt = now
@@ -299,7 +308,7 @@ class OrderService(
 
     /** Awaiting Service: accepted (if not yet) and on to Progressing. */
     @Transactional
-    fun awaitService(caller: Caller, shopId: Long, id: Long): OrderView = change(caller, shopId, id, "ORDER_AWAIT_SERVICE") { o, now ->
+    fun awaitService(caller: Caller, shopId: Long, id: Long, applyApproved: Boolean = false): OrderView = change(caller, shopId, id, "ORDER_AWAIT_SERVICE", applyApproved) { o, now ->
         if (o.status == OrderStatus.CANCELED || o.status == OrderStatus.PROGRESSING) conflict("The order cannot be moved to Progressing")
         // Orders shipped together go out together; with packing required, every one of them must be packed.
         val group = listOf(o) + shipmentMates(o).filter { it.status != OrderStatus.CANCELED && it.status != OrderStatus.PROGRESSING }
@@ -325,7 +334,7 @@ class OrderService(
      * (Change deliverer); delivered or canceled orders keep theirs. Orders shipped together go with the same deliverer.
      */
     @Transactional
-    fun setDeliverer(caller: Caller, shopId: Long, id: Long, delivererId: Long?): OrderView {
+    fun setDeliverer(caller: Caller, shopId: Long, id: Long, delivererId: Long?, applyApproved: Boolean = false): OrderView {
         val current = order(shopId, id)
         val delivering = current.status == OrderStatus.PROGRESSING && current.arrivedAt == null
         when {
@@ -338,7 +347,7 @@ class OrderService(
                 ?: throw ApiException.badRequest("UNKNOWN_DELIVERER", "Pick one of the shop's deliverers")
         }
         if (current.delivererId == d?.id) return current.view(withHistory = true)
-        return change(caller, shopId, id, "ORDER_DELIVERER") { o, now ->
+        return change(caller, shopId, id, "ORDER_DELIVERER", applyApproved, mapOf("delivererId" to delivererId)) { o, now ->
             (listOf(o) + shipmentMates(o).filter { it.status != OrderStatus.CANCELED && it.arrivedAt == null }).forEach { g ->
                 val before = g.delivererName
                 g.delivererId = d?.id
@@ -364,7 +373,7 @@ class OrderService(
 
     /** Delivery completed: arrived, and cash on delivery is now paid. */
     @Transactional
-    fun arrive(caller: Caller, shopId: Long, id: Long): OrderView = change(caller, shopId, id, "ORDER_ARRIVED") { o, now ->
+    fun arrive(caller: Caller, shopId: Long, id: Long, applyApproved: Boolean = false): OrderView = change(caller, shopId, id, "ORDER_ARRIVED", applyApproved) { o, now ->
         if (o.status != OrderStatus.PROGRESSING || o.arrivedAt != null) conflict("Only orders being delivered can be completed")
         // Orders shipped together arrive together.
         val group = listOf(o) + shipmentMates(o).filter { it.status == OrderStatus.PROGRESSING && it.arrivedAt == null }
@@ -385,7 +394,7 @@ class OrderService(
      * the Warehouse's Return processing when the shop manages returns.
      */
     @Transactional
-    fun cancel(caller: Caller, shopId: Long, id: Long, reason: String?): OrderView = change(caller, shopId, id, "ORDER_CANCEL") { o, now ->
+    fun cancel(caller: Caller, shopId: Long, id: Long, reason: String?, applyApproved: Boolean = false): OrderView = change(caller, shopId, id, "ORDER_CANCEL", applyApproved, CancelRequest(reason)) { o, now ->
         if (o.status == OrderStatus.CANCELED) conflict("The order is already canceled")
         if (o.arrivedAt != null) conflict("A delivered order cannot be canceled; use a return instead")
         // Cancelling an accepted order costs the shop score; an unaccepted one does not.
@@ -399,7 +408,7 @@ class OrderService(
     }
 
     @Transactional
-    fun edit(caller: Caller, shopId: Long, id: Long, req: OrderEditRequest): OrderView = change(caller, shopId, id, "ORDER_EDIT") { o, now ->
+    fun edit(caller: Caller, shopId: Long, id: Long, req: OrderEditRequest, applyApproved: Boolean = false): OrderView = change(caller, shopId, id, "ORDER_EDIT", applyApproved, req) { o, now ->
         editable(o)
         o.additionalInfo = req.additionalInfo?.trim()?.ifEmpty { null }
         o.deliveryMethod = req.deliveryMethod!!
@@ -408,7 +417,7 @@ class OrderService(
     }
 
     @Transactional
-    fun editDelivery(caller: Caller, shopId: Long, id: Long, req: DeliveryInfoRequest): OrderView = change(caller, shopId, id, "ORDER_DELIVERY_INFO") { o, now ->
+    fun editDelivery(caller: Caller, shopId: Long, id: Long, req: DeliveryInfoRequest, applyApproved: Boolean = false): OrderView = change(caller, shopId, id, "ORDER_DELIVERY_INFO", applyApproved, req) { o, now ->
         editable(o)
         // Another address or phone: no longer shipped with the others.
         if (o.shipmentNo != null && (shipKey(o.contactPhone, o.address, o.building) != shipKey(req.phone, req.address.trim(), req.building?.trim()))) leaveShipment(o, now)
@@ -435,7 +444,7 @@ class OrderService(
 
     /** Edit Order Product: unit prices, amounts (by inventory id), delivery method and fee, exception flag. */
     @Transactional
-    fun editProducts(caller: Caller, shopId: Long, id: Long, req: ProductsEditRequest): OrderView = change(caller, shopId, id, "ORDER_PRODUCTS") { o, now ->
+    fun editProducts(caller: Caller, shopId: Long, id: Long, req: ProductsEditRequest, applyApproved: Boolean = false): OrderView = change(caller, shopId, id, "ORDER_PRODUCTS", applyApproved, req) { o, now ->
         editable(o)
         val known = o.items.map { it.inventoryId }.toSet()
         (req.prices.keys + req.amounts.keys).firstOrNull { it !in known }?.let {
@@ -461,7 +470,7 @@ class OrderService(
     }
 
     @Transactional
-    fun editDeliveryTime(caller: Caller, shopId: Long, id: Long, at: Instant): OrderView = change(caller, shopId, id, "ORDER_DELIVERY_TIME") { o, now ->
+    fun editDeliveryTime(caller: Caller, shopId: Long, id: Long, at: Instant, applyApproved: Boolean = false): OrderView = change(caller, shopId, id, "ORDER_DELIVERY_TIME", applyApproved, DeliveryTimeRequest(at)) { o, now ->
         editable(o)
         o.deliveryRequestAt = at
         o.events += OrderEvent(OrderEventType.DELIVERY_CHANGED, at.toString(), now)
@@ -469,7 +478,11 @@ class OrderService(
 
     /** The same delivery fee for several orders (Service of an Order). All or nothing. */
     @Transactional
-    fun editDeliveryFees(caller: Caller, shopId: Long, ids: List<Long>, fee: BigDecimal): List<OrderView> {
+    fun editDeliveryFees(caller: Caller, shopId: Long, ids: List<Long>, fee: BigDecimal, applyApproved: Boolean = false): List<OrderView> {
+        if (changes.shouldQueue(applyApproved) && ids.isNotEmpty()) {
+            val ack = changes.submit(caller, shopId, com.healthplus.shop.change.ChangeKind.ORDER_DELIVERY_FEES, "Order", ids.first(), "Delivery fee ¥$fee", DeliveryFeeRequest(ids, fee))
+            return ids.distinct().map { order(shopId, it).view(withHistory = false).queued(ack) }
+        }
         val now = Instant.now(clock)
         return ids.distinct().map { id ->
             val o = order(shopId, id)
@@ -487,8 +500,12 @@ class OrderService(
     fun order(shopId: Long?, id: Long): Order =
         (if (shopId == null) orders.findById(id).orElse(null) else orders.findByIdAndShopId(id, shopId)) ?: throw ApiException.notFound("Order")
 
-    private fun change(caller: Caller, shopId: Long, id: Long, action: String, block: (Order, Instant) -> Unit): OrderView {
+    private fun change(caller: Caller, shopId: Long, id: Long, action: String, applyApproved: Boolean = false, payload: Any? = null, block: (Order, Instant) -> Unit): OrderView {
         val o = order(shopId, id)
+        val kind = runCatching { com.healthplus.shop.change.ChangeKind.valueOf(action) }.getOrNull()
+        if (kind != null && changes.shouldQueue(applyApproved)) {
+            return o.view(withHistory = true).queued(changes.submit(caller, shopId, kind, "Order", id, "${o.orderNo} ${kind.name}", payload))
+        }
         val now = Instant.now(clock)
         block(o, now)
         o.updatedAt = now

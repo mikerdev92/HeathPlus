@@ -124,37 +124,37 @@ class OrderRepository @Inject constructor(
     }
 
     /** The same delivery fee for several orders at once (all or nothing). */
-    suspend fun editDeliveryFees(ids: Collection<Long>, fee: Double): ApiResult<Unit> =
+    suspend fun editDeliveryFees(ids: Collection<Long>, fee: Double): ApiResult<*> =
         safeApiCall { api.editDeliveryFees(DeliveryFeeDto(ids.toList(), fee)) }.done { list -> list.forEach { remember(it.toDomain()) } }
 
     suspend fun editDeliveryFee(id: Long, fee: Double) = editDeliveryFees(listOf(id), fee)
 
     /** Cancel order: it leaves the order lists. */
-    suspend fun cancel(id: Long, reason: String? = null): ApiResult<Unit> =
+    suspend fun cancel(id: Long, reason: String? = null): ApiResult<*> =
         safeApiCall { api.cancel(id, CancelOrderDto(reason)) }.done { known.remove(id) }
 
     /** Awaiting Service: the order is accepted (if not yet) and moves to Progressing. */
-    suspend fun awaitService(id: Long): ApiResult<Unit> = safeApiCall { api.awaitService(id) }.done { remember(it.toDomain()) }
+    suspend fun awaitService(id: Long): ApiResult<*> = safeApiCall { api.awaitService(id) }.done { remember(it.toDomain()) }
 
     /** Assign a deliverer (before delivery) or change them (during delivery); null takes the assignment away. */
-    suspend fun setDeliverer(id: Long, delivererId: Long?): ApiResult<Unit> =
+    suspend fun setDeliverer(id: Long, delivererId: Long?): ApiResult<*> =
         safeApiCall { api.setDeliverer(id, com.healthplus.app.data.remote.shop.DelivererBody(delivererId)) }.done { touched(); remember(it.toDomain()) }
 
     /** The shop's deliverers an order can go to. */
     suspend fun delivererOptions(): ApiResult<List<com.healthplus.app.data.remote.shop.DelivererOptionDto>> = safeApiCall { api.delivererOptions() }
 
     /** Accept a new or paid order (it stays in the shop until Awaiting service). */
-    suspend fun accept(id: Long): ApiResult<Unit> = safeApiCall { api.accept(id) }.done { remember(it.toDomain()) }
+    suspend fun accept(id: Long): ApiResult<*> = safeApiCall { api.accept(id) }.done { remember(it.toDomain()) }
 
     /** Delivery completed: arrived (cash on delivery now paid); orders shipped together arrive together. */
-    suspend fun arrive(id: Long): ApiResult<Unit> = safeApiCall { api.arrive(id) }.done { touched(); remember(it.toDomain()) }
+    suspend fun arrive(id: Long): ApiResult<*> = safeApiCall { api.arrive(id) }.done { touched(); remember(it.toDomain()) }
 
     /** Order edit: the additional info and the delivery method (the server recomputes the fee). */
-    suspend fun editOrder(id: Long, additionalInfo: String?, method: DeliveryMethod): ApiResult<Unit> =
+    suspend fun editOrder(id: Long, additionalInfo: String?, method: DeliveryMethod): ApiResult<*> =
         safeApiCall { api.edit(id, OrderEditDto(additionalInfo?.takeIf(String::isNotBlank), method.name)) }.done { remember(it.toDomain()) }
 
     /** Edit delivery info: contact, address, special building, two phones and the admin's note (blank = none). */
-    suspend fun editDelivery(id: Long, info: DeliveryInfo): ApiResult<Unit> = safeApiCall {
+    suspend fun editDelivery(id: Long, info: DeliveryInfo): ApiResult<*> = safeApiCall {
         api.editDelivery(
             id,
             DeliveryInfoDto(
@@ -169,12 +169,12 @@ class OrderRepository @Inject constructor(
     suspend fun editProducts(
         id: Long, prices: Map<String, Double>, amounts: Map<String, Int>, method: DeliveryMethod, deliveryFee: Double,
         exception: Boolean, reason: String,
-    ): ApiResult<Unit> = safeApiCall {
+    ): ApiResult<*> = safeApiCall {
         api.editProducts(id, ProductsEditDto(prices, amounts, method.name, deliveryFee, exception, reason))
     }.done { remember(it.toDomain()) }
 
     /** Delivery time edit: [at] is "yyyy-MM-dd HH:mm" in the phone's time zone. */
-    suspend fun editDeliveryTime(id: Long, at: String): ApiResult<Unit> {
+    suspend fun editDeliveryTime(id: Long, at: String): ApiResult<*> {
         val iso = IsoTime.fromLocalMinute(at) ?: return ApiResult.Failure(ApiResult.Kind.UNKNOWN, "VALIDATION_FAILED", "bad time")
         return safeApiCall { api.editDeliveryTime(id, DeliveryTimeDto(iso)) }.done { remember(it.toDomain()) }
     }
@@ -201,11 +201,11 @@ class OrderRepository @Inject constructor(
         return o.copy(history = keep).also { known[o.id] = it }
     }
 
-    private inline fun <T> ApiResult<T>.done(onSuccess: (T) -> Unit): ApiResult<Unit> = when (this) {
+    private inline fun <T> ApiResult<T>.done(onSuccess: (T) -> Unit): ApiResult<T> = when (this) {
         is ApiResult.Success -> {
             onSuccess(data)
             _changes.value++
-            ApiResult.Success(Unit)
+            this
         }
         is ApiResult.Failure -> this
     }
@@ -274,4 +274,5 @@ internal fun OrderDto.toDomain() = Order(
     delivererId = delivererId,
     delivererName = delivererName,
     shippingCost = shippingCost,
+    pending = review == "PENDING",
 )

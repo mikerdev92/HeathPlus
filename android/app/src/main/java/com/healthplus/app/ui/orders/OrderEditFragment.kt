@@ -22,6 +22,8 @@ import com.healthplus.app.domain.OrderItem
 import com.healthplus.app.ui.common.bottomSheet
 import com.healthplus.app.ui.common.confirmPopup
 import com.healthplus.app.ui.kit.MATCH
+import com.healthplus.app.ui.kit.toastResult
+import com.healthplus.app.ui.kit.isPendingChange
 import com.healthplus.app.ui.kit.UiColors
 import com.healthplus.app.ui.kit.WRAP
 import com.healthplus.app.ui.kit.divider
@@ -365,8 +367,8 @@ class OrderEditFragment : PageFragment() {
         viewLifecycleOwner.lifecycleScope.launch {
             when (val r = vm.save()) {
                 is com.healthplus.app.core.ApiResult.Success -> {
-                    context?.let { Toast.makeText(it, R.string.order_saved, Toast.LENGTH_SHORT).show() }
-                    if (view != null) exit()
+                    context?.toastResult(r, R.string.order_saved)
+                    if (view != null && !r.data.isPendingChange()) exit()
                 }
                 is com.healthplus.app.core.ApiResult.Failure -> {
                     error.setText(r.messageRes())

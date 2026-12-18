@@ -38,6 +38,7 @@ import com.healthplus.app.ui.common.confirmPopup
 import com.healthplus.app.ui.common.endSheet
 import com.healthplus.app.ui.kit.LazyList
 import com.healthplus.app.ui.kit.MATCH
+import com.healthplus.app.ui.kit.isPendingChange
 import com.healthplus.app.ui.kit.UiColors
 import com.healthplus.app.ui.kit.WRAP
 import com.healthplus.app.ui.kit.circle
@@ -191,6 +192,7 @@ class EmployeeManagementFragment : MainPageFragment() {
         val ctx = context ?: return
         val msg = when {
             f == null -> getString(ok)
+            f.code == "PENDING_CHANGE" -> getString(R.string.change_sent)
             f.code == "ROLE_IN_USE" -> getString(R.string.mg_role_in_use)
             else -> getString(f.messageRes())
         }
@@ -344,7 +346,7 @@ class EmployeeManagementFragment : MainPageFragment() {
         roles.firstOrNull { it.id == id }?.displayName() ?: EmployeeRole.byId(id)?.let { getString(it.label()) } ?: getString(R.string.mg_emp_no_role)
 
     /** "Name (username)", the role, and the status badge at the top right. */
-    private fun personHead(name: String, username: String, role: String, status: EmployeeStatus): View {
+    private fun personHead(name: String, username: String, role: String, status: EmployeeStatus, pending: Boolean = false): View {
         val ctx = requireContext()
         val (fg, bg) = when (status) {
             EmployeeStatus.ACTIVE -> tone(0xFF1E8E3E.toInt()) to tone(0xFFE6F4EA.toInt())
@@ -355,6 +357,10 @@ class EmployeeManagementFragment : MainPageFragment() {
             gravity = Gravity.CENTER_VERTICAL
             addView(ctx.text(getString(R.string.mg_emp_name_username, name, username), 15, UiColors.Title, bold = true,
                 maxLines = 1), lp(0, WRAP, 1f))
+            if (pending) addView(ctx.text(getString(R.string.change_pending), 11, UiColors.Amber, bold = true, maxLines = 1) {
+                background = ctx.roundedDp(tone(0xFFFFF4E5.toInt()), 4)
+                padDp(6, 2)
+            }, lp(WRAP, WRAP).apply { leftMargin = ctx.dp(6) })
             addView(ctx.text(role, 12, UiColors.Blue, bold = true, maxLines = 1) {
                 background = ctx.roundedDp(UiColors.SoftBlue, 4)
                 padDp(6, 2)
@@ -369,7 +375,7 @@ class EmployeeManagementFragment : MainPageFragment() {
     private fun employeeCard(e: Employee, roles: List<ShopRole>): View {
         val ctx = requireContext()
         return card({
-            addView(personHead(e.name, e.username, roleName(e.roleId, roles), e.status))
+            addView(personHead(e.name, e.username, roleName(e.roleId, roles), e.status, e.pending))
             addView(ctx.divider(verticalMarginDp = 8))
             addView(line(R.string.mg_emp_last_joined, e.lastJoinedAt))
             addView(line(R.string.mg_emp_device, e.joinDevice?.let { getString(it.label()) } ?: e.device))
@@ -385,7 +391,7 @@ class EmployeeManagementFragment : MainPageFragment() {
     private fun delivererCard(d: Deliverer, roles: List<ShopRole>): View {
         val ctx = requireContext()
         return card({
-            addView(personHead(d.name, d.username, roleName(d.roleId, roles), d.status))
+            addView(personHead(d.name, d.username, roleName(d.roleId, roles), d.status, d.pending))
             addView(ctx.divider(verticalMarginDp = 8))
             // Every number, one per line.
             d.phones.forEachIndexed { i, ph ->
@@ -966,8 +972,17 @@ class EmployeeManagementViewModel @Inject constructor(
     fun reload() { reloads.value++ }
 
     /** Runs a change on the server; [done] gets null on success, else the failure (on the main thread). */
-    private fun run(done: (com.healthplus.app.core.ApiResult.Failure?) -> Unit, call: suspend () -> com.healthplus.app.core.ApiResult<Unit>) {
-        viewModelScope.launch { done(call() as? com.healthplus.app.core.ApiResult.Failure) }
+    private fun run(done: (com.healthplus.app.core.ApiResult.Failure?) -> Unit, call: suspend () -> com.healthplus.app.core.ApiResult<*>) {
+        viewModelScope.launch {
+            when (val r = call()) {
+                is com.healthplus.app.core.ApiResult.Failure -> done(r)
+                is com.healthplus.app.core.ApiResult.Success -> done(
+                    if (r.data.isPendingChange())
+                        com.healthplus.app.core.ApiResult.Failure(com.healthplus.app.core.ApiResult.Kind.UNKNOWN, "PENDING_CHANGE")
+                    else null,
+                )
+            }
+        }
     }
 
     fun deleteEmployee(id: Long, done: (com.healthplus.app.core.ApiResult.Failure?) -> Unit) = run(done) { repo.deleteStaff(id) }

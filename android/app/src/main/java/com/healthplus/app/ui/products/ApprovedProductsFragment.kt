@@ -299,8 +299,13 @@ class ApprovedProductsFragment : MainPageFragment() {
                 gravity = Gravity.TOP
                 addView(ctx.vertical {
                     gravity = Gravity.CENTER_HORIZONTAL
-                    addView(ctx.productImage(l.product, 76), lp(dp(76), dp(76)))
+                    addView(ctx.productListImage(l.product, 76), lp(dp(76), dp(76)))
                     addView(ctx.statusChip(l.status), lp(WRAP, WRAP).apply { topMargin = dp(6) })
+                    if (l.pending) addView(ctx.text(getString(R.string.change_pending), 10, UiColors.Amber, bold = true, maxLines = 1) {
+                        background = ctx.roundedDp(tone(0xFFFFF4E5.toInt()), 4)
+                        padDp(6, 2)
+                        gravity = Gravity.CENTER
+                    }, lp(WRAP, WRAP).apply { topMargin = dp(4) })
                 }, lp(dp(76), WRAP))
                 addView(ctx.vertical {
                     addView(ctx.horizontal {
@@ -330,8 +335,11 @@ class ApprovedProductsFragment : MainPageFragment() {
                     // In Trash: Trash (pick its trash classification) and Restore, both as text buttons.
                     if (ra.setTrashClass) addView(lowButton(text = getString(R.string.status_trash)) { showTrashClassSheet(l) }, gap())
                     if (ra.restoreProducts) addView(lowButton(text = getString(R.string.restore), textColor = UiColors.Blue) { confirmRestore(l) }, gap())
-                } else if (ra.moveToTrash) {
-                    addView(lowButton(icon = R.drawable.ic_tb_trash, tint = PriceColor,
+                } else {
+                    if (l.status == ListingStatus.BANNED && ra.restoreProducts) {
+                        addView(lowButton(text = getString(R.string.review_resubmit), textColor = UiColors.Blue) { confirmUnban(l) }, gap())
+                    }
+                    if (ra.moveToTrash) addView(lowButton(icon = R.drawable.ic_tb_trash, tint = PriceColor,
                         description = getString(R.string.listing_move_to_trash)) { confirmTrash(l) }, gap())
                 }
                 // History and the rarer actions (Preview, Featured, Hints, Reset, Delete) are behind More.
@@ -410,6 +418,18 @@ class ApprovedProductsFragment : MainPageFragment() {
             cancelLabel = getString(R.string.cancel),
             accent = UiColors.Blue,
             onConfirm = { vm.restore(l.product.id) },
+        ))
+    }
+
+    private fun confirmUnban(l: Listing) {
+        track(requireContext().confirmPopup(
+            icon = R.drawable.ic_tb_refresh,
+            message = getString(R.string.listing_unban_confirm),
+            detail = l.product.name,
+            confirmLabel = getString(R.string.review_resubmit),
+            cancelLabel = getString(R.string.cancel),
+            accent = UiColors.Blue,
+            onConfirm = { vm.unban(l.product.id) },
         ))
     }
 
@@ -544,7 +564,7 @@ class ApprovedProductsFragment : MainPageFragment() {
             vm.setHints(l.product.id, fields.map { it.text.toString() }) { r ->
                 val cx = context ?: return@setHints
                 when (r) {
-                    is com.healthplus.app.core.ApiResult.Success -> { closeModals(); Toast.makeText(cx, R.string.listing_hints_saved, Toast.LENGTH_SHORT).show() }
+                    is com.healthplus.app.core.ApiResult.Success -> { closeModals(); cx.toastResult(r, R.string.listing_hints_saved) }
                     is com.healthplus.app.core.ApiResult.Failure -> { ok.isEnabled = true; Toast.makeText(cx, r.messageRes(), Toast.LENGTH_LONG).show() }
                 }
             }
@@ -667,15 +687,19 @@ class ApprovedProductsFragment : MainPageFragment() {
             box.setError(v.isNotBlank() && !valid)
         }
         box = ctx.inputBox(field, 48) { addView(ctx.text("¥", 16) { padDp(0, 0, 4, 0) }) }
+        val (metaView, meta) = ctx.priceApprovalBlock(l.product.priceNumber, l.product.approvalNumber, l.product.priceApprovalDate)
         val body = ctx.vertical {
             addView(ctx.horizontal {
                 addView(ctx.text(getString(R.string.listing_price), 15, UiColors.Title, bold = true), lp(dp(64), WRAP))
                 addView(box, lp(0, WRAP, 1f))
             })
             addView(error)
+            addView(metaView)
         }
         ok = openListingModal(l, body, onCancel = { pricing = null }) {
-            field.text.toString().trim().toDoubleOrNull()?.let { vm.setPrice(l.product.id, it) }
+            field.text.toString().trim().toDoubleOrNull()?.let {
+                vm.setPrice(l.product.id, it, meta.number.text.toString().trim(), meta.approval.text.toString().trim(), meta.date)
+            }
             closeModals()
         }
         field.setText(l.price?.removePrefix("¥").orEmpty())
@@ -749,6 +773,7 @@ class ApprovedProductsFragment : MainPageFragment() {
         val ctx = requireContext()
         pricing = l.product.id
         lateinit var ok: TextView
+        lateinit var meta: PriceApprovalInputs
         val fields = mutableListOf<Pair<ListingVariant, EditText>>()
         fun valid(t: String) = t.trim().toDoubleOrNull()?.let { it > 0.0 } == true
         fun check() { ok.isEnabled = fields.all { valid(it.second.text.toString()) } }
@@ -772,9 +797,16 @@ class ApprovedProductsFragment : MainPageFragment() {
                     addView(error)
                 }))
             }
+            val pair = ctx.priceApprovalBlock(l.product.priceNumber, l.product.approvalNumber, l.product.priceApprovalDate)
+            meta = pair.second
+            addView(pair.first)
         }
         ok = openListingModal(l, body, onCancel = { pricing = null }) {
-            vm.setVariantPrices(l.product.id, fields.associate { (v, f) -> v.variant.id to f.text.toString().trim().toDouble() })
+            vm.setVariantPrices(
+                l.product.id,
+                fields.associate { (v, f) -> v.variant.id to f.text.toString().trim().toDouble() },
+                meta.number.text.toString().trim(), meta.approval.text.toString().trim(), meta.date,
+            )
             closeModals()
         }
         fields.forEach { (v, f) -> f.setText(v.price?.let { String.format(java.util.Locale.US, "%.2f", it) }.orEmpty()) }
@@ -782,8 +814,8 @@ class ApprovedProductsFragment : MainPageFragment() {
     }
 
     /**
-     * Inventory modal for a product with options: Inventory ID, an Inventory input per option (whole number, 0 or
-     * more), the total, and one Reason for the change.
+     * Inventory modal for a product with options: each option has its own Inventory ID and Inventory input
+     * (whole number, 0 or more), then the total and one Reason for the change.
      */
     private fun openVariantStocks(l: Listing, variants: List<ListingVariant>) {
         val ctx = requireContext()
@@ -801,13 +833,14 @@ class ApprovedProductsFragment : MainPageFragment() {
             InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE, singleLine = false) { check() }
         reason.filters = arrayOf(android.text.InputFilter.LengthFilter(200))
         val body = ctx.vertical {
-            addView(infoLine(R.string.listing_inventory_id, l.inventoryId))
-            variants.forEach { v ->
-                addView(ctx.divider(tone(0xFFF0F1F3.toInt())), lp().apply { topMargin = dp(8) })
+            variants.forEachIndexed { i, v ->
+                if (i > 0) addView(ctx.divider(tone(0xFFF0F1F3.toInt())), lp().apply { topMargin = dp(8) })
                 val f = ctx.plainField("0", 15, InputType.TYPE_CLASS_NUMBER) { check() }
                 f.filters = arrayOf(android.text.InputFilter.LengthFilter(7))
                 fields += v to f
+                val invId = v.variant.inventoryId.ifBlank { l.inventoryId }
                 addView(variantRow(l, v, ctx.vertical {
+                    addView(infoLine(R.string.listing_inventory_id, invId), lp().apply { bottomMargin = dp(8) })
                     addView(ctx.text(getString(R.string.listing_inventory), 12, UiColors.Grey), lp().apply { bottomMargin = dp(4) })
                     addView(ctx.inputBox(f, 42) { gravity = Gravity.CENTER_VERTICAL })
                 }))

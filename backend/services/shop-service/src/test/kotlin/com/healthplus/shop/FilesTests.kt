@@ -40,7 +40,7 @@ import java.time.Instant
 import java.time.LocalDate
 import kotlin.test.assertEquals
 
-/** Files: upload pictures and PDFs, use a picture on a product, delete idle files; PDFs are never public. */
+/** Files: upload pictures as drafts, submit for approval, use on a product, delete idle files. */
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
@@ -137,25 +137,26 @@ class FilesTests {
         }
 
     @Test
-    fun `files upload, use as product picture, idle delete, private PDFs, staff by permission`() {
+    fun `files upload, submit for approval, use as product picture, idle delete, staff by permission`() {
         val shop = shopId()
         val png = upload("shelf.png", "image/png", byteArrayOf(1, 2, 3)).andExpect { status { isCreated() } }.data()
         val pngKey = png["key"].asText()
         assertEquals("IMAGE", png["kind"].asText()); assertEquals("Zhao Lei", png["uploader"].asText())
-        assertEquals("PENDING", png["reviewStatus"].asText())
-        val pdfKey = upload("licence.pdf", "application/pdf", "%PDF-1.4 test".toByteArray()).andExpect { status { isCreated() } }.data()["key"].asText()
+        assertEquals("DRAFT", png["reviewStatus"].asText())
         upload("notes.txt", "text/plain", byteArrayOf(1)).andExpect { status { isBadRequest() }; jsonPath("$.error.code") { value("BAD_TYPE") } }
-        upload("fake.pdf", "application/pdf", byteArrayOf(1, 2, 3, 4, 5, 6)).andExpect { status { isBadRequest() } }
-        call(HttpMethod.GET, "/api/shop/files/summary").andExpect { jsonPath("$.data.files") { value(2) }; jsonPath("$.data.pdfs") { value(1) }; jsonPath("$.data.idle") { value(2) } }
-
-        // Pictures are public, PDFs only through the shop.
+        upload("licence.pdf", "application/pdf", "%PDF-1.4 test".toByteArray()).andExpect { status { isBadRequest() }; jsonPath("$.error.code") { value("BAD_TYPE") } }
+        call(HttpMethod.GET, "/api/shop/files/summary").andExpect { jsonPath("$.data.files") { value(1) }; jsonPath("$.data.pdfs") { value(0) }; jsonPath("$.data.idle") { value(1) } }
         call(HttpMethod.GET, "/api/shop/media/$pngKey").andExpect { status { isOk() } }
-        call(HttpMethod.GET, "/api/shop/media/$pdfKey").andExpect { status { isNotFound() } }
-        call(HttpMethod.GET, "/api/shop/files/$pdfKey/content").andExpect { status { isOk() }; content { contentType("application/pdf") } }
+
+        // Drafts stay off the admin queue; deciding one is refused until the shop submits.
+        call(HttpMethod.GET, "/api/admin/media?status=PENDING", 1, roles = "OPERATOR").andExpect { jsonPath("$.data.total") { value(0) } }
+        call(HttpMethod.POST, "/api/admin/media/$pngKey/decide", 1, roles = "OPERATOR", body = mapOf("approved" to true))
+            .andExpect { status { isConflict() }; jsonPath("$.error.code") { value("NOT_UNDER_REVIEW") } }
+        call(HttpMethod.POST, "/api/shop/files/$pngKey/submit").andExpect { status { isOk() }; jsonPath("$.data.reviewStatus") { value("PENDING") } }
+        call(HttpMethod.GET, "/api/admin/media?status=PENDING", 1, roles = "OPERATOR").andExpect { jsonPath("$.data.total") { value(1) } }
 
         // A picture on a product is in use: it cannot be deleted until the product lets it go.
         val vit = listing("Vitamin C")
-        call(HttpMethod.PUT, "/api/shop/listings/$vit/picture", body = mapOf("key" to pdfKey)).andExpect { status { isBadRequest() } }
         call(HttpMethod.PUT, "/api/shop/listings/$vit/picture", body = mapOf("key" to pngKey))
             .andExpect { status { isConflict() }; jsonPath("$.error.code") { value("IMAGE_NOT_APPROVED") } }
         call(HttpMethod.POST, "/api/admin/media/$pngKey/decide", 1, roles = "OPERATOR", body = mapOf("approved" to true))
@@ -163,27 +164,51 @@ class FilesTests {
         call(HttpMethod.PUT, "/api/shop/listings/$vit/picture", body = mapOf("key" to pngKey)).andExpect { status { isOk() } }
         assertEquals("/api/shop/media/$pngKey", products.findById(vit).get().imageUrl)
         call(HttpMethod.GET, "/api/shop/files/$pngKey/products").andExpect { jsonPath("$.data[0].name") { value("Vitamin C") } }
-        call(HttpMethod.GET, "/api/shop/files?idle=true").andExpect { jsonPath("$.data.total") { value(1) }; jsonPath("$.data.items[0].key") { value(pdfKey) } }
+        val idleKey = upload("menu.png", "image/png", byteArrayOf(9)).andExpect { status { isCreated() } }.data()["key"].asText()
+        call(HttpMethod.GET, "/api/shop/files?idle=true").andExpect { jsonPath("$.data.total") { value(1) }; jsonPath("$.data.items[0].key") { value(idleKey) } }
         call(HttpMethod.DELETE, "/api/shop/files/$pngKey").andExpect { status { isConflict() }; jsonPath("$.error.code") { value("FILE_IN_USE") } }
         call(HttpMethod.DELETE, "/api/shop/listings/$vit/picture").andExpect { status { isOk() } }
         call(HttpMethod.DELETE, "/api/shop/files/$pngKey").andExpect { status { isOk() } }
 
         // Rename, search, kinds.
-        call(HttpMethod.PATCH, "/api/shop/files/$pdfKey", body = mapOf("name" to "Business licence 2026.pdf")).andExpect { jsonPath("$.data.name") { value("Business licence 2026.pdf") } }
-        call(HttpMethod.GET, "/api/shop/files?q=licence&kind=PDF").andExpect { jsonPath("$.data.total") { value(1) } }
-        call(HttpMethod.GET, "/api/shop/files?kind=IMAGE").andExpect { jsonPath("$.data.total") { value(0) } }
+        call(HttpMethod.PATCH, "/api/shop/files/$idleKey", body = mapOf("name" to "Shelf photo.png")).andExpect { jsonPath("$.data.name") { value("Shelf photo.png") } }
+        call(HttpMethod.GET, "/api/shop/files?q=shelf&kind=IMAGE").andExpect { jsonPath("$.data.total") { value(1) } }
+        call(HttpMethod.GET, "/api/shop/files?kind=PDF").andExpect { jsonPath("$.data.total") { value(0) } }
 
         // Staff: customer service has no Files permission; a manager does.
         hire("cs.wang", BuiltinRole.CUSTOMER_SERVICE)
         call(HttpMethod.GET, "/api/shop/files", service, shop).andExpect { status { isForbidden() } }
         hire("pharm.li", BuiltinRole.MANAGER)
-        upload("menu.png", "image/png", byteArrayOf(9), user = pharmacist, shop = shop).andExpect { status { isCreated() }; jsonPath("$.data.uploader") { value("Staff") } }
+        upload("staff.png", "image/png", byteArrayOf(9), user = pharmacist, shop = shop).andExpect { status { isCreated() }; jsonPath("$.data.uploader") { value("Staff") } }
 
-        // History → Files: uploads, the rename and the delete.
+        // History → Files: remaining uploads, the rename and the delete.
         val deadline = System.currentTimeMillis() + 5000
         while ((jdbc.queryForObject("SELECT COUNT(*) FROM audit_log WHERE action IN ('FILE_RENAME', 'FILE_DELETE')", Long::class.java) ?: 0L) < 2 && System.currentTimeMillis() < deadline) Thread.sleep(50)
         val kinds = call(HttpMethod.GET, "/api/shop/history/file").data()["items"].map { it["kind"].asText() }
         assertEquals(listOf("FILE_DELETE", "FILE_RENAME", "UPLOAD", "UPLOAD"), kinds.sorted())
+    }
+
+    @Test
+    fun `product edit can set several pictures on one listing`() {
+        shopId()
+        val a = upload("a.png", "image/png", byteArrayOf(1, 2, 3)).andExpect { status { isCreated() } }.data()["key"].asText()
+        val b = upload("b.png", "image/png", byteArrayOf(4, 5, 6)).andExpect { status { isCreated() } }.data()["key"].asText()
+        listOf(a, b).forEach { key ->
+            call(HttpMethod.POST, "/api/shop/files/$key/submit").andExpect { status { isOk() } }
+            call(HttpMethod.POST, "/api/admin/media/$key/decide", 1, roles = "OPERATOR", body = mapOf("approved" to true))
+                .andExpect { status { isOk() } }
+        }
+        val id = listing("Multi picture vitamin")
+        call(HttpMethod.PUT, "/api/shop/listings/$id", body = mapOf(
+            "currency" to "RMB", "price" to "100.00", "stock" to 20,
+            "imageKeys" to listOf(a, b),
+        )).andExpect { status { isOk() } }
+        call(HttpMethod.GET, "/api/shop/listings/$id").andExpect {
+            jsonPath("$.data.product.images.length()") { value(2) }
+            jsonPath("$.data.product.images[0]") { value("/api/shop/media/$a") }
+            jsonPath("$.data.product.images[1]") { value("/api/shop/media/$b") }
+            jsonPath("$.data.product.imageUrl") { value("/api/shop/media/$a") }
+        }
     }
 
     @Test

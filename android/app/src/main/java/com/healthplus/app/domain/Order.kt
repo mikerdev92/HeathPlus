@@ -58,6 +58,7 @@ data class Order(
     val delivererName: String? = null,
     /** What delivering it cost the shop (Total shipping cost); null until delivered. */
     val shippingCost: Double? = null,
+    val pending: Boolean = false,
 ) {
     /** The products' price, before the delivery fee. */
     val salesPrice: Double get() = items.sumOf { it.price }

@@ -64,6 +64,7 @@ data class DeliverySettingsBody(
     @field:NotNull @field:Valid val paid: DeliveryOptionBody?,
     @field:NotNull val freeShipping: FreeShipping?,
     @field:DecimalMin("0.00") @field:DecimalMax("99999999.99") val freeFrom: BigDecimal? = null,
+    val review: com.healthplus.shop.domain.MessageReview? = null,
 )
 
 data class RegionServiceBody(
@@ -74,7 +75,7 @@ data class RegionServiceBody(
     val noDelivery: Boolean = false,
 )
 
-data class RegionServiceView(val id: Long, val name: String, val places: List<String>, val normal: DeliveryOptionBody, val paid: DeliveryOptionBody?, val noDelivery: Boolean)
+data class RegionServiceView(val id: Long, val name: String, val places: List<String>, val normal: DeliveryOptionBody, val paid: DeliveryOptionBody?, val noDelivery: Boolean, val review: com.healthplus.shop.domain.MessageReview? = null)
 
 // ---- Management information (android domain/ManagementInfo.kt) ----
 
@@ -117,17 +118,22 @@ class ShopSettingsService(
     private val shops: ShopRepository,
     private val audit: Auditor,
     private val clock: Clock,
+    @org.springframework.context.annotation.Lazy private val changes: com.healthplus.shop.change.ChangeRequestService,
 ) {
     /** A shop that never saved its delivery method gets the platform defaults (nothing stored until it saves). */
     @Transactional(readOnly = true)
     fun delivery(shopId: Long): DeliverySettingsBody = delivery.findById(shopId).map { it.body() }.orElse(DEFAULT_DELIVERY)
 
     @Transactional
-    fun saveDelivery(caller: Caller, shopId: Long, b: DeliverySettingsBody): DeliverySettingsBody {
+    fun saveDelivery(caller: Caller, shopId: Long, b: DeliverySettingsBody, applyApproved: Boolean = false): DeliverySettingsBody {
         if (b.freeShipping == FreeShipping.CONDITIONAL && b.freeFrom == null) throw ApiException.badRequest("VALIDATION_FAILED", "freeFrom: required for conditional free shipping")
         val unknown = b.regions - REGIONS.toSet()
         if (unknown.isNotEmpty()) throw ApiException.badRequest("UNKNOWN_REGIONS", "Unknown regions: ${unknown.joinToString(",")}")
         checkDeliveryPermissions(delivery(shopId), b)
+        if (changes.shouldQueue(applyApproved)) {
+            val ack = changes.submit(caller, shopId, com.healthplus.shop.change.ChangeKind.DELIVERY_SETTINGS, "DeliverySettings", shopId, "Delivery settings", b)
+            return b.copy(review = ack.review)
+        }
         val now = Instant.now(clock)
         val row = delivery.findById(shopId).orElse(null)
         val n = b.normal!!
@@ -183,12 +189,16 @@ class ShopSettingsService(
     fun regionServices(shopId: Long): List<RegionServiceView> = regions.findByShopIdOrderById(shopId).map { it.view() }
 
     @Transactional
-    fun saveRegion(caller: Caller, shopId: Long, id: Long?, b: RegionServiceBody): RegionServiceView {
+    fun saveRegion(caller: Caller, shopId: Long, id: Long?, b: RegionServiceBody, applyApproved: Boolean = false): RegionServiceView {
         val unknown = b.places - REGIONS.toSet()
         if (unknown.isNotEmpty()) throw ApiException.badRequest("UNKNOWN_REGIONS", "Unknown regions: ${unknown.joinToString(",")}")
         val n = b.normal!!
         val p = b.paid
         checkRegionPermissions(id?.let { regions.findByIdAndShopId(it, shopId)?.view() }, b)
+        if (changes.shouldQueue(applyApproved)) {
+            val ack = changes.submit(caller, shopId, com.healthplus.shop.change.ChangeKind.REGION_SAVE, "DeliveryRegion", id, b.name.trim(), b)
+            return RegionServiceView(id ?: 0, b.name.trim(), b.places.toList(), n, p, b.noDelivery, ack.review)
+        }
         val r = if (id == null) regions.save(
             DeliveryRegion(shopId, b.name.trim(), b.places.joinToString(","), n.fee!!, n.companyFee, n.days!!, n.by!!, p?.fee, p?.companyFee, p?.days, p?.by, b.noDelivery),
         ) else (regions.findByIdAndShopId(id, shopId) ?: throw ApiException.notFound("Region service")).apply {
@@ -200,10 +210,14 @@ class ShopSettingsService(
     }
 
     @Transactional
-    fun deleteRegion(caller: Caller, shopId: Long, id: Long) {
+    fun deleteRegion(caller: Caller, shopId: Long, id: Long, applyApproved: Boolean = false): RegionServiceView {
         val r = regions.findByIdAndShopId(id, shopId) ?: throw ApiException.notFound("Region service")
+        if (changes.shouldQueue(applyApproved)) {
+            return r.view().copy(review = changes.submit(caller, shopId, com.healthplus.shop.change.ChangeKind.REGION_DELETE, "DeliveryRegion", id, r.name, null).review)
+        }
         regions.delete(r)
         audit.record(caller, "REGION_SERVICE_DELETE", "DeliveryRegion", id, shopId, r.name)
+        return r.view()
     }
 
     @Transactional(readOnly = true)

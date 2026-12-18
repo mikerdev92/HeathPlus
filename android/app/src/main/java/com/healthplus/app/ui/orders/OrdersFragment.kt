@@ -211,7 +211,12 @@ class OrdersFragment : MainPageFragment() {
                 // Badges wrap onto more lines at the right when there are several.
                 addView(ctx.vertical {
                     gravity = Gravity.END
-                    val chips = listOf(statusChip(o.status)) + o.badges.map { badgeChip(it) }
+                    val chips = listOf(statusChip(o.status)) +
+                        (if (o.pending) listOf(requireContext().text(getString(R.string.change_pending), 11, UiColors.Amber, bold = true, maxLines = 1) {
+                            background = requireContext().roundedDp(tone(0xFFFFF4E5.toInt()), 4)
+                            padDp(6, 2)
+                        }) else emptyList()) +
+                        o.badges.map { badgeChip(it) }
                     chips.chunked(2).forEachIndexed { i, row ->
                         addView(ctx.horizontal {
                             row.forEachIndexed { j, c -> addView(c, lp(WRAP, WRAP).apply { if (j > 0) leftMargin = dp(4) }) }

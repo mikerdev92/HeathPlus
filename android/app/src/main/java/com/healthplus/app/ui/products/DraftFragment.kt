@@ -1,5 +1,6 @@
 package com.healthplus.app.ui.products
 
+import android.app.Dialog
 import android.os.Bundle
 import android.text.InputFilter
 import android.text.InputType
@@ -14,7 +15,10 @@ import androidx.fragment.app.viewModels
 import com.healthplus.app.R
 import com.healthplus.app.domain.Currency
 import com.healthplus.app.domain.ProductKind
+import com.healthplus.app.ui.common.bottomSheet
 import com.healthplus.app.ui.common.confirmPopup
+import com.healthplus.app.ui.kit.productPhoto
+import com.healthplus.app.ui.kit.selectable
 import com.healthplus.app.ui.kit.MATCH
 import com.healthplus.app.ui.kit.UiColors
 import com.healthplus.app.ui.kit.WRAP
@@ -65,8 +69,12 @@ class DraftFragment : PageFragment() {
     private val kindViews = mutableListOf<Pair<ProductKind, TextView>>()
     private val currencyViews = mutableListOf<Pair<Currency, TextView>>()
     private lateinit var pricePrefix: TextView
-    private lateinit var priceBox: LinearLayout
-    private lateinit var priceError: TextView
+    private var priceBox: LinearLayout? = null
+    private var priceError: TextView? = null
+    private lateinit var skuHost: LinearLayout
+    private lateinit var galleryHost: LinearLayout
+    private var skuSig = ""
+    private var picSig = ""
 
     override fun build(frame: PageFrame, savedInstanceState: Bundle?) {
         val ctx = requireContext()
@@ -115,25 +123,31 @@ class DraftFragment : PageFragment() {
                 addView(counter, lp().apply { topMargin = ctx.dp(4) })
                 addView(ctx.text(getString(R.string.draft_required_note), 12, UiColors.Grey), lp().apply { topMargin = ctx.dp(4); bottomMargin = ctx.dp(6) })
             })
-            // 2. Price and inventory (both optional for a draft).
+            // 2. Price, inventory and pictures (one block per option).
             addView(card(R.string.draft_section_price) {
                 addView(row(R.string.currency_type, currencySelector()))
-                pricePrefix = ctx.text(f.currency.symbol, 15) { padDp(0, 0, 4, 0) }
-                val price = ctx.plainField("0.00", 15, InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL) {
-                    vm.update { copy(price = it) }
-                }.limit(10)
-                price.setText(f.price)
-                priceBox = ctx.inputBox(price, 44) { gravity = Gravity.CENTER_VERTICAL; addView(pricePrefix) }
-                priceError = ctx.text(getString(R.string.dup_price_invalid), 12, PriceColor) { padDp(0, 4, 0, 0); visibility = View.GONE }
-                addView(row(R.string.listing_price, ctx.vertical { addView(priceBox); addView(priceError) }))
-                val inventory = ctx.plainField("0", 15, InputType.TYPE_CLASS_NUMBER) { vm.update { copy(inventory = it) } }.limit(7)
-                inventory.setText(f.inventory)
-                addView(row(R.string.listing_inventory, ctx.inputBox(inventory, 44) { gravity = Gravity.CENTER_VERTICAL }))
+                galleryHost = ctx.vertical()
+                addView(galleryHost)
+                skuHost = ctx.vertical()
+                addView(skuHost)
+                rebuildGallery(f)
+                rebuildSkus(f)
+                addView(ctx.text(getString(R.string.edit_add_option), 15, UiColors.Blue, bold = true) {
+                    gravity = Gravity.CENTER
+                    padDp(0, 12)
+                    onClick { vm.addSku() }
+                })
+                val priceNo = ctx.plainField(getString(R.string.price_number_hint), 15, InputType.TYPE_CLASS_TEXT) {
+                    vm.update { copy(priceNumber = it) }
+                }.limit(40)
+                priceNo.setText(f.priceNumber)
+                addView(row(R.string.price_number, ctx.inputBox(priceNo, 44) { gravity = Gravity.CENTER_VERTICAL }))
                 val approval = ctx.plainField(getString(R.string.price_approval_number_hint), 15, InputType.TYPE_CLASS_TEXT) {
                     vm.update { copy(approvalNumber = it) }
                 }.limit(40)
                 approval.setText(f.approvalNumber)
                 addView(row(R.string.price_approval_number, ctx.inputBox(approval, 44) { gravity = Gravity.CENTER_VERTICAL }))
+                addView(row(R.string.price_approval_date, ctx.datePickField(f.priceApprovalDate) { vm.update { copy(priceApprovalDate = it) } }))
                 addView(ctx.text(getString(R.string.draft_inventory_note), 12, UiColors.Grey), lp().apply { topMargin = ctx.dp(4); bottomMargin = ctx.dp(6) })
             })
         }
@@ -161,12 +175,130 @@ class DraftFragment : PageFragment() {
             v.setTextColor(if (on) UiColors.OnColor else UiColors.Title)
             v.background = ctx.pressable(if (on) UiColors.Blue else UiColors.White, 6, if (on) UiColors.Blue else UiColors.Border)
         }
-        pricePrefix.text = f.currency.symbol
-        val l = priceBox.paddingLeft; val t = priceBox.paddingTop; val r = priceBox.paddingRight; val b = priceBox.paddingBottom
-        priceBox.setError(!f.priceValid)
-        priceBox.setPadding(l, t, r, b)
-        priceError.visibility = if (f.priceValid) View.GONE else View.VISIBLE
+        if (::pricePrefix.isInitialized) pricePrefix.text = f.currency.symbol
+        val first = f.skus.firstOrNull()
+        val priceBad = first != null && !first.priceValid
+        priceBox?.let { box ->
+            val l = box.paddingLeft; val t = box.paddingTop; val r = box.paddingRight; val b = box.paddingBottom
+            box.setError(priceBad)
+            box.setPadding(l, t, r, b)
+        }
+        priceError?.visibility = if (priceBad) View.VISIBLE else View.GONE
+        val sig = f.skus.joinToString { it.imageKey.orEmpty() } + "|n=${f.skus.size}"
+        if (::skuHost.isInitialized && sig != skuSig) rebuildSkus(f)
+        val pics = f.pictures.joinToString { it.key }
+        if (::galleryHost.isInitialized && pics != picSig) rebuildGallery(f)
         save.isEnabled = f.valid
+    }
+
+    private fun rebuildSkus(f: DraftForm) {
+        val ctx = requireContext()
+        skuSig = f.skus.joinToString { it.imageKey.orEmpty() } + "|n=${f.skus.size}"
+        skuHost.removeAllViews()
+        val multi = f.skus.size > 1
+        f.skus.forEachIndexed { i, sku ->
+            if (i > 0) skuHost.addView(ctx.divider(verticalMarginDp = 8))
+            if (multi) {
+                skuHost.addView(ctx.horizontal {
+                    gravity = Gravity.CENTER_VERTICAL
+                    addView(ctx.text(getString(R.string.edit_option_spec), 14, UiColors.Grey), lp(0, WRAP, 1f))
+                    if (f.skus.size > 1) addView(ctx.text(getString(R.string.edit_remove_option), 13, PriceColor, bold = true) {
+                        onClick { vm.removeSku(i) }
+                    })
+                })
+                skuHost.addView(row(R.string.edit_option_spec, run {
+                    val field = ctx.plainField(getString(R.string.edit_option_hint), 15, InputType.TYPE_CLASS_TEXT) {
+                        vm.updateSku(i) { copy(spec = it) }
+                    }.limit(40)
+                    field.setText(sku.spec)
+                    ctx.inputBox(field, 44) { gravity = Gravity.CENTER_VERTICAL }
+                }))
+            }
+            if (multi) skuHost.addView(draftPictureRow(sku.imageUrl, i))
+            val prefix = ctx.text(f.currency.symbol, 15) { padDp(0, 0, 4, 0) }
+            if (i == 0) pricePrefix = prefix
+            val price = ctx.plainField("0.00", 15, InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL) {
+                vm.updateSku(i) { copy(price = it) }
+            }.limit(10)
+            price.setText(sku.price)
+            val pBox = ctx.inputBox(price, 44) { gravity = Gravity.CENTER_VERTICAL; addView(prefix) }
+            val pErr = ctx.text(getString(R.string.dup_price_invalid), 12, PriceColor) { padDp(0, 4, 0, 0); visibility = View.GONE }
+            if (i == 0) { priceBox = pBox; priceError = pErr }
+            skuHost.addView(row(R.string.listing_price, ctx.vertical { addView(pBox); addView(pErr) }))
+            val inventory = ctx.plainField("0", 15, InputType.TYPE_CLASS_NUMBER) { vm.updateSku(i) { copy(inventory = it) } }.limit(7)
+            inventory.setText(sku.inventory)
+            skuHost.addView(row(R.string.listing_inventory, ctx.inputBox(inventory, 44) { gravity = Gravity.CENTER_VERTICAL }))
+        }
+    }
+
+    private fun rebuildGallery(f: DraftForm) {
+        val ctx = requireContext()
+        picSig = f.pictures.joinToString { it.key }
+        galleryHost.removeAllViews()
+        galleryHost.addView(ctx.productGalleryStrip(f.pictures, onAdd = { pickGallery() }, onRemove = { vm.removePicture(it) }))
+    }
+
+    private fun pickGallery() {
+        val ctx = requireContext()
+        val list = vm.approvedImages()
+        if (list.isEmpty()) {
+            Toast.makeText(ctx, R.string.img_no_approved, Toast.LENGTH_LONG).show()
+            return
+        }
+        lateinit var sheet: Dialog
+        sheet = track(ctx.bottomSheet(ctx.picturePickContent(
+            files = list,
+            selected = vm.form.value.pictures.map { it.key },
+            max = MAX_PRODUCT_IMAGES,
+            onDone = { chosen -> vm.setPictures(chosen); sheet.dismiss() },
+            onTooMany = { Toast.makeText(ctx, R.string.error_too_many_images, Toast.LENGTH_SHORT).show() },
+        )))
+    }
+
+    private fun draftPictureRow(imageUrl: String?, index: Int): View {
+        val ctx = requireContext()
+        val has = !imageUrl.isNullOrBlank()
+        return ctx.horizontal {
+            gravity = Gravity.CENTER_VERTICAL
+            padDp(0, 8)
+            addView(
+                ctx.productPhoto(imageUrl, 10, 2).apply { background = ctx.roundedDp(UiColors.White, 10, UiColors.Border) },
+                lp(ctx.dp(72), ctx.dp(72)),
+            )
+            addView(ctx.vertical {
+                addView(ctx.text(getString(R.string.edit_picture), 12, UiColors.Grey))
+                addView(ctx.text(getString(if (has) R.string.edit_change_picture else R.string.edit_select_picture), 15, UiColors.Blue, bold = true) {
+                    padDp(0, 6)
+                    onClick { pickDraftImage(index) }
+                })
+            }, lp(0, WRAP, 1f).apply { leftMargin = ctx.dp(12) })
+        }
+    }
+
+    private fun pickDraftImage(index: Int) {
+        val ctx = requireContext()
+        val list = vm.approvedImages()
+        if (list.isEmpty()) {
+            Toast.makeText(ctx, R.string.img_no_approved, Toast.LENGTH_LONG).show()
+            return
+        }
+        lateinit var sheet: Dialog
+        val content = ctx.vertical {
+            padDp(0, 8, 0, 16)
+            addView(ctx.text(getString(R.string.img_picture), 17, UiColors.Title, bold = true) { padDp(16, 8, 16, 8) })
+            list.forEach { f ->
+                addView(ctx.divider())
+                addView(ctx.horizontal {
+                    padDp(16, 10)
+                    gravity = Gravity.CENTER_VERTICAL
+                    background = selectable(ctx)
+                    onClick { vm.setSkuImage(index, f); sheet.dismiss() }
+                    addView(ctx.productPhoto(f.url, 8, 2), lp(ctx.dp(40), ctx.dp(40)).apply { rightMargin = ctx.dp(10) })
+                    addView(ctx.text(f.name, 14, UiColors.Title, maxLines = 2), lp(0, WRAP, 1f))
+                })
+            }
+        }
+        sheet = track(ctx.bottomSheet(content))
     }
 
     private fun onSave() {

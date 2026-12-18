@@ -12,7 +12,6 @@ import android.provider.OpenableColumns
 import android.view.Gravity
 import android.view.View
 import android.widget.LinearLayout
-import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
@@ -41,8 +40,11 @@ import com.healthplus.app.ui.kit.WRAP
 import com.healthplus.app.ui.kit.collect
 import com.healthplus.app.ui.kit.divider
 import com.healthplus.app.ui.kit.dp
+import com.healthplus.app.ui.kit.flp
+import com.healthplus.app.ui.kit.frame
 import com.healthplus.app.ui.kit.horizontal
 import com.healthplus.app.ui.kit.icon
+import com.healthplus.app.ui.kit.iconButton
 import com.healthplus.app.ui.kit.lp
 import com.healthplus.app.ui.kit.onClick
 import com.healthplus.app.ui.kit.ShimmerKind
@@ -53,7 +55,6 @@ import com.healthplus.app.ui.kit.PhotoSize
 import com.healthplus.app.ui.kit.productPhoto
 import com.healthplus.app.ui.kit.roundedDp
 import com.healthplus.app.ui.kit.selectable
-import com.healthplus.app.ui.kit.softButton
 import com.healthplus.app.ui.kit.syncStatusView
 import com.healthplus.app.ui.kit.text
 import com.healthplus.app.ui.kit.vertical
@@ -78,11 +79,11 @@ import java.util.Locale
 import javax.inject.Inject
 
 /**
- * Sidebar → Files: the shop's pictures and PDFs (certificates, licences, price lists…), newest first.
- * - Filter: All, Pictures, PDFs, Idle (used by no product); search by name. The bar shows storage used of the limit.
- * - **Upload** a JPEG/PNG (≤ 2 MB) or PDF (≤ 5 MB) from the phone.
- * - Tap a file: a preview, who uploaded it and when, the products showing it; **Open**, **Share**, **Rename**,
- *   **Use as product picture** (with Products → Edit), **Delete** (idle files only).
+ * Sidebar → Files: the shop's pictures, newest first.
+ * - Filter: All, Pictures, Idle, Draft (not submitted), Waiting; search by name.
+ * - Camera / gallery icon buttons (bottom-right) upload JPEG/PNG (≤ 2 MB) as drafts — no admin notice until submit.
+ * - Tap a file: preview, **Submit for approval** (drafts and rejected), **Open**, **Share**, **Rename**,
+ *   **Use as product picture** (approved), **Delete** (idle files only).
  * The list is saved for offline viewing; changes need the network.
  */
 @AndroidEntryPoint
@@ -115,23 +116,18 @@ class FilesFragment : OpsPageFragment() {
         topBar = ctx.vertical { setBackgroundColor(UiColors.White) }
         lazy = LazyList(ctx, dividers = false)
         lazy.view.clipToPadding = false
-        lazy.view.setPadding(0, 0, 0, ctx.dp(24))
+        lazy.view.setPadding(0, 0, 0, ctx.dp(140))
         frame.setBody(ctx.vertical {
             setBackgroundColor(UiColors.PageGrey)
             addView(syncStatusView(vm.sync) { vm.retry() })
             addView(topBar, lp(MATCH, WRAP))
             addView(ctx.divider())
-            addView(lazy.view, lp(MATCH, 0, 1f))
-            addView(ctx.divider())
-            addView(ctx.horizontal {
-                setBackgroundColor(UiColors.White)
-                padDp(12, 8)
-                addView(ctx.softButton(getString(R.string.fl_take_photo), heightDp = 44, sizeSp = 15) { askCamera() },
-                    lp(0, ctx.dp(44), 1f).apply { rightMargin = ctx.dp(8) })
-                addView(ctx.softButton(getString(R.string.fl_upload), heightDp = 44, sizeSp = 15) {
-                    pick.launch(arrayOf("image/jpeg", "image/png", "application/pdf"))
-                }, lp(0, ctx.dp(44), 1f))
-            }, lp(MATCH, WRAP))
+            addView(ctx.frame {
+                addView(lazy.view, flp())
+                addView(fabs(), flp(WRAP, WRAP, Gravity.BOTTOM or Gravity.END) {
+                    rightMargin = ctx.dp(16); bottomMargin = ctx.dp(16)
+                })
+            }, lp(MATCH, 0, 1f))
         })
         frame.hideNavWhileScrolling(lazy.view)
         collect(vm.state) { render(it) }
@@ -139,14 +135,13 @@ class FilesFragment : OpsPageFragment() {
 
     private fun render(s: FilesViewModel.State) {
         val ctx = requireContext()
-        val topKey = listOf(s.filter, s.summary, s.pending)
+        val topKey = listOf(s.filter, s.summary, s.drafts, s.pending)
         if (topKey != topBar.tag) {
             topBar.tag = topKey
             topBar.removeAllViews()
-            topBar.addView(storage(s.summary))
             topBar.addView(chipRow(listOf(
                 getString(R.string.fl_all_n, s.summary.files), getString(R.string.fl_pictures_n, s.summary.images),
-                getString(R.string.fl_pdfs_n, s.summary.pdfs), getString(R.string.fl_idle_n, s.summary.idle),
+                getString(R.string.fl_idle_n, s.summary.idle), getString(R.string.fl_draft_n, s.drafts),
                 getString(R.string.fl_pending_n, s.pending),
             ), s.filter) { vm.setFilter(it) })
             topBar.addView(searchBox(getString(R.string.fl_search), vm.query.value) { vm.setQuery(it) })
@@ -161,19 +156,27 @@ class FilesFragment : OpsPageFragment() {
         lazy.submit(emptyList(), rows, tail, same)
     }
 
-    /** "Storage: 12.3 MB of 200 MB" with a bar. */
-    private fun storage(s: FilesSummaryDto): View {
+    private fun fabs(): View {
         val ctx = requireContext()
-        val share = if (s.limitBytes > 0) (s.bytes.toDouble() / s.limitBytes).coerceIn(0.0, 1.0) else 0.0
-        val color = if (share > 0.9) UiColors.Price else UiColors.Blue
         return ctx.vertical {
-            padDp(16, 10, 16, 0)
-            addView(ctx.text(getString(R.string.fl_storage, size(s.bytes), size(s.limitBytes)), 13, UiColors.Grey, maxLines = 1))
-            addView(ctx.horizontal {
-                background = ctx.roundedDp(UiColors.PageGrey, 3)
-                addView(View(ctx).apply { background = ctx.roundedDp(color, 3) }, lp(0, MATCH, share.toFloat().coerceAtLeast(0.005f)))
-                addView(View(ctx), lp(0, MATCH, (1 - share).toFloat().coerceAtLeast(0.0001f)))
-            }, lp(MATCH, ctx.dp(6)).apply { topMargin = ctx.dp(6) })
+            addView(fab(R.drawable.ic_tb_camera, R.string.fl_take_photo, primary = true) { askCamera() },
+                lp(ctx.dp(52), ctx.dp(52)).apply { bottomMargin = ctx.dp(12) })
+            addView(fab(R.drawable.ic_tb_photo, R.string.fl_upload, primary = false) {
+                pick.launch(arrayOf("image/jpeg", "image/png"))
+            }, lp(ctx.dp(52), ctx.dp(52)))
+        }
+    }
+
+    private fun fab(icon: Int, label: Int, primary: Boolean, onClick: () -> Unit): View {
+        val ctx = requireContext()
+        val bg = if (primary) ctx.pressable(UiColors.Blue, 26) else ctx.pressable(UiColors.White, 26, UiColors.Blue, 1.2f)
+        val tint = if (primary) UiColors.OnColor else UiColors.Blue
+        return ctx.frame {
+            background = bg
+            contentDescription = getString(label)
+            onClick(onClick)
+            addView(ctx.icon(icon, tint, 24), flp(ctx.dp(24), ctx.dp(24), Gravity.CENTER))
+            if (android.os.Build.VERSION.SDK_INT >= 21) elevation = ctx.dp(4).toFloat()
         }
     }
 
@@ -193,21 +196,23 @@ class FilesFragment : OpsPageFragment() {
                 gravity = Gravity.CENTER_VERTICAL
                 addView(thumb(f, 56), lp(ctx.dp(56), ctx.dp(56)).apply { rightMargin = ctx.dp(12) })
                 addView(ctx.vertical {
-                    val (fg, bg) = if (f.usedBy > 0) doneColors() else neutralColors()
-                    addView(titleRow(f.name, if (f.usedBy > 0) getString(R.string.fl_used_n, f.usedBy) else getString(R.string.fl_idle), fg, bg))
+                    val (badge, colors) = rowBadge(f)
+                    addView(titleRow(f.name, badge, colors.first, colors.second))
                     addView(ctx.text(listOf(getString(if (f.kind == "PDF") R.string.fl_pdf else R.string.fl_picture), reviewLabel(f), size(f.size.toLong()), time(f.uploadedAt)).joinToString(" · "),
                         12, UiColors.Grey, maxLines = 1) { padDp(0, 4, 0, 0) })
                     f.uploader?.let { addView(ctx.text(getString(R.string.fl_by, it), 12, UiColors.Grey, maxLines = 1)) }
                 }, lp(0, WRAP, 1f))
+                if (canSubmit(f)) addView(ctx.iconButton(R.drawable.ic_tb_send, UiColors.Blue, getString(R.string.fl_submit), 22) { submit(f) })
             })
         }
     }
 
-    /** A file's sheet: preview, facts, products using it, actions. Open is the main button. */
+    /** A file's sheet: preview, facts, products using it, actions. Submit (when a draft) or Open is the main button. */
     private fun details(f: ShopFileDto) {
         val ctx = requireContext()
         val usedList = ctx.vertical()
-        formModal(f.name, null, getString(R.string.fl_open), fields = {
+        val submitNow = canSubmit(f)
+        formModal(f.name, null, getString(if (submitNow) R.string.fl_submit else R.string.fl_open), fields = {
             if (f.kind == "IMAGE") addView(ctx.productPhoto(f.url, 10, 4, PhotoSize.MEDIUM).apply { background = ctx.roundedDp(UiColors.PageGrey, 10) }, lp(MATCH, ctx.dp(200)))
             addView(line(getString(R.string.fl_kind), getString(if (f.kind == "PDF") R.string.fl_pdf else R.string.fl_picture)))
             if (f.kind == "IMAGE") addView(line(getString(R.string.fl_review), reviewLabel(f)))
@@ -226,11 +231,14 @@ class FilesFragment : OpsPageFragment() {
                 background = selectable(ctx)
                 onClick(onTap)
             }, lp(MATCH, WRAP))
+            if (submitNow) action(R.string.fl_open) { open(f, share = false) }
             action(R.string.fl_share) { open(f, share = true) }
             action(R.string.fl_rename) { rename(f) }
             if (f.kind == "IMAGE" && f.reviewStatus == "APPROVED" && RoleAccess.editProducts) action(R.string.fl_use_on_product) { pickProduct(f) }
             if (f.usedBy == 0) action(R.string.fl_delete, UiColors.Price) { delete(f) }
-        }) { open(f, share = false) }
+        }) { showError ->
+            if (submitNow) vm.submit(f.key) { done(it, showError, R.string.fl_uploaded_pending) } else open(f, share = false)
+        }
         if (f.kind == "IMAGE" && f.usedBy > 0) viewLifecycleOwner.lifecycleScope.launch {
             val r = vm.products(f.key)
             if (view == null) return@launch
@@ -354,10 +362,25 @@ class FilesFragment : OpsPageFragment() {
         }
     }
 
+    private fun canSubmit(f: ShopFileDto) = f.kind == "IMAGE" && (f.reviewStatus == "DRAFT" || f.reviewStatus == "REJECTED")
+
+    private fun rowBadge(f: ShopFileDto): Pair<String, Pair<Int, Int>> = when (f.reviewStatus) {
+        "DRAFT" -> getString(R.string.fl_status_draft) to pendingColors()
+        "PENDING" -> getString(R.string.fl_status_pending) to pendingColors()
+        "REJECTED" -> getString(R.string.fl_status_rejected) to refusedColors()
+        else -> if (f.usedBy > 0) getString(R.string.fl_used_n, f.usedBy) to doneColors()
+            else getString(R.string.fl_idle) to neutralColors()
+    }
+
     private fun reviewLabel(f: ShopFileDto): String = when (f.reviewStatus) {
+        "DRAFT" -> getString(R.string.fl_status_draft)
         "PENDING" -> getString(R.string.fl_status_pending)
         "REJECTED" -> getString(R.string.fl_status_rejected)
         else -> getString(R.string.fl_status_approved)
+    }
+
+    private fun submit(f: ShopFileDto) {
+        vm.submit(f.key) { done(it, null, R.string.fl_uploaded_pending) }
     }
 
     private fun upload(uri: Uri, forcedType: String? = null) {
@@ -367,11 +390,8 @@ class FilesFragment : OpsPageFragment() {
             val msg: Int? = withContext(Dispatchers.IO) {
                 val cr = ctx.contentResolver
                 val type = forcedType ?: cr.getType(uri)
-                val max = when (type) {
-                    "image/jpeg", "image/png" -> FileRepository.IMAGE_MAX
-                    "application/pdf" -> FileRepository.PDF_MAX
-                    else -> return@withContext R.string.fl_bad_type
-                }
+                if (type != "image/jpeg" && type != "image/png") return@withContext R.string.fl_bad_type
+                val max = FileRepository.IMAGE_MAX
                 val name = runCatching {
                     cr.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c -> if (c.moveToFirst()) c.getString(0) else null }
                 }.getOrNull() ?: uri.lastPathSegment ?: "file"
@@ -390,7 +410,7 @@ class FilesFragment : OpsPageFragment() {
                 }.getOrNull() ?: return@withContext R.string.fl_too_large
                 when (val r = vm.uploadNow(name, type, bytes)) {
                     is ApiResult.Failure -> r.messageRes()
-                    else -> if (type == "application/pdf") R.string.fl_uploaded_done else R.string.fl_uploaded_pending
+                    else -> R.string.fl_uploaded_done
                 }
             }
             if (view != null && msg != null) Toast.makeText(ctx, msg, Toast.LENGTH_LONG).show()
@@ -442,7 +462,7 @@ class FilesViewModel @Inject constructor(
     private val repo: FileRepository,
     private val products: ProductRepository,
 ) : ViewModel() {
-    data class State(val filter: Int, val query: String, val summary: FilesSummaryDto, val files: List<ShopFileDto>, val pending: Int, val loading: Boolean)
+    data class State(val filter: Int, val query: String, val summary: FilesSummaryDto, val files: List<ShopFileDto>, val drafts: Int, val pending: Int, val loading: Boolean)
 
     private val filter = saved.getStateFlow(KEY_FILTER, 0)
     val query: StateFlow<String> = saved.getStateFlow(KEY_QUERY, "")
@@ -453,15 +473,16 @@ class FilesViewModel @Inject constructor(
         val shown = files.filter { x ->
             when (f) {
                 1 -> x.kind == "IMAGE"
-                2 -> x.kind == "PDF"
-                3 -> x.usedBy == 0
+                2 -> x.usedBy == 0
+                3 -> x.kind == "IMAGE" && x.reviewStatus == "DRAFT"
                 4 -> x.kind == "IMAGE" && x.reviewStatus == "PENDING"
                 else -> true
             } && (s.isEmpty() || x.name.contains(s, true))
         }
+        val drafts = files.count { it.kind == "IMAGE" && it.reviewStatus == "DRAFT" }
         val pending = files.count { it.kind == "IMAGE" && it.reviewStatus == "PENDING" }
-        State(f, q, summary, shown, pending, st.loading)
-    }.stateIn(viewModelScope, SharingStarted.Eagerly, State(0, "", FilesSummaryDto(), emptyList(), 0, true))
+        State(f, q, summary, shown, drafts, pending, st.loading)
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, State(0, "", FilesSummaryDto(), emptyList(), 0, 0, true))
 
     init {
         repo.summary.ensure()
@@ -474,6 +495,7 @@ class FilesViewModel @Inject constructor(
 
     private fun run(call: suspend () -> ApiResult<*>, done: (ApiResult<*>) -> Unit) { viewModelScope.launch { done(call()) } }
 
+    fun submit(key: String, done: (ApiResult<*>) -> Unit) = run({ repo.submit(key) }, done)
     fun rename(key: String, name: String, done: (ApiResult<*>) -> Unit) = run({ repo.rename(key, name) }, done)
     fun delete(key: String, done: (ApiResult<*>) -> Unit) = run({ repo.delete(key) }, done)
     fun setPicture(productId: Long, key: String, done: (ApiResult<*>) -> Unit) = run({ repo.setPicture(productId, key) }, done)

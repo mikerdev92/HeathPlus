@@ -95,6 +95,8 @@ class AdminController(
     private val orders: OrderService,
     private val feedback: FeedbackService,
     private val threads: ThreadService,
+    private val questions: com.healthplus.shop.qa.QuestionService,
+    private val changeRequests: com.healthplus.shop.change.ChangeRequestService,
     private val audit: AuditQueryService,
     private val settings: com.healthplus.shop.settings.SettingsService,
     private val userShops: com.healthplus.shop.people.UserShops,
@@ -304,20 +306,22 @@ class AdminController(
 
     @GetMapping("/messages")
     @Operation(summary = "Approval queue: messages of the Users and Petition boxes waiting for approval (oldest first)")
-    fun queue(
-        caller: Caller, @RequestParam(required = false) channel: ThreadChannel?, @RequestParam(defaultValue = "PENDING") review: MessageReview,
+    fun messageQueue(
+        caller: Caller, @RequestParam(required = false) channel: ThreadChannel?, @RequestParam(required = false) review: MessageReview?,
         @RequestParam(required = false) q: String?,
         @RequestParam(defaultValue = "1") @Min(1) page: Int, @RequestParam(defaultValue = "20") @Min(1) @Max(100) size: Int,
     ): ApiResponse<PageResult<QueueItemView>> {
         caller.requireStaff()
-        return ApiResponse.ok(threads.queue(channel, review, q, page, size))
+        return ApiResponse.ok(threads.queue(channel, review ?: MessageReview.PENDING, q, page, size))
     }
 
     @PostMapping("/messages/{id:\\d+}/approve")
-    fun approveMessage(caller: Caller, @PathVariable id: Long): ApiResponse<MessageView> = ApiResponse.ok(threads.review(caller.requireStaff(), id, true))
+    fun approveMessage(caller: Caller, @PathVariable id: Long): ApiResponse<MessageView> =
+        ApiResponse.ok(threads.review(caller.requireStaff(), id, true))
 
     @PostMapping("/messages/{id:\\d+}/reject")
-    fun rejectMessage(caller: Caller, @PathVariable id: Long): ApiResponse<MessageView> = ApiResponse.ok(threads.review(caller.requireStaff(), id, false))
+    fun rejectMessage(caller: Caller, @PathVariable id: Long): ApiResponse<MessageView> =
+        ApiResponse.ok(threads.review(caller.requireStaff(), id, false))
 
     @PostMapping("/messages/bulk/{action}")
     fun bulkMessages(caller: Caller, @PathVariable action: String, @Valid @RequestBody req: BulkReasonRequest): ApiResponse<BulkResult> {
@@ -327,6 +331,60 @@ class AdminController(
             else -> throw com.healthplus.common.error.ApiException.badRequest("UNKNOWN_ACTION", "Unknown bulk action: $action")
         }
         return ApiResponse.ok(threads.bulkReview(caller.requireStaff(), req.ids, approve))
+    }
+
+    @GetMapping("/questions")
+    @Operation(summary = "Product questions waiting for, or already given, Administration Department approval")
+    fun questionList(
+        caller: Caller, @RequestParam(required = false) review: MessageReview?, @RequestParam(required = false) q: String?,
+        @RequestParam(defaultValue = "1") @Min(1) page: Int, @RequestParam(defaultValue = "20") @Min(1) @Max(100) size: Int,
+    ): ApiResponse<PageResult<com.healthplus.shop.qa.AdminQuestionView>> {
+        caller.requireStaff()
+        return ApiResponse.ok(questions.adminPage(review, q, page, size))
+    }
+
+    @PostMapping("/questions/{id:\\d+}/decide")
+    @Operation(summary = "Approve a product question so the shop can answer it, or reject it with a reason")
+    fun decideQuestion(
+        caller: Caller, @PathVariable id: Long, @Valid @RequestBody req: com.healthplus.shop.media.MediaDecisionRequest,
+    ): ApiResponse<com.healthplus.shop.qa.AdminQuestionView> =
+        ApiResponse.ok(questions.decide(caller.requireStaff(), id, req.approved!!, req.reason))
+
+    @PostMapping("/questions/bulk/{action}")
+    fun bulkQuestions(caller: Caller, @PathVariable action: String, @Valid @RequestBody req: BulkReasonRequest): ApiResponse<BulkResult> {
+        val approve = when (action) {
+            "approve" -> true
+            "reject" -> false
+            else -> throw com.healthplus.common.error.ApiException.badRequest("UNKNOWN_ACTION", "Unknown bulk action: $action")
+        }
+        return ApiResponse.ok(questions.bulkDecide(caller.requireStaff(), req.ids, approve, req.reason?.trim()))
+    }
+
+    @GetMapping("/changes")
+    @Operation(summary = "Shop add/change/delete requests waiting for Administration Department approval")
+    fun changes(
+        caller: Caller, @RequestParam(required = false) review: MessageReview?, @RequestParam(required = false) kind: com.healthplus.shop.change.ChangeKind?,
+        @RequestParam(required = false) q: String?,
+        @RequestParam(defaultValue = "1") @Min(1) page: Int, @RequestParam(defaultValue = "20") @Min(1) @Max(100) size: Int,
+    ): ApiResponse<PageResult<com.healthplus.shop.change.AdminChangeView>> {
+        caller.requireStaff()
+        return ApiResponse.ok(changeRequests.adminPage(review, kind, q, page, size))
+    }
+
+    @PostMapping("/changes/{id:\\d+}/decide")
+    fun decideChange(
+        caller: Caller, @PathVariable id: Long, @Valid @RequestBody req: com.healthplus.shop.media.MediaDecisionRequest,
+    ): ApiResponse<com.healthplus.shop.change.AdminChangeView> =
+        ApiResponse.ok(changeRequests.decide(caller.requireStaff(), id, req.approved!!, req.reason))
+
+    @PostMapping("/changes/bulk/{action}")
+    fun bulkChanges(caller: Caller, @PathVariable action: String, @Valid @RequestBody req: BulkReasonRequest): ApiResponse<BulkResult> {
+        val approve = when (action) {
+            "approve" -> true
+            "reject" -> false
+            else -> throw com.healthplus.common.error.ApiException.badRequest("UNKNOWN_ACTION", "Unknown bulk action: $action")
+        }
+        return ApiResponse.ok(changeRequests.bulkDecide(caller.requireStaff(), req.ids, approve, req.reason?.trim()))
     }
 
     @GetMapping("/threads")

@@ -2,6 +2,7 @@ package com.healthplus.shop.product
 
 import com.fasterxml.jackson.databind.ObjectMapper
 import com.healthplus.common.error.ApiException
+import com.healthplus.shop.change.queued
 import com.healthplus.shop.domain.Currency
 import com.healthplus.shop.domain.HistoryReason
 import com.healthplus.shop.domain.ListingStatus
@@ -57,12 +58,16 @@ class ProductExtras(
     private val queries: Queries,
     private val audit: Auditor,
     private val json: ObjectMapper,
+    @org.springframework.context.annotation.Lazy private val changes: com.healthplus.shop.change.ChangeRequestService,
 ) {
     /** Featured: the product is recommended in the store. */
     @Transactional
-    fun setFeatured(caller: Caller, shopId: Long, id: Long, featured: Boolean): ProductView {
+    fun setFeatured(caller: Caller, shopId: Long, id: Long, featured: Boolean, applyApproved: Boolean = false): ProductView {
         val p = listings.listing(shopId, id)
         if (p.listingStatus == ListingStatus.TRASH) throw ApiException.conflict("IN_TRASH", "Restore the listing first")
+        if (changes.shouldQueue(applyApproved)) {
+            return p.view().queued(changes.submit(caller, shopId, com.healthplus.shop.change.ChangeKind.LISTING_FEATURED, "Product", id, "${p.name}: featured ${if (featured) "on" else "off"}", FeaturedRequest(featured)))
+        }
         if (p.recommended != featured) {
             p.recommended = featured
             p.updatedAt = java.time.Instant.now()
@@ -73,11 +78,14 @@ class ProductExtras(
 
     /** Hints customers see on the product: at most [MAX_HINTS], each one line of at most [HINT_MAX] characters. */
     @Transactional
-    fun setHints(caller: Caller, shopId: Long, id: Long, hints: List<String>): ProductView {
+    fun setHints(caller: Caller, shopId: Long, id: Long, hints: List<String>, applyApproved: Boolean = false): ProductView {
         val p = listings.listing(shopId, id)
         val clean = hints.map { it.replace(Regex("\\s+"), " ").trim() }.filter { it.isNotEmpty() }
         if (clean.size > MAX_HINTS) throw ApiException.badRequest("TOO_MANY_HINTS", "At most $MAX_HINTS hints")
         clean.firstOrNull { it.length > HINT_MAX }?.let { throw ApiException.badRequest("HINT_TOO_LONG", "A hint is at most $HINT_MAX characters") }
+        if (changes.shouldQueue(applyApproved)) {
+            return p.view().queued(changes.submit(caller, shopId, com.healthplus.shop.change.ChangeKind.LISTING_HINTS, "Product", id, "${p.name}: ${clean.size} hints", HintsRequest(clean)))
+        }
         p.hints = clean.joinToString("\n").ifEmpty { null }
         p.updatedAt = java.time.Instant.now()
         audit.record(caller, "LISTING_HINTS", "Product", id, shopId, "${clean.size} hints")
@@ -86,10 +94,13 @@ class ProductExtras(
 
     /** Reset product changes: the details and price go back to how they were before the last edit (stock stays). */
     @Transactional
-    fun reset(caller: Caller, shopId: Long, id: Long): ProductView {
+    fun reset(caller: Caller, shopId: Long, id: Long, applyApproved: Boolean = false): ProductView {
         val p = listings.listing(shopId, id)
         val b = p.editBackup?.let { runCatching { json.readValue(it, EditBackup::class.java) }.getOrNull() }
             ?: throw ApiException.conflict("NOTHING_TO_RESET", "The product has no changes to reset")
+        if (changes.shouldQueue(applyApproved)) {
+            return p.view().queued(changes.submit(caller, shopId, com.healthplus.shop.change.ChangeKind.LISTING_RESET, "Product", id, "${p.name}: reset changes", null))
+        }
         p.currency = b.currency
         p.priceNo = b.priceNo
         p.priceApprovalNo = b.priceApprovalNo
@@ -132,7 +143,7 @@ class ProductExtras(
             } else p.variants.forEach { v ->
                 val stock = v.stock ?: 0
                 val price = v.price ?: p.price
-                csv.row(listOf(p.productNo, p.name, v.spec, p.inventoryId, p.listingStatus?.name, stock, p.sales, price, p.costPrice,
+                csv.row(listOf(p.productNo, p.name, v.spec, v.inventoryId.ifBlank { p.inventoryId }, p.listingStatus?.name, stock, p.sales, price, p.costPrice,
                     price?.multiply(BigDecimal(stock)), p.costPrice?.multiply(BigDecimal(stock))))
             }
         }

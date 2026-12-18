@@ -207,6 +207,7 @@ data class PlatformDashboardView(
     val submissions: Map<String, Long>,
     val reviews: Map<String, Long>,
     val pendingMessages: Long,
+    val pendingChanges: Long = 0,
     val orderStats: OrderStatsView,
     val salesStats: SalesStatsView,
     val topShops: List<TopShopView>,
@@ -283,6 +284,7 @@ class PlatformDashboardService(
     private val jdbc: JdbcTemplate,
     private val clock: Clock,
     private val users: UserClient,
+    private val changeRequests: com.healthplus.shop.change.ShopChangeRequestRepository,
 ) {
     private val log = LoggerFactory.getLogger(javaClass)
 
@@ -368,6 +370,8 @@ class PlatformDashboardService(
             submissions = submissionCounts,
             reviews = reviewCounts.toCounts(),
             pendingMessages = if (shop != null) messages.countPendingOf(shop.id!!) else messages.countPending(),
+            pendingChanges = if (shop != null) changeRequests.countByShopIdAndReview(shop.id!!, com.healthplus.shop.domain.MessageReview.PENDING)
+            else changeRequests.countByReview(com.healthplus.shop.domain.MessageReview.PENDING),
             orderStats = orderStats,
             salesStats = salesStats,
             topShops = top,

@@ -53,6 +53,8 @@ class SubmissionService(
     private val queries: Queries,
     private val audit: Auditor,
     private val clock: Clock,
+    private val files: com.healthplus.shop.media.FileService,
+    private val listings: ListingService,
 ) {
     @Transactional(readOnly = true)
     fun page(shopId: Long?, query: SubmissionQuery, page: Int, size: Int): TabbedPage<ProductView> {
@@ -83,11 +85,15 @@ class SubmissionService(
         val byStatus = queries.countBy(Product::class.java, "reviewStatus", base)
         val counts = linkedMapOf("ALL" to byStatus.filterKeys { it != ReviewStatus.TRASH.name }.values.sum()) +
             ReviewStatus.values().associate { it.name to (byStatus[it.name] ?: 0L) }
-        return TabbedPage(result.toResult { it.view(withVariants = false) }, counts)
+        val galleries = files.imagesOf(result.content.mapNotNull { it.id })
+        return TabbedPage(result.toResult { p ->
+            val gallery = galleries[p.id].orEmpty().ifEmpty { listOfNotNull(p.imageUrl) }
+            p.view().copy(images = gallery)
+        }, counts)
     }
 
     @Transactional(readOnly = true)
-    fun get(shopId: Long, id: Long): ProductView = submission(shopId, id).view()
+    fun get(shopId: Long, id: Long): ProductView = viewed(submission(shopId, id))
 
     @Transactional
     fun createDraft(caller: Caller, shopId: Long, req: DraftRequest): ProductView {
@@ -97,11 +103,15 @@ class SubmissionService(
                 shopId = shopId, productNo = numbers.productNo(), name = req.name.trim(), description = req.description.trim().ifEmpty { null },
                 kind = req.kind!!, reviewStatus = ReviewStatus.DRAFT, price = req.price, stock = req.stock,
                 inventoryId = numbers.inventoryId(), currency = req.currency!!,
-                priceApprovalNo = req.approvalNumber.trim().ifEmpty { null }, submittedAt = now, createdAt = now, updatedAt = now,
+                priceApprovalNo = req.approvalNumber.trim().ifEmpty { null },
+                priceNo = req.priceNumber.trim().ifEmpty { null },
+                priceApprovalDate = listings.parseDay(req.priceApprovalDate),
+                submittedAt = now, createdAt = now, updatedAt = now,
             ),
         )
+        applyDraftSkus(shopId, p, req)
         audit.record(caller, "DRAFT_CREATE", "Product", p.id, shopId, p.name)
-        return p.view()
+        return viewed(p)
     }
 
     /** Drafts, rejected products and those being updated can be edited; a product under review cannot. */
@@ -116,9 +126,81 @@ class SubmissionService(
         p.price = req.price
         p.stock = req.stock
         p.priceApprovalNo = req.approvalNumber.trim().ifEmpty { null }
+        p.priceNo = req.priceNumber.trim().ifEmpty { null }
+        p.priceApprovalDate = listings.parseDay(req.priceApprovalDate)
+        applyDraftSkus(shopId, p, req)
         p.updatedAt = Instant.now(clock)
         audit.record(caller, "DRAFT_UPDATE", "Product", id, shopId)
-        return p.view()
+        return viewed(p)
+    }
+
+    /** Options and pictures on Create / Edit draft. A single SKU with no spec stays on the product itself. */
+    private fun applyDraftSkus(shopId: Long, p: Product, req: DraftRequest) {
+        if (req.variants.isNotEmpty()) {
+            p.variants.clear()
+            req.variants.forEachIndexed { i, v ->
+                val url = v.imageKey?.trim()?.ifEmpty { null }?.let { files.approvedUrl(shopId, it) }
+                p.variants += com.healthplus.shop.domain.ProductVariant(
+                    v.spec.trim(), null, v.price, v.stock ?: 1, i, numbers.inventoryId(), url,
+                )
+            }
+            p.price = p.variants.mapNotNull { it.price }.minOrNull() ?: req.price
+            p.stock = p.variants.sumOf { it.stock ?: 0 }
+            products.saveAndFlush(p)
+        }
+        val fromOptions = req.variants.mapNotNull { it.imageKey?.trim()?.ifEmpty { null } }
+        val keys = req.imageKeys?.map { it.trim() }?.filter { it.isNotEmpty() }?.distinct()
+            ?: (listOfNotNull(req.imageKey?.trim()?.ifEmpty { null }) + fromOptions).distinct().takeIf { it.isNotEmpty() }
+        if (keys != null) {
+            val stored = files.setGallery(shopId, p.id!!, keys)
+            p.imageUrl = stored.firstOrNull()?.let { files.approvedUrl(shopId, it) }
+                ?: p.variants.mapNotNull { it.imageUrl }.firstOrNull()
+        }
+    }
+
+    private fun viewed(p: Product) = p.view().copy(images = files.imagesOf(p.id!!).ifEmpty { listOfNotNull(p.imageUrl) })
+
+    /** Price modal on Under review (same body as Approved listings). */
+    @Transactional
+    fun setPrice(caller: Caller, shopId: Long, id: Long, req: PriceRequest): ProductView {
+        val p = submission(shopId, id)
+        if (p.variants.isEmpty() || req.variants.isEmpty()) {
+            val price = req.price ?: throw ApiException.badRequest("VALIDATION_FAILED", "price is required")
+            listings.changePrice(p, price, com.healthplus.shop.domain.HistoryReason.REQUEST, "Price modal")
+        } else {
+            val byId = p.variants.associateBy { it.id }
+            req.variants.forEach { v ->
+                val variant = byId[v.id] ?: throw ApiException.badRequest("UNKNOWN_VARIANT", "Option ${v.id} is not part of this product")
+                v.price?.let { variant.price = it }
+            }
+            p.variants.mapNotNull { it.price }.minOrNull()?.let {
+                listings.changePrice(p, it, com.healthplus.shop.domain.HistoryReason.REQUEST, "Option prices")
+            }
+        }
+        listings.applyPriceMeta(p, req)
+        p.updatedAt = Instant.now(clock)
+        audit.record(caller, "SUBMISSION_PRICE", "Product", id, shopId, "price=${p.price}")
+        return viewed(p)
+    }
+
+    /** Inventory modal on Under review (reason required). */
+    @Transactional
+    fun setInventory(caller: Caller, shopId: Long, id: Long, req: InventoryRequest): ProductView {
+        val p = submission(shopId, id)
+        val newStock = if (p.variants.isEmpty() || req.variants.isEmpty()) {
+            req.stock ?: throw ApiException.badRequest("VALIDATION_FAILED", "stock is required")
+        } else {
+            val byId = p.variants.associateBy { it.id }
+            req.variants.forEach { v ->
+                val variant = byId[v.id] ?: throw ApiException.badRequest("UNKNOWN_VARIANT", "Option ${v.id} is not part of this product")
+                variant.stock = v.stock
+            }
+            p.variants.sumOf { it.stock ?: 0 }
+        }
+        listings.changeStock(p, newStock, com.healthplus.shop.domain.HistoryReason.INVENTORY_UPGRADE, req.reason.trim())
+        p.updatedAt = Instant.now(clock)
+        audit.record(caller, "SUBMISSION_INVENTORY", "Product", id, shopId, "stock=${p.stock} reason=${req.reason.trim()}")
+        return viewed(p)
     }
 
     /** Send for review. A price is required before the platform can approve it. */

@@ -1,6 +1,7 @@
 package com.healthplus.shop.staff
 
 import com.healthplus.common.api.PageResult
+import com.healthplus.shop.change.queued
 import com.healthplus.common.error.ApiException
 import com.healthplus.common.validation.Patterns
 import com.healthplus.shop.domain.BuiltinRole
@@ -45,6 +46,9 @@ data class StaffView(
     val lastJoinedAt: Instant?,
     val deliveries: Int,
     val score: BigDecimal,
+    val review: com.healthplus.shop.domain.MessageReview? = null,
+    val pendingKind: String? = null,
+    val pendingSummary: String? = null,
 )
 
 data class RoleView(
@@ -53,6 +57,9 @@ data class RoleView(
     val builtIn: BuiltinRole?,
     val permissions: List<String>,
     val employees: Long,
+    val review: com.healthplus.shop.domain.MessageReview? = null,
+    val pendingKind: String? = null,
+    val pendingSummary: String? = null,
 )
 
 data class StaffQuery(
@@ -100,6 +107,7 @@ class StaffService(
     private val encoder: PasswordEncoder,
     private val audit: Auditor,
     private val clock: Clock,
+    @org.springframework.context.annotation.Lazy private val changes: com.healthplus.shop.change.ChangeRequestService,
 ) {
     @Transactional(readOnly = true)
     fun page(shopId: Long, query: StaffQuery, page: Int, size: Int): PageResult<StaffView> {
@@ -114,16 +122,22 @@ class StaffService(
             query.minScore?.let { p += cb.greaterThanOrEqualTo(r.get("score"), it) }
             p
         }
-        return queries.page(Staff::class.java, where, listOf(SortBy("name", true), SortBy("id", true)), pageRequest(page, size)).toResult { it.view() }
+        val result = queries.page(Staff::class.java, where, listOf(SortBy("name", true), SortBy("id", true)), pageRequest(page, size))
+        val pending = changes.pendingFor(shopId, "Staff", result.content.mapNotNull { it.id })
+        return result.toResult { s -> pending[s.id]?.let { s.view().queued(it) } ?: s.view() }
     }
 
     @org.springframework.cache.annotation.CacheEvict(cacheNames = [StaffMemberships.CACHE], allEntries = true)
     @Transactional
-    fun create(caller: Caller, shopId: Long, req: StaffCreateRequest): StaffView {
+    fun create(caller: Caller, shopId: Long, req: StaffCreateRequest, applyApproved: Boolean = false): StaffView {
         checkPhones(req.phones)
         role(shopId, req.roleId!!)
         val username = req.username.trim()
         if (staff.existsByUsernameIgnoreCase(username)) throw ApiException.conflict("USERNAME_TAKEN", "This user ID is already in use")
+        if (changes.shouldQueue(applyApproved)) {
+            val ack = changes.submit(caller, shopId, com.healthplus.shop.change.ChangeKind.STAFF_CREATE, "Staff", null, "${req.kind} $username", req)
+            return StaffView(0, req.kind!!, req.name?.trim()?.ifEmpty { null } ?: username, username, req.roleId, StaffStatus.INACTIVE, req.phones, null, null, null, 0, BigDecimal.ZERO).queued(ack)
+        }
         val s = try {
             staff.saveAndFlush(
                 Staff(
@@ -141,10 +155,13 @@ class StaffService(
 
     @org.springframework.cache.annotation.CacheEvict(cacheNames = [StaffMemberships.CACHE], allEntries = true)
     @Transactional
-    fun update(caller: Caller, shopId: Long, id: Long, req: StaffUpdateRequest): StaffView {
+    fun update(caller: Caller, shopId: Long, id: Long, req: StaffUpdateRequest, applyApproved: Boolean = false): StaffView {
         checkPhones(req.phones)
         val s = member(shopId, id)
         role(shopId, req.roleId!!)
+        if (changes.shouldQueue(applyApproved)) {
+            return s.view().queued(changes.submit(caller, shopId, com.healthplus.shop.change.ChangeKind.STAFF_UPDATE, "Staff", id, s.username, req))
+        }
         s.roleNo = req.roleId
         s.phoneList = req.phones.distinct()
         req.name?.trim()?.takeIf { it.isNotEmpty() }?.let { s.name = it }
@@ -153,16 +170,24 @@ class StaffService(
     }
 
     @Transactional
-    fun resetPassword(caller: Caller, shopId: Long, id: Long, password: String) {
-        member(shopId, id).passwordHash = encoder.encode(password)
+    fun resetPassword(caller: Caller, shopId: Long, id: Long, password: String, applyApproved: Boolean = false): StaffView {
+        val s = member(shopId, id)
+        if (changes.shouldQueue(applyApproved)) {
+            return s.view().queued(changes.submit(caller, shopId, com.healthplus.shop.change.ChangeKind.STAFF_PASSWORD, "Staff", id, s.username, PasswordRequest(password)))
+        }
+        s.passwordHash = encoder.encode(password)
         audit.record(caller, "STAFF_PASSWORD", "Staff", id, shopId)
+        return s.view()
     }
 
     /** Ban (DISABLED) or allow again. */
     @org.springframework.cache.annotation.CacheEvict(cacheNames = [StaffMemberships.CACHE], allEntries = true)
     @Transactional
-    fun setStatus(caller: Caller, shopId: Long, id: Long, status: StaffStatus): StaffView {
+    fun setStatus(caller: Caller, shopId: Long, id: Long, status: StaffStatus, applyApproved: Boolean = false): StaffView {
         val s = member(shopId, id)
+        if (changes.shouldQueue(applyApproved)) {
+            return s.view().queued(changes.submit(caller, shopId, com.healthplus.shop.change.ChangeKind.STAFF_STATUS, "Staff", id, "${s.username} $status", StatusRequest(status)))
+        }
         s.status = status
         audit.record(caller, "STAFF_STATUS", "Staff", id, shopId, status.name)
         return s.view()
@@ -170,10 +195,14 @@ class StaffService(
 
     @org.springframework.cache.annotation.CacheEvict(cacheNames = [StaffMemberships.CACHE], allEntries = true)
     @Transactional
-    fun delete(caller: Caller, shopId: Long, id: Long) {
+    fun delete(caller: Caller, shopId: Long, id: Long, applyApproved: Boolean = false): StaffView {
         val s = member(shopId, id)
+        if (changes.shouldQueue(applyApproved)) {
+            return s.view().queued(changes.submit(caller, shopId, com.healthplus.shop.change.ChangeKind.STAFF_DELETE, "Staff", id, s.username, null))
+        }
         staff.delete(s)
         audit.record(caller, "STAFF_DELETE", "Staff", id, shopId, s.username)
+        return s.view()
     }
 
     // ---- Roles ----
@@ -185,10 +214,14 @@ class StaffService(
     }
 
     @Transactional
-    fun createRole(caller: Caller, shopId: Long, req: RoleRequest): RoleView {
+    fun createRole(caller: Caller, shopId: Long, req: RoleRequest, applyApproved: Boolean = false): RoleView {
         val name = req.name.trim()
         checkPermissions(req.permissions)
         if (roles.existsByShopIdAndNameIgnoreCase(shopId, name)) throw ApiException.conflict("ROLE_NAME_TAKEN", "A role with this name already exists")
+        if (changes.shouldQueue(applyApproved)) {
+            val ack = changes.submit(caller, shopId, com.healthplus.shop.change.ChangeKind.ROLE_CREATE, "ShopRole", null, name, req)
+            return RoleView(0, name, null, req.permissions.sorted(), 0).queued(ack)
+        }
         val next = maxOf(CUSTOM_ROLE_START, (roles.findByShopIdOrderByRoleNo(shopId).maxOfOrNull { it.roleNo } ?: 0) + 1)
         val role = roles.save(ShopRole(shopId, next, null, name, req.permissions.sorted().joinToString(",")))
         audit.record(caller, "ROLE_CREATE", "ShopRole", role.roleNo, shopId, name)
@@ -197,10 +230,15 @@ class StaffService(
 
     @org.springframework.cache.annotation.CacheEvict(cacheNames = [StaffMemberships.CACHE], allEntries = true)
     @Transactional
-    fun updateRole(caller: Caller, shopId: Long, roleNo: Long, req: RoleRequest): RoleView {
+    fun updateRole(caller: Caller, shopId: Long, roleNo: Long, req: RoleRequest, applyApproved: Boolean = false): RoleView {
         val role = role(shopId, roleNo)
         val name = req.name.trim()
         checkPermissions(req.permissions)
+        if (changes.shouldQueue(applyApproved)) {
+            return RoleView(role.roleNo, role.name, role.builtin, role.permissionSet.sorted(), 0).queued(
+                changes.submit(caller, shopId, com.healthplus.shop.change.ChangeKind.ROLE_UPDATE, "ShopRole", roleNo, name, req),
+            )
+        }
         if (!role.name.equals(name, ignoreCase = true) && roles.existsByShopIdAndNameIgnoreCase(shopId, name)) {
             throw ApiException.conflict("ROLE_NAME_TAKEN", "A role with this name already exists")
         }
@@ -213,12 +251,18 @@ class StaffService(
     /** A role still given to someone cannot be deleted. */
     @org.springframework.cache.annotation.CacheEvict(cacheNames = [StaffMemberships.CACHE], allEntries = true)
     @Transactional
-    fun deleteRole(caller: Caller, shopId: Long, roleNo: Long) {
+    fun deleteRole(caller: Caller, shopId: Long, roleNo: Long, applyApproved: Boolean = false): RoleView {
         val role = role(shopId, roleNo)
         val inUse = staff.countByRole(shopId).firstOrNull { it.key == roleNo }?.count ?: 0
         if (inUse > 0) throw ApiException.conflict("ROLE_IN_USE", "$inUse staff members still have this role")
+        if (changes.shouldQueue(applyApproved)) {
+            return RoleView(role.roleNo, role.name, role.builtin, role.permissionSet.sorted(), inUse).queued(
+                changes.submit(caller, shopId, com.healthplus.shop.change.ChangeKind.ROLE_DELETE, "ShopRole", roleNo, role.name, null),
+            )
+        }
         roles.delete(role)
         audit.record(caller, "ROLE_DELETE", "ShopRole", roleNo, shopId, role.name)
+        return RoleView(role.roleNo, role.name, role.builtin, role.permissionSet.sorted(), 0)
     }
 
     /** Kotlin does not emit type-use annotations, so list elements are checked here (11 digits, 199/197). */

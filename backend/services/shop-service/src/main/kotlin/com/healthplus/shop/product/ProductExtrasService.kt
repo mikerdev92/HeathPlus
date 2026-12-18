@@ -2,6 +2,7 @@ package com.healthplus.shop.product
 
 import com.healthplus.common.api.PageResult
 import com.healthplus.common.error.ApiException
+import com.healthplus.shop.change.queued
 import com.healthplus.shop.domain.HistoryReason
 import com.healthplus.shop.domain.ListingStatus
 import com.healthplus.shop.domain.MinPriceRequest
@@ -53,7 +54,10 @@ import javax.validation.constraints.Size
 // ---- Trash classifications ----
 
 /** id 0 = "Other": always there, cannot be renamed or deleted, and takes the listings of deleted classifications. */
-data class TrashClassView(val id: Long, val name: String, val days: Int, val productCount: Long, val isOther: Boolean)
+data class TrashClassView(
+    val id: Long, val name: String, val days: Int, val productCount: Long, val isOther: Boolean,
+    val review: com.healthplus.shop.domain.MessageReview? = null,
+)
 
 data class TrashClassRequest(
     @field:Size(max = 40) val name: String = "",
@@ -151,6 +155,7 @@ class ProductExtrasService(
     private val audit: Auditor,
     private val clock: Clock,
     private val files: com.healthplus.shop.media.FileService,
+    @org.springframework.context.annotation.Lazy private val changes: com.healthplus.shop.change.ChangeRequestService,
 ) {
     // ---- Trash classifications ----
 
@@ -171,7 +176,11 @@ class ProductExtrasService(
     }
 
     @Transactional
-    fun saveTrashClass(caller: Caller, shopId: Long, id: Long?, req: TrashClassRequest): List<TrashClassView> {
+    fun saveTrashClass(caller: Caller, shopId: Long, id: Long?, req: TrashClassRequest, applyApproved: Boolean = false): List<TrashClassView> {
+        if (changes.shouldQueue(applyApproved)) {
+            val ack = changes.submit(caller, shopId, com.healthplus.shop.change.ChangeKind.TRASH_CLASS_SAVE, "TrashClass", id, req.name.ifBlank { "Other days=${req.days}" }, req)
+            return trashClasses(shopId).map { it.copy(review = ack.review) }
+        }
         if (id == OTHER) {
             val shop = shops.findById(shopId).orElseThrow { ApiException.notFound("Shop") }
             shop.trashOtherDays = req.days
@@ -193,9 +202,13 @@ class ProductExtrasService(
 
     /** Its listings move to "Other". */
     @Transactional
-    fun deleteTrashClass(caller: Caller, shopId: Long, id: Long): List<TrashClassView> {
+    fun deleteTrashClass(caller: Caller, shopId: Long, id: Long, applyApproved: Boolean = false): List<TrashClassView> {
         if (id == OTHER) throw ApiException.conflict("TRASH_CLASS_OTHER", "\"Other\" cannot be deleted")
         val c = trashClasses.findByIdAndShopId(id, shopId) ?: throw ApiException.notFound("Trash classification")
+        if (changes.shouldQueue(applyApproved)) {
+            val ack = changes.submit(caller, shopId, com.healthplus.shop.change.ChangeKind.TRASH_CLASS_DELETE, "TrashClass", id, c.name, null)
+            return trashClasses(shopId).map { it.copy(review = ack.review) }
+        }
         em.createQuery("update Product p set p.trashClassId = null where p.shopId = :shopId and p.trashClassId = :id")
             .setParameter("shopId", shopId).setParameter("id", id).executeUpdate()
         trashClasses.delete(c)
@@ -204,9 +217,14 @@ class ProductExtrasService(
     }
 
     @Transactional
-    fun setListingTrashClass(caller: Caller, shopId: Long, productId: Long, classId: Long): ProductView {
+    fun setListingTrashClass(caller: Caller, shopId: Long, productId: Long, classId: Long, applyApproved: Boolean = false): ProductView {
         val p = products.findByIdAndShopId(productId, shopId)?.takeIf { it.listingStatus != null } ?: throw ApiException.notFound("Listing")
         if (classId != OTHER) trashClasses.findByIdAndShopId(classId, shopId) ?: throw ApiException.notFound("Trash classification")
+        if (changes.shouldQueue(applyApproved)) {
+            return p.view(withVariants = false).queued(
+                changes.submit(caller, shopId, com.healthplus.shop.change.ChangeKind.LISTING_TRASH_CLASS, "Product", productId, "${p.name}: trash class", ListingTrashClassRequest(classId)),
+            )
+        }
         p.trashClassId = classId.takeIf { it != OTHER }
         audit.record(caller, "LISTING_TRASH_CLASS", "Product", productId, shopId, "class=$classId")
         return p.view(withVariants = false)
@@ -431,7 +449,7 @@ class ProductExtrasService(
             val kept = if (chosen.isEmpty()) src.variants else src.variants.filter { it.id in chosen }
             copy.variants = kept.mapIndexed { i, v ->
                 val c = chosen[v.id]
-                ProductVariant(v.spec, v.swatch, c?.price ?: v.price, c?.stock?.takeIf { it > 0 } ?: 1, i)
+                ProductVariant(v.spec, v.swatch, c?.price ?: v.price, c?.stock?.takeIf { it > 0 } ?: 1, i, numbers.inventoryId(), v.imageUrl)
             }.toMutableList()
             products.save(copy)
             files.copyImages(src.id!!, copy.id!!)

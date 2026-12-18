@@ -76,7 +76,7 @@ abstract class OpsPageFragment : MainPageFragment() {
             row.addView(ctx.text(label, 13, if (on) UiColors.OnColor else UiColors.Body, bold = on, maxLines = 1) {
                 gravity = Gravity.CENTER
                 padDp(14, 6)
-                background = if (on) ctx.roundedDp(UiColors.Blue, 16) else ctx.pressable(UiColors.White, 16, UiColors.Border)
+                background = if (on) ctx.pressable(UiColors.Blue, 16) else ctx.pressable(UiColors.White, 16, UiColors.Border)
                 onClick { onPick(i) }
             }, lp(WRAP, WRAP).apply { rightMargin = ctx.dp(8) })
         }
