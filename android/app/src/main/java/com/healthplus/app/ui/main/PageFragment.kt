@@ -277,32 +277,36 @@ abstract class MainPageFragment : PageFragment() {
         frame.drawer.removeAllViews()
         frame.drawer.addView(drawerUserHeader(profile))
         frame.drawer.addView(ctx.space(heightDp = 8))
-        DrawerItem.entries.filter(com.healthplus.app.data.store.RoleAccess::allowed).forEach { item ->
-            frame.drawer.addView(drawerRow(item, selected = item == selectedItem) {
-                // Products, Delivery, Reduce service and Ad manage: the sidebar stays open; their sheet shows above it.
-                if (item == DrawerItem.PRODUCTS) {
-                    showProductsSheet()
-                } else if (item == DrawerItem.DELIVERY) {
-                    showDeliverySheet()
-                } else if (item == DrawerItem.REDUCE) {
-                    showReduceSheet()
-                } else if (item == DrawerItem.AD) {
-                    showAdSheet()
-                } else if (item == DrawerItem.CENSOR) {
-                    showCensorSheet()
-                } else if (item == DrawerItem.STATS) {
-                    showStatsSheet()
-                } else if (item == DrawerItem.FINANCE) {
-                    showFinanceSheet()
-                } else if (item == DrawerItem.FEEDBACK) {
-                    showFeedbackSheet()
-                } else if (item == DrawerItem.SUGGESTION_BOX) {
-                    showSuggestionSheet()
-                } else {
-                    frame.closeDrawer(animate = false)
-                    nav.openDrawerItem(item)
+        val items = DrawerItem.entries.filter(com.healthplus.app.data.store.RoleAccess::allowed)
+        val main = items.filter { !it.footer }
+        val footer = items.filter { it.footer }
+        main.forEach { item -> frame.drawer.addView(drawerRow(item, selected = item == selectedItem) { onDrawerItem(item) }) }
+        if (main.isNotEmpty() && footer.isNotEmpty()) {
+            frame.drawer.addView(ctx.divider(UiColors.Border, verticalMarginDp = 8).apply {
+                layoutParams = (layoutParams as android.widget.LinearLayout.LayoutParams).apply {
+                    leftMargin = ctx.dp(16); rightMargin = ctx.dp(16)
                 }
             })
+        }
+        footer.forEach { item -> frame.drawer.addView(drawerRow(item, selected = item == selectedItem) { onDrawerItem(item) }) }
+    }
+
+    /** Products, Delivery, Reduce service and Ad manage: the sidebar stays open; their sheet shows above it. */
+    private fun onDrawerItem(item: DrawerItem) {
+        when (item) {
+            DrawerItem.PRODUCTS -> showProductsSheet()
+            DrawerItem.DELIVERY -> showDeliverySheet()
+            DrawerItem.REDUCE -> showReduceSheet()
+            DrawerItem.AD -> showAdSheet()
+            DrawerItem.CENSOR -> showCensorSheet()
+            DrawerItem.STATS -> showStatsSheet()
+            DrawerItem.FINANCE -> showFinanceSheet()
+            DrawerItem.FEEDBACK -> showFeedbackSheet()
+            DrawerItem.SUGGESTION_BOX -> showSuggestionSheet()
+            else -> {
+                frame.closeDrawer(animate = false)
+                nav.openDrawerItem(item)
+            }
         }
     }
 

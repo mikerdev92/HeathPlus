@@ -40,7 +40,7 @@ From top to bottom:
 
 ## Backend
 
-`notice-service` (Kotlin, port 8084, database `healthplus_notices`), routed by the gateway:
+`notice-service` (Kotlin, port 8083, database `healthplus_notices`), routed by the gateway:
 
 | Method | Path | Who | |
 |---|---|---|---|

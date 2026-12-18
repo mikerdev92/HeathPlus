@@ -38,14 +38,12 @@ class SystemController {
             MeterRegistry registry,
             @Value("${AUTH_SERVICE_URL:http://localhost:8081}") String auth,
             @Value("${USER_SERVICE_URL:http://localhost:8082}") String users,
-            @Value("${TRANSLATION_SERVICE_URL:http://localhost:8083}") String translation,
-            @Value("${NOTICE_SERVICE_URL:http://localhost:8084}") String notices,
-            @Value("${SHOP_SERVICE_URL:http://localhost:8085}") String shop) {
+            @Value("${NOTICE_SERVICE_URL:http://localhost:8083}") String notices,
+            @Value("${SHOP_SERVICE_URL:http://localhost:8084}") String shop) {
         this.client = builder.build();
         this.registry = registry;
         services.put("auth-service", auth);
         services.put("user-service", users);
-        services.put("translation-service", translation);
         services.put("notice-service", notices);
         services.put("shop-service", shop);
     }

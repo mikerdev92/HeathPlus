@@ -38,12 +38,6 @@ data class ChangePasswordRequest(val currentPassword: String, val newPassword: S
 data class TokenPair(val accessToken: String, val refreshToken: String, val expiresIn: Long)
 
 @Serializable
-data class TranslateRequest(val texts: List<String>, val to: String, val from: String? = null)
-
-@Serializable
-data class TranslateResponse(val texts: List<String>, val to: String)
-
-@Serializable
 data class NoticeDto(
     val id: Long,
     val title: String,

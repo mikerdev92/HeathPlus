@@ -1,6 +1,6 @@
 # HealthPLUS – Deployment
 
-There are two supported ways to run the platform. Both run the same artifacts: six Spring Boot JARs (gateway, auth, user, translation, notice and shop services) and the admin panel's Next.js standalone build. Neither uses Docker.
+There are two supported ways to run the platform. Both run the same artifacts: five Spring Boot JARs (gateway, auth, user, notice and shop services) and the admin panel's Next.js standalone build. Neither uses Docker.
 
 | | Self-hosted server | Azure App Service |
 |---|---|---|
@@ -13,7 +13,7 @@ Configuration is the same in both: environment variables ([environment.md](envir
 ## Before any deployment
 
 1. **Database.** Create the schemas once (`infra/oracle/create-schemas.sql`). Flyway migrates each schema when its service starts, so deploying a new version upgrades the database. Back up the database before a release that adds migrations (`backend/services/*/src/main/resources/db/migration`).
-2. **Secrets.** `JWT_SECRET` (the same value in gateway and auth-service), `DB_PASSWORD`, `REDIS_PASSWORD`, `AZURE_TRANSLATOR_KEY`. Store them in Key Vault (Azure) or as machine-level environment variables readable only by the service account (self-hosted). Never in the repository.
+2. **Secrets.** `JWT_SECRET` (the same value in gateway and auth-service), `DB_PASSWORD`, `REDIS_PASSWORD`. Store them in Key Vault (Azure) or as machine-level environment variables readable only by the service account (self-hosted). Never in the repository.
 3. **Checks.** CI (`.github/workflows/ci.yml`) must be green: backend tests, admin lint/typecheck/build, Android lint/unit tests/assemble.
 4. **Production profile.** `SPRING_PROFILES_ACTIVE=prod` turns Swagger UI off and lowers log levels.
 5. **Seed data** is for dev and staging only. Never run `scripts/seed.ps1` against production (it wipes every table before loading test data).

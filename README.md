@@ -41,7 +41,7 @@ Copy-Item .env.example .env
 #    - Azurite (Blob Storage), in its own terminal
 azurite --silent --location .azurite
 
-# 3. Test data (wipes and reloads ~180,000 linked rows) and the backend (all six services, gateway on :8080)
+# 3. Test data (wipes and reloads ~180,000 linked rows) and the backend (five services, gateway on :8080)
 .\scripts\seed.ps1
 .\scripts\start-backend.ps1        # .\scripts\stop-backend.ps1 to stop
 

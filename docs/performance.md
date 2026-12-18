@@ -43,7 +43,7 @@ The laptop has an Intel i5-1135G7 (4 cores / 8 threads) and 15.7 GB of RAM. All 
 
 - Oracle Database Free 26ai, which limits itself to 2 CPU threads and 2 GB of RAM;
 - Memurai (Redis);
-- six Spring services, each with a 512 MB heap;
+- five Spring services, each with a 512 MB heap;
 - the k6 load generator.
 
 The database held the seeded data set of 181,344 rows (see [seeding.md](seeding.md)).

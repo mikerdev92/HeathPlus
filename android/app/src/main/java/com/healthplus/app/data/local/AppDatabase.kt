@@ -2,16 +2,24 @@ package com.healthplus.app.data.local
 
 import androidx.room.AutoMigration
 import androidx.room.Database
+import androidx.room.DeleteTable
 import androidx.room.RoomDatabase
+import androidx.room.migration.AutoMigrationSpec
 
 @Database(
-    entities = [TranslationEntity::class, NoticeEntity::class, NoticeReadEntity::class, ApiCacheEntity::class],
-    version = 3,
+    entities = [NoticeEntity::class, NoticeReadEntity::class, ApiCacheEntity::class],
+    version = 4,
     exportSchema = true,
-    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3)],
+    autoMigrations = [
+        AutoMigration(from = 1, to = 2),
+        AutoMigration(from = 2, to = 3),
+        AutoMigration(from = 3, to = 4, spec = AppDatabase.From3To4::class),
+    ],
 )
 abstract class AppDatabase : RoomDatabase() {
-    abstract fun translationDao(): TranslationDao
+    @DeleteTable(tableName = "translations")
+    class From3To4 : AutoMigrationSpec
+
     abstract fun noticeDao(): NoticeDao
     abstract fun apiCacheDao(): ApiCacheDao
 }

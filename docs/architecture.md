@@ -6,10 +6,9 @@
  Android app ─┐                        ┌─► auth-service ───────┐
               ├─► Azure Front Door ─► APIM ─► gateway ─┼─► user-service ───────┼─► Oracle Database (schema per service)
  Admin panel ─┘     (CDN, WAF)        (rate     (routing,   ├─► notice-service ─────┤   Azure Cache for Redis
-                                       limit)    JWT check, ├─► shop-service ───────┤
-                                                            └─► translation-service ─┘
-                                                 circuit breaker)   │                     Azure Service Bus (events)
-                                                                    └─► Azure AI Translator  Blob Storage (media)
+                                       limit)    JWT check, └─► shop-service ───────┘
+                                                 circuit breaker)                         Azure Service Bus (events)
+                                                                                          Blob Storage (media)
 ```
 
 All services run on **Azure App Service** (Linux, no containers): each backend service is a JAR on Java SE 17 and the admin panel is the Next.js standalone server on Node 22. The App Service plan scales out on CPU. This project does not use Docker. Identity for staff/admins comes from **Microsoft Entra ID**; end-user accounts are issued by `auth-service` (JWT, refresh tokens in Redis).
@@ -21,9 +20,8 @@ All services run on **Azure App Service** (Linux, no containers): each backend s
 | `gateway` | Java | 8080 | Single entry point; routing, JWT validation, Redis rate limiting, CORS, circuit breakers |
 | `auth-service` | Kotlin | 8081 | Login, registration, token issue/refresh/revoke, roles & permissions |
 | `user-service` | Java | 8082 | User profiles and accounts, admin user management |
-| `translation-service` | Kotlin | 8083 | Chinese ↔ English translation (Azure AI Translator) with Redis cache |
-| `notice-service` | Kotlin | 8084 | App notices (public list, admin create/update/delete, drafts and scheduling) with Redis cache |
-| `shop-service` | Kotlin | 8085 | Shops and everything the app's shop pages show: dashboard, approved listings and drafts under review, orders and deliveries, feedback, staff and roles, Suggestion Box conversations; the admin side (moderation, approval queue, audit log, platform settings) |
+| `notice-service` | Kotlin | 8083 | App notices (public list, admin create/update/delete, drafts and scheduling) with Redis cache |
+| `shop-service` | Kotlin | 8084 | Shops and everything the app's shop pages show: dashboard, approved listings and drafts under review, orders and deliveries, feedback, staff and roles, Suggestion Box conversations; the admin side (moderation, approval queue, audit log, platform settings) |
 | `libs/common` | Java | – | Shared API envelope, error model, exceptions, Feign error decoding |
 
 Service-to-service calls use **OpenFeign** with **Resilience4j** (circuit breaker, retry, timeout). On App Service, each service has its own address (`https://app-hplus-<env>-user-service.azurewebsites.net`), set as app settings by Bicep, so no Eureka server is needed. The apps share a VNet subnet; the internal services accept traffic only from that subnet, so only the gateway (and auth-service's call to user-service) can reach them. URLs live in config (`healthplus.services.*`) and can change per environment.
@@ -50,10 +48,10 @@ The other services' audit entries reach the same trail through shop-service (`PO
 ## Android
 
 - **Clean Architecture** in a single module, split into packages: `data` (Room, Retrofit, repositories), `domain` (models, use cases), `ui` (Android View fragments + ViewModels), `di` (Hilt modules). It can be split into Gradle modules as it grows.
-- **Language switching** with `AppCompatDelegate.setApplicationLocales` (backported per-app language). Strings live in `values/` (English) and `values-zh/` (Simplified Chinese). Dynamic content is translated through `translation-service`.
+- **Language switching** with `AppCompatDelegate.setApplicationLocales` (backported per-app language). Strings live in `values/` (English) and `values-zh/` (Simplified Chinese).
 - **Offline**: the app opens and works without a network.
   - The session (tokens) and the last profile fetched are kept on the device (DataStore). A token refresh that fails only for lack of network keeps the user signed in; only a refusal from the server signs them out.
-  - Notices are cached in Room (shown from Room, refreshed from the network when it is reachable), and so are translations.
+  - Notices are cached in Room (shown from Room, refreshed from the network when it is reachable).
   - Shop data comes from shop-service through `CachedCall`: network first, with the last successful response of every screen saved in Room (`api_cache`). Offline, a screen shows its saved copy under an "offline" strip with the time it was saved; with nothing saved it shows why it failed and Retry. Changes need the network and report the server's reason when refused. `NetworkMonitor` reloads Home, Orders and Order service when the connection returns.
   - Every shop page reads shop-service; no repository holds example data. Three read patterns sit on `CachedCall`:
     - **Paged lists** (orders, listings, feedback, Lowest price, duplication search): one cached call per page and filter; `LoadStatus` gives the screen its offline strip / failure box.

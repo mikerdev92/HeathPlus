@@ -5,7 +5,6 @@ import androidx.room.Room
 import com.healthplus.app.data.local.ApiCacheDao
 import com.healthplus.app.data.local.AppDatabase
 import com.healthplus.app.data.local.NoticeDao
-import com.healthplus.app.data.local.TranslationDao
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -21,9 +20,6 @@ object DatabaseModule {
     @Singleton
     fun database(@ApplicationContext context: Context): AppDatabase =
         Room.databaseBuilder(context, AppDatabase::class.java, "healthplus.db").build()
-
-    @Provides
-    fun translationDao(db: AppDatabase): TranslationDao = db.translationDao()
 
     @Provides
     fun noticeDao(db: AppDatabase): NoticeDao = db.noticeDao()

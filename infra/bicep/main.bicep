@@ -109,7 +109,6 @@ var services = [
   { name: 'gateway', dbUser: '', internal: false }
   { name: 'auth-service', dbUser: 'healthplus_auth', internal: true }
   { name: 'user-service', dbUser: 'healthplus_users', internal: true }
-  { name: 'translation-service', dbUser: '', internal: true }
   { name: 'notice-service', dbUser: 'healthplus_notices', internal: true }
   { name: 'shop-service', dbUser: 'healthplus_shop', internal: true }
 ]
@@ -117,7 +116,6 @@ var appHost = {
   gateway: 'app-${name}-gateway.azurewebsites.net'
   auth: 'app-${name}-auth-service.azurewebsites.net'
   user: 'app-${name}-user-service.azurewebsites.net'
-  translation: 'app-${name}-translation-service.azurewebsites.net'
   notice: 'app-${name}-notice-service.azurewebsites.net'
   shop: 'app-${name}-shop-service.azurewebsites.net'
 }
@@ -137,12 +135,8 @@ var commonSettings = [
   { name: 'JWT_SECRET', value: '${kvRef}JWT-SECRET)' }
   { name: 'AUTH_SERVICE_URL', value: 'https://${appHost.auth}' }
   { name: 'USER_SERVICE_URL', value: 'https://${appHost.user}' }
-  { name: 'TRANSLATION_SERVICE_URL', value: 'https://${appHost.translation}' }
   { name: 'NOTICE_SERVICE_URL', value: 'https://${appHost.notice}' }
   { name: 'SHOP_SERVICE_URL', value: 'https://${appHost.shop}' }
-  { name: 'AZURE_TRANSLATOR_KEY', value: '${kvRef}TRANSLATOR-KEY)' }
-  { name: 'AZURE_TRANSLATOR_REGION', value: location }
-  { name: 'AZURE_TRANSLATOR_ENDPOINT', value: 'https://api.cognitive.microsofttranslator.com' }
 ]
 var dbSettings = [
   { name: 'DB_HOST', value: oracleHost }
@@ -232,12 +226,6 @@ resource redisSecret 'Microsoft.KeyVault/vaults/secrets@2023-07-01' = {
   properties: { value: redis.listKeys().primaryKey }
 }
 
-resource translatorSecret 'Microsoft.KeyVault/vaults/secrets@2023-07-01' = {
-  parent: kv
-  name: 'TRANSLATOR-KEY'
-  properties: { value: translator.listKeys().key1 }
-}
-
 // Each backend app reads its Key Vault references with its own identity (Key Vault Secrets User).
 resource kvRead 'Microsoft.Authorization/roleAssignments@2022-04-01' = [for (svc, i) in services: {
   name: guid(kv.id, svc.name, 'kv-secrets-user')
@@ -325,15 +313,6 @@ resource storage 'Microsoft.Storage/storageAccounts@2023-05-01' = {
   kind: 'StorageV2'
   sku: { name: isProd ? 'Standard_ZRS' : 'Standard_LRS' }
   properties: { minimumTlsVersion: 'TLS1_2', allowBlobPublicAccess: false, supportsHttpsTrafficOnly: true }
-}
-
-resource translator 'Microsoft.CognitiveServices/accounts@2024-10-01' = {
-  name: 'tr-${name}'
-  location: location
-  tags: tags
-  kind: 'TextTranslation'
-  sku: { name: isProd ? 'S1' : 'F0' }
-  properties: { customSubDomainName: 'tr-${name}' }
 }
 
 // ---------- Edge ----------

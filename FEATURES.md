@@ -21,9 +21,8 @@ Spring Boot 2.6.7 (Java 17 + Kotlin), Oracle, Redis, Azure Blob Storage, Azure S
 | gateway | 8080 | Routing, JWT check, rate limiting, system health |
 | auth-service | 8081 | Sign-in, registration, tokens, passwords, website access |
 | user-service | 8082 | Profiles, admin user management, issued CIDs |
-| translation-service | 8083 | Chinese ↔ English translation |
-| notice-service | 8084 | App notices |
-| shop-service | 8085 | Shops, store, orders, products, staff, finance, statistics, admin moderation |
+| notice-service | 8083 | App notices |
+| shop-service | 8084 | Shops, store, orders, products, staff, finance, statistics, admin moderation |
 
 ### 1.1 Platform-wide
 
@@ -70,18 +69,12 @@ Spring Boot 2.6.7 (Java 17 + Kotlin), Oracle, Redis, Azure Blob Storage, Azure S
 - **Issued CIDs**: issue CIDs in bulk, list them, and revoke or re-enable them (status).
 - Seed CIDs `DEV0000001`–`DEV0000020` in dev.
 
-### 1.5 translation-service
-
-- `POST /api/translate` `{texts (≤100, ≤5000 chars each), from?, to}`: Chinese ↔ English via **Azure AI Translator**, results cached in Redis.
-- Without `AZURE_TRANSLATOR_KEY` it falls back to a **stub** that only prefixes the target language (`[en] 感冒药`). This happens in local dev and in tests.
-- **Status:** the service is built but **no client uses it yet** (see [Languages and translation](#5-languages-and-translation)).
-
-### 1.6 notice-service
+### 1.5 notice-service
 
 - Public list of published notices for signed-in users (newest first, Redis-cached).
 - Admin CRUD for notices: **draft**, **scheduled** (future publish time) or **published**, plus an *important* flag.
 
-### 1.7 shop-service
+### 1.6 shop-service
 
 #### Shop (owner side, `/api/shop`)
 - **Shop config and profile** (`me`), **dashboard**: order status and sales charts by range.
@@ -303,17 +296,6 @@ All menus, buttons, labels, hints and error messages come from files in the code
 
 The platform's **default app language** is set in admin Settings.
 
-### 5.2 User-written content: machine translation (built, not connected)
+### 5.2 User-written content
 
 Content people type (product names and descriptions, notices, reviews, questions, messages) is stored and shown **in the language it was written in**.
-
-The pieces for translating it already exist:
-
-| Layer | Piece | What it does |
-|---|---|---|
-| Backend | `translation-service` → Azure AI Translator | Translates up to 100 texts per call; Redis cache |
-| Android | `TranslationRepository` + Room table `TranslationEntity` | Phone cache first, asks the server only for texts it has not seen, saves the results so they work offline |
-
-**Not done yet:**
-- No app screen or admin page calls `TranslationRepository` or `/api/translate`.
-- A real `AZURE_TRANSLATOR_KEY` is needed. Without one, the service returns stub output.

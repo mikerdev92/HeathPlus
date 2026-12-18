@@ -6,7 +6,7 @@ $root = Split-Path $PSScriptRoot -Parent
 $out = Join-Path $root 'docs/openapi'
 New-Item -ItemType Directory -Force $out | Out-Null
 $services = [ordered]@{
-    'auth-service' = 8081; 'user-service' = 8082; 'translation-service' = 8083; 'notice-service' = 8084; 'shop-service' = 8085
+    'auth-service' = 8081; 'user-service' = 8082; 'notice-service' = 8083; 'shop-service' = 8084
 }
 $failed = 0
 foreach ($name in $services.Keys) {

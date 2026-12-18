@@ -3,7 +3,7 @@ package com.healthplus.app.domain
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.core.os.LocaleListCompat
 
-/** Languages the app ships. [tag] is what the backend translation-service and auth-service accept. */
+/** Languages the app ships. [tag] is the locale auth-service accepts. */
 enum class AppLanguage(val tag: String) {
     ENGLISH("en"),
     CHINESE("zh-CN");

@@ -13,7 +13,6 @@ import com.healthplus.app.data.remote.shop.ShopStaffApi
 import com.healthplus.app.data.remote.shop.ShopThreadApi
 import com.healthplus.app.data.remote.shop.ShopOrderApi
 import com.healthplus.app.data.remote.TokenAuthenticator
-import com.healthplus.app.data.remote.TranslationApi
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -66,10 +65,6 @@ object NetworkModule {
     @Provides
     @Singleton
     fun authApi(retrofit: Retrofit): AuthApi = retrofit.create(AuthApi::class.java)
-
-    @Provides
-    @Singleton
-    fun translationApi(retrofit: Retrofit): TranslationApi = retrofit.create(TranslationApi::class.java)
 
     @Provides
     @Singleton

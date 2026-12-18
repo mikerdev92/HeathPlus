@@ -1,6 +1,0 @@
-logging:
-  level:
-    com.healthplus: DEBUG
-springdoc:
-  swagger-ui:
-    enabled: true

@@ -6,9 +6,8 @@ All clients (Android app, admin panel, load tests) call the **gateway** (`http:/
 |---|---|---|---|---|
 | auth-service | 8081 | `http://localhost:8081/swagger-ui.html` | `/v3/api-docs` | [openapi/auth-service.json](openapi/auth-service.json) |
 | user-service | 8082 | `http://localhost:8082/swagger-ui.html` | `/v3/api-docs` | [openapi/user-service.json](openapi/user-service.json) |
-| translation-service | 8083 | `http://localhost:8083/swagger-ui.html` | `/v3/api-docs` | [openapi/translation-service.json](openapi/translation-service.json) |
-| notice-service | 8084 | `http://localhost:8084/swagger-ui.html` | `/v3/api-docs` | [openapi/notice-service.json](openapi/notice-service.json) |
-| shop-service | 8085 | `http://localhost:8085/swagger-ui.html` | `/v3/api-docs` | [openapi/shop-service.json](openapi/shop-service.json) |
+| notice-service | 8083 | `http://localhost:8083/swagger-ui.html` | `/v3/api-docs` | [openapi/notice-service.json](openapi/notice-service.json) |
+| shop-service | 8084 | `http://localhost:8084/swagger-ui.html` | `/v3/api-docs` | [openapi/shop-service.json](openapi/shop-service.json) |
 
 Swagger UI is on in `dev` and off in `prod` (`application-prod.yml`). Refresh the exported copies with `.\scripts\export-openapi.ps1` while the backend is running.
 
@@ -18,7 +17,6 @@ Swagger UI is on in `dev` and off in `prod` (`application-prod.yml`). Refresh th
 |---|---|
 | `/api/auth/**`, `/api/admin/access/**` | auth-service – login (CID + NetID, or email), register, refresh, logout; admin-website access |
 | `/api/users/**`, `/api/admin/users/**`, `/api/admin/cids/**` | user-service – profile, admin user management, issued CIDs |
-| `/api/translate/**` | translation-service |
 | `/api/notices/**`, `/api/admin/notices/**` | notice-service |
 | `/api/shop/**` and `/api/admin/{dashboard,shops,listings,submissions,products,orders,reviews,messages,threads,audit,permissions,settings,bills,deposits,ads,classification-products,preferentials,min-price-requests,photo-requests,faq}/**` | shop-service |
 

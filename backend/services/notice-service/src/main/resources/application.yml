@@ -1,5 +1,5 @@
 server:
-  port: 8084
+  port: 8083
   shutdown: graceful
   tomcat:
     # Sized per server through the environment (see docs/performance.md).

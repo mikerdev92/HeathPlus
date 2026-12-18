@@ -1,7 +1,0 @@
-logging:
-  level:
-    root: INFO
-    com.healthplus: DEBUG
-  structured:
-    format:
-      console: ecs

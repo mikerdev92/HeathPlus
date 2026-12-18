@@ -12,9 +12,8 @@ if (-not $env:SPRING_PROFILES_ACTIVE) { $env:SPRING_PROFILES_ACTIVE = 'dev' }
 $services = @(
     @{ Name = 'user-service'; Port = 8082 },
     @{ Name = 'auth-service'; Port = 8081 },
-    @{ Name = 'notice-service'; Port = 8084 },
-    @{ Name = 'translation-service'; Port = 8083 },
-    @{ Name = 'shop-service'; Port = 8085 },
+    @{ Name = 'notice-service'; Port = 8083 },
+    @{ Name = 'shop-service'; Port = 8084 },
     @{ Name = 'gateway'; Port = 8080 }
 )
 

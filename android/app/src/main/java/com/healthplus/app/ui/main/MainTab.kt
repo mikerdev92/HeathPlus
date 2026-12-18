@@ -80,13 +80,21 @@ enum class DrawerItem(@StringRes val label: Int, @DrawableRes val icon: Int) {
     FEEDBACK(R.string.menu_feedback, R.drawable.ic_tb_message_dots),
     EMPLOYEES(R.string.menu_employees, R.drawable.ic_tb_id_badge),
     SUGGESTION_BOX(R.string.menu_suggestion_box, R.drawable.ic_tb_mailbox),
-    MANAGEMENT_INFO(R.string.menu_management_info, R.drawable.ic_tb_adjustments),
     HISTORY(R.string.menu_history, R.drawable.ic_tb_clock),
     FILES(R.string.menu_files, R.drawable.ic_tb_file_text),
+    NOTICES(R.string.menu_notices, R.drawable.ic_tb_bell),
+    MANAGEMENT_INFO(R.string.menu_management_info, R.drawable.ic_tb_adjustments),
     SCORE_HISTORY(R.string.menu_score_history, R.drawable.ic_tb_history),
     FAQ(R.string.menu_faq, R.drawable.ic_tb_help_circle),
-    NOTICES(R.string.menu_notices, R.drawable.ic_tb_bell),
     SETTINGS(R.string.menu_settings, R.drawable.ic_tb_settings),
+    ;
+
+    /** Utility items shown below a divider, separate from the shop-operation rows. */
+    val footer: Boolean get() = this in FOOTER
+
+    companion object {
+        val FOOTER = setOf(MANAGEMENT_INFO, SCORE_HISTORY, FAQ, SETTINGS)
+    }
 }
 
 /** Financial (sidebar bottom sheet). */

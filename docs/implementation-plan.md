@@ -6,7 +6,7 @@ Written 2026-12-15 after a full review of the repository and `Details/requiremen
 
 | Layer | What exists | Gap |
 |---|---|---|
-| Backend | gateway (JWT, Redis rate limit, circuit breakers, CORS), auth-service, user-service (profiles, issued CIDs), notice-service, translation-service, `libs/common` (envelope, errors, Feign). Flyway (Oracle SQL), H2-Oracle tests, springdoc. | **No shop domain at all.** Products, listings, orders, reviews, product questions, staff/roles, Suggestion Box, finance, ads, delivery, promotions, analytics, score, FAQ and management settings exist only as Android example data. No audit log, no seeding at scale, no load tests. |
+| Backend | gateway (JWT, Redis rate limit, circuit breakers, CORS), auth-service, user-service (profiles, issued CIDs), notice-service, `libs/common` (envelope, errors, Feign). Flyway (Oracle SQL), H2-Oracle tests, springdoc. | **No shop domain at all.** Products, listings, orders, reviews, product questions, staff/roles, Suggestion Box, finance, ads, delivery, promotions, analytics, score, FAQ and management settings exist only as Android example data. No audit log, no seeding at scale, no load tests. |
 | Admin | Next.js 15 + Ant Design 5, login, i18n (en/zh), users table, settings stub, UI-side RBAC matrix. | No dashboard data, no notices screen, no CID issuing, no shop/product/order/review moderation, no Suggestion-Box approval (the "Administration Department" the app refers to), no audit view. |
 | Android | 165 Kotlin files / 32k lines, Views on minSdk 19, Hilt, Room, Retrofit/OkHttp 3.12, Fragment navigation. Auth, profile and notices use the API with a Room cache. | ~20 feature areas read **synchronous in-memory example repositories** (`data/*/…Repository.kt`). |
 
@@ -17,9 +17,9 @@ Rules carried over from `Details/requirement.docx` and earlier decisions (see `d
 ```
 Android ─┐                         ┌─► auth-service      (8081)  healthplus_auth
          ├─► gateway (8080) ───────┼─► user-service      (8082)  healthplus_users
-Admin  ──┘   JWT, rate limit,      ├─► notice-service    (8084)  healthplus_notices
-             circuit breaker,      ├─► translation       (8083)
-             request id            └─► shop-service  NEW (8085)  healthplus_shop
+Admin  ──┘   JWT, rate limit,      ├─► notice-service    (8083)  healthplus_notices
+             circuit breaker,      └─► shop-service  NEW (8084)  healthplus_shop
+             request id
                                          │  Feign → user-service (owner profile)
                                          └─► audit events (async, @Async executor → audit_log table;
                                              Service Bus binding in Azure)

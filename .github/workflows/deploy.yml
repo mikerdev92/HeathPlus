@@ -30,7 +30,7 @@ jobs:
       ENV: ${{ inputs.environment || 'dev' }}
       RG: rg-healthplus-${{ inputs.environment || 'dev' }}
       APP: app-${{ vars.APP_PREFIX || 'hplus' }}-${{ inputs.environment || 'dev' }}
-      SERVICES: gateway auth-service user-service translation-service notice-service shop-service
+      SERVICES: gateway auth-service user-service notice-service shop-service
     steps:
       - uses: actions/checkout@v4
 
