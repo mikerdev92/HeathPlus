@@ -1488,6 +1488,8 @@
     <string name="shoot_kind_hint">Select product type</string>
     <string name="shoot_quantity">Quantity</string>
     <string name="shoot_quantity_hint">Total number of items</string>
+    <string name="shoot_contact">Contact phone number</string>
+    <string name="shoot_contact_hint">11-digit mobile number</string>
     <string name="shoot_number_invalid">Enter a number of 1 or more.</string>
     <string name="shoot_address">Address</string>
     <string name="shoot_address_hint">Province / City / District</string>

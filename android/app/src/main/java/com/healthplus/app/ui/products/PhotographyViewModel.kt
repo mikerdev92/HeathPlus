@@ -13,6 +13,7 @@ import com.healthplus.app.domain.PhotoRequest
 import com.healthplus.app.domain.PhotoStatus
 import com.healthplus.app.domain.ProductKind
 import com.healthplus.app.domain.Region
+import com.healthplus.app.domain.Validation
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -29,16 +30,16 @@ import javax.inject.Inject
 data class ShootForm(
     val productCount: String = "",
     val kind: String = "",
-    val quantity: String = "",
+    val contact: String = "",
     val address: List<Region> = emptyList(),
     val building: String = "",
     val way: String = "",
     val description: String = "",
 ) {
     val productCountValue: Int? get() = productCount.trim().toIntOrNull()?.takeIf { it >= 1 }
-    val quantityValue: Int? get() = quantity.trim().toIntOrNull()?.takeIf { it >= 1 }
-    /** Product count, type, quantity and a full address are required. */
-    val valid: Boolean get() = productCountValue != null && kind.isNotEmpty() && quantityValue != null && address.size == 3
+    val contactValid: Boolean get() = Validation.MOBILE.matches(contact.trim())
+    /** Product count, type, contact phone and a full address are required. */
+    val valid: Boolean get() = productCountValue != null && kind.isNotEmpty() && contactValid && address.size == 3
 }
 
 /** Photography requests from shop-service: the status tab, the list and the "Request for a Shoot" form. */
@@ -81,7 +82,7 @@ class PhotographyViewModel @Inject constructor(
             ShootForm(
                 productCount = req.productCount.toString(),
                 kind = req.kind.name,
-                quantity = req.quantity.toString(),
+                contact = req.contact,
                 address = regionPath(req.address),
                 building = req.building,
                 way = req.way,
@@ -124,12 +125,12 @@ class PhotographyViewModel @Inject constructor(
         if (!f.valid) return false
         val kind = ProductKind.valueOf(f.kind)
         val count = f.productCountValue ?: return false
-        val quantity = f.quantityValue ?: return false
+        val contact = f.contact.trim()
         val address = f.address.joinToString(" / ") { it.en }
         val id = editingId
         viewModelScope.launch {
-            val r = if (id == null) shop.createPhotoRequest(kind, count, quantity, address, f.building.trim(), f.way.trim(), f.description.trim())
-            else shop.updatePhotoRequest(id, kind, count, quantity, address, f.building.trim(), f.way.trim(), f.description.trim())
+            val r = if (id == null) shop.createPhotoRequest(kind, count, address, f.building.trim(), f.way.trim(), f.description.trim(), contact)
+            else shop.updatePhotoRequest(id, kind, count, address, f.building.trim(), f.way.trim(), f.description.trim(), contact)
             if (r is ApiResult.Success) clearShoot()
             done(r)
         }

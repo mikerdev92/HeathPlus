@@ -115,15 +115,15 @@ class ShopRepository @Inject constructor(
         return all.filter { status == null || it.status == status }.sortedByDescending { it.requestedAt } to counts
     }
 
-    /** Sends a shoot request (Submitted; the contact is the shop's phone). */
-    suspend fun createPhotoRequest(kind: ProductKind, productCount: Int, quantity: Int, address: String, building: String, way: String,
-                                   description: String): ApiResult<*> =
-        photoSync.write { api.createPhoto(PhotoRequestBody(kind.name, productCount, quantity, address, building, way, description, "")) }
+    /** Sends a shoot request (Submitted). Quantity is stored as the product count (the form no longer collects it). */
+    suspend fun createPhotoRequest(kind: ProductKind, productCount: Int, address: String, building: String, way: String,
+                                   description: String, contact: String): ApiResult<*> =
+        photoSync.write { api.createPhoto(PhotoRequestBody(kind.name, productCount, productCount, address, building, way, description, contact)) }
 
     /** Changes a request that is still Submitted (PHOTO_REQUEST_ACCEPTED once accepted). */
-    suspend fun updatePhotoRequest(id: Long, kind: ProductKind, productCount: Int, quantity: Int, address: String, building: String, way: String,
-                                   description: String): ApiResult<*> =
-        photoSync.write { api.updatePhoto(id, PhotoRequestBody(kind.name, productCount, quantity, address, building, way, description, "")) }
+    suspend fun updatePhotoRequest(id: Long, kind: ProductKind, productCount: Int, address: String, building: String, way: String,
+                                   description: String, contact: String): ApiResult<*> =
+        photoSync.write { api.updatePhoto(id, PhotoRequestBody(kind.name, productCount, productCount, address, building, way, description, contact)) }
 
     /** Withdraws a request that has not been accepted yet. */
     suspend fun cancelPhotoRequest(id: Long): ApiResult<*> = photoSync.write { api.cancelPhoto(id) }

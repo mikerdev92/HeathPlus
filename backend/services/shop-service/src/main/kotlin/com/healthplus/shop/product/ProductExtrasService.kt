@@ -77,7 +77,7 @@ data class PhotoRequestView(
 data class PhotoRequestBody(
     @field:NotNull val kind: ProductKind?,
     @field:Min(1) @field:Max(9999) val productCount: Int = 1,
-    @field:Min(1) @field:Max(9999) val quantity: Int = 1,
+    @field:Min(1) @field:Max(9999) val quantity: Int? = null,
     @field:NotBlank @field:Size(max = 300) val address: String = "",
     @field:Size(max = 200) val building: String = "",
     @field:Size(max = 300) val way: String = "",
@@ -247,7 +247,7 @@ class ProductExtrasService(
         val p = photos.save(
             PhotoRequest(
                 shopId = shopId, requestNo = "PH-pending", status = PhotoStatus.SUBMITTED, kind = req.kind!!, productCount = req.productCount,
-                quantity = req.quantity, address = req.address.trim(), building = req.building.trim().ifEmpty { null },
+                quantity = req.quantity ?: req.productCount, address = req.address.trim(), building = req.building.trim().ifEmpty { null },
                 way = req.way.trim().ifEmpty { null }, note = req.description.trim().ifEmpty { null },
                 contact = req.contact.ifEmpty { shop.phone }, requestedAt = Instant.now(clock),
             ),
@@ -261,7 +261,7 @@ class ProductExtrasService(
     @Transactional
     fun updatePhotoRequest(caller: Caller, shopId: Long, id: Long, req: PhotoRequestBody): PhotoRequestView {
         val p = submittedPhoto(shopId, id)
-        p.kind = req.kind!!; p.productCount = req.productCount; p.quantity = req.quantity; p.address = req.address.trim()
+        p.kind = req.kind!!; p.productCount = req.productCount; p.quantity = req.quantity ?: req.productCount; p.address = req.address.trim()
         p.building = req.building.trim().ifEmpty { null }; p.way = req.way.trim().ifEmpty { null }
         p.note = req.description.trim().ifEmpty { null }
         if (req.contact.isNotEmpty()) p.contact = req.contact

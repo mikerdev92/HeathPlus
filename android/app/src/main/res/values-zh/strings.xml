@@ -1446,6 +1446,8 @@
     <string name="shoot_kind_hint">选择商品类型</string>
     <string name="shoot_quantity">数量</string>
     <string name="shoot_quantity_hint">商品总件数</string>
+    <string name="shoot_contact">联系电话</string>
+    <string name="shoot_contact_hint">11位手机号码</string>
     <string name="shoot_number_invalid">请输入 1 或更大的数字。</string>
     <string name="shoot_address">地址</string>
     <string name="shoot_address_hint">省 / 市 / 区</string>

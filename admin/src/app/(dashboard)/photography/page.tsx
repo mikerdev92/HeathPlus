@@ -50,7 +50,7 @@ export default function PhotographyPage() {
   const columns: ColumnsType<PhotoRequest> = [
     { title: t("photo.number"), width: 170, render: (_, r) => <><div>{r.number}</div><Tag>{t(`kind.${r.kind}` as MessageKey)}</Tag></> },
     { title: t("common.shop"), width: 80, render: (_, r) => <ShopLink id={r.shopId} /> },
-    { title: t("photo.products"), width: 120, align: "right", render: (_, r) => `${r.productCount} / ${r.quantity}` },
+    { title: t("photo.products"), width: 100, align: "right", dataIndex: "productCount" },
     {
       title: t("photo.address"),
       render: (_, r) => (

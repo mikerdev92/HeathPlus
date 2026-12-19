@@ -222,8 +222,14 @@ class ShopFeatureTests {
         call(HttpMethod.DELETE, "/api/shop/trash-classes/$cls").andExpect { jsonPath("$.data[0].productCount") { value(1) }; jsonPath("$.data[0].isOther") { value(true) } }
 
         // Photography.
-        val photo = call(HttpMethod.POST, "/api/shop/photo-requests", body = mapOf("kind" to "DEVICE", "productCount" to 3, "quantity" to 5, "address" to "Beijing Chaoyang"))
-            .andExpect { jsonPath("$.data.status") { value("SUBMITTED") }; jsonPath("$.data.contact") { value("19912345678") } }.data()["id"].asLong()
+        val photo = call(HttpMethod.POST, "/api/shop/photo-requests", body = mapOf(
+            "kind" to "DEVICE", "productCount" to 3, "address" to "Beijing Chaoyang", "contact" to "19987654321",
+        )).andExpect {
+            jsonPath("$.data.status") { value("SUBMITTED") }
+            jsonPath("$.data.contact") { value("19987654321") }
+            jsonPath("$.data.productCount") { value(3) }
+            jsonPath("$.data.quantity") { value(3) }
+        }.data()["id"].asLong()
         admin(HttpMethod.POST, "/api/admin/photo-requests/$photo/move", mapOf("status" to "ACCEPTED", "expectedDate" to today.plusDays(3).toString())).andExpect { jsonPath("$.data.status") { value("ACCEPTED") } }
         call(HttpMethod.DELETE, "/api/shop/photo-requests/$photo").andExpect { status { isConflict() } }
         call(HttpMethod.GET, "/api/shop/photo-requests").andExpect { jsonPath("$.data.counts.ACCEPTED") { value(1) } }

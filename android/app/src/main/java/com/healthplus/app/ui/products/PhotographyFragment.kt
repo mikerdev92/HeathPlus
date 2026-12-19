@@ -16,6 +16,7 @@ import com.healthplus.app.ui.common.bottomSheet
 import com.healthplus.app.ui.kit.footerButtons
 import com.healthplus.app.ui.kit.hideKeyboard
 import com.healthplus.app.ui.kit.inputBox
+import com.healthplus.app.ui.kit.mobileInput
 import com.healthplus.app.ui.kit.plainField
 import com.healthplus.app.ui.kit.roundedDp
 import com.healthplus.app.ui.kit.setError
@@ -240,7 +241,7 @@ class PhotographyFragment : MainPageFragment() {
 
     /**
      * Modal: "Request for a Shoot" centred at the top with a notice that busy periods can delay processing; then
-     * Product count, Product type (bottom sheet), Quantity, Address (province / city / district bottom sheet),
+     * Product count, Product type (bottom sheet), Contact phone, Address (province / city / district bottom sheet),
      * Special building, Way info and Description; a reminder to prepare the shooting environment; Cancel / Submit.
      */
     private fun showShootModal() {
@@ -252,9 +253,7 @@ class PhotographyFragment : MainPageFragment() {
         val kindValue = selectText()
         val addressValue = selectText()
         lateinit var countBox: LinearLayout
-        lateinit var quantityBox: LinearLayout
         val countError = errorText()
-        val quantityError = errorText()
 
         // Filling in the starting values fires the change listeners; nothing to refresh until the form exists.
         var ready = false
@@ -266,16 +265,16 @@ class PhotographyFragment : MainPageFragment() {
             showSelect(addressValue, s.address.takeIf { it.size == 3 }?.joinToString(" / ") { regionName(it) },
                 getString(R.string.shoot_address_hint))
             val countBad = s.productCount.isNotBlank() && s.productCountValue == null
-            val quantityBad = s.quantity.isNotBlank() && s.quantityValue == null
             countBox.markError(countBad); countError.visibility = if (countBad) View.VISIBLE else View.GONE
-            quantityBox.markError(quantityBad); quantityError.visibility = if (quantityBad) View.VISIBLE else View.GONE
             ok.isEnabled = s.valid
         }
 
         val count = numberField(f.productCount, R.string.shoot_product_count_hint) { vm.updateShoot { copy(productCount = it) }; refresh() }
         countBox = ctx.inputBox(count, 44) { gravity = Gravity.CENTER_VERTICAL }
-        val quantity = numberField(f.quantity, R.string.shoot_quantity_hint) { vm.updateShoot { copy(quantity = it) }; refresh() }
-        quantityBox = ctx.inputBox(quantity, 44) { gravity = Gravity.CENTER_VERTICAL }
+        val phone = ctx.plainField(getString(R.string.shoot_contact_hint), 15, InputType.TYPE_CLASS_PHONE) {
+            vm.updateShoot { copy(contact = it.filter(Char::isDigit).take(11)) }
+            refresh()
+        }.apply { setText(f.contact) }.mobileInput()
 
         val form = ctx.vertical {
             padDp(16, 4, 16, 16)
@@ -283,8 +282,8 @@ class PhotographyFragment : MainPageFragment() {
             addView(countBox); addView(countError)
             addView(fieldLabel(R.string.draft_kind, required = true))
             addView(selectBox(kindValue) { showKindSheet { refresh() } })
-            addView(fieldLabel(R.string.shoot_quantity, required = true))
-            addView(quantityBox); addView(quantityError)
+            addView(fieldLabel(R.string.shoot_contact, required = true))
+            addView(ctx.inputBox(phone, 44) { gravity = Gravity.CENTER_VERTICAL })
             addView(fieldLabel(R.string.shoot_address, required = true))
             addView(selectBox(addressValue) {
                 track(ctx.locationPicker(vm.shoot.value.address) { path ->
