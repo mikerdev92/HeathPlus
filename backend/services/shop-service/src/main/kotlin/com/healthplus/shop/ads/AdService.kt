@@ -89,7 +89,6 @@ class AdService(
     private val ads: AdRepository,
     private val notices: ShopNoticeRepository,
     private val finance: FinanceService,
-    private val bills: com.healthplus.shop.domain.BillRepository,
     private val queries: Queries,
     private val audit: Auditor,
     private val clock: Clock,
@@ -162,7 +161,7 @@ class AdService(
                 imageUrl = imageUrl,
             ),
         )
-        if (!req.byPoints && !kind.censorship) finance.issue(shopId, if (kind.isImage) BillKind.IMAGE_AD else BillKind.NOTICE_NEWS, price, SOURCE, a.id)
+        if (!req.byPoints && !kind.censorship) finance.issue(shopId, if (kind.isImage) BillKind.IMAGE_AD else BillKind.NOTICE_NEWS, price, SOURCE, a.id!!)
         audit.record(caller, "AD_REQUEST", "Ad", a.id, shopId, "${a.kind} ${a.classification} ${a.displayFrom}..${a.displayTo}")
         return a.view(today())
     }
@@ -233,10 +232,12 @@ class AdService(
     @Transactional
     fun payFromWallet(caller: Caller, shopId: Long, id: Long): AdView {
         val a = ads.findByIdAndShopId(id, shopId) ?: throw ApiException.notFound("Ad")
-        val bill = bills.findFirstByShopIdAndSourceTypeAndSourceIdOrderByIdDesc(shopId, SOURCE, id)
-            ?.takeIf { a.status == AdStatus.PAY_CONFIRM && it.status == com.healthplus.shop.domain.BillStatus.WAITING_PAYMENT }
+        val bill = (if (a.status == AdStatus.PAY_CONFIRM) finance.billOf(shopId, SOURCE, id) else null)
+            ?.takeIf { it.status == "WAITING_PAYMENT" }
             ?: throw ApiException.conflict("NOTHING_TO_PAY", "This ad has no bill waiting for payment")
-        finance.pay(caller, shopId, bill.billNo, com.healthplus.shop.domain.BillPayMethod.SHOP_WALLET)
+        finance.payFromWallet(caller, shopId, bill.number)
+        // Settled at once; finance-service's BILL_SETTLED event follows and finds nothing left to change.
+        onBillSettled(BillSettled(shopId, SOURCE, id))
         return a.view(today())
     }
 

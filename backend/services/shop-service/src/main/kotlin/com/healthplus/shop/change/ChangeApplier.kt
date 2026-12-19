@@ -6,7 +6,6 @@ import com.healthplus.shop.consign.ConsignmentService
 import com.healthplus.shop.consign.ConsignorBody
 import com.healthplus.shop.consign.ConsignorStatusBody
 import com.healthplus.shop.domain.ConsignRequestKind
-import com.healthplus.shop.media.FileService
 import com.healthplus.shop.order.CancelRequest
 import com.healthplus.shop.order.DeliveryFeeRequest
 import com.healthplus.shop.order.DeliveryInfoRequest
@@ -18,25 +17,9 @@ import com.healthplus.shop.order.OrderService
 import com.healthplus.shop.order.ProductsEditRequest
 import com.healthplus.shop.order.RejectReturnRequest
 import com.healthplus.shop.order.ReturnRequest
-import com.healthplus.shop.product.FeaturedRequest
-import com.healthplus.shop.product.HintsRequest
-import com.healthplus.shop.product.InventoryRequest
-import com.healthplus.shop.product.ListingDetailsRequest
-import com.healthplus.shop.product.ListingService
-import com.healthplus.shop.product.ListingTrashClassRequest
-import com.healthplus.shop.product.PriceRequest
-import com.healthplus.shop.product.ProductExtras
-import com.healthplus.shop.product.ProductExtrasService
-import com.healthplus.shop.product.TrashClassRequest
 import com.healthplus.shop.settings.DeliverySettingsBody
 import com.healthplus.shop.settings.RegionServiceBody
 import com.healthplus.shop.settings.ShopSettingsService
-import com.healthplus.shop.staff.PasswordRequest
-import com.healthplus.shop.staff.RoleRequest
-import com.healthplus.shop.staff.StaffCreateRequest
-import com.healthplus.shop.staff.StaffService
-import com.healthplus.shop.staff.StaffUpdateRequest
-import com.healthplus.shop.staff.StatusRequest
 import com.healthplus.shop.support.Caller
 import com.healthplus.shop.warehouse.ReasonBody
 import com.healthplus.shop.warehouse.WarehouseService
@@ -47,14 +30,11 @@ import org.springframework.stereotype.Component
 @Component
 class ChangeApplier(
     private val json: ObjectMapper,
-    @Lazy private val listings: ListingService,
-    @Lazy private val extras: ProductExtras,
-    @Lazy private val productExtras: ProductExtrasService,
-    @Lazy private val files: FileService,
+    @Lazy private val catalog: com.healthplus.shop.catalog.ProductCatalog,
     @Lazy private val orders: OrderService,
     @Lazy private val processing: OrderProcessingService,
     @Lazy private val settings: ShopSettingsService,
-    @Lazy private val staff: StaffService,
+    @Lazy private val staff: com.healthplus.shop.staff.StaffDirectory,
     @Lazy private val warehouse: WarehouseService,
     @Lazy private val consign: ConsignmentService,
 ) {
@@ -62,21 +42,14 @@ class ChangeApplier(
         val shopId = row.shopId
         val id = row.entityId
         when (row.kind) {
-            ChangeKind.LISTING_PRICE -> listings.setPrice(caller, shopId, id!!, body(row), true)
-            ChangeKind.LISTING_INVENTORY -> listings.setInventory(caller, shopId, id!!, body(row), true)
-            ChangeKind.LISTING_EDIT -> listings.saveDetails(caller, shopId, id!!, body(row), true)
-            ChangeKind.LISTING_TRASH -> listings.trash(caller, shopId, id!!, true)
-            ChangeKind.LISTING_RESTORE -> listings.restore(caller, shopId, id!!, true)
-            ChangeKind.LISTING_UNBAN -> listings.unban(caller, shopId, id!!, true)
-            ChangeKind.LISTING_DELETE -> listings.delete(caller, shopId, id!!, true)
-            ChangeKind.LISTING_FEATURED -> extras.setFeatured(caller, shopId, id!!, body<FeaturedRequest>(row).featured!!, true)
-            ChangeKind.LISTING_HINTS -> extras.setHints(caller, shopId, id!!, body<HintsRequest>(row).hints!!, true)
-            ChangeKind.LISTING_RESET -> extras.reset(caller, shopId, id!!, true)
-            ChangeKind.LISTING_PICTURE -> files.setPicture(caller, shopId, id!!, body<KeyBody>(row).key, true)
-            ChangeKind.LISTING_PICTURE_REMOVE -> files.removePicture(caller, shopId, id!!, body<KeyBody>(row).key!!, true)
-            ChangeKind.LISTING_TRASH_CLASS -> productExtras.setListingTrashClass(caller, shopId, id!!, body<ListingTrashClassRequest>(row).classId, true)
-            ChangeKind.TRASH_CLASS_SAVE -> productExtras.saveTrashClass(caller, shopId, id, body(row), true)
-            ChangeKind.TRASH_CLASS_DELETE -> productExtras.deleteTrashClass(caller, shopId, id!!, true)
+            // Listings and trash classes live in products-service: it runs the approved change.
+            ChangeKind.LISTING_PRICE, ChangeKind.LISTING_INVENTORY, ChangeKind.LISTING_EDIT, ChangeKind.LISTING_TRASH,
+            ChangeKind.LISTING_RESTORE, ChangeKind.LISTING_UNBAN, ChangeKind.LISTING_DELETE, ChangeKind.LISTING_FEATURED,
+            ChangeKind.LISTING_HINTS, ChangeKind.LISTING_RESET, ChangeKind.LISTING_PICTURE, ChangeKind.LISTING_PICTURE_REMOVE,
+            ChangeKind.LISTING_TRASH_CLASS, ChangeKind.TRASH_CLASS_SAVE, ChangeKind.TRASH_CLASS_DELETE ->
+                catalog.applyChange(com.healthplus.shop.catalog.ApplyProductChange(
+                    shopId, row.kind.name, id, row.payload?.let { json.readTree(it) }, caller.userId, caller.rolesHeader,
+                ))
             ChangeKind.ORDER_ACCEPT -> orders.accept(caller, shopId, id!!, true)
             ChangeKind.ORDER_AWAIT_SERVICE -> orders.awaitService(caller, shopId, id!!, true)
             ChangeKind.ORDER_ARRIVED -> orders.arrive(caller, shopId, id!!, true)
@@ -102,14 +75,12 @@ class ChangeApplier(
             ChangeKind.DELIVERY_SETTINGS -> settings.saveDelivery(caller, shopId, body(row), true)
             ChangeKind.REGION_SAVE -> settings.saveRegion(caller, shopId, id, body(row), true)
             ChangeKind.REGION_DELETE -> settings.deleteRegion(caller, shopId, id!!, true)
-            ChangeKind.STAFF_CREATE -> staff.create(caller, shopId, body(row), true)
-            ChangeKind.STAFF_UPDATE -> staff.update(caller, shopId, id!!, body(row), true)
-            ChangeKind.STAFF_DELETE -> staff.delete(caller, shopId, id!!, true)
-            ChangeKind.STAFF_PASSWORD -> staff.resetPassword(caller, shopId, id!!, body<PasswordRequest>(row).password, true)
-            ChangeKind.STAFF_STATUS -> staff.setStatus(caller, shopId, id!!, body<StatusRequest>(row).status!!, true)
-            ChangeKind.ROLE_CREATE -> staff.createRole(caller, shopId, body(row), true)
-            ChangeKind.ROLE_UPDATE -> staff.updateRole(caller, shopId, id!!, body(row), true)
-            ChangeKind.ROLE_DELETE -> staff.deleteRole(caller, shopId, id!!, true)
+            // Staff and roles live in staff-service: it runs the approved change.
+            ChangeKind.STAFF_CREATE, ChangeKind.STAFF_UPDATE, ChangeKind.STAFF_DELETE, ChangeKind.STAFF_PASSWORD,
+            ChangeKind.STAFF_STATUS, ChangeKind.ROLE_CREATE, ChangeKind.ROLE_UPDATE, ChangeKind.ROLE_DELETE ->
+                staff.applyChange(com.healthplus.shop.staff.ApplyChangeDto(
+                    shopId, row.kind.name, id, row.payload?.let { json.readTree(it) }, caller.userId, caller.rolesHeader,
+                ))
             ChangeKind.RECEIPT_VERIFY -> warehouse.verify(caller, shopId, id!!, true)
             ChangeKind.RECEIPT_REJECT -> warehouse.reject(caller, shopId, id!!, body<ReasonBody>(row).reason, true)
             ChangeKind.RETURN_RESTOCK -> warehouse.restock(caller, shopId, id!!, body<ReasonBody>(row).reason, true)
@@ -129,6 +100,5 @@ class ChangeApplier(
     private fun kindOf(row: ShopChangeRequest): ConsignRequestKind =
         json.readTree(row.payload ?: "{}").path("kind").asText("INVENTORY").let { ConsignRequestKind.valueOf(it) }
 
-    private data class KeyBody(val key: String? = null)
     private data class DelivererBody(val delivererId: Long? = null)
 }

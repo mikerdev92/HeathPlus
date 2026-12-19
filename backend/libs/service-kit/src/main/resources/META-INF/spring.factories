@@ -1,0 +1,2 @@
+# Spring Boot 2.6 registers auto-configurations here.
+org.springframework.boot.autoconfigure.EnableAutoConfiguration=com.healthplus.kit.KitAutoConfiguration

@@ -2,11 +2,11 @@ package com.healthplus.shop
 
 import com.fasterxml.jackson.databind.JsonNode
 import com.fasterxml.jackson.databind.ObjectMapper
-import com.healthplus.shop.domain.BuiltinRole
+import com.healthplus.kit.access.BuiltinRole
 import com.healthplus.shop.shop.UserClient
 import com.healthplus.shop.shop.UserDto
-import com.healthplus.shop.staff.Permissions
-import com.healthplus.shop.staff.StaffRules
+import com.healthplus.kit.access.Permissions
+import com.healthplus.kit.access.StaffRules
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.mockito.ArgumentMatchers.anyLong
@@ -97,8 +97,8 @@ class StaffAccessTests {
         // As the shop: orders yes (both roles), wallet only the cashier, employees neither.
         call(HttpMethod.GET, "/api/shop/orders", deliverer, shop).andExpect { status { isOk() } }
         call(HttpMethod.GET, "/api/shop/me", deliverer, shop).andExpect { status { isOk() }; jsonPath("$.data.id") { value(shop) } }
-        call(HttpMethod.GET, "/api/shop/wallet", deliverer, shop).andExpect { status { isForbidden() }; jsonPath("$.error.code") { value("PERMISSION_DENIED") } }
-        call(HttpMethod.GET, "/api/shop/wallet", cashier, shop).andExpect { status { isOk() } }
+        mvc.shopAccess(deliverer, shop, HttpMethod.GET, "/wallet").andExpect { status { isForbidden() }; jsonPath("$.error.code") { value("PERMISSION_DENIED") } }
+        mvc.shopAccess(cashier, shop, HttpMethod.GET, "/wallet").andExpect { status { isOk() } }
         call(HttpMethod.GET, "/api/shop/employees", cashier, shop).andExpect { status { isForbidden() } }
         call(HttpMethod.POST, "/api/shop/roles", cashier, shop, mapOf("name" to "Boss", "permissions" to Permissions.ALL)).andExpect { status { isForbidden() } }
         // Not their shop / not staff at all.
@@ -110,7 +110,7 @@ class StaffAccessTests {
         // Banned: the role is gone at once.
         call(HttpMethod.PATCH, "/api/shop/staff/$cashierId/status", owner, body = mapOf("status" to "DISABLED")).andExpect { status { isOk() } }
         assertEquals(0, call(HttpMethod.GET, "/api/shop/me/roles", cashier).data().size())
-        call(HttpMethod.GET, "/api/shop/wallet", cashier, shop).andExpect { status { isForbidden() } }
+        mvc.shopAccess(cashier, shop, HttpMethod.GET, "/wallet").andExpect { status { isForbidden() } }
     }
 
     @Test
@@ -132,7 +132,7 @@ class StaffAccessTests {
     }
 
     @Test
-    fun `admin sees each user's shop and a renamed Net ID keeps the staff role`() {
+    fun `admin sees each user's shop and staff`() {
         netIds[cashier] = "Cash.Li"
         val shop = call(HttpMethod.GET, "/api/shop/me", owner).data()["id"].asLong()
         hire("cash.li", BuiltinRole.CASHIER)
@@ -153,15 +153,8 @@ class StaffAccessTests {
         assertEquals(listOf("cash.li"), people["staffNetIds"].map { it.asText() })
         call(HttpMethod.GET, "/api/admin/shops/user-links?userIds=$owner", cashier).andExpect { status { isForbidden() } }
 
-        assertEquals(1, call(HttpMethod.GET, "/api/shop/me/roles", cashier).data().size())
-        call(HttpMethod.PUT, "/internal/staff/net-id", 0, body = mapOf("userId" to cashier, "from" to "Cash.Li", "to" to "Cash.New"))
-            .andExpect { status { isOk() } }
-        netIds[cashier] = "cash.new" // user-service now returns the new Net ID
-        assertEquals(1, call(HttpMethod.GET, "/api/shop/me/roles", cashier).data().size())
+        // A renamed Net ID: staff-service renames the staff record (its own tests); the admin page then shows the new one.
+        jdbc.update("UPDATE staff SET username = 'cash.new' WHERE username = 'cash.li'")
         assertEquals("cash.new", call(HttpMethod.GET, "/api/admin/shops/$shop/people", 1, roles = "ADMIN").data()["staffNetIds"][0].asText())
-
-        hire("del.wang", BuiltinRole.DELIVERER, "DELIVERER")
-        call(HttpMethod.PUT, "/internal/staff/net-id", 0, body = mapOf("userId" to cashier, "from" to "cash.new", "to" to "del.wang"))
-            .andExpect { status { isConflict() }; jsonPath("$.error.code") { value("NET_ID_TAKEN") } }
     }
 }

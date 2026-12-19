@@ -8,17 +8,6 @@ import org.springframework.data.jpa.repository.Query
 import org.springframework.data.repository.query.Param
 import java.time.LocalDate
 
-interface BillRepository : JpaRepository<Bill, Long>, JpaSpecificationExecutor<Bill> {
-    fun findByBillNoAndShopId(billNo: String, shopId: Long): Bill?
-    fun findByBillNo(billNo: String): Bill?
-    fun findFirstByShopIdAndSourceTypeAndSourceIdOrderByIdDesc(shopId: Long, sourceType: String, sourceId: Long): Bill?
-
-    @Query("select b.status as key, count(b) as count from Bill b where b.shopId = :shopId group by b.status")
-    fun countByStatus(@Param("shopId") shopId: Long): List<KeyCount>
-}
-
-interface DepositRepository : JpaRepository<WalletDeposit, Long>, JpaSpecificationExecutor<WalletDeposit>
-
 interface LowestRequestRepository : JpaRepository<LowestRequest, Long>, JpaSpecificationExecutor<LowestRequest>
 
 interface MinPriceRequestRepository : JpaRepository<MinPriceRequest, Long>, JpaSpecificationExecutor<MinPriceRequest> {

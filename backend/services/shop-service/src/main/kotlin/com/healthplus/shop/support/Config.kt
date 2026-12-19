@@ -16,13 +16,7 @@ import java.util.concurrent.ThreadPoolExecutor
 @Configuration
 class ShopConfig(
     private val callerResolver: CallerArgumentResolver,
-    // Lazy: the interceptor needs beans that need Web MVC itself (Feign), which would be a cycle.
-    @org.springframework.context.annotation.Lazy private val staffAccess: com.healthplus.shop.staff.StaffAccessInterceptor,
 ) : WebMvcConfigurer {
-
-    override fun addInterceptors(registry: org.springframework.web.servlet.config.annotation.InterceptorRegistry) {
-        registry.addInterceptor(staffAccess).addPathPatterns("/api/shop/**")
-    }
 
     override fun addArgumentResolvers(resolvers: MutableList<HandlerMethodArgumentResolver>) {
         resolvers += callerResolver

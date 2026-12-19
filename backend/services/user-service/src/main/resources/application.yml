@@ -58,4 +58,5 @@ healthplus:
   # Internal APIs told about a Net ID change (sign-in and shop staff links).
   services:
     auth-service: ${AUTH_SERVICE_URL:http://localhost:8081}
-    shop-service: ${SHOP_SERVICE_URL:http://localhost:8084}
+    # Staff records follow a Net ID change (staff-service).
+    staff-service: ${STAFF_SERVICE_URL:http://localhost:8086}

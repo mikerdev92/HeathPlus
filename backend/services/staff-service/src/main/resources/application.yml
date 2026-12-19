@@ -1,0 +1,80 @@
+server:
+  port: 8086
+  shutdown: graceful
+  tomcat:
+    threads:
+      max: ${TOMCAT_MAX_THREADS:200}
+      min-spare: ${TOMCAT_MIN_SPARE_THREADS:10}
+
+spring:
+  application:
+    name: staff-service
+  profiles:
+    default: dev
+  datasource:
+    # Oracle: one schema (user) per service.
+    url: jdbc:oracle:thin:@//${DB_HOST:localhost}:${DB_PORT:1521}/${DB_SERVICE:FREEPDB1}
+    username: ${DB_USER:healthplus_staff}
+    password: ${DB_PASSWORD:}
+    hikari:
+      maximum-pool-size: ${DB_POOL_MAX:20}
+      minimum-idle: ${DB_POOL_MIN_IDLE:5}
+      connection-timeout: 5000
+      max-lifetime: 1800000
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: ${JPA_DDL_AUTO:none}
+    properties:
+      hibernate:
+        jdbc:
+          # TIMESTAMP columns hold UTC whatever the JVM's zone (the seeder writes UTC too).
+          time_zone: UTC
+  flyway:
+    enabled: true
+  redis:
+    host: ${REDIS_HOST:localhost}
+    port: ${REDIS_PORT:6379}
+    password: ${REDIS_PASSWORD:}
+    ssl: ${REDIS_SSL:false}
+    timeout: 2000
+  cache:
+    type: redis
+    redis:
+      # Memberships and shop look-ups: short, and every staff change evicts.
+      time-to-live: 60s
+      key-prefix: "staff:"
+
+feign:
+  client:
+    config:
+      default:
+        connect-timeout: 2000
+        read-timeout: 5000
+
+healthplus:
+  services:
+    shop-service: ${SHOP_SERVICE_URL:http://localhost:8084}
+    user-service: ${USER_SERVICE_URL:http://localhost:8082}
+  shop:
+    changes:
+      # Staff and role changes wait for the Administration Department's approval.
+      gate: ${SHOP_CHANGES_GATE:true}
+  # Audit entries are written with each change and sent to the audit log afterwards; this is how often the ones
+  # that could not be sent are retried.
+  outbox:
+    enabled: true
+    interval-ms: 5000
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus,metrics
+  endpoint:
+    health:
+      probes:
+        enabled: true
+  metrics:
+    tags:
+      application: staff-service

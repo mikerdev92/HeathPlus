@@ -12,7 +12,7 @@ import com.healthplus.shop.domain.PaymentMethod
 import com.healthplus.shop.history.HistoryType
 import com.healthplus.shop.shop.UserClient
 import com.healthplus.shop.shop.UserDto
-import com.healthplus.shop.staff.Permissions
+import com.healthplus.kit.access.Permissions
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.mockito.ArgumentMatchers.anyLong
@@ -202,7 +202,10 @@ class PermissionMatrixTests {
         return shop
     }
 
-    private fun status(shop: Long, p: Probe): Int = call(p.method, "/api/shop" + p.path, member, shop, p.body).andReturn().response.status
+    private fun status(shop: Long, p: Probe): Int =
+        // Finance pages are finance-service's: what matters here is what shop-service tells it.
+        if (FinancePaths.owns(p.path)) mvc.shopAccess(member, shop, p.method, p.path).andReturn().response.status
+        else call(p.method, "/api/shop" + p.path, member, shop, p.body).andReturn().response.status
 
     @Test
     fun `every permission opens its own feature and nothing else opens it`() {
@@ -270,7 +273,7 @@ class PermissionMatrixTests {
         grant("AD_WALLET")
         call(HttpMethod.DELETE, "/api/shop/ads/999999", member, shop).andExpect { status { isForbidden() } }
         call(HttpMethod.POST, "/api/shop/ads/999999/pay-wallet", member, shop).andExpect { status { isNotFound() } }
-        call(HttpMethod.GET, "/api/shop/wallet", member, shop).andExpect { status { isOk() } }
+        mvc.shopAccess(member, shop, HttpMethod.GET, "/wallet").andExpect { status { isOk() } }
 
         // Region services: adding needs region settings; region shipping alone cannot.
         grant("DELIVERY_REGION_SHIPPING")

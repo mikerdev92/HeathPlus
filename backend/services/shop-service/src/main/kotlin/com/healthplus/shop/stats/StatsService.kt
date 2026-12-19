@@ -124,6 +124,7 @@ class StatsService(
     private val shops: ShopRepository,
     private val products: ProductRepository,
     private val clock: Clock,
+    private val staff: com.healthplus.shop.staff.StaffDirectory,
 ) {
     // ---- Rounds and slots ----
 
@@ -333,9 +334,10 @@ class StatsService(
     @Transactional(readOnly = true)
     fun deliveries(shopId: Long, range: SummaryRange, zone: ZoneId): DeliveryStatsView {
         val (cur, _) = rounds(range, now(zone).toLocalDate())
-        val people = jdbc.query("SELECT id, name, phones, affiliation FROM staff WHERE shop_id = ? AND kind = 'DELIVERER'", { rs, _ ->
-            Triple(rs.getLong(1), rs.getString(2), rs.getString(3).csv().firstOrNull().orEmpty()) to DelivererAffiliation.valueOf(rs.getString(4))
-        }, shopId).associateBy { it.first.first }
+        // Deliverers live in staff-service.
+        val people = staff.ofShop(shopId).filter { it.kind == "DELIVERER" }.map {
+            Triple(it.id, it.name, it.phones.firstOrNull().orEmpty()) to (it.affiliation?.let(DelivererAffiliation::valueOf) ?: DelivererAffiliation.SHOP)
+        }.associateBy { it.first.first }
         val rows = orders(shopId, cur.start, cur.end, zone).filter { it.delivererId != null && it.delivererId in people }
         val records = rows.groupBy { it.delivererId!! to local(it.created, zone).toLocalDate() }.map { (key, list) ->
             val aff = people.getValue(key.first).second
@@ -373,16 +375,18 @@ class StatsService(
             var lookOk = 0; var lookFail = 0; var minutes = 0; var refunds = 0; var seconds = 0; var packages = 0; var checkOk = 0; var checkFail = 0
         }
         val sums = LinkedHashMap<Long, Sum>()
+        val names = staff.ofShop(shopId).associate { it.id to it.name }
         jdbc.query(
-            "SELECT w.staff_id, s.name, w.reviews, w.inventory, w.products, w.kinds, w.look_success, w.look_fail, w.work_minutes, w.refunds, w.used_seconds, " +
-                "w.packages, w.check_success, w.check_fail FROM staff_daily_work w JOIN staff s ON s.id = w.staff_id " +
+            "SELECT w.staff_id, w.reviews, w.inventory, w.products, w.kinds, w.look_success, w.look_fail, w.work_minutes, w.refunds, w.used_seconds, " +
+                "w.packages, w.check_success, w.check_fail FROM staff_daily_work w " +
                 "WHERE w.shop_id = ? AND w.day BETWEEN ? AND ?",
             { rs, _ ->
-                val s = sums.getOrPut(rs.getLong(1)) { Sum(rs.getString(2)) }
-                s.reviews += rs.getInt(3); s.inventory += rs.getInt(4); s.products += rs.getInt(5)
-                rs.getString(6).csv().forEach { k -> runCatching { ProductKind.valueOf(k) }.getOrNull()?.let(s.kinds::add) }
-                s.lookOk += rs.getInt(7); s.lookFail += rs.getInt(8); s.minutes += rs.getInt(9); s.refunds += rs.getInt(10); s.seconds += rs.getInt(11)
-                s.packages += rs.getInt(12); s.checkOk += rs.getInt(13); s.checkFail += rs.getInt(14)
+                val name = names[rs.getLong(1)] ?: return@query
+                val s = sums.getOrPut(rs.getLong(1)) { Sum(name) }
+                s.reviews += rs.getInt(2); s.inventory += rs.getInt(3); s.products += rs.getInt(4)
+                rs.getString(5).csv().forEach { k -> runCatching { ProductKind.valueOf(k) }.getOrNull()?.let(s.kinds::add) }
+                s.lookOk += rs.getInt(6); s.lookFail += rs.getInt(7); s.minutes += rs.getInt(8); s.refunds += rs.getInt(9); s.seconds += rs.getInt(10)
+                s.packages += rs.getInt(11); s.checkOk += rs.getInt(12); s.checkFail += rs.getInt(13)
             },
             shopId, java.sql.Date.valueOf(cur.start), java.sql.Date.valueOf(cur.end),
         )

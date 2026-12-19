@@ -111,6 +111,9 @@ var services = [
   { name: 'user-service', dbUser: 'healthplus_users', internal: true }
   { name: 'notice-service', dbUser: 'healthplus_notices', internal: true }
   { name: 'shop-service', dbUser: 'healthplus_shop', internal: true }
+  { name: 'finance-service', dbUser: 'healthplus_finance', internal: true }
+  { name: 'staff-service', dbUser: 'healthplus_staff', internal: true }
+  { name: 'products-service', dbUser: 'healthplus_products', internal: true }
 ]
 var appHost = {
   gateway: 'app-${name}-gateway.azurewebsites.net'
@@ -118,6 +121,9 @@ var appHost = {
   user: 'app-${name}-user-service.azurewebsites.net'
   notice: 'app-${name}-notice-service.azurewebsites.net'
   shop: 'app-${name}-shop-service.azurewebsites.net'
+  finance: 'app-${name}-finance-service.azurewebsites.net'
+  staff: 'app-${name}-staff-service.azurewebsites.net'
+  products: 'app-${name}-products-service.azurewebsites.net'
 }
 var kvRef = '@Microsoft.KeyVault(VaultName=kv-${name};SecretName='
 
@@ -137,6 +143,9 @@ var commonSettings = [
   { name: 'USER_SERVICE_URL', value: 'https://${appHost.user}' }
   { name: 'NOTICE_SERVICE_URL', value: 'https://${appHost.notice}' }
   { name: 'SHOP_SERVICE_URL', value: 'https://${appHost.shop}' }
+  { name: 'FINANCE_SERVICE_URL', value: 'https://${appHost.finance}' }
+  { name: 'STAFF_SERVICE_URL', value: 'https://${appHost.staff}' }
+  { name: 'PRODUCTS_SERVICE_URL', value: 'https://${appHost.products}' }
 ]
 var dbSettings = [
   { name: 'DB_HOST', value: oracleHost }

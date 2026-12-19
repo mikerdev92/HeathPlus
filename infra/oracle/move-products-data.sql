@@ -1,0 +1,57 @@
+-- Copies products and everything that belongs to them from shop-service's schema to products-service's, once, when
+-- products-service is first deployed on a database that already has shop data. Run as SYS after products-service has
+-- started once (its Flyway migration creates the tables) and before anyone uses it:
+--   sqlplus / as sysdba, then ALTER SESSION SET CONTAINER = FREEPDB1; @infra/oracle/move-products-data.sql
+-- Ids are kept, so orders, reviews, receipts and shop-service's read copy still point at the same products.
+-- shop-service keeps its tables as the read copy that products-service updates from here on.
+-- It refuses to run if products-service already has data. Local development does not need it: seed.ps1 fills both.
+WHENEVER SQLERROR EXIT FAILURE ROLLBACK
+SET SERVEROUTPUT ON
+DECLARE
+    n NUMBER;
+BEGIN
+    SELECT COUNT(*) INTO n FROM healthplus_products.products;
+    IF n > 0 THEN
+        RAISE_APPLICATION_ERROR(-20001, 'healthplus_products already has data; nothing copied');
+    END IF;
+    INSERT INTO healthplus_products.trash_classes (id, shop_id, name, days)
+        SELECT id, shop_id, name, days FROM healthplus_shop.trash_classes;
+    DBMS_OUTPUT.PUT_LINE('Copied ' || SQL%ROWCOUNT || ' trash_classes');
+    INSERT INTO healthplus_products.products (id, shop_id, product_no, name, description, kind, image_url, review_status, listing_status, price, min_price, stock, sales, inventory_id, currency, price_no, price_approval_no, price_approval_date, additional_info, recommended, no_duplication, collateral_date, min_buy_count, search_words, ban_reason, reject_reason, scheduled_shipment, submitted_at, approved_at, created_at, updated_at, version, cost_price, trash_class_id, duplicated_from, consignor_id, hints, edit_backup, edit_backup_at)
+        SELECT id, shop_id, product_no, name, description, kind, image_url, review_status, listing_status, price, min_price, stock, sales, inventory_id, currency, price_no, price_approval_no, price_approval_date, additional_info, recommended, no_duplication, collateral_date, min_buy_count, search_words, ban_reason, reject_reason, scheduled_shipment, submitted_at, approved_at, created_at, updated_at, version, cost_price, trash_class_id, duplicated_from, consignor_id, hints, edit_backup, edit_backup_at FROM healthplus_shop.products;
+    DBMS_OUTPUT.PUT_LINE('Copied ' || SQL%ROWCOUNT || ' products');
+    INSERT INTO healthplus_products.product_variants (id, product_id, spec, swatch, price, stock, position, inventory_id, image_url)
+        SELECT id, product_id, spec, swatch, price, stock, position, inventory_id, image_url FROM healthplus_shop.product_variants;
+    DBMS_OUTPUT.PUT_LINE('Copied ' || SQL%ROWCOUNT || ' product_variants');
+    INSERT INTO healthplus_products.product_images (id, product_id, media_key, position)
+        SELECT id, product_id, media_key, position FROM healthplus_shop.product_images;
+    DBMS_OUTPUT.PUT_LINE('Copied ' || SQL%ROWCOUNT || ' product_images');
+    INSERT INTO healthplus_products.inventory_changes (id, shop_id, product_id, before_qty, after_qty, reason, note, created_at)
+        SELECT id, shop_id, product_id, before_qty, after_qty, reason, note, created_at FROM healthplus_shop.inventory_changes;
+    DBMS_OUTPUT.PUT_LINE('Copied ' || SQL%ROWCOUNT || ' inventory_changes');
+    INSERT INTO healthplus_products.price_changes (id, shop_id, product_id, before_price, after_price, reason, note, created_at, kind)
+        SELECT id, shop_id, product_id, before_price, after_price, reason, note, created_at, kind FROM healthplus_shop.price_changes;
+    DBMS_OUTPUT.PUT_LINE('Copied ' || SQL%ROWCOUNT || ' price_changes');
+    INSERT INTO healthplus_products.min_price_requests (id, shop_id, product_id, price, status, reason, reject_reason, requested_at, version)
+        SELECT id, shop_id, product_id, price, status, reason, reject_reason, requested_at, version FROM healthplus_shop.min_price_requests;
+    DBMS_OUTPUT.PUT_LINE('Copied ' || SQL%ROWCOUNT || ' min_price_requests');
+    INSERT INTO healthplus_products.photo_requests (id, shop_id, request_no, status, kind, product_count, quantity, address, building, way, note, contact, expected_date, requested_at, version)
+        SELECT id, shop_id, request_no, status, kind, product_count, quantity, address, building, way, note, contact, expected_date, requested_at, version FROM healthplus_shop.photo_requests;
+    DBMS_OUTPUT.PUT_LINE('Copied ' || SQL%ROWCOUNT || ' photo_requests');
+    -- The shop's own Other-class trash period, where it is not the default 30 days.
+    INSERT INTO healthplus_products.trash_settings (shop_id, other_days)
+        SELECT id, trash_other_days FROM healthplus_shop.shops WHERE trash_other_days IS NOT NULL AND trash_other_days <> 30;
+    DBMS_OUTPUT.PUT_LINE('Copied ' || SQL%ROWCOUNT || ' trash settings');
+    COMMIT;
+END;
+/
+-- New ids continue after the copied ones.
+ALTER TABLE healthplus_products.trash_classes MODIFY id GENERATED BY DEFAULT AS IDENTITY (START WITH LIMIT VALUE);
+ALTER TABLE healthplus_products.products MODIFY id GENERATED BY DEFAULT AS IDENTITY (START WITH LIMIT VALUE);
+ALTER TABLE healthplus_products.product_variants MODIFY id GENERATED BY DEFAULT AS IDENTITY (START WITH LIMIT VALUE);
+ALTER TABLE healthplus_products.product_images MODIFY id GENERATED BY DEFAULT AS IDENTITY (START WITH LIMIT VALUE);
+ALTER TABLE healthplus_products.inventory_changes MODIFY id GENERATED BY DEFAULT AS IDENTITY (START WITH LIMIT VALUE);
+ALTER TABLE healthplus_products.price_changes MODIFY id GENERATED BY DEFAULT AS IDENTITY (START WITH LIMIT VALUE);
+ALTER TABLE healthplus_products.min_price_requests MODIFY id GENERATED BY DEFAULT AS IDENTITY (START WITH LIMIT VALUE);
+ALTER TABLE healthplus_products.photo_requests MODIFY id GENERATED BY DEFAULT AS IDENTITY (START WITH LIMIT VALUE);
+EXIT;

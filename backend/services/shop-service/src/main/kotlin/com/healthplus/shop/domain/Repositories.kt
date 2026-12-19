@@ -168,30 +168,6 @@ interface ProductQuestionRepository : JpaRepository<ProductQuestion, Long>, JpaS
     fun countByReview(review: MessageReview): Long
 }
 
-interface ShopRoleRepository : JpaRepository<ShopRole, Long> {
-    fun findByShopIdOrderByRoleNo(shopId: Long): List<ShopRole>
-    fun findByShopIdAndRoleNo(shopId: Long, roleNo: Long): ShopRole?
-    fun existsByShopIdAndNameIgnoreCase(shopId: Long, name: String): Boolean
-}
-
-interface StaffRepository : JpaRepository<Staff, Long>, JpaSpecificationExecutor<Staff> {
-    fun findByIdAndShopId(id: Long, shopId: Long): Staff?
-    fun existsByUsernameIgnoreCase(username: String): Boolean
-    fun findByUsernameIgnoreCase(username: String): List<Staff>
-    fun findByShopId(shopId: Long): List<Staff>
-
-    @Query("select s from Staff s where lower(s.username) in :usernames")
-    fun findByUsernamesIgnoreCase(@Param("usernames") usernames: Collection<String>): List<Staff>
-
-    @Query("select s.roleNo as key, count(s) as count from Staff s where s.shopId = :shopId group by s.roleNo")
-    fun countByRole(@Param("shopId") shopId: Long): List<RoleCount>
-}
-
-interface RoleCount {
-    val key: Long
-    val count: Long
-}
-
 interface ThreadRepository : JpaRepository<SuggestionThread, Long>, JpaSpecificationExecutor<SuggestionThread> {
     fun findByIdAndShopId(id: Long, shopId: Long): SuggestionThread?
 }

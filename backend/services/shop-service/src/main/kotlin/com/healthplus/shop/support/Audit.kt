@@ -22,8 +22,10 @@ data class AuditEvent(
 
 @Component
 class Auditor(private val events: ApplicationEventPublisher) {
-    fun record(actor: Caller, action: String, entityType: String, entityId: Any?, shopId: Long?, detail: String? = null) =
-        events.publishEvent(AuditEvent(actor, action, entityType, entityId, shopId, detail?.take(1000)))
+    fun record(actor: Caller, action: String, entityType: String, entityId: Any?, shopId: Long?, detail: String? = null, eventId: String? = null) =
+        events.publishEvent(
+            AuditEvent(actor, action, entityType, entityId, shopId, detail?.take(1000)).let { if (eventId != null) it.copy(eventId = eventId) else it },
+        )
 }
 
 /**

@@ -54,7 +54,7 @@ import kotlin.test.assertTrue
 
 /** Tables of V3 that point at shops, products or staff: emptied first. */
 val FEATURE_TABLES = listOf(
-    "product_images", "bills", "wallet_deposits", "lowest_requests", "min_price_requests", "photo_requests", "trash_classes", "ads", "shop_notices",
+    "product_images", "lowest_requests", "min_price_requests", "photo_requests", "trash_classes", "ads", "shop_notices",
     "classification_products", "shop_classifications", "bundle_items", "bundles", "preferentials", "price_reductions", "score_entries",
     "delivery_settings", "delivery_regions", "management_info", "product_daily_visits", "product_hourly_visits", "search_words",
     "staff_daily_work", "shop_hourly_visits", "shop_change_requests",
@@ -116,219 +116,40 @@ class ShopApiTests {
         return id
     }
 
+    /** A paid order of the owner's shop for [productId] (2 × ¥59). */
+    private fun paidOrder(no: String, productId: Long = approvedListing()): Long {
+        val p = products.findById(productId).get()
+        val o = Order(
+            shopId = shopId(), orderNo = no, status = OrderStatus.PAID, clientName = "Zhang San", contactName = "Zhang San",
+            contactPhone = "19700000001", address = "1 Nanjing Road, Shanghai", paymentMethod = PaymentMethod.ALIPAY, paid = true,
+            deliveryMethod = DeliveryMethod.EXPRESS, salesPrice = BigDecimal("118.00"), itemCount = 2,
+            deliveryRequestAt = Instant.now().plus(Duration.ofDays(1)),
+        )
+        o.items += OrderItem(productId, p.productNo, p.name, ProductKind.VITAMIN, p.inventoryId, 2, BigDecimal("59.00"))
+        o.events += OrderEvent(OrderEventType.CREATED)
+        return orders.save(o).id!!
+    }
+
     // ---- tests ----
 
     @Test
-    fun `a new user gets a shop named after their profile, with the built-in roles`() {
+    fun `a new user gets a shop named after their profile`() {
         call(HttpMethod.GET, "/api/shop/me").andExpect {
             status { isOk() }
             jsonPath("$.data.name") { value("Li Wei's shop") }
             jsonPath("$.data.productsCurrent") { value(0) }
         }
-        call(HttpMethod.GET, "/api/shop/roles").andExpect { jsonPath("$.data.length()") { value(6) }; jsonPath("$.data[0].builtIn") { value("MANAGER") } }
+        // Its built-in roles are staff-service's (StaffTests).
         assertEquals(1, shops.count())
     }
 
     @Test
-    fun `under review can change price and inventory and move to trash`() {
-        shopId()
-        val id = call(HttpMethod.POST, "/api/shop/submissions", body = mapOf(
-            "name" to "Draft vitamin", "kind" to "VITAMIN", "currency" to "RMB", "price" to "39.00", "stock" to 10,
-        )).andExpect { status { isCreated() } }.data()["id"].asLong()
-        call(HttpMethod.PATCH, "/api/shop/submissions/$id/price", body = mapOf(
-            "price" to "45.00", "priceNumber" to "PN-1", "priceApprovalNumber" to "PA-9", "priceApprovalDate" to "2026-03-01",
-        )).andExpect {
-            status { isOk() }
-            jsonPath("$.data.price") { value(45.0) }
-            jsonPath("$.data.priceNumber") { value("PN-1") }
-            jsonPath("$.data.approvalNumber") { value("PA-9") }
-            jsonPath("$.data.priceApprovalDate") { value("2026-03-01") }
-        }
-        call(HttpMethod.PATCH, "/api/shop/submissions/$id/inventory", body = mapOf("stock" to 8, "reason" to "Count"))
-            .andExpect { status { isOk() }; jsonPath("$.data.stock") { value(8) } }
-        call(HttpMethod.POST, "/api/shop/submissions/$id/trash").andExpect { jsonPath("$.data.reviewStatus") { value("TRASH") } }
-        call(HttpMethod.POST, "/api/shop/submissions/$id/restore").andExpect { jsonPath("$.data.reviewStatus") { value("DRAFT") } }
-        call(HttpMethod.POST, "/api/shop/submissions/$id/submit").andExpect { jsonPath("$.data.reviewStatus") { value("REVIEWING") } }
-    }
-
-    @Test
-    fun `product lifecycle - review, approve, price, inventory, history, trash, delete`() {
-        val id = approvedListing()
-        call(HttpMethod.GET, "/api/shop/listings").andExpect {
-            jsonPath("$.data.page.total") { value(1) }
-            jsonPath("$.data.counts.ALL") { value(1) }
-            jsonPath("$.data.counts.SELLING") { value(1) }
-            jsonPath("$.data.page.items[0].stock") { value(20) }
-        }
-        call(HttpMethod.PATCH, "/api/shop/listings/$id/price", body = mapOf(
-            "price" to "49.50", "priceNumber" to "PN-2", "priceApprovalNumber" to "PA-8", "priceApprovalDate" to "2026-04-15",
-        )).andExpect {
-            status { isOk() }
-            jsonPath("$.data.price") { value(49.5) }
-            jsonPath("$.data.priceNumber") { value("PN-2") }
-            jsonPath("$.data.approvalNumber") { value("PA-8") }
-            jsonPath("$.data.priceApprovalDate") { value("2026-04-15") }
-        }
-        call(HttpMethod.PATCH, "/api/shop/listings/$id/inventory", body = mapOf("stock" to 0, "reason" to "Stock count")).andExpect { status { isOk() } }
-        // A reason is required for inventory changes.
-        call(HttpMethod.PATCH, "/api/shop/listings/$id/inventory", body = mapOf("stock" to 3, "reason" to "")).andExpect { status { isBadRequest() } }
-
-        call(HttpMethod.GET, "/api/shop/listings?outOfStock=true").andExpect { jsonPath("$.data.page.total") { value(1) } }
-        call(HttpMethod.GET, "/api/shop/listings/$id/inventory-history").andExpect {
-            jsonPath("$.data.entries.total") { value(2) }
-            jsonPath("$.data.entries.items[0].reason") { value("INVENTORY_UPGRADE") }
-            jsonPath("$.data.inboundReturn") { value(20) }
-            jsonPath("$.data.current") { value(0) }
-        }
-        call(HttpMethod.GET, "/api/shop/listings/$id/price-history").andExpect {
-            jsonPath("$.data.entries.total") { value(1) }
-            jsonPath("$.data.lowered") { value(1) }
-        }
-        // Delete only from Trash.
-        call(HttpMethod.DELETE, "/api/shop/listings/$id").andExpect { status { isConflict() }; jsonPath("$.error.code") { value("NOT_IN_TRASH") } }
-        call(HttpMethod.POST, "/api/shop/listings/$id/trash").andExpect { status { isOk() } }
-        call(HttpMethod.GET, "/api/shop/listings").andExpect { jsonPath("$.data.counts.ALL") { value(0) }; jsonPath("$.data.counts.TRASH") { value(1) } }
-        call(HttpMethod.DELETE, "/api/shop/listings/$id").andExpect { status { isOk() } }
-        assertEquals(0, products.count())
-    }
-
-    @Test
-    fun `a banned listing can be put back on sale`() {
-        val id = approvedListing()
-        call(HttpMethod.POST, "/api/shop/listings/$id/unban").andExpect {
-            status { isConflict() }
-            jsonPath("$.error.code") { value("NOT_BANNED") }
-        }
-        call(HttpMethod.POST, "/api/admin/products/$id/ban", 1, "OPERATOR", body = mapOf("reason" to "Unsafe claim"))
-            .andExpect { status { isOk() }; jsonPath("$.data.listingStatus") { value("BANNED") } }
-        call(HttpMethod.POST, "/api/shop/listings/$id/unban").andExpect {
-            status { isOk() }
-            jsonPath("$.data.listingStatus") { value("SELLING") }
-        }
-        call(HttpMethod.GET, "/api/shop/listings/$id").andExpect {
-            jsonPath("$.data.product.listingStatus") { value("SELLING") }
-        }
-    }
-
-    @Test
-    fun `each option of a listing has its own unique inventory id`() {
-        val id = approvedListing()
-        val p = products.findWithVariants(listOf(id)).first()
-        p.variants.add(com.healthplus.shop.domain.ProductVariant("60 tablets", price = BigDecimal("29.00"), stock = 5, position = 0, inventoryId = "INV-OPT-60"))
-        p.variants.add(com.healthplus.shop.domain.ProductVariant("120 tablets", price = BigDecimal("49.00"), stock = 3, position = 1, inventoryId = "INV-OPT-120"))
-        products.save(p)
-        val body = call(HttpMethod.GET, "/api/shop/listings/$id").andExpect {
-            jsonPath("$.data.product.variants[0].inventoryId") { value("INV-OPT-60") }
-            jsonPath("$.data.product.variants[1].inventoryId") { value("INV-OPT-120") }
-        }.data()
-        val productInv = body["product"]["inventoryId"].asText()
-        val a = body["product"]["variants"][0]["inventoryId"].asText()
-        val b = body["product"]["variants"][1]["inventoryId"].asText()
-        assertTrue(a != b)
-        assertTrue(a != productInv && b != productInv)
-    }
-
-    @Test
-    fun `product edit saves each option's price and inventory`() {
-        val id = approvedListing()
-        val p = products.findWithVariants(listOf(id)).first()
-        p.variants.add(com.healthplus.shop.domain.ProductVariant("60 tablets", price = BigDecimal("29.00"), stock = 5, position = 0, inventoryId = "INV-A"))
-        p.variants.add(com.healthplus.shop.domain.ProductVariant("120 tablets", price = BigDecimal("49.00"), stock = 3, position = 1, inventoryId = "INV-B"))
-        products.save(p)
-        val loaded = products.findWithVariants(listOf(id)).first()
-        val a = loaded.variants[0].id!!
-        val b = loaded.variants[1].id!!
-        call(HttpMethod.PUT, "/api/shop/listings/$id", body = mapOf(
-            "currency" to "RMB",
-            "price" to "29.00",
-            "stock" to 8,
-            "variants" to listOf(
-                mapOf("id" to a, "price" to "31.00", "stock" to 6),
-                mapOf("id" to b, "price" to "55.00", "stock" to 4),
-            ),
-        )).andExpect { status { isOk() } }
-        call(HttpMethod.GET, "/api/shop/listings/$id").andExpect {
-            jsonPath("$.data.product.price") { value(31.0) }
-            jsonPath("$.data.product.stock") { value(10) }
-            jsonPath("$.data.product.variants[0].price") { value(31.0) }
-            jsonPath("$.data.product.variants[0].stock") { value(6) }
-            jsonPath("$.data.product.variants[1].price") { value(55.0) }
-            jsonPath("$.data.product.variants[1].stock") { value(4) }
-        }
-    }
-
-    @Test
-    fun `product edit can add a similar option to a listing`() {
-        val id = approvedListing()
-        call(HttpMethod.PUT, "/api/shop/listings/$id", body = mapOf(
-            "currency" to "RMB",
-            "price" to "59.00",
-            "stock" to 20,
-            "variants" to listOf(
-                mapOf("spec" to "60 tablets", "price" to "59.00", "stock" to 20),
-                mapOf("spec" to "120 tablets", "price" to "89.00", "stock" to 10),
-            ),
-        )).andExpect { status { isOk() } }
-        val body = call(HttpMethod.GET, "/api/shop/listings/$id").andExpect {
-            jsonPath("$.data.product.variants.length()") { value(2) }
-            jsonPath("$.data.product.variants[0].spec") { value("60 tablets") }
-            jsonPath("$.data.product.variants[1].spec") { value("120 tablets") }
-            jsonPath("$.data.product.price") { value(59.0) }
-            jsonPath("$.data.product.stock") { value(30) }
-        }.data()
-        val a = body["product"]["variants"][0]["inventoryId"].asText()
-        val b = body["product"]["variants"][1]["inventoryId"].asText()
-        assertTrue(a.isNotBlank() && b.isNotBlank() && a != b)
-    }
-
-    @Test
-    fun `create draft with options stores each option's price and inventory`() {
-        shopId()
-        val body = call(HttpMethod.POST, "/api/shop/submissions", body = mapOf(
-            "name" to "Vitamin C options",
-            "kind" to "VITAMIN",
-            "currency" to "RMB",
-            "price" to "29.00",
-            "stock" to 8,
-            "variants" to listOf(
-                mapOf("spec" to "60 tablets", "price" to "29.00", "stock" to 5),
-                mapOf("spec" to "120 tablets", "price" to "49.00", "stock" to 3),
-            ),
-        )).andExpect { status { isCreated() } }.data()
-        assertEquals(2, body["variants"].size())
-        assertEquals("60 tablets", body["variants"][0]["spec"].asText())
-        assertEquals(29.0, body["variants"][0]["price"].asDouble())
-        assertEquals(5, body["variants"][0]["stock"].asInt())
-        assertEquals("120 tablets", body["variants"][1]["spec"].asText())
-        assertEquals(49.0, body["variants"][1]["price"].asDouble())
-        assertEquals(3, body["variants"][1]["stock"].asInt())
-        assertEquals(29.0, body["price"].asDouble())
-        assertEquals(8, body["stock"].asInt())
-        val a = body["variants"][0]["inventoryId"].asText()
-        val b = body["variants"][1]["inventoryId"].asText()
-        val productInv = body["inventoryId"].asText()
-        assertTrue(a.isNotBlank() && b.isNotBlank())
-        assertTrue(a != b)
-        assertTrue(a != productInv && b != productInv)
-    }
-
-    @Test
-    fun `price below the minimum price is refused`() {
-        val id = approvedListing()
-        products.findById(id).get().also { it.minPrice = BigDecimal("50.00"); products.save(it) }
-        call(HttpMethod.PATCH, "/api/shop/listings/$id/price", body = mapOf("price" to "40.00")).andExpect {
-            status { isBadRequest() }
-            jsonPath("$.error.code") { value("BELOW_MIN_PRICE") }
-        }
-    }
-
-    @Test
     fun `a shop cannot see or change another shop's data`() {
-        val id = approvedListing()
+        val id = paidOrder("O300001")
         shopId(other)
-        call(HttpMethod.GET, "/api/shop/listings/$id", other).andExpect { status { isNotFound() } }
-        call(HttpMethod.PATCH, "/api/shop/listings/$id/price", other, body = mapOf("price" to "1.00")).andExpect { status { isNotFound() } }
-        call(HttpMethod.GET, "/api/shop/listings", other).andExpect { jsonPath("$.data.page.total") { value(0) } }
+        call(HttpMethod.GET, "/api/shop/orders/$id", other).andExpect { status { isNotFound() } }
+        call(HttpMethod.POST, "/api/shop/orders/$id/accept", other).andExpect { status { isNotFound() } }
+        call(HttpMethod.GET, "/api/shop/orders", other).andExpect { jsonPath("$.data.page.total") { value(0) } }
     }
 
     @Test
@@ -344,11 +165,11 @@ class ShopApiTests {
 
     @Test
     fun `a suspended shop can read but not change`() {
-        val id = approvedListing()
+        val id = paidOrder("O300002")
         val shop = shopId()
         call(HttpMethod.PATCH, "/api/admin/shops/$shop/status", 9, "ADMIN", mapOf("status" to "SUSPENDED", "reason" to "Licence check")).andExpect { status { isOk() } }
-        call(HttpMethod.GET, "/api/shop/listings").andExpect { status { isOk() } }
-        call(HttpMethod.POST, "/api/shop/listings/$id/trash").andExpect { status { isForbidden() }; jsonPath("$.error.code") { value("SHOP_SUSPENDED") } }
+        call(HttpMethod.GET, "/api/shop/orders").andExpect { status { isOk() } }
+        call(HttpMethod.POST, "/api/shop/orders/$id/accept").andExpect { status { isForbidden() }; jsonPath("$.error.code") { value("SHOP_SUSPENDED") } }
     }
 
     @Test
@@ -385,8 +206,9 @@ class ShopApiTests {
         call(HttpMethod.GET, "/api/shop/deliveries?stage=COMPLETED").andExpect { jsonPath("$.data.total") { value(1) } }
 
         call(HttpMethod.POST, "/api/shop/orders/$b/cancel", body = mapOf("reason" to "Customer asked")).andExpect { jsonPath("$.data.status") { value("CANCELED") } }
+        // products-service puts the stock back (here its fake, on the read copy).
         assertEquals(12, products.findById(productId).get().stock)
-        call(HttpMethod.GET, "/api/shop/listings/$productId/inventory-history?reason=CANCEL").andExpect { jsonPath("$.data.entries.total") { value(1) } }
+        assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM inventory_changes WHERE product_id = ? AND reason = 'CANCEL'", Int::class.java, productId))
         // Canceled orders leave the tabs.
         call(HttpMethod.GET, "/api/shop/orders?status=PAID").andExpect { jsonPath("$.data.page.total") { value(0) } }
 
@@ -460,28 +282,6 @@ class ShopApiTests {
     }
 
     @Test
-    fun `staff and roles`() {
-        shopId()
-        val add = mapOf("kind" to "EMPLOYEE", "username" to "wang.fang", "roleId" to 2, "password" to "secret-pass-1", "phones" to listOf("19911112222"))
-        val id = call(HttpMethod.POST, "/api/shop/staff", body = add).andExpect { status { isCreated() } }.data()["id"].asLong()
-        call(HttpMethod.POST, "/api/shop/staff", body = add).andExpect { status { isConflict() }; jsonPath("$.error.code") { value("USERNAME_TAKEN") } }
-        call(HttpMethod.POST, "/api/shop/staff", body = add + ("username" to "x.y") + ("phones" to listOf("12345"))).andExpect { status { isBadRequest() } }
-        call(HttpMethod.GET, "/api/shop/employees?q=wang").andExpect { jsonPath("$.data.total") { value(1) } }
-
-        call(HttpMethod.POST, "/api/shop/roles", body = mapOf("name" to "Night shift", "permissions" to listOf("ORDER_PROGRESS", "ORDER_DETAILS")))
-            .andExpect { status { isCreated() }; jsonPath("$.data.id") { value(100) } }
-        call(HttpMethod.POST, "/api/shop/roles", body = mapOf("name" to "night SHIFT", "permissions" to listOf("ORDER_PROGRESS"))).andExpect { status { isConflict() } }
-        call(HttpMethod.POST, "/api/shop/roles", body = mapOf("name" to "Bad", "permissions" to listOf("NOT_A_PERMISSION"))).andExpect { status { isBadRequest() } }
-        call(HttpMethod.PUT, "/api/shop/staff/$id", body = mapOf("roleId" to 100, "phones" to listOf("19911112222", "19733334444"))).andExpect {
-            jsonPath("$.data.roleId") { value(100) }
-            jsonPath("$.data.phones.length()") { value(2) }
-        }
-        call(HttpMethod.DELETE, "/api/shop/roles/100").andExpect { status { isConflict() }; jsonPath("$.error.code") { value("ROLE_IN_USE") } }
-        call(HttpMethod.DELETE, "/api/shop/staff/$id").andExpect { status { isOk() } }
-        call(HttpMethod.DELETE, "/api/shop/roles/100").andExpect { status { isOk() } }
-    }
-
-    @Test
     fun `suggestion box - reviewed messages wait for the administration department`() {
         val shop = shopId()
         val now = Instant.now()
@@ -527,14 +327,17 @@ class ShopApiTests {
 
     @Test
     fun `changes are written to the audit trail`() {
-        approvedListing()
+        val a = paidOrder("O300003")
+        val b = paidOrder("O300004")
+        call(HttpMethod.POST, "/api/shop/orders/$a/accept").andExpect { status { isOk() } }
+        call(HttpMethod.POST, "/api/shop/orders/$b/cancel", body = mapOf("reason" to "Customer asked")).andExpect { status { isOk() } }
         // Audit writes are asynchronous (after commit); wait briefly.
         val deadline = System.currentTimeMillis() + 5_000
-        while (audit.count() < 3 && System.currentTimeMillis() < deadline) Thread.sleep(50)
+        while (audit.count() < 2 && System.currentTimeMillis() < deadline) Thread.sleep(50)
         val actions = audit.findAll().map { it.action }.toSet()
-        assertTrue(actions.containsAll(setOf("DRAFT_CREATE", "SUBMIT", "PRODUCT_APPROVE")), "audit actions: $actions")
-        call(HttpMethod.GET, "/api/admin/audit?action=product_approve", 9, "ADMIN").andExpect { jsonPath("$.data.total") { value(1) } }
-        assertNotNull(audit.findAll().first { it.action == "PRODUCT_APPROVE" }.actorRoles)
+        assertTrue(actions.containsAll(setOf("ORDER_ACCEPT", "ORDER_CANCEL")), "audit actions: $actions")
+        call(HttpMethod.GET, "/api/admin/audit?action=order_accept", 9, "ADMIN").andExpect { jsonPath("$.data.total") { value(1) } }
+        assertNotNull(audit.findAll().first { it.action == "ORDER_ACCEPT" }.actorRoles)
     }
 
     @Test
@@ -558,16 +361,16 @@ class ShopApiTests {
     @Test
     fun `invalid input is rejected with the standard error envelope`() {
         shopId()
-        call(HttpMethod.GET, "/api/shop/listings?sort=NOPE").andExpect { status { isBadRequest() }; jsonPath("$.success") { value(false) } }
-        call(HttpMethod.GET, "/api/shop/listings?size=500").andExpect { status { isBadRequest() } }
-        call(HttpMethod.POST, "/api/shop/submissions", body = mapOf("name" to "", "kind" to "VITAMIN", "currency" to "RMB")).andExpect {
+        call(HttpMethod.GET, "/api/shop/orders?status=NOPE").andExpect { status { isBadRequest() }; jsonPath("$.success") { value(false) } }
+        call(HttpMethod.GET, "/api/shop/orders?size=500").andExpect { status { isBadRequest() } }
+        call(HttpMethod.POST, "/api/shop/threads", body = mapOf("purpose" to "", "content" to "Hello")).andExpect {
             status { isBadRequest() }
             jsonPath("$.error.code") { value("VALIDATION_FAILED") }
         }
         call(HttpMethod.GET, "/api/shop/dashboard/orders").andExpect { status { isBadRequest() } }
         // LIKE wildcards in a search are matched literally.
-        approvedListing(name = "Plain mask")
-        call(HttpMethod.GET, "/api/shop/listings?q=%25").andExpect { jsonPath("$.data.page.total") { value(0) } }
+        paidOrder("O300005", approvedListing(name = "Plain mask"))
+        call(HttpMethod.GET, "/api/shop/orders?product=%25").andExpect { jsonPath("$.data.page.total") { value(0) } }
     }
 
     @Test

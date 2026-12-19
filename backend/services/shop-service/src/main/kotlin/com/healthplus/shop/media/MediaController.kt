@@ -63,9 +63,8 @@ class MediaController(
         if (file.isEmpty || file.size > MAX_BYTES) throw ApiException.badRequest("BAD_SIZE", "The picture must be under 2 MB")
         val bytes = file.bytes
         val key = "upload-${UUID.randomUUID()}.$ext"
-        // History → Files: the shop it was uploaded for (a staff member's X-Shop-Id, checked by StaffAccessInterceptor, else their own shop).
-        val shopId = shopHeader?.takeIf { (org.springframework.web.context.request.RequestContextHolder.getRequestAttributes()
-            ?.getAttribute(com.healthplus.shop.staff.StaffAccessInterceptor.ACTING_SHOP, 0) as? com.healthplus.shop.shop.ShopRef)?.id == it || shops.findById(it).map { s -> s.ownerUserId == user }.orElse(false) }
+        // History → Files: the shop it was uploaded for (a staff member's X-Shop-Id, checked by the gateway, else their own shop).
+        val shopId = shopHeader?.takeIf { com.healthplus.kit.ActingShop.current()?.id == it || shops.findById(it).map { s -> s.ownerUserId == user }.orElse(false) }
             ?: shops.findByOwnerUserId(user)?.id
         val name = file.originalFilename?.substringAfterLast('/')?.substringAfterLast('\\')?.trim()?.take(200)?.ifEmpty { null }
         jdbc.update(

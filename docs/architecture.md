@@ -6,8 +6,11 @@
  Android app ─┐                        ┌─► auth-service ───────┐
               ├─► Azure Front Door ─► APIM ─► gateway ─┼─► user-service ───────┼─► Oracle Database (schema per service)
  Admin panel ─┘     (CDN, WAF)        (rate     (routing,   ├─► notice-service ─────┤   Azure Cache for Redis
-                                       limit)    JWT check, └─► shop-service ───────┘
-                                                 circuit breaker)                         Azure Service Bus (events)
+                                       limit)    JWT check, ├─► shop-service ───────┤
+                                                 circuit    ├─► finance-service ────┤
+                                                 breaker)   ├─► staff-service ──────┤
+                                                            └─► products-service ───┘
+                                                                                          Azure Service Bus (events)
                                                                                           Blob Storage (media)
 ```
 
@@ -21,7 +24,11 @@ All services run on **Azure App Service** (Linux, no containers): each backend s
 | `auth-service` | Kotlin | 8081 | Login, registration, token issue/refresh/revoke, roles & permissions |
 | `user-service` | Java | 8082 | User profiles and accounts, admin user management |
 | `notice-service` | Kotlin | 8083 | App notices (public list, admin create/update/delete, drafts and scheduling) with Redis cache |
-| `shop-service` | Kotlin | 8084 | Shops and everything the app's shop pages show: dashboard, approved listings and drafts under review, orders and deliveries, feedback, staff and roles, Suggestion Box conversations; the admin side (moderation, approval queue, audit log, platform settings) |
+| `shop-service` | Kotlin | 8084 | Shops and everything the app's shop pages show: dashboard, approved listings and drafts under review, orders and deliveries, feedback, Suggestion Box conversations; the admin side (moderation, approval queue, audit log, platform settings) |
+| `finance-service` | Kotlin | 8085 | Shop wallets (RMB and USD), bills and deposits: the app's Financial pages and the admin's bill confirmation and deposit decisions. Being split out of shop-service, see [service-split.md](service-split.md) |
+| `staff-service` | Kotlin | 8086 | Employees, deliverers, roles and permissions, the user's own shop roles, and the shop access check the gateway makes for every `/api/shop` call |
+| `products-service` | Kotlin | 8087 | Listings and drafts, options, pictures on listings, stock and price history, trash classes, minimum prices, photography and duplicates; keeps shop-service's read copy of products current |
+| `libs/service-kit` | Kotlin | – | Shared by the shop-side services: caller and acting-shop headers, the permission catalogue and StaffRules, paged queries, error mapping |
 | `libs/common` | Java | – | Shared API envelope, error model, exceptions, Feign error decoding |
 
 Service-to-service calls use **OpenFeign** with **Resilience4j** (circuit breaker, retry, timeout). On App Service, each service has its own address (`https://app-hplus-<env>-user-service.azurewebsites.net`), set as app settings by Bicep, so no Eureka server is needed. The apps share a VNet subnet; the internal services accept traffic only from that subnet, so only the gateway (and auth-service's call to user-service) can reach them. URLs live in config (`healthplus.services.*`) and can change per environment.
@@ -32,6 +39,10 @@ Asynchronous work goes through **Azure Service Bus**. shop-service sends each no
 - **No duplicates:** every event has an id. Service Bus drops a repeat sent within 10 minutes, and the listener skips an id it already wrote (unique `event_id` column).
 - **A rolled-back change notifies nobody:** sending waits for the commit.
 - **Without Service Bus** (local, offline, tests: `SERVICE_BUS_NAMESPACE` empty) notifications are written in the change's transaction and audit entries after it, as before.
+
+**Shop access** is decided once per call, in the gateway: for `/api/shop/...` it asks staff-service which shop the caller acts on (their own, or the shop of the app's `X-Shop-Id` when they are its staff) and whether their role allows that page, then forwards `X-Acting-Shop-Id`, `X-Acting-Shop-Status`, `X-Acting-Permissions` and `X-Maintenance`. It removes any such headers a client sends.
+
+finance-service tells shop-service what changed through a **transactional outbox**: settled bills, wallet changes (shop-service keeps a copy of each balance for its lists and the dashboard) and audit entries are written in the same transaction as the change and sent to shop-service's internal API afterwards, in order, until it accepts them. Each event is safe to apply twice.
 
 The other services' audit entries reach the same trail through shop-service (`POST /internal/audit`). High-volume telemetry can go through **Event Hubs**.
 

@@ -27,42 +27,6 @@ fun String?.csv(): List<String> = this.orEmpty().split(',').map { it.trim() }.fi
 fun Collection<Any>.joinCsv(): String? = joinToString(",").ifEmpty { null }
 
 @Entity
-@Table(name = "bills")
-class Bill(
-    @Column(name = "shop_id") val shopId: Long,
-    @Column(name = "bill_no") var billNo: String,
-    @Enumerated(EnumType.STRING) val kind: BillKind,
-    @Enumerated(EnumType.STRING) var status: BillStatus,
-    val amount: BigDecimal,
-    @Column(name = "issued_at") val issuedAt: Instant,
-    @Column(name = "due_date") val dueDate: LocalDate,
-    @Column(name = "paid_at") var paidAt: Instant? = null,
-    @Column(name = "confirmed_at") var confirmedAt: Instant? = null,
-    @Enumerated(EnumType.STRING) @Column(name = "pay_method") var payMethod: BillPayMethod? = null,
-    @Column(name = "source_type") val sourceType: String? = null,
-    @Column(name = "source_id") val sourceId: Long? = null,
-    @Id @GeneratedValue(strategy = GenerationType.IDENTITY) val id: Long? = null,
-) {
-    @Version var version: Long = 0
-}
-
-@Entity
-@Table(name = "wallet_deposits")
-class WalletDeposit(
-    @Column(name = "shop_id") val shopId: Long,
-    val amount: BigDecimal,
-    @Enumerated(EnumType.STRING) val currency: Currency,
-    @Enumerated(EnumType.STRING) val method: DepositMethod,
-    val collateral: Boolean,
-    @Enumerated(EnumType.STRING) var status: DepositStatus = DepositStatus.PENDING,
-    @Column(name = "requested_at") val requestedAt: Instant,
-    @Column(name = "decided_at") var decidedAt: Instant? = null,
-    @Id @GeneratedValue(strategy = GenerationType.IDENTITY) val id: Long? = null,
-) {
-    @Version var version: Long = 0
-}
-
-@Entity
 @Table(name = "lowest_requests")
 class LowestRequest(
     @Column(name = "shop_id") val shopId: Long,

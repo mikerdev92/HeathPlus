@@ -1,0 +1,20 @@
+spring:
+  datasource:
+    url: jdbc:h2:mem:finance;MODE=Oracle;DB_CLOSE_DELAY=-1
+    username: sa
+    password:
+  # H2 reports Oracle NUMBER(1) as NUMERIC, which Hibernate cannot validate against Boolean; the Flyway
+  # migrations still run here, and schema validation runs against Oracle.
+  jpa:
+    hibernate:
+      ddl-auto: none
+  cache:
+    type: simple
+management:
+  health:
+    redis:
+      enabled: false
+healthplus:
+  outbox:
+    # Tests read the outbox table instead of sending it.
+    enabled: false

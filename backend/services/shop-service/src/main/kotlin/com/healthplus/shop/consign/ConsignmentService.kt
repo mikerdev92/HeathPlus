@@ -21,7 +21,6 @@ import com.healthplus.shop.domain.ProductRepository
 import com.healthplus.shop.domain.ShopRepository
 import com.healthplus.shop.domain.ShopStatus
 import com.healthplus.shop.notify.Notifier
-import com.healthplus.shop.product.ListingService
 import com.healthplus.shop.shop.UserClient
 import com.healthplus.shop.support.Auditor
 import com.healthplus.shop.support.Caller
@@ -135,12 +134,13 @@ class ConsignmentService(
     private val entries: ConsignEntryRepository,
     private val products: ProductRepository,
     private val shops: ShopRepository,
-    private val listings: ListingService,
+    private val catalog: com.healthplus.shop.catalog.ProductCatalog,
     private val users: UserClient,
     private val notifier: Notifier,
     private val queries: Queries,
     private val audit: Auditor,
     private val clock: Clock,
+    private val finance: com.healthplus.shop.finance.FinanceService,
     @org.springframework.context.annotation.Lazy private val changes: com.healthplus.shop.change.ChangeRequestService,
 ) {
     // ---- Shop side ----
@@ -243,14 +243,14 @@ class ConsignmentService(
     /** Marks a listing as a consignor's goods, or ([AssignBody.consignorId] null) as the shop's own again. */
     @Transactional
     fun assign(caller: Caller, shopId: Long, productId: Long, consignorId: Long?, applyApproved: Boolean = false): ConsignProductView {
-        val p = listings.listing(shopId, productId)
+        val p = catalog.listing(shopId, productId)
         val c = consignorId?.let { consignor(shopId, it) }
         if (changes.shouldQueue(applyApproved)) {
             changes.submit(caller, shopId, com.healthplus.shop.change.ChangeKind.CONSIGN_ASSIGN, "Product", productId, c?.username ?: "own", AssignBody(consignorId))
             return p.consignView(c?.name)
         }
-        p.consignorId = c?.id
-        p.updatedAt = Instant.now(clock)
+        catalog.setConsignor(productId, shopId, c?.id)
+        catalog.reload(p)
         audit.record(caller, "CONSIGN_ASSIGN", "Product", p.id, shopId, c?.username ?: "own")
         return p.consignView(c?.name)
     }
@@ -283,23 +283,23 @@ class ConsignmentService(
                 val after = (p.stock ?: 0) + r.quantity!!
                 if (after < 0) throw ApiException.conflict("NOT_ENOUGH_STOCK", "Only ${p.stock ?: 0} in stock; the withdrawal is larger")
                 val note = if (r.quantity > 0) "Consignment from ${c.name}" else "Withdrawn by ${c.name}"
-                listings.changeStock(p, after, if (r.quantity > 0) HistoryReason.PRODUCT_ADD else HistoryReason.INVENTORY_UPGRADE, note)
-                p.updatedAt = now
+                catalog.move(
+                    "consign:${r.id}:approve", shopId, if (r.quantity > 0) HistoryReason.PRODUCT_ADD else HistoryReason.INVENTORY_UPGRADE, note,
+                    listOf(com.healthplus.shop.catalog.StockLine(p.id!!, delta = r.quantity)),
+                )
             }
             ConsignRequestKind.PRICE -> {
                 val p = consignedListing(shopId, r)
                 if (p.variants.isNotEmpty()) throw ApiException.conflict("HAS_OPTIONS", "This product has options; change their prices on the product")
-                listings.changePrice(p, r.price!!, HistoryReason.REQUEST, "Consignor request")
-                p.updatedAt = now
+                catalog.setPrice(p.id!!, shopId, r.price!!, "Consignor request")
             }
             ConsignRequestKind.PAYMENT -> {
                 val amount = r.amount!!
                 val owed = entries.balance(c.id!!)
                 if (amount > owed) throw ApiException.conflict("MORE_THAN_OWED", "The consignor is owed ¥${owed.toPlainString()} only")
-                val shop = shops.findById(shopId).orElseThrow { ApiException.notFound("Shop") }
-                if (shop.balance < amount) throw ApiException.conflict("INSUFFICIENT_BALANCE", "The shop wallet does not have enough money")
-                shop.balance = shop.balance - amount
                 entries.save(ConsignEntry(shopId, c.id, ConsignEntryKind.PAYOUT, null, null, null, null, amount, BigDecimal.ZERO, amount.negate(), r.id, now))
+                // Paid from the shop wallet in finance-service (409 INSUFFICIENT_BALANCE); credited back if this rolls back.
+                finance.debit(shopId, amount, "CONSIGN-${r.id}", "CONSIGN_PAYOUT")
             }
         }
         r.status = ConsignRequestStatus.APPROVED

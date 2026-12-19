@@ -13,7 +13,7 @@ import kotlin.random.Random
 import kotlin.system.exitProcess
 
 /**
- * Fills the auth, users, notices and shop schemas with linked, realistic sample data (see docs/seeding.md).
+ * Fills the auth, users, notices, shop, finance, staff and products schemas with linked, realistic sample data (see docs/seeding.md).
  *
  *   gradlew :tools:seeder:run --args="--yes"            migrate, wipe and seed (seed 20260101)
  *   gradlew :tools:seeder:run --args="--yes --seed 7"   another, equally repeatable data set
@@ -41,6 +41,9 @@ fun main(args: Array<String>) {
         Schema("healthplus_users", "user-service"),
         Schema("healthplus_notices", "notice-service"),
         Schema("healthplus_shop", "shop-service"),
+        Schema("healthplus_finance", "finance-service"),
+        Schema("healthplus_staff", "staff-service"),
+        Schema("healthplus_products", "products-service"),
     )
     schemas.forEach { s ->
         val result = Flyway.configure()
@@ -62,6 +65,9 @@ fun main(args: Array<String>) {
     }
 
     val started = System.nanoTime()
+    db.connect("healthplus_finance").use { FinanceSeed.wipe(it) }
+    db.connect("healthplus_staff").use { StaffSeed.wipe(it) }
+    db.connect("healthplus_products").use { ProductsSeed.wipe(it) }
     db.connect("healthplus_shop").use { Wipe.shop(it) }
     db.connect("healthplus_notices").use { Wipe.notices(it) }
     db.connect("healthplus_users").use { Wipe.users(it) }
@@ -91,6 +97,8 @@ fun main(args: Array<String>) {
         println("Shop features…")
         base + FeatureSeed(rng, now).seed(c)
     }
+    println("Moving wallets, bills and deposits to finance-service…")
+    val finance = db.connect("healthplus_shop").use { shop -> db.connect("healthplus_finance").use { FinanceSeed.move(shop, it) } }
 
     val all = linkedMapOf<String, Long>()
     db.connect("healthplus_auth").use { all["credentials"] = it.count("credentials") }
@@ -99,6 +107,11 @@ fun main(args: Array<String>) {
     }
     db.connect("healthplus_notices").use { all["notices"] = it.count("notices") }
     all.putAll(counts)
+    all.putAll(finance)
+    println("Moving roles and staff to staff-service…")
+    all.putAll(db.connect("healthplus_shop").use { shop -> db.connect("healthplus_staff").use { StaffSeed.move(shop, it) } })
+    println("Copying products to products-service…")
+    all.putAll(db.connect("healthplus_shop").use { shop -> db.connect("healthplus_products").use { ProductsSeed.move(shop, it) } })
     println()
     all.forEach { (t, n) -> println("  %-24s %,10d".format(t, n)) }
     println("  %-24s %,10d".format("TOTAL", all.values.sum()))

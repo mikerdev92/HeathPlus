@@ -2,7 +2,7 @@ package com.healthplus.shop
 
 import com.fasterxml.jackson.databind.JsonNode
 import com.fasterxml.jackson.databind.ObjectMapper
-import com.healthplus.shop.domain.BuiltinRole
+import com.healthplus.kit.access.BuiltinRole
 import com.healthplus.shop.domain.DeliveryMethod
 import com.healthplus.shop.domain.Order
 import com.healthplus.shop.domain.OrderEvent
@@ -32,6 +32,7 @@ import org.springframework.test.context.ActiveProfiles
 import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.ResultActionsDsl
 import org.springframework.test.web.servlet.multipart
+import org.springframework.test.web.servlet.get
 import org.springframework.test.web.servlet.request
 import org.springframework.mock.web.MockMultipartFile
 import java.math.BigDecimal
@@ -155,19 +156,21 @@ class FilesTests {
         call(HttpMethod.POST, "/api/shop/files/$pngKey/submit").andExpect { status { isOk() }; jsonPath("$.data.reviewStatus") { value("PENDING") } }
         call(HttpMethod.GET, "/api/admin/media?status=PENDING", 1, roles = "OPERATOR").andExpect { jsonPath("$.data.total") { value(1) } }
 
-        // A picture on a product is in use: it cannot be deleted until the product lets it go.
+        // products-service asks before it puts a picture on a product: only approved pictures of the shop.
         val vit = listing("Vitamin C")
-        call(HttpMethod.PUT, "/api/shop/listings/$vit/picture", body = mapOf("key" to pngKey))
-            .andExpect { status { isConflict() }; jsonPath("$.error.code") { value("IMAGE_NOT_APPROVED") } }
+        mvc.get("/internal/media/$shop/$pngKey").andExpect { status { isOk() }; jsonPath("$.reviewStatus") { value("PENDING") }; jsonPath("$.kind") { value("IMAGE") } }
+        mvc.get("/internal/media/$shop/nope.png").andExpect { status { isNotFound() } }
         call(HttpMethod.POST, "/api/admin/media/$pngKey/decide", 1, roles = "OPERATOR", body = mapOf("approved" to true))
             .andExpect { status { isOk() }; jsonPath("$.data.reviewStatus") { value("APPROVED") } }
-        call(HttpMethod.PUT, "/api/shop/listings/$vit/picture", body = mapOf("key" to pngKey)).andExpect { status { isOk() } }
-        assertEquals("/api/shop/media/$pngKey", products.findById(vit).get().imageUrl)
+        mvc.get("/internal/media/$shop/$pngKey").andExpect { jsonPath("$.reviewStatus") { value("APPROVED") } }
+        // A picture on a product is in use (the read copy, as products-service's sync writes it): it cannot be deleted
+        // until the product lets it go.
+        jdbc.update("INSERT INTO product_images (product_id, media_key, position) VALUES (?, ?, 0)", vit, pngKey)
         call(HttpMethod.GET, "/api/shop/files/$pngKey/products").andExpect { jsonPath("$.data[0].name") { value("Vitamin C") } }
         val idleKey = upload("menu.png", "image/png", byteArrayOf(9)).andExpect { status { isCreated() } }.data()["key"].asText()
         call(HttpMethod.GET, "/api/shop/files?idle=true").andExpect { jsonPath("$.data.total") { value(1) }; jsonPath("$.data.items[0].key") { value(idleKey) } }
         call(HttpMethod.DELETE, "/api/shop/files/$pngKey").andExpect { status { isConflict() }; jsonPath("$.error.code") { value("FILE_IN_USE") } }
-        call(HttpMethod.DELETE, "/api/shop/listings/$vit/picture").andExpect { status { isOk() } }
+        jdbc.update("DELETE FROM product_images WHERE product_id = ?", vit)
         call(HttpMethod.DELETE, "/api/shop/files/$pngKey").andExpect { status { isOk() } }
 
         // Rename, search, kinds.
@@ -186,29 +189,6 @@ class FilesTests {
         while ((jdbc.queryForObject("SELECT COUNT(*) FROM audit_log WHERE action IN ('FILE_RENAME', 'FILE_DELETE')", Long::class.java) ?: 0L) < 2 && System.currentTimeMillis() < deadline) Thread.sleep(50)
         val kinds = call(HttpMethod.GET, "/api/shop/history/file").data()["items"].map { it["kind"].asText() }
         assertEquals(listOf("FILE_DELETE", "FILE_RENAME", "UPLOAD", "UPLOAD"), kinds.sorted())
-    }
-
-    @Test
-    fun `product edit can set several pictures on one listing`() {
-        shopId()
-        val a = upload("a.png", "image/png", byteArrayOf(1, 2, 3)).andExpect { status { isCreated() } }.data()["key"].asText()
-        val b = upload("b.png", "image/png", byteArrayOf(4, 5, 6)).andExpect { status { isCreated() } }.data()["key"].asText()
-        listOf(a, b).forEach { key ->
-            call(HttpMethod.POST, "/api/shop/files/$key/submit").andExpect { status { isOk() } }
-            call(HttpMethod.POST, "/api/admin/media/$key/decide", 1, roles = "OPERATOR", body = mapOf("approved" to true))
-                .andExpect { status { isOk() } }
-        }
-        val id = listing("Multi picture vitamin")
-        call(HttpMethod.PUT, "/api/shop/listings/$id", body = mapOf(
-            "currency" to "RMB", "price" to "100.00", "stock" to 20,
-            "imageKeys" to listOf(a, b),
-        )).andExpect { status { isOk() } }
-        call(HttpMethod.GET, "/api/shop/listings/$id").andExpect {
-            jsonPath("$.data.product.images.length()") { value(2) }
-            jsonPath("$.data.product.images[0]") { value("/api/shop/media/$a") }
-            jsonPath("$.data.product.images[1]") { value("/api/shop/media/$b") }
-            jsonPath("$.data.product.imageUrl") { value("/api/shop/media/$a") }
-        }
     }
 
     @Test

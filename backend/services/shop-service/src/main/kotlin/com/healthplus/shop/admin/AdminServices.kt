@@ -21,7 +21,6 @@ import com.healthplus.shop.domain.ThreadMessageRepository
 import com.healthplus.shop.shop.UserClient
 import org.slf4j.LoggerFactory
 import com.healthplus.shop.product.BulkResult
-import com.healthplus.shop.product.ListingService
 import com.healthplus.shop.product.ProductView
 import com.healthplus.shop.product.view
 import com.healthplus.shop.shop.Buckets
@@ -285,6 +284,7 @@ class PlatformDashboardService(
     private val clock: Clock,
     private val users: UserClient,
     private val changeRequests: com.healthplus.shop.change.ShopChangeRequestRepository,
+    private val staffDirectory: com.healthplus.shop.staff.StaffDirectory,
 ) {
     private val log = LoggerFactory.getLogger(javaClass)
 
@@ -634,7 +634,13 @@ class PlatformDashboardService(
         val owners = long("SELECT COUNT(DISTINCT s.owner_user_id) FROM shops s WHERE 1=1$shopExtra", shopArgs)
         val staffArgs = mutableListOf<Any>()
         val staffExtra = scope.shopWhere("s", staffArgs)
-        val staff = long("SELECT COUNT(*) FROM staff st JOIN shops s ON s.id = st.shop_id WHERE 1=1$staffExtra", staffArgs)
+        // Staff live in staff-service: count those of the shops in scope (all shops when the scope has no filter).
+        val staff = try {
+            staffDirectory.count(if (staffExtra.isEmpty()) null else jdbc.queryForList("SELECT s.id FROM shops s WHERE 1=1$staffExtra", Long::class.java, *staffArgs.toTypedArray()))
+        } catch (e: Exception) {
+            log.debug("staff-service count unavailable", e)
+            0L
+        }
         val newBuyersArgs = mutableListOf<Any>()
         val newBuyersExtra = scope.orderWhere("o", newBuyersArgs)
         newBuyersArgs += utc(from)
@@ -1097,6 +1103,7 @@ class ShopAdminService(
     private val context: ShopContext,
     private val audit: Auditor,
     private val clock: Clock,
+    private val staffDirectory: com.healthplus.shop.staff.StaffDirectory,
 ) {
     @Transactional(readOnly = true)
     fun page(q: String?, status: ShopStatus?, sort: String, ascending: Boolean, page: Int, size: Int, stopped: Boolean? = null): PageResult<ShopAdminView> {
@@ -1135,6 +1142,7 @@ class ShopAdminService(
         s.hours = req.hours.trim(); s.productsPermitted = req.productsPermitted!!
         s.updatedAt = Instant.now(clock)
         audit.record(caller, "SHOP_UPDATE", "Shop", id, id, s.name)
+        staffDirectory.shopChangedAfterCommit(id)
         return s.view()
     }
 
@@ -1145,6 +1153,7 @@ class ShopAdminService(
         s.status = status
         s.updatedAt = Instant.now(clock)
         context.evict(s.ownerUserId)
+        staffDirectory.shopChangedAfterCommit(id)
         audit.record(caller, "SHOP_STATUS", "Shop", id, id, "$status ${reason.orEmpty()}".trim())
         return s.view()
     }
@@ -1161,97 +1170,7 @@ fun Shop.view() = ShopAdminView(
     operationStoppedAt, operationStopOrders,
 )
 
-// ---- Product moderation ----
-
-@Service
-class ProductAdminService(
-    private val products: ProductRepository,
-    private val listings: ListingService,
-    private val audit: Auditor,
-    private val clock: Clock,
-) {
-    @Transactional(readOnly = true)
-    fun get(id: Long): ProductView = product(id).view()
-
-    /** Approve a submission under review: it becomes a Selling listing; its stock enters the history as Product add. */
-    @Transactional
-    fun approve(caller: Caller, id: Long): ProductView = product(id).also { approve(caller, it) }.view()
-
-    @Transactional
-    fun reject(caller: Caller, id: Long, reason: String): ProductView = product(id).also { reject(caller, it, reason) }.view()
-
-    @Transactional
-    fun ban(caller: Caller, id: Long, reason: String): ProductView = product(id).also { ban(caller, it, reason) }.view()
-
-    @Transactional
-    fun unban(caller: Caller, id: Long): ProductView = product(id).also { unban(caller, it) }.view()
-
-    /** Bulk action over up to 200 products; each one succeeds or fails on its own (reported per id). */
-    @Transactional
-    fun bulk(caller: Caller, action: String, ids: List<Long>, reason: String?): BulkResult {
-        val found = products.findAllById(ids.distinct()).associateBy { it.id!! }
-        val ok = mutableListOf<Long>()
-        val failed = linkedMapOf<Long, String>()
-        ids.distinct().forEach { id ->
-            val p = found[id] ?: run { failed[id] = "NOT_FOUND"; return@forEach }
-            try {
-                when (action) {
-                    "approve" -> approve(caller, p)
-                    "reject" -> reject(caller, p, reason ?: throw ApiException.badRequest("REASON_REQUIRED", "reason required"))
-                    "ban" -> ban(caller, p, reason ?: throw ApiException.badRequest("REASON_REQUIRED", "reason required"))
-                    "unban" -> unban(caller, p)
-                    else -> throw ApiException.badRequest("UNKNOWN_ACTION", "Unknown bulk action: $action")
-                }
-                ok += id
-            } catch (e: ApiException) {
-                if (e.code == "UNKNOWN_ACTION") throw e
-                failed[id] = e.code
-            }
-        }
-        return BulkResult(ok, failed)
-    }
-
-    private fun approve(caller: Caller, p: Product) {
-        if (p.reviewStatus != ReviewStatus.REVIEWING) throw ApiException.conflict("NOT_UNDER_REVIEW", "Only products under review can be approved")
-        val now = Instant.now(clock)
-        val stock = p.stock
-        p.reviewStatus = null
-        p.listingStatus = ListingStatus.SELLING
-        p.approvedAt = now
-        p.rejectReason = null
-        p.updatedAt = now
-        p.stock = null
-        listings.changeStock(p, stock ?: 1, HistoryReason.PRODUCT_ADD, "Approved")
-        audit.record(caller, "PRODUCT_APPROVE", "Product", p.id, p.shopId, p.productNo)
-    }
-
-    private fun reject(caller: Caller, p: Product, reason: String) {
-        if (p.reviewStatus != ReviewStatus.REVIEWING) throw ApiException.conflict("NOT_UNDER_REVIEW", "Only products under review can be rejected")
-        p.reviewStatus = ReviewStatus.REJECTED
-        p.rejectReason = reason.trim()
-        p.updatedAt = Instant.now(clock)
-        audit.record(caller, "PRODUCT_REJECT", "Product", p.id, p.shopId, reason)
-    }
-
-    private fun ban(caller: Caller, p: Product, reason: String) {
-        if (p.listingStatus == null) throw ApiException.conflict("NOT_A_LISTING", "Only approved listings can be banned")
-        if (p.listingStatus == ListingStatus.BANNED) throw ApiException.conflict("ALREADY_BANNED", "The listing is already banned")
-        p.listingStatus = ListingStatus.BANNED
-        p.banReason = reason.trim()
-        p.updatedAt = Instant.now(clock)
-        audit.record(caller, "LISTING_BAN", "Product", p.id, p.shopId, reason)
-    }
-
-    private fun unban(caller: Caller, p: Product) {
-        if (p.listingStatus != ListingStatus.BANNED && p.banReason == null) throw ApiException.conflict("NOT_BANNED", "The listing is not banned")
-        if (p.listingStatus == ListingStatus.BANNED) p.listingStatus = ListingStatus.SELLING
-        p.banReason = null
-        p.updatedAt = Instant.now(clock)
-        audit.record(caller, "LISTING_UNBAN", "Product", p.id, p.shopId)
-    }
-
-    private fun product(id: Long) = products.findById(id).orElseThrow { ApiException.notFound("Product") }
-}
+// Product moderation is products-service's.
 
 // ---- Audit trail ----
 

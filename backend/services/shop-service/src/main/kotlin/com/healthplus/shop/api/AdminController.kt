@@ -10,7 +10,6 @@ import com.healthplus.shop.admin.PlatformDashboardService
 import com.healthplus.shop.admin.PlatformDashboardView
 import com.healthplus.shop.admin.ShopStatsSort
 import com.healthplus.shop.admin.ShopStatsPage
-import com.healthplus.shop.admin.ProductAdminService
 import com.healthplus.shop.admin.ShopAdminService
 import com.healthplus.shop.admin.ShopAdminView
 import com.healthplus.shop.admin.ShopStatusRequest
@@ -39,15 +38,9 @@ import com.healthplus.shop.order.OrderSort
 import com.healthplus.shop.order.OrderView
 import com.healthplus.shop.product.BulkReasonRequest
 import com.healthplus.shop.product.BulkResult
-import com.healthplus.shop.product.ListingQuery
-import com.healthplus.shop.product.ListingService
-import com.healthplus.shop.product.ListingSort
 import com.healthplus.shop.product.ProductView
 import com.healthplus.shop.product.ReasonRequest
-import com.healthplus.shop.product.SubmissionQuery
-import com.healthplus.shop.product.SubmissionService
 import com.healthplus.shop.product.TabbedPage
-import com.healthplus.shop.staff.Permissions
 import com.healthplus.shop.support.Caller
 import com.healthplus.shop.thread.MessageRequest
 import com.healthplus.shop.thread.MessageView
@@ -89,9 +82,6 @@ private const val TZ = "Asia/Shanghai"
 class AdminController(
     private val dashboard: PlatformDashboardService,
     private val shops: ShopAdminService,
-    private val productsAdmin: ProductAdminService,
-    private val listings: ListingService,
-    private val submissions: SubmissionService,
     private val orders: OrderService,
     private val feedback: FeedbackService,
     private val threads: ThreadService,
@@ -198,54 +188,7 @@ class AdminController(
     fun shopStatus(caller: Caller, @PathVariable id: Long, @Valid @RequestBody req: ShopStatusRequest): ApiResponse<ShopAdminView> =
         ApiResponse.ok(shops.setStatus(caller.requireAdmin(), id, req.status!!, req.reason))
 
-    // ---- Products: listings and the review queue ----
-
-    @GetMapping("/listings")
-    fun listings(
-        caller: Caller, @RequestParam(required = false) shopId: Long?, @RequestParam(required = false) status: ListingStatus?,
-        @RequestParam(required = false) kind: ProductKind?, @RequestParam(required = false) q: String?,
-        @RequestParam(defaultValue = "LATEST") sort: ListingSort, @RequestParam(defaultValue = "false") asc: Boolean,
-        @RequestParam(defaultValue = "1") @Min(1) page: Int, @RequestParam(defaultValue = "20") @Min(1) @Max(100) size: Int,
-    ): ApiResponse<TabbedPage<ProductView>> {
-        caller.requireStaff()
-        return ApiResponse.ok(listings.page(shopId, ListingQuery(status, kind, q, sort, asc), page, size))
-    }
-
-    @GetMapping("/submissions")
-    @Operation(summary = "Review queue: products shops sent for review (status=REVIEWING)")
-    fun submissions(
-        caller: Caller, @RequestParam(required = false) shopId: Long?, @RequestParam(defaultValue = "REVIEWING") status: ReviewStatus?,
-        @RequestParam(required = false) kind: ProductKind?, @RequestParam(required = false) q: String?,
-        @RequestParam(defaultValue = "1") @Min(1) page: Int, @RequestParam(defaultValue = "20") @Min(1) @Max(100) size: Int,
-    ): ApiResponse<TabbedPage<ProductView>> {
-        caller.requireStaff()
-        return ApiResponse.ok(submissions.page(shopId, SubmissionQuery(status, kind, q), page, size))
-    }
-
-    @GetMapping("/products/{id:\\d+}")
-    fun product(caller: Caller, @PathVariable id: Long): ApiResponse<ProductView> {
-        caller.requireStaff()
-        return ApiResponse.ok(productsAdmin.get(id))
-    }
-
-    @PostMapping("/products/{id:\\d+}/approve")
-    fun approve(caller: Caller, @PathVariable id: Long): ApiResponse<ProductView> = ApiResponse.ok(productsAdmin.approve(caller.requireStaff(), id))
-
-    @PostMapping("/products/{id:\\d+}/reject")
-    fun reject(caller: Caller, @PathVariable id: Long, @Valid @RequestBody req: ReasonRequest): ApiResponse<ProductView> =
-        ApiResponse.ok(productsAdmin.reject(caller.requireStaff(), id, req.reason))
-
-    @PostMapping("/products/{id:\\d+}/ban")
-    fun ban(caller: Caller, @PathVariable id: Long, @Valid @RequestBody req: ReasonRequest): ApiResponse<ProductView> =
-        ApiResponse.ok(productsAdmin.ban(caller.requireStaff(), id, req.reason))
-
-    @PostMapping("/products/{id:\\d+}/unban")
-    fun unban(caller: Caller, @PathVariable id: Long): ApiResponse<ProductView> = ApiResponse.ok(productsAdmin.unban(caller.requireStaff(), id))
-
-    @PostMapping("/products/bulk/{action}")
-    @Operation(summary = "Bulk approve / reject / ban / unban (up to 200; reason required for reject and ban)")
-    fun bulkProducts(caller: Caller, @PathVariable action: String, @Valid @RequestBody req: BulkReasonRequest): ApiResponse<BulkResult> =
-        ApiResponse.ok(productsAdmin.bulk(caller.requireStaff(), action, req.ids, req.reason?.trim()?.ifEmpty { null }))
+    // ---- Products (listings, the review queue, moderation) are products-service's ----
 
     // ---- Orders (read) ----
 
@@ -440,10 +383,4 @@ class AdminController(
     @Operation(summary = "Change platform settings (ADMIN only)")
     fun updateSettings(caller: Caller, @Valid @RequestBody req: com.healthplus.shop.settings.SettingsRequest): ApiResponse<com.healthplus.shop.settings.SettingsView> =
         ApiResponse.ok(settings.update(caller.requireAdmin(), req))
-
-    @GetMapping("/permissions")
-    fun permissions(caller: Caller): ApiResponse<Map<String, List<String>>> {
-        caller.requireStaff()
-        return ApiResponse.ok(Permissions.GROUPS)
-    }
 }

@@ -35,11 +35,14 @@ class Shop(
     var district: String? = null,
     var hours: String,
     var rating: BigDecimal = BigDecimal.ZERO,
+    /** RMB wallet: a copy of finance-service's, kept by its WALLET_CHANGED events (for lists and the dashboard). */
     var balance: BigDecimal = BigDecimal.ZERO,
     @Column(name = "products_permitted") var productsPermitted: Int = 500,
     @Enumerated(EnumType.STRING) var status: ShopStatus = ShopStatus.ACTIVE,
-    /** Foreign-currency wallet; [balance] is the RMB one. */
+    /** Foreign-currency wallet (a copy, like [balance]). */
     @Column(name = "wallet_usd") var walletUsd: BigDecimal = BigDecimal.ZERO,
+    /** finance-service's wallet version the copy is at; older events are ignored. */
+    @Column(name = "wallet_version") var walletVersion: Long = 0,
     @Column(name = "credit_level") var creditLevel: Int = 1,
     @Column(name = "credit_score") var creditScore: Int = 60,
     @Column(name = "credit_updated") var creditUpdated: LocalDate? = null,
@@ -57,8 +60,10 @@ class Shop(
     @Version var version: Long = 0
 }
 
+/** Read copy: products-service owns products and keeps these rows current (see catalog/Products.kt). */
 @Entity
 @Table(name = "products")
+@org.hibernate.annotations.Immutable
 class Product(
     @Column(name = "shop_id") val shopId: Long,
     @Column(name = "product_no") val productNo: String,
@@ -116,6 +121,7 @@ class Product(
 
 @Entity
 @Table(name = "product_variants")
+@org.hibernate.annotations.Immutable
 class ProductVariant(
     var spec: String,
     var swatch: Long? = null,
@@ -313,50 +319,6 @@ class ProductQuestion(
     var answer: String? = null
     @Column(name = "answered_by") var answeredBy: Long? = null
     @Column(name = "answered_at") var answeredAt: Instant? = null
-}
-
-@Entity
-@Table(name = "shop_roles")
-class ShopRole(
-    @Column(name = "shop_id") val shopId: Long,
-    @Column(name = "role_no") val roleNo: Long,
-    @Enumerated(EnumType.STRING) val builtin: BuiltinRole? = null,
-    var name: String,
-    /** Comma-separated permission names (android domain/Employee.kt Permission). */
-    var permissions: String,
-    @Id @GeneratedValue(strategy = GenerationType.IDENTITY) val id: Long? = null,
-) {
-    var permissionSet: Set<String>
-        get() = permissions.split(',').filter { it.isNotBlank() }.toSet()
-        set(value) { permissions = value.sorted().joinToString(",") }
-}
-
-@Entity
-@Table(name = "staff")
-class Staff(
-    @Column(name = "shop_id") val shopId: Long,
-    @Enumerated(EnumType.STRING) val kind: StaffKind,
-    var name: String,
-    var username: String,
-    @Column(name = "role_no") var roleNo: Long,
-    @Enumerated(EnumType.STRING) var status: StaffStatus = StaffStatus.ACTIVE,
-    /** Comma-separated mobile numbers. */
-    var phones: String,
-    @Column(name = "password_hash") var passwordHash: String,
-    var device: String? = null,
-    @Enumerated(EnumType.STRING) @Column(name = "join_device") var joinDevice: JoinDevice? = null,
-    @Column(name = "last_joined_at") var lastJoinedAt: Instant? = null,
-    var deliveries: Int = 0,
-    var score: BigDecimal = BigDecimal.ZERO,
-    @Enumerated(EnumType.STRING) var affiliation: DelivererAffiliation = DelivererAffiliation.SHOP,
-    @Column(name = "created_at") val createdAt: Instant = Instant.now(),
-    @Id @GeneratedValue(strategy = GenerationType.IDENTITY) val id: Long? = null,
-) {
-    @Version var version: Long = 0
-
-    var phoneList: List<String>
-        get() = phones.split(',').filter { it.isNotBlank() }
-        set(value) { phones = value.joinToString(",") }
 }
 
 @Entity

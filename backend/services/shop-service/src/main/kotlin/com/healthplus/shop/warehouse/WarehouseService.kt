@@ -15,7 +15,6 @@ import com.healthplus.shop.domain.ReceiptStatus
 import com.healthplus.shop.domain.ReturnStatus
 import com.healthplus.shop.domain.StockReceipt
 import com.healthplus.shop.domain.StockReceiptRepository
-import com.healthplus.shop.product.ListingService
 import com.healthplus.shop.support.Auditor
 import com.healthplus.shop.support.Caller
 import com.healthplus.shop.support.Queries
@@ -100,7 +99,7 @@ class WarehouseService(
     private val returns: OrderReturnRepository,
     private val consignors: ConsignorRepository,
     private val management: ManagementInfoRepository,
-    private val listings: ListingService,
+    private val catalog: com.healthplus.shop.catalog.ProductCatalog,
     private val queries: Queries,
     private val audit: Auditor,
     private val clock: Clock,
@@ -163,7 +162,7 @@ class WarehouseService(
     /** Goods arrived: recorded as waiting for verification; stock does not change yet. */
     @Transactional
     fun receive(caller: Caller, shopId: Long, body: ReceiptBody): ReceiptView {
-        val p = listings.listing(shopId, body.productId!!)
+        val p = catalog.listing(shopId, body.productId!!)
         val now = Instant.now(clock)
         if (body.expiryDate != null && body.expiryDate.isBefore(LocalDate.now(clock))) {
             throw ApiException.badRequest("EXPIRED", "The expiry date has already passed")
@@ -182,8 +181,10 @@ class WarehouseService(
     @Transactional
     fun verify(caller: Caller, shopId: Long, id: Long, applyApproved: Boolean = false): ReceiptView = decideReceipt(caller, shopId, id, "RECEIPT_VERIFY", applyApproved) { r, p ->
         r.status = ReceiptStatus.VERIFIED
-        listings.changeStock(p!!, (p.stock ?: 0) + r.quantity, HistoryReason.PRODUCT_ADD, listOfNotNull("Receipt #${r.id}", r.batchNo?.let { "batch $it" }).joinToString(", "))
-        p.updatedAt = Instant.now(clock)
+        catalog.move(
+            "receipt:${r.id}:verify", shopId, HistoryReason.PRODUCT_ADD, listOfNotNull("Receipt #${r.id}", r.batchNo?.let { "batch $it" }).joinToString(", "),
+            listOf(com.healthplus.shop.catalog.StockLine(p!!.id!!, delta = r.quantity)),
+        )
     }
 
     @Transactional
@@ -229,8 +230,10 @@ class WarehouseService(
     fun restock(caller: Caller, shopId: Long, id: Long, note: String?, applyApproved: Boolean = false): ReturnView = decideReturn(caller, shopId, id, "RETURN_RESTOCK", note, applyApproved) { r ->
         val p = r.productId?.let { products.findByIdAndShopId(it, shopId) }?.takeIf { it.listingStatus != null }
             ?: throw ApiException.conflict("LISTING_GONE", "The product is no longer listed; discard the return")
-        listings.changeStock(p, (p.stock ?: 0) + r.quantity, HistoryReason.CANCEL, "Return of order ${r.orderNo}")
-        p.updatedAt = Instant.now(clock)
+        catalog.move(
+            "return:${r.id}:restock", shopId, HistoryReason.CANCEL, "Return of order ${r.orderNo}",
+            listOf(com.healthplus.shop.catalog.StockLine(p.id!!, delta = r.quantity)),
+        )
         r.status = ReturnStatus.RESTOCKED
     }
 

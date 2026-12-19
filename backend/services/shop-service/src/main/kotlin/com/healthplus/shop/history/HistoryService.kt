@@ -59,7 +59,11 @@ data class HistoryEntryView(
 
 @Service
 @Transactional(readOnly = true)
-class HistoryService(private val jdbc: JdbcTemplate, private val shops: ShopRepository) {
+class HistoryService(
+    private val jdbc: JdbcTemplate,
+    private val shops: ShopRepository,
+    private val staff: com.healthplus.shop.staff.StaffDirectory,
+) {
 
     /** A query whose rows have the columns h_id, h_at, h_kind, h_subject, h_ref, h_detail, h_extra, h_actor, h_amount (+ h_actor_id, h_roles). */
     private class Source(val prefix: String, val sql: String, val args: List<Any>)
@@ -92,18 +96,20 @@ class HistoryService(private val jdbc: JdbcTemplate, private val shops: ShopRepo
         val offset = if (sources.size == 1) (pg - 1) * sz else 0
         val limit = if (sources.size == 1) sz else pg * sz
         val owner = shops.findById(shopId).orElse(null)
+        // Staff live in staff-service: their names for Account history, fetched only when a page shows a staff change.
+        val staffNames by lazy { runCatching { staff.ofShop(shopId).associate { it.id.toString() to it.name } }.getOrDefault(emptyMap()) }
         for (s in sources) {
             val (body, args) = where(s)
             total += jdbc.queryForObject("SELECT COUNT(*) $body", Long::class.java, *args.toTypedArray()) ?: 0L
             rows += jdbc.query("SELECT h.* $body ORDER BY h.h_at DESC, h.h_id DESC OFFSET ? ROWS FETCH NEXT ? ROWS ONLY", { rs, _ ->
-                row(s.prefix, rs, owner?.ownerUserId, owner?.ownerName)
+                row(s.prefix, rs, owner?.ownerUserId, owner?.ownerName) { staffNames[it] }
             }, *(args + offset + limit).toTypedArray())
         }
         val items = if (sources.size == 1) rows else rows.sortedWith(compareByDescending<HistoryEntryView> { it.at }.thenByDescending { it.id }).drop((pg - 1) * sz).take(sz)
         return PageResult(items, total, pg, sz)
     }
 
-    private fun row(prefix: String, rs: ResultSet, ownerUserId: Long?, ownerName: String?): HistoryEntryView {
+    private fun row(prefix: String, rs: ResultSet, ownerUserId: Long?, ownerName: String?, staffName: (String) -> String?): HistoryEntryView {
         val cols = (1..rs.metaData.columnCount).map { rs.metaData.getColumnLabel(it).lowercase() }.toSet()
         var actor = rs.getString("h_actor")
         if (actor == null && "h_actor_id" in cols) {
@@ -117,7 +123,7 @@ class HistoryService(private val jdbc: JdbcTemplate, private val shops: ShopRepo
         }
         return HistoryEntryView(
             prefix + (if (prefix == "f") rs.getString("h_ref") else rs.getLong("h_id").toString()), rs.getTimestamp("h_at").toInstant(), rs.getString("h_kind"),
-            rs.getString("h_subject"), rs.getString("h_ref"), rs.getString("h_detail"), rs.getString("h_extra"), actor, rs.getBigDecimal("h_amount"),
+            (if ("h_staff_id" in cols) rs.getString("h_staff_id")?.let(staffName) else null) ?: rs.getString("h_subject"), rs.getString("h_ref"), rs.getString("h_detail"), rs.getString("h_extra"), actor, rs.getBigDecimal("h_amount"),
         )
     }
 
@@ -140,14 +146,14 @@ class HistoryService(private val jdbc: JdbcTemplate, private val shops: ShopRepo
             FROM order_items i JOIN orders o ON o.id = i.order_id WHERE o.shop_id = ?""", listOf(shopId)))
         HistoryType.SHIPPING -> listOf(Source("s", """
             SELECT e.id h_id, e.created_at h_at, e.event_type h_kind, o.contact_name h_subject, o.order_no h_ref, e.note h_detail,
-                   o.shipment_no h_extra, d.name h_actor, NULL h_amount
-            FROM order_events e JOIN orders o ON o.id = e.order_id LEFT JOIN staff d ON d.id = o.deliverer_id
+                   o.shipment_no h_extra, o.deliverer_name h_actor, NULL h_amount
+            FROM order_events e JOIN orders o ON o.id = e.order_id
             WHERE o.shop_id = ? AND e.event_type IN ($SHIPPING_EVENTS)""", listOf(shopId)))
         HistoryType.DELIVERER -> listOf(Source("d", """
             SELECT o.id h_id, NVL(o.arrived_at, NVL(o.canceled_at, o.updated_at)) h_at,
                    CASE WHEN o.arrived_at IS NOT NULL THEN 'DELIVERED' WHEN o.canceled_at IS NOT NULL THEN 'CANCELED' ELSE 'DELIVERING' END h_kind,
-                   d.name h_subject, o.order_no h_ref, o.address h_detail, o.region h_extra, NULL h_actor, o.delivery_fee h_amount
-            FROM orders o JOIN staff d ON d.id = o.deliverer_id WHERE o.shop_id = ?""", listOf(shopId)))
+                   o.deliverer_name h_subject, o.order_no h_ref, o.address h_detail, o.region h_extra, NULL h_actor, o.delivery_fee h_amount
+            FROM orders o WHERE o.deliverer_id IS NOT NULL AND o.shop_id = ?""", listOf(shopId)))
         HistoryType.REVIEW -> listOf(Source("r", """
             SELECT f.id h_id, f.created_at h_at, f.source h_kind, f.product_name h_subject, f.order_no h_ref, f.content h_detail,
                    f.status h_extra, f.user_name h_actor, f.rating h_amount
@@ -187,11 +193,11 @@ class HistoryService(private val jdbc: JdbcTemplate, private val shops: ShopRepo
             if (notActions.isNotEmpty()) append(" AND a.action NOT IN (").append(list(notActions)).append(")")
         }
         return listOf(Source("a", """
-            SELECT a.id h_id, a.created_at h_at, a.action h_kind, NVL(p.name, st.name) h_subject, NVL(p.product_no, o.order_no) h_ref,
-                   a.detail h_detail, NULL h_extra, a.actor_name h_actor, NULL h_amount, a.actor_id h_actor_id, a.actor_roles h_roles
+            SELECT a.id h_id, a.created_at h_at, a.action h_kind, NVL(p.name, CASE WHEN a.entity_type = 'Staff' THEN a.detail END) h_subject, NVL(p.product_no, o.order_no) h_ref,
+                   a.detail h_detail, NULL h_extra, a.actor_name h_actor, NULL h_amount, a.actor_id h_actor_id, a.actor_roles h_roles,
+                   CASE WHEN a.entity_type = 'Staff' THEN a.entity_id END h_staff_id
             FROM audit_log a
             LEFT JOIN products p ON a.entity_type = 'Product' AND CAST(p.id AS VARCHAR(40)) = a.entity_id
-            LEFT JOIN staff st ON a.entity_type = 'Staff' AND CAST(st.id AS VARCHAR(40)) = a.entity_id
             LEFT JOIN orders o ON a.entity_type = 'Order' AND CAST(o.id AS VARCHAR(40)) = a.entity_id
             WHERE a.shop_id = ? AND $match""", listOf(shopId)))
     }

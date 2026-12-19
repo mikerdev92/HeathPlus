@@ -2,7 +2,7 @@ package com.healthplus.shop
 
 import com.fasterxml.jackson.databind.JsonNode
 import com.fasterxml.jackson.databind.ObjectMapper
-import com.healthplus.shop.domain.BuiltinRole
+import com.healthplus.kit.access.BuiltinRole
 import com.healthplus.shop.domain.DeliveryMethod
 import com.healthplus.shop.domain.Order
 import com.healthplus.shop.domain.OrderEvent
@@ -44,6 +44,7 @@ import kotlin.test.assertEquals
 @ActiveProfiles("test")
 class WarehouseConsignmentTests {
     @Autowired lateinit var mvc: MockMvc
+    @Autowired lateinit var finance: FakeFinance
     @Autowired lateinit var json: ObjectMapper
     @Autowired lateinit var jdbc: JdbcTemplate
     @Autowired lateinit var caches: CacheManager
@@ -166,7 +167,7 @@ class WarehouseConsignmentTests {
         val r2 = call(HttpMethod.POST, "/api/shop/receipts", keeper, shop, mapOf("productId" to vit, "quantity" to 1)).andExpect { status { isOk() } }.data()["id"].asLong()
         call(HttpMethod.POST, "/api/shop/receipts/$r2/verify", keeper, shop).andExpect { status { isOk() } }
         call(HttpMethod.GET, "/api/shop/consignment/payment-requests", keeper, shop).andExpect { status { isOk() } }
-        call(HttpMethod.GET, "/api/shop/wallet", keeper, shop).andExpect { status { isForbidden() } }
+        mvc.shopAccess(keeper, shop, HttpMethod.GET, "/wallet").andExpect { status { isForbidden() } }
         call(HttpMethod.GET, "/api/shop/returns", stranger, shop).andExpect { status { isForbidden() } }
     }
 
@@ -219,11 +220,11 @@ class WarehouseConsignmentTests {
         call(HttpMethod.POST, "/api/shop/consignor/$c/requests", supplier, body = mapOf("kind" to "PAYMENT", "amount" to 90)).andExpect { status { isBadRequest() } }
         val pay = call(HttpMethod.POST, "/api/shop/consignor/$c/requests", supplier, body = mapOf("kind" to "PAYMENT", "amount" to 60)).data()["id"].asLong()
         call(HttpMethod.POST, "/api/shop/consignor/$c/requests", supplier, body = mapOf("kind" to "PAYMENT", "amount" to 10)).andExpect { status { isConflict() } }
-        jdbc.update("UPDATE shops SET balance = 50 WHERE id = ?", shop)
+        finance.setBalance(shop, "50")
         call(HttpMethod.POST, "/api/shop/consignment/payment-requests/$pay/approve").andExpect { status { isConflict() }; jsonPath("$.error.code") { value("INSUFFICIENT_BALANCE") } }
-        jdbc.update("UPDATE shops SET balance = 500 WHERE id = ?", shop)
+        finance.setBalance(shop, "500")
         call(HttpMethod.POST, "/api/shop/consignment/payment-requests/$pay/approve").andExpect { jsonPath("$.data.status") { value("APPROVED") } }
-        assertEquals(0, BigDecimal("440").compareTo(shops.findById(shop).get().balance))
+        assertEquals(0, BigDecimal("440").compareTo(finance.balance(shop)))
         call(HttpMethod.GET, "/api/shop/store/me", supplier).andExpect { jsonPath("$.data.consignments[0].balance") { value(20.0) } }
         call(HttpMethod.GET, "/api/shop/consignor/$c/entries?kind=PAYOUT", supplier).andExpect { jsonPath("$.data.items[0].payable") { value(-60.0) } }
 

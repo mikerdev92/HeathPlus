@@ -66,11 +66,9 @@ data class MediaDecisionRequest(
 @Transactional(readOnly = true)
 class FileService(
     private val jdbc: JdbcTemplate,
-    private val products: ProductRepository,
     private val names: ActorNames,
     private val audit: Auditor,
     private val clock: Clock,
-    @org.springframework.context.annotation.Lazy private val changes: com.healthplus.shop.change.ChangeRequestService,
 ) {
     private fun used(alias: String) =
         """((SELECT COUNT(*) FROM product_images pi JOIN products p ON p.id = pi.product_id
@@ -252,26 +250,6 @@ class FileService(
         audit.record(caller, "FILE_DELETE", "File", key, shopId, f.name)
     }
 
-    /** Public media URL of an approved picture of this shop. */
-    fun approvedUrl(shopId: Long, key: String): String = MediaController.PATH + requireApprovedImage(shopId, key).key
-
-    /** Adds [key] to the product gallery if it is not there yet (cover unchanged). */
-    fun addGallery(productId: Long, key: String) {
-        val current = keysOf(productId)
-        if (key in current) return
-        if (current.size >= MAX_IMAGES) throw ApiException.badRequest("TOO_MANY_IMAGES", "A product can show at most $MAX_IMAGES pictures")
-        replaceImages(productId, current + key)
-    }
-
-    /** Replaces the product gallery with [keys] (empty = none). Cover is the first key. */
-    fun setGallery(shopId: Long, productId: Long, keys: List<String>): List<String> {
-        val unique = keys.map { it.trim() }.filter { it.isNotEmpty() }.distinct()
-        if (unique.size > MAX_IMAGES) throw ApiException.badRequest("TOO_MANY_IMAGES", "A product can show at most $MAX_IMAGES pictures")
-        unique.forEach { requireApprovedImage(shopId, it) }
-        replaceImages(productId, unique)
-        return unique
-    }
-
     /** An approved picture of this shop, or IMAGE_NOT_APPROVED / BAD_TYPE. */
     fun requireApprovedImage(shopId: Long, key: String): ShopFileView {
         val f = file(shopId, key)
@@ -280,58 +258,6 @@ class FileService(
             throw ApiException.conflict("IMAGE_NOT_APPROVED", "Only pictures the admin has approved can be used on products and ads")
         }
         return f
-    }
-
-    /** Products → pictures: add an approved picture to the gallery (cover if it has none). */
-    @Transactional
-    fun setPicture(caller: Caller, shopId: Long, productId: Long, key: String?, applyApproved: Boolean = false): com.healthplus.shop.product.ProductView {
-        val p = products.findByIdAndShopId(productId, shopId) ?: throw ApiException.notFound("Product")
-        if (changes.shouldQueue(applyApproved)) {
-            return p.view().queued(
-                changes.submit(caller, shopId, com.healthplus.shop.change.ChangeKind.LISTING_PICTURE, "Product", productId, "${p.name}: picture", mapOf("key" to key)),
-            )
-        }
-        if (key == null) {
-            replaceImages(p.id!!, emptyList())
-            p.imageUrl = null
-        } else {
-            requireApprovedImage(shopId, key)
-            val current = keysOf(p.id!!)
-            if (key !in current) {
-                if (current.size >= MAX_IMAGES) throw ApiException.badRequest("TOO_MANY_IMAGES", "A product can show at most $MAX_IMAGES pictures")
-                replaceImages(p.id!!, current + key)
-            }
-            p.imageUrl = MediaController.PATH + (keysOf(p.id!!).firstOrNull() ?: key)
-        }
-        p.updatedAt = Instant.now(clock)
-        audit.record(caller, "LISTING_PICTURE", "Product", productId, shopId, key?.let { file(shopId, it).name } ?: "none")
-        return p.view()
-    }
-
-    @Transactional
-    fun removePicture(caller: Caller, shopId: Long, productId: Long, key: String, applyApproved: Boolean = false): com.healthplus.shop.product.ProductView {
-        val p = products.findByIdAndShopId(productId, shopId) ?: throw ApiException.notFound("Product")
-        if (changes.shouldQueue(applyApproved)) {
-            return p.view().queued(
-                changes.submit(caller, shopId, com.healthplus.shop.change.ChangeKind.LISTING_PICTURE_REMOVE, "Product", productId, "${p.name}: remove picture", mapOf("key" to key)),
-            )
-        }
-        val next = keysOf(p.id!!).filter { it != key }
-        replaceImages(p.id!!, next)
-        p.imageUrl = next.firstOrNull()?.let { MediaController.PATH + it }
-        p.updatedAt = Instant.now(clock)
-        audit.record(caller, "LISTING_PICTURE", "Product", productId, shopId, "remove $key")
-        return p.view()
-    }
-
-    /** Copy a source product's gallery onto a newly created listing (catalog keys need not belong to this shop). */
-    @Transactional
-    fun copyImages(fromProductId: Long, toProductId: Long) {
-        val keys = keysOf(fromProductId)
-        replaceImages(toProductId, keys)
-        if (keys.isNotEmpty()) {
-            jdbc.update("UPDATE products SET image_url = ? WHERE id = ?", MediaController.PATH + keys.first(), toProductId)
-        }
     }
 
     @Transactional
@@ -369,18 +295,6 @@ class FileService(
         },
         key,
     ).first()
-
-    private fun keysOf(productId: Long): List<String> = jdbc.query(
-        "SELECT media_key FROM product_images WHERE product_id = ? ORDER BY position, id",
-        { rs, _ -> rs.getString(1) }, productId,
-    )
-
-    private fun replaceImages(productId: Long, keys: List<String>) {
-        jdbc.update("DELETE FROM product_images WHERE product_id = ?", productId)
-        keys.forEachIndexed { i, k ->
-            jdbc.update("INSERT INTO product_images (product_id, media_key, position) VALUES (?, ?, ?)", productId, k, i)
-        }
-    }
 
     private fun cleanName(raw: String?): String? =
         raw?.substringAfterLast('/')?.substringAfterLast('\\')?.replace(Regex("[\\p{Cntrl}]"), "")?.trim()?.take(200)?.ifEmpty { null }

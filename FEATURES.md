@@ -22,7 +22,10 @@ Spring Boot 2.6.7 (Java 17 + Kotlin), Oracle, Redis, Azure Blob Storage, Azure S
 | auth-service | 8081 | Sign-in, registration, tokens, passwords, website access |
 | user-service | 8082 | Profiles, admin user management, issued CIDs |
 | notice-service | 8083 | App notices |
-| shop-service | 8084 | Shops, store, orders, products, staff, finance, statistics, admin moderation |
+| shop-service | 8084 | Shops, store, orders, products, statistics, admin moderation (being split up: [docs/service-split.md](docs/service-split.md)) |
+| finance-service | 8085 | Shop wallets, bills, deposits |
+| staff-service | 8086 | Employees, deliverers, roles and permissions; decides which shop a call acts on |
+| products-service | 8087 | Listings, drafts, options, stock and price history, product extras |
 
 ### 1.1 Platform-wide
 
@@ -37,6 +40,9 @@ Spring Boot 2.6.7 (Java 17 + Kotlin), Oracle, Redis, Azure Blob Storage, Azure S
 - **Maintenance mode**: shop changes are refused (503) while reads keep working.
 - **Resilience**: OpenFeign + Resilience4j circuit breakers, with gateway fallbacks.
 - **Async events** via Azure Service Bus (`shop-events` topic) for notifications and audit entries.
+- **Shop access checked once in the gateway**: it asks staff-service which shop each `/api/shop` call acts on and what the caller's role allows, and passes the answer to every service as trusted headers.
+- **Transactional outbox** between services (finance-service, staff-service and products-service → shop-service): events are saved with the change and sent until accepted; each is safe to apply twice.
+- **Idempotent internal calls**: a request id or ref per call, so a retry never charges or pays twice; a call made inside a failed change is undone.
 - **OpenAPI / Swagger UI** per service (dev profile only), exported to [docs/openapi](docs/openapi).
 - **Three environments**: dev, staging, prod (Spring profiles).
 - **Security**: BCrypt (cost 12), no string-built SQL, CORS limited to admin origins, header-only tokens (no CSRF surface).
@@ -98,11 +104,9 @@ Spring Boot 2.6.7 (Java 17 + Kotlin), Oracle, Redis, Azure Blob Storage, Azure S
 - **Shipping costs**: enter the real cost per order, with totals by delivery method.
 - **Delivery settings** (currency, regions, paid/free delivery, fees, times) and **region services**.
 
-#### Staff and roles
-- Employees and deliverers linked by **Net ID**, add/edit/delete, password, status (Active / Disabled / Ban / Allow again).
-- **Custom roles** with a permission catalogue, plus built-in roles (e.g. Pharmacist).
-- **`X-Shop-Id` + StaffRules**: every shop endpoint is gated by permission. A test checks that every endpoint is covered.
-- `me/roles`: the shops a user works for, and "join" to record their sign-in and device.
+#### Staff and roles (moved to staff-service, see 1.8)
+- **`X-Shop-Id` + StaffRules**: every shop endpoint is gated by permission, checked by the gateway with staff-service; finer checks inside an endpoint read the forwarded permissions. A test checks that every endpoint is covered.
+- Shows deliverers on orders and staff names in History and statistics, asked from staff-service.
 
 #### Warehouse and consignment
 - Stock summary, low/out-of-stock lists.
@@ -113,8 +117,10 @@ Spring Boot 2.6.7 (Java 17 + Kotlin), Oracle, Redis, Azure Blob Storage, Azure S
 - **Consignment finance**: sales, commission, refunds, paid out, owed.
 - **Consignor side**: shops, products, requests, entries, new request, cancel.
 
-#### Finance
-- Shop **wallet**, **bills** (pay from wallet), **deposits**.
+#### Finance (moved to finance-service, see 1.7)
+- Ads and the Lowest service ask finance-service for their bill; an ad's **Pay from wallet** and consignment **payouts** are paid there.
+- Keeps a copy of each shop's balance (for the Home header and the admin shop list), updated by finance-service.
+- `GET /internal/shop-access`: tells other services which shop an `/api/shop` call acts on, with the same owner, staff-role, suspension and maintenance checks.
 
 #### Promotions and ads
 - **Ads**: notice/image ads, requests charged once as a bill, censorship requests, pay from wallet, delete.
@@ -151,8 +157,36 @@ Spring Boot 2.6.7 (Java 17 + Kotlin), Oracle, Redis, Azure Blob Storage, Azure S
 - Listings and submissions moderation (single and bulk), products, orders, reviews.
 - Message approval queue and threads.
 - Audit log, permission catalogue, **platform settings** (default language, maintenance mode and message, low-stock threshold, products permitted, order processing hours).
-- Queues: bills (confirm), deposits (decide), ads, classification products, preferentials, min-price requests, photography requests, FAQ CRUD.
+- Queues: ads, classification products, preferentials, min-price requests, photography requests, FAQ CRUD.
 - Staff notifications.
+
+### 1.9 products-service
+
+Own Oracle schema (`healthplus_products`); split out of shop-service after staff.
+
+- **Listings and drafts**: create, edit (options with their own price, inventory and inventory id), submit for review, withdraw, trash, restore, delete from Trash; price and inventory changes with their history; featured, hints, reset to the last approved values, pictures (approved pictures of the shop only).
+- **Product extras**: trash classes, minimum price requests (Lowest service), photography requests, duplicating another shop's product, the product menu counts, CSV exports.
+- Admin: approve, reject, ban, unban (also in bulk), minimum price decisions, photography requests.
+- **Stock moves** for shop-service (orders, cancellations, returns, receipts, consignment): applied once per reference, never below zero, undone if shop-service's transaction fails.
+- Keeps **shop-service's read copy** of products current through the outbox, so orders, the store and statistics keep reading products locally.
+
+### 1.8 staff-service
+
+Own Oracle schema (`healthplus_staff`); split out of shop-service after finance.
+
+- **Employee management**: employees and deliverers (add, edit role and phones, reset password, ban), roles with permissions (six built-in roles per shop plus the shop's own, from number 100).
+- **My role page**: the shops an account works for (its Net ID is the staff username), and the join when the role page opens.
+- **Shop access check** for the gateway: owner or staff member, the role's permissions for that page, the shop's status and maintenance.
+- Internal look-ups for the other services: deliverers for orders, staff names for History and statistics, the admin Users page's shop links, Net ID renames from user-service, and approved staff changes from the change queue.
+
+### 1.7 finance-service
+
+Own Oracle schema (`healthplus_finance`); the first service split out of shop-service.
+
+- Shop **wallet** (RMB and USD), **bills** (pay from wallet or by Alipay, WeChat Pay or bank transfer), **deposits**: the app's Financial pages (`/api/shop/wallet`, `/bills`, `/deposits`), owner or staff by role.
+- Admin: bills (confirm outside payments), deposits (complete or fail, ADMIN decides).
+- Internal API for shop-service: issue a paid service's bill (once per service), find it, pay from the wallet, withdraw an unpaid bill, debit or credit the wallet with an idempotency ref.
+- Tells shop-service when a bill is settled (the ad it paid for goes live) and when a balance changes; audit entries go to the shared audit log.
 
 ---
 
@@ -272,10 +306,10 @@ Kotlin, Android Views built in code (no Compose), AppCompat/Material, Hilt, Room
 - **CI** (GitHub Actions): backend tests, Android lint + unit tests + assemble, admin lint + typecheck + build.
 - **CD**: builds service JARs and the admin standalone build, deploys with `az webapp deploy`, checks gateway readiness.
 - **Seeder** ([backend/tools/seeder](backend/tools/seeder)): about 180,000 linked test rows with a real product catalogue and images (`scripts/seed.ps1`).
-- **Scripts**: start/stop backend, seed, load test, OpenAPI export (PowerShell).
+- **Scripts**: start/stop backend (all six services), seed (fills the finance schema too), load test, OpenAPI export (PowerShell).
 - **Load tests** with k6 ([load/](load)); capacity notes in [docs/performance.md](docs/performance.md).
-- **Database migrations**: Flyway, shop-service V1–V17.
-- **Tests**: auth-service, user-service and shop-service unit/integration tests (incl. the StaffRules coverage check).
+- **Database migrations**: Flyway per service (shop-service V1–V27, finance-service V1, staff-service V1, products-service V1); `infra/oracle/move-finance-data.sql`, `move-staff-data.sql` and `move-products-data.sql` copy existing data to the new services once.
+- **Tests**: auth-service, user-service, shop-service, finance-service, staff-service and products-service unit/integration tests (incl. the StaffRules coverage check).
 
 ---
 

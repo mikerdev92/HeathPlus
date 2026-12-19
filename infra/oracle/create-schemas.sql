@@ -11,5 +11,8 @@ CREATE USER healthplus_auth IDENTIFIED BY "&app_password" QUOTA UNLIMITED ON USE
 CREATE USER healthplus_users IDENTIFIED BY "&app_password" QUOTA UNLIMITED ON USERS;
 CREATE USER healthplus_notices IDENTIFIED BY "&app_password" QUOTA UNLIMITED ON USERS;
 CREATE USER healthplus_shop IDENTIFIED BY "&app_password" QUOTA UNLIMITED ON USERS;
-GRANT CREATE SESSION, CREATE TABLE, CREATE SEQUENCE, CREATE VIEW TO healthplus_auth, healthplus_users, healthplus_notices, healthplus_shop;
+CREATE USER healthplus_finance IDENTIFIED BY "&app_password" QUOTA UNLIMITED ON USERS;
+CREATE USER healthplus_staff IDENTIFIED BY "&app_password" QUOTA UNLIMITED ON USERS;
+CREATE USER healthplus_products IDENTIFIED BY "&app_password" QUOTA UNLIMITED ON USERS;
+GRANT CREATE SESSION, CREATE TABLE, CREATE SEQUENCE, CREATE VIEW TO healthplus_auth, healthplus_users, healthplus_notices, healthplus_shop, healthplus_finance, healthplus_staff, healthplus_products;
 EXIT;

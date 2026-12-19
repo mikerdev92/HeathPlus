@@ -19,7 +19,6 @@ import com.healthplus.shop.ads.ThemeView
 import com.healthplus.shop.domain.AdKind
 import com.healthplus.shop.domain.AdSort
 import com.healthplus.shop.domain.AdStatus
-import com.healthplus.shop.domain.BillStatus
 import com.healthplus.shop.domain.ClassProductStatus
 import com.healthplus.shop.domain.CountUnit
 import com.healthplus.shop.domain.Currency
@@ -28,30 +27,8 @@ import com.healthplus.shop.domain.PriceRequestStatus
 import com.healthplus.shop.domain.ProductKind
 import com.healthplus.shop.domain.SummaryRange
 import com.healthplus.shop.domain.VisitorNetwork
-import com.healthplus.shop.finance.BillPageView
-import com.healthplus.shop.finance.BillView
-import com.healthplus.shop.finance.DepositRequest
-import com.healthplus.shop.finance.DepositView
-import com.healthplus.shop.finance.FinanceService
-import com.healthplus.shop.finance.PayBillRequest
-import com.healthplus.shop.finance.WalletView
-import com.healthplus.shop.product.DuplicateRequest
-import com.healthplus.shop.product.DuplicateResult
-import com.healthplus.shop.product.ListingTrashClassRequest
-import com.healthplus.shop.product.LowestPriceItemView
-import com.healthplus.shop.product.LowestPricePageView
-import com.healthplus.shop.product.LowestPriceQuery
-import com.healthplus.shop.product.LowestPriceSort
-import com.healthplus.shop.product.MinPriceRequestBody
-import com.healthplus.shop.product.PhotoRequestBody
-import com.healthplus.shop.product.PhotoRequestView
-import com.healthplus.shop.product.ProductExtrasService
-import com.healthplus.shop.product.ProductMenuView
 import com.healthplus.shop.product.ProductView
-import com.healthplus.shop.product.RequestReasonBody
 import com.healthplus.shop.product.TabbedPage
-import com.healthplus.shop.product.TrashClassRequest
-import com.healthplus.shop.product.TrashClassView
 import com.healthplus.shop.promo.BundleBody
 import com.healthplus.shop.promo.BundleService
 import com.healthplus.shop.promo.BundleView
@@ -116,7 +93,7 @@ import javax.validation.constraints.Size
 private const val TZ = "Asia/Shanghai"
 
 /**
- * The app's shop features beyond products and orders: product extras, finance, paid services, ads, promotions,
+ * The app's shop features beyond products and orders: product extras, paid services, ads, promotions,
  * delivery and shop settings, FAQ, score and the Analyze pages. Same rules as [ShopController].
  */
 @RestController
@@ -125,8 +102,6 @@ private const val TZ = "Asia/Shanghai"
 @Tag(name = "Shop features (app)", description = "Finance, ads, promotions, settings and statistics used by the Android app")
 class ShopFeatureController(
     private val context: ShopContext,
-    private val extras: ProductExtrasService,
-    private val finance: FinanceService,
     private val ads: AdService,
     private val classes: ClassificationService,
     private val candidates: Candidates,
@@ -142,129 +117,9 @@ class ShopFeatureController(
     private fun read(caller: Caller) = context.of(caller).id
     private fun write(caller: Caller) = context.writable(caller).id
 
-    // ---- Product extras ----
+    // ---- Product extras (trash classes, photography, lowest price, duplication, the Products sheet) are products-service's ----
 
-    @GetMapping("/product-menu")
-    @Operation(summary = "Counts of the sidebar's Products sheet")
-    fun productMenu(caller: Caller): ApiResponse<ProductMenuView> = ApiResponse.ok(extras.menuCounts(read(caller)))
-
-    @GetMapping("/trash-classes")
-    @Operation(summary = "Trash classifications with how many listings use each; id 0 is \"Other\"")
-    fun trashClasses(caller: Caller): ApiResponse<List<TrashClassView>> = ApiResponse.ok(extras.trashClasses(read(caller)))
-
-    @PostMapping("/trash-classes")
-    @Operation(summary = "Add a trash classification (409 TRASH_CLASS_NAME_TAKEN)")
-    fun addTrashClass(caller: Caller, @Valid @RequestBody req: TrashClassRequest): ApiResponse<List<TrashClassView>> =
-        ApiResponse.ok(extras.saveTrashClass(caller, write(caller), null, req))
-
-    @PutMapping("/trash-classes/{id}")
-    @Operation(summary = "Change a trash classification; for \"Other\" (0) only the days")
-    fun editTrashClass(caller: Caller, @PathVariable id: Long, @Valid @RequestBody req: TrashClassRequest): ApiResponse<List<TrashClassView>> =
-        ApiResponse.ok(extras.saveTrashClass(caller, write(caller), id, req))
-
-    @DeleteMapping("/trash-classes/{id}")
-    @Operation(summary = "Delete a trash classification; its listings move to \"Other\"")
-    fun deleteTrashClass(caller: Caller, @PathVariable id: Long): ApiResponse<List<TrashClassView>> =
-        ApiResponse.ok(extras.deleteTrashClass(caller, write(caller), id))
-
-    @PutMapping("/listings/{id:\\d+}/trash-class")
-    @Operation(summary = "Set the trash classification a listing uses (0 = Other)")
-    fun setTrashClass(caller: Caller, @PathVariable id: Long, @Valid @RequestBody req: ListingTrashClassRequest): ApiResponse<ProductView> =
-        ApiResponse.ok(extras.setListingTrashClass(caller, write(caller), id, req.classId))
-
-    @GetMapping("/photo-requests")
-    @Operation(summary = "Photography requests, newest first, with counts per status (ALL included)")
-    fun photoRequests(
-        caller: Caller, @RequestParam(required = false) status: PhotoStatus?,
-        @RequestParam(defaultValue = "1") @Min(1) page: Int, @RequestParam(defaultValue = "100") @Min(1) @Max(100) size: Int,
-    ): ApiResponse<TabbedPage<PhotoRequestView>> = ApiResponse.ok(extras.photoRequests(read(caller), status, page, size))
-
-    @PostMapping("/photo-requests")
-    @Operation(summary = "Send a shoot request (starts Submitted; contact defaults to the shop's phone)")
-    fun createPhoto(caller: Caller, @Valid @RequestBody req: PhotoRequestBody): ApiResponse<PhotoRequestView> =
-        ApiResponse.ok(extras.createPhotoRequest(caller, write(caller), req))
-
-    @PutMapping("/photo-requests/{id}")
-    @Operation(summary = "Change a request that is still Submitted (409 PHOTO_REQUEST_ACCEPTED)")
-    fun updatePhoto(caller: Caller, @PathVariable id: Long, @Valid @RequestBody req: PhotoRequestBody): ApiResponse<PhotoRequestView> =
-        ApiResponse.ok(extras.updatePhotoRequest(caller, write(caller), id, req))
-
-    @DeleteMapping("/photo-requests/{id}")
-    @Operation(summary = "Withdraw a request that is still Submitted")
-    fun cancelPhoto(caller: Caller, @PathVariable id: Long): ApiResponse<Unit> {
-        extras.cancelPhotoRequest(caller, write(caller), id)
-        return ApiResponse.ok(Unit)
-    }
-
-    @GetMapping("/lowest-price")
-    @Operation(summary = "Lowest-price management: Product list or Request change tab")
-    fun lowestPrice(
-        caller: Caller, @RequestParam(defaultValue = "false") requestsOnly: Boolean, @RequestParam(required = false) kind: ProductKind?,
-        @RequestParam(required = false) requestStatus: PriceRequestStatus?, @RequestParam(required = false) q: String?,
-        @RequestParam(defaultValue = "LATEST") sort: LowestPriceSort, @RequestParam(defaultValue = "false") asc: Boolean,
-        @RequestParam(defaultValue = "1") @Min(1) page: Int, @RequestParam(defaultValue = "50") @Min(1) @Max(100) size: Int,
-    ): ApiResponse<LowestPricePageView> =
-        ApiResponse.ok(extras.lowestPrice(read(caller), LowestPriceQuery(requestsOnly, kind, requestStatus, q, sort, asc), page, size))
-
-    @GetMapping("/lowest-price/{productId}")
-    fun lowestPriceItem(caller: Caller, @PathVariable productId: Long): ApiResponse<LowestPriceItemView> =
-        ApiResponse.ok(extras.lowestPriceItem(read(caller), productId))
-
-    @PostMapping("/lowest-price/requests")
-    @Operation(summary = "Ask the platform to change minimum prices (each request starts Submitted)")
-    fun requestMinPrices(caller: Caller, @Valid @RequestBody req: MinPriceRequestBody): ApiResponse<Int> =
-        ApiResponse.ok(extras.requestMinPrices(caller, write(caller), req))
-
-    @PutMapping("/lowest-price/requests/reason")
-    @Operation(summary = "Set the shop's reason on products' change requests")
-    fun setRequestReason(caller: Caller, @Valid @RequestBody req: RequestReasonBody): ApiResponse<Int> =
-        ApiResponse.ok(extras.setRequestReason(caller, write(caller), req))
-
-    @GetMapping("/catalogue")
-    @Operation(summary = "Product duplication search: other shops' products on sale that allow duplication")
-    fun catalogue(
-        caller: Caller, @RequestParam(required = false) q: String?,
-        @RequestParam(defaultValue = "1") @Min(1) page: Int, @RequestParam(defaultValue = "50") @Min(1) @Max(100) size: Int,
-    ): ApiResponse<PageResult<ProductView>> = ApiResponse.ok(extras.catalogue(read(caller), q, page, size))
-
-    @GetMapping("/catalogue/by-ids")
-    fun catalogueByIds(caller: Caller, @RequestParam @Size(max = 100) ids: List<Long>): ApiResponse<List<ProductView>> =
-        ApiResponse.ok(extras.catalogueByIds(read(caller), ids))
-
-    @PostMapping("/duplicates")
-    @Operation(summary = "Duplicate catalogue products into this shop; they go to review (Under review)")
-    fun duplicate(caller: Caller, @Valid @RequestBody req: DuplicateRequest): ApiResponse<DuplicateResult> =
-        ApiResponse.ok(extras.duplicate(caller, write(caller), req))
-
-    // ---- Finance ----
-
-    @GetMapping("/wallet")
-    fun wallet(caller: Caller): ApiResponse<WalletView> = ApiResponse.ok(finance.wallet(read(caller)))
-
-    @GetMapping("/bills")
-    @Operation(summary = "Bills of one status (all when omitted), newest first, with counts per status")
-    fun bills(
-        caller: Caller, @RequestParam(required = false) status: BillStatus?, @RequestParam(required = false) q: String?,
-        @RequestParam(defaultValue = "1") @Min(1) page: Int, @RequestParam(defaultValue = "100") @Min(1) @Max(100) size: Int,
-    ): ApiResponse<BillPageView> = ApiResponse.ok(finance.bills(read(caller), status, q, page, size))
-
-    @GetMapping("/bills/{number}")
-    fun bill(caller: Caller, @PathVariable number: String): ApiResponse<BillView> = ApiResponse.ok(finance.bill(read(caller), number))
-
-    @PostMapping("/bills/{number}/pay")
-    @Operation(summary = "Pay a bill. Shop wallet: settled at once (409 INSUFFICIENT_BALANCE); other methods wait for the platform's confirmation")
-    fun payBill(caller: Caller, @PathVariable number: String, @Valid @RequestBody req: PayBillRequest): ApiResponse<BillView> =
-        ApiResponse.ok(finance.pay(caller, write(caller), number, req.method!!))
-
-    @GetMapping("/deposits")
-    fun deposits(
-        caller: Caller, @RequestParam(defaultValue = "1") @Min(1) page: Int, @RequestParam(defaultValue = "100") @Min(1) @Max(100) size: Int,
-    ): ApiResponse<PageResult<DepositView>> = ApiResponse.ok(finance.deposits(read(caller), null, page, size))
-
-    @PostMapping("/deposits")
-    @Operation(summary = "Request a wallet deposit; the balance changes once the platform confirms it")
-    fun deposit(caller: Caller, @Valid @RequestBody req: DepositRequest): ApiResponse<DepositView> =
-        ApiResponse.ok(finance.requestDeposit(caller, write(caller), req))
+    // ---- Finance: wallet, bills and deposits are finance-service's (/api/shop/wallet, /bills, /deposits) ----
 
     // ---- Ads ----
 

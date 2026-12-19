@@ -26,7 +26,6 @@ import com.healthplus.shop.domain.Shop
 import com.healthplus.shop.domain.ShopRepository
 import com.healthplus.shop.domain.ShopStatus
 import com.healthplus.shop.order.OrderService
-import com.healthplus.shop.product.ListingService
 import com.healthplus.shop.product.hintList
 import com.healthplus.shop.score.ScoreService
 import com.healthplus.shop.shop.UserClient
@@ -271,14 +270,14 @@ class StoreService(
     private val favorites: FavoriteRepository,
     private val feedback: StoreFeedbackRepository,
     private val feedbackRows: com.healthplus.shop.domain.FeedbackRepository,
-    private val listings: ListingService,
+    private val catalog: com.healthplus.shop.catalog.ProductCatalog,
     private val orderService: OrderService,
     private val score: ScoreService,
     private val users: UserClient,
     private val queries: Queries,
     private val audit: Auditor,
     private val clock: Clock,
-    private val memberships: com.healthplus.shop.staff.StaffMemberships,
+    private val memberships: com.healthplus.shop.staff.StaffDirectory,
     private val consignment: com.healthplus.shop.consign.ConsignmentService,
     private val returnRequests: com.healthplus.shop.order.ReturnRequestService,
     private val returnRows: com.healthplus.shop.order.ReturnRequestRepository,
@@ -295,7 +294,7 @@ class StoreService(
         return StoreMeView(
             userId, shop != null, shop?.name, shop?.status,
             cart.countByUserId(userId), favorites.countByUserId(userId), addresses.countByUserId(userId), orderCounts(userId),
-            try { memberships.of(userId) } catch (e: Exception) { null },
+            try { memberships.memberships(userId) } catch (e: Exception) { null },
             try { consignment.memberships(userId) } catch (e: Exception) { null },
         )
     }
@@ -532,11 +531,12 @@ class StoreService(
             o.buyerUserId = userId
             lines.forEach { l ->
                 o.items += OrderItem(l.product.id, l.product.productNo, (l.product.name + (l.spec?.let { " ($it)" } ?: "")).take(200), l.product.kind, l.inventoryId, l.quantity, l.unitPrice)
-                // Stock leaves the shop now; a cancel puts it back (OrderService.cancel).
-                listings.changeStock(l.product, (l.product.stock ?: 0) - l.quantity, HistoryReason.REQUEST, "Order ${o.orderNo}")
-                l.variant?.let { v -> v.stock?.let { v.stock = (it - l.quantity).coerceAtLeast(0) } }
-                l.product.sales += l.quantity
             }
+            // Stock leaves the shop now (products-service; all lines or none); a cancel puts it back (OrderService.cancel).
+            catalog.move(
+                "order:${o.orderNo}:place", shopId, HistoryReason.REQUEST, "Order ${o.orderNo}",
+                lines.map { l -> com.healthplus.shop.catalog.StockLine(l.product.id!!, l.variant?.id, -l.quantity, l.quantity) },
+            )
             o.events += OrderEvent(OrderEventType.CREATED, null, now)
             val saved = orders.save(o)
             audit.record(caller, "STORE_ORDER_PLACE", "Order", saved.id, shopId, "${saved.orderNo} total=${saved.total}")

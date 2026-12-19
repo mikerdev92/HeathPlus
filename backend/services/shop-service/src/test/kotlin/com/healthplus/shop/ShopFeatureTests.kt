@@ -31,6 +31,7 @@ import org.springframework.test.context.ActiveProfiles
 import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.ResultActionsDsl
 import org.springframework.test.web.servlet.request
+import org.springframework.test.web.servlet.post
 import java.math.BigDecimal
 import java.time.Duration
 import java.time.Instant
@@ -46,6 +47,7 @@ import kotlin.test.assertTrue
 class ShopFeatureTests {
 
     @Autowired lateinit var mvc: MockMvc
+    @Autowired lateinit var finance: FakeFinance
     @Autowired lateinit var json: ObjectMapper
     @Autowired lateinit var jdbc: JdbcTemplate
     @Autowired lateinit var caches: CacheManager
@@ -93,37 +95,34 @@ class ShopFeatureTests {
     private fun admin(method: HttpMethod, path: String, body: Any? = null) = call(method, path, 1, "ADMIN", body)
 
     @Test
-    fun `wallet, bills and deposits`() {
+    fun `the Lowest service issues one bill per request in finance-service`() {
         val p = listing()
         val no = products.findById(p).get().productNo
-        // A Lowest service request issues a bill: ¥1.80 × 10 days, once.
-        call(HttpMethod.POST, "/api/shop/lowest-service", body = mapOf("position" to "CHOICE_1", "days" to 10, "start" to today.toString(), "numbers" to listOf(no.lowercase())))
+        // ¥1.80 × 10 days, once.
+        val bill = call(HttpMethod.POST, "/api/shop/lowest-service", body = mapOf("position" to "CHOICE_1", "days" to 10, "start" to today.toString(), "numbers" to listOf(no.lowercase())))
             .andExpect { status { isOk() }; jsonPath("$.data.amount") { value(18.0) }; jsonPath("$.data.end") { value(today.plusDays(9).toString()) } }
+            .data()["billNumber"].asText()
         call(HttpMethod.POST, "/api/shop/lowest-service", body = mapOf("position" to "CHOICE_1", "days" to 10, "start" to today.toString(), "numbers" to listOf("P0")))
             .andExpect { status { isBadRequest() }; jsonPath("$.error.code") { value("UNKNOWN_PRODUCTS") } }
         call(HttpMethod.POST, "/api/shop/lowest-service", body = mapOf("position" to "CHOICE_1", "days" to 5, "start" to today.toString(), "numbers" to listOf(no)))
             .andExpect { status { isBadRequest() } }
-        val bill = call(HttpMethod.GET, "/api/shop/bills?status=WAITING_PAYMENT").andExpect {
-            jsonPath("$.data.page.total") { value(1) }
-            jsonPath("$.data.counts.WAITING_PAYMENT") { value(1) }
-            jsonPath("$.data.page.items[0].kind") { value("LOWEST_SERVICE") }
-        }.data()["page"]["items"][0]["number"].asText()
+        val issued = finance.billsOf(shopId())
+        assertEquals(listOf(bill), issued.map { it.number })
+        assertEquals("LOWEST_SERVICE", issued.single().kind.name)
+        assertEquals(0, BigDecimal("18.00").compareTo(issued.single().amount))
+    }
 
-        // Empty wallet.
-        call(HttpMethod.POST, "/api/shop/bills/$bill/pay", body = mapOf("method" to "SHOP_WALLET")).andExpect { status { isConflict() }; jsonPath("$.error.code") { value("INSUFFICIENT_BALANCE") } }
-        // Deposit: Alipay takes RMB only; the balance changes once the platform completes it.
-        call(HttpMethod.POST, "/api/shop/deposits", body = mapOf("amount" to "100.00", "currency" to "USD", "method" to "ALIPAY")).andExpect { status { isBadRequest() } }
-        val dep = call(HttpMethod.POST, "/api/shop/deposits", body = mapOf("amount" to "100.00", "currency" to "RMB", "method" to "ALIPAY"))
-            .andExpect { jsonPath("$.data.status") { value("PENDING") } }.data()["id"].asLong()
-        call(HttpMethod.GET, "/api/shop/wallet").andExpect { jsonPath("$.data.rmb") { value(0.0) } }
-        call(HttpMethod.POST, "/api/admin/deposits/$dep/decide", 1, "OPERATOR", mapOf("complete" to true)).andExpect { status { isForbidden() } }
-        admin(HttpMethod.POST, "/api/admin/deposits/$dep/decide", mapOf("complete" to true)).andExpect { jsonPath("$.data.status") { value("COMPLETED") } }
-        call(HttpMethod.GET, "/api/shop/wallet").andExpect { jsonPath("$.data.rmb") { value(100.0) } }
-
-        call(HttpMethod.POST, "/api/shop/bills/$bill/pay", body = mapOf("method" to "SHOP_WALLET")).andExpect { jsonPath("$.data.status") { value("COMPLETED") } }
-        call(HttpMethod.GET, "/api/shop/wallet").andExpect { jsonPath("$.data.rmb") { value(82.0) } }
-        call(HttpMethod.POST, "/api/shop/bills/$bill/pay", body = mapOf("method" to "ALIPAY")).andExpect { status { isConflict() } }
-        call(HttpMethod.GET, "/api/shop/deposits").andExpect { jsonPath("$.data.items[0].number") { value(org.hamcrest.Matchers.startsWith("DP")) } }
+    @Test
+    fun `finance-service keeps the shop's copy of the wallet, newest version only`() {
+        val shop = shopId()
+        fun changed(version: Long, rmb: String) = mvc.post("/internal/finance-events") {
+            contentType = MediaType.APPLICATION_JSON
+            content = json.writeValueAsString(mapOf("type" to "WALLET_CHANGED", "eventId" to "e$version", "shopId" to shop, "balance" to rmb, "walletUsd" to "1.00", "version" to version))
+        }.andExpect { status { isOk() } }
+        changed(2, "82.00")
+        changed(1, "100.00")
+        changed(2, "82.00")
+        shops.findById(shop).get().let { assertEquals(0, BigDecimal("82.00").compareTo(it.balance)); assertEquals(2L, it.walletVersion) }
     }
 
     @Test
@@ -135,12 +134,23 @@ class ShopFeatureTests {
             .andExpect { status { isBadRequest() }; jsonPath("$.error.code") { value("PAST_START") } }
         val ad = call(HttpMethod.POST, "/api/shop/ads/requests", body = mapOf("kind" to "NEWS", "noticeId" to notice, "from" to today.toString(), "to" to today.plusDays(6).toString(), "classification" to "CHOICE_1_30"))
             .andExpect { jsonPath("$.data.status") { value("PAY_CONFIRM") }; jsonPath("$.data.paid") { value(30.0) } }.data()["id"].asLong()
-        val bill = call(HttpMethod.GET, "/api/shop/bills").data()["page"]["items"][0]
-        assertEquals("NOTICE_NEWS", bill["kind"].asText())
-        // Paid by transfer → confirmed by the platform → the ad shows from today.
-        call(HttpMethod.POST, "/api/shop/bills/${bill["number"].asText()}/pay", body = mapOf("method" to "BANK_TRANSFER")).andExpect { jsonPath("$.data.status") { value("WAITING_CONFIRM") } }
-        admin(HttpMethod.POST, "/api/admin/bills/${bill["number"].asText()}/confirm").andExpect { jsonPath("$.data.status") { value("COMPLETED") } }
+        val bill = finance.billsOf(shop).single()
+        assertEquals("NOTICE_NEWS", bill.kind.name)
+        // Paid by transfer and confirmed by the platform in finance-service, which then says so → the ad shows from today.
+        val settled = mapOf("type" to "BILL_SETTLED", "eventId" to "settle-1", "shopId" to shop, "sourceType" to "AD", "sourceId" to ad, "billNo" to bill.number)
+        repeat(2) { // delivered at least once
+            mvc.post("/internal/finance-events") { contentType = MediaType.APPLICATION_JSON; content = json.writeValueAsString(settled) }.andExpect { status { isOk() } }
+        }
         call(HttpMethod.GET, "/api/shop/ads/$ad").andExpect { jsonPath("$.data.status") { value("DISPLAYING") } }
+        call(HttpMethod.POST, "/api/shop/ads/$ad/pay-wallet").andExpect { status { isConflict() }; jsonPath("$.error.code") { value("NOTHING_TO_PAY") } }
+
+        // Paid from the wallet: settled at once (refused while the wallet is short).
+        val ad2 = call(HttpMethod.POST, "/api/shop/ads/requests", body = mapOf("kind" to "NEWS", "noticeId" to notice, "from" to today.plusDays(1).toString(), "to" to today.plusDays(2).toString(), "classification" to "CHOICE_1_30"))
+            .data()["id"].asLong()
+        call(HttpMethod.POST, "/api/shop/ads/$ad2/pay-wallet").andExpect { status { isConflict() }; jsonPath("$.error.code") { value("INSUFFICIENT_BALANCE") } }
+        finance.setBalance(shop, "40")
+        call(HttpMethod.POST, "/api/shop/ads/$ad2/pay-wallet").andExpect { jsonPath("$.data.status") { value("WAITING_DISPLAY") } }
+        assertEquals(0, BigDecimal("10").compareTo(finance.balance(shop)))
         call(HttpMethod.GET, "/api/shop/ads?kind=NEWS&status=DISPLAYING").andExpect { jsonPath("$.data.page.total") { value(1) }; jsonPath("$.data.counts.DISPLAYING") { value(1) } }
         call(HttpMethod.DELETE, "/api/shop/ads/$ad").andExpect { status { isConflict() } }
 
@@ -207,71 +217,6 @@ class ShopFeatureTests {
         call(HttpMethod.PATCH, "/api/shop/reductions/$r", body = mapOf("reducedPrice" to "39.90")).andExpect { jsonPath("$.data.reducedPrice") { value(39.9) } }
         call(HttpMethod.GET, "/api/shop/reductions").andExpect { jsonPath("$.data.length()") { value(1) } }
         call(HttpMethod.GET, "/api/shop/promo/candidates?q=calc").andExpect { jsonPath("$.data.total") { value(1) } }
-    }
-
-    @Test
-    fun `product extras - trash classes, photography, minimum price, duplication, menu`() {
-        val p = listing()
-        // Trash classifications.
-        val cls = call(HttpMethod.POST, "/api/shop/trash-classes", body = mapOf("name" to "Seasonal", "days" to 60)).andExpect { jsonPath("$.data.length()") { value(2) } }
-            .data().first { it["name"].asText() == "Seasonal" }["id"].asLong()
-        call(HttpMethod.POST, "/api/shop/trash-classes", body = mapOf("name" to "seasonal", "days" to 10)).andExpect { status { isConflict() } }
-        call(HttpMethod.PUT, "/api/shop/listings/$p/trash-class", body = mapOf("classId" to cls)).andExpect { jsonPath("$.data.trashClassId") { value(cls) } }
-        call(HttpMethod.GET, "/api/shop/trash-classes").andExpect { jsonPath("$.data[0].productCount") { value(1) }; jsonPath("$.data[1].isOther") { value(true) } }
-        call(HttpMethod.DELETE, "/api/shop/trash-classes/0").andExpect { status { isConflict() } }
-        call(HttpMethod.DELETE, "/api/shop/trash-classes/$cls").andExpect { jsonPath("$.data[0].productCount") { value(1) }; jsonPath("$.data[0].isOther") { value(true) } }
-
-        // Photography.
-        val photo = call(HttpMethod.POST, "/api/shop/photo-requests", body = mapOf(
-            "kind" to "DEVICE", "productCount" to 3, "address" to "Beijing Chaoyang", "contact" to "19987654321",
-        )).andExpect {
-            jsonPath("$.data.status") { value("SUBMITTED") }
-            jsonPath("$.data.contact") { value("19987654321") }
-            jsonPath("$.data.productCount") { value(3) }
-            jsonPath("$.data.quantity") { value(3) }
-        }.data()["id"].asLong()
-        admin(HttpMethod.POST, "/api/admin/photo-requests/$photo/move", mapOf("status" to "ACCEPTED", "expectedDate" to today.plusDays(3).toString())).andExpect { jsonPath("$.data.status") { value("ACCEPTED") } }
-        call(HttpMethod.DELETE, "/api/shop/photo-requests/$photo").andExpect { status { isConflict() } }
-        call(HttpMethod.GET, "/api/shop/photo-requests").andExpect { jsonPath("$.data.counts.ACCEPTED") { value(1) } }
-
-        // Minimum price: request → approve → product min price and its history.
-        call(HttpMethod.POST, "/api/shop/lowest-price/requests", body = mapOf("prices" to listOf(mapOf("productId" to p, "price" to "80.00")), "reason" to "Supplier cost"))
-            .andExpect { jsonPath("$.data") { value(1) } }
-        call(HttpMethod.GET, "/api/shop/lowest-price?requestsOnly=true").andExpect { jsonPath("$.data.requestCount") { value(1) }; jsonPath("$.data.page.items[0].request.reason") { value("Supplier cost") } }
-        val req = admin(HttpMethod.GET, "/api/admin/min-price-requests?status=SUBMITTED").data()["items"][0]["id"].asLong()
-        admin(HttpMethod.POST, "/api/admin/min-price-requests/$req/decide", mapOf("approve" to true)).andExpect { status { isOk() } }
-        call(HttpMethod.GET, "/api/shop/lowest-price/$p").andExpect { jsonPath("$.data.minPrice") { value(80.0) }; jsonPath("$.data.request") { doesNotExist() } }
-        call(HttpMethod.GET, "/api/shop/listings/$p/price-history?kind=MIN_PRICE").andExpect { jsonPath("$.data.entries.total") { value(1) }; jsonPath("$.data.current") { value(80.0) } }
-
-        // Duplication: another shop's product on sale.
-        val theirs = listing("Digital thermometer", "45.00", user = other)
-        call(HttpMethod.GET, "/api/shop/catalogue?q=thermo").andExpect { jsonPath("$.data.total") { value(1) } }
-        call(HttpMethod.GET, "/api/shop/catalogue?q=vitamin").andExpect { jsonPath("$.data.total") { value(0) } }
-        call(HttpMethod.POST, "/api/shop/duplicates", body = mapOf("items" to listOf(mapOf("productId" to theirs))))
-            .andExpect { jsonPath("$.data.created[0].reviewStatus") { value("REVIEWING") }; jsonPath("$.data.created[0].stock") { value(1) } }
-        call(HttpMethod.POST, "/api/shop/duplicates", body = mapOf("items" to listOf(mapOf("productId" to p)))).andExpect { status { isBadRequest() } }
-        call(HttpMethod.GET, "/api/shop/product-menu").andExpect {
-            jsonPath("$.data.duplicates") { value(1) }; jsonPath("$.data.approved") { value(1) }; jsonPath("$.data.photography") { value(1) }; jsonPath("$.data.lowestPrice") { value(1) }
-        }
-
-        // Options: a price above the original's is refused; inventory not set becomes 1.
-        products.findWithVariants(listOf(theirs)).first().let {
-            it.variants.add(com.healthplus.shop.domain.ProductVariant("Blue", price = java.math.BigDecimal("45.00"), stock = 3, inventoryId = "INVBLUE1"))
-            products.save(it)
-        }
-        val option = products.findWithVariants(listOf(theirs)).first().variants.first().id!!
-        fun dup(price: Double, stock: Int) = call(HttpMethod.POST, "/api/shop/duplicates",
-            body = mapOf("items" to listOf(mapOf("productId" to theirs, "variants" to listOf(mapOf("variantId" to option, "price" to price, "stock" to stock))))))
-        dup(50.0, 2).andExpect { status { isBadRequest() }; jsonPath("$.error.code") { value("PRICE_ABOVE_ORIGINAL") } }
-        val copyId = dup(40.0, 0).andExpect {
-            jsonPath("$.data.created[0].variants[0].price") { value(40.0) }; jsonPath("$.data.created[0].variants[0].stock") { value(1) }
-            jsonPath("$.data.created[0].variants[0].inventoryId") { exists() }
-        }.data()["created"][0]["id"].asLong()
-        val copied = products.findWithVariants(listOf(copyId)).first()
-        val sourceInv = products.findWithVariants(listOf(theirs)).first().variants.first().inventoryId
-        assertTrue(copied.variants[0].inventoryId.startsWith("INV"))
-        assertTrue(copied.variants[0].inventoryId != sourceInv)
-        assertTrue(copied.variants[0].inventoryId != copied.inventoryId)
     }
 
     @Test

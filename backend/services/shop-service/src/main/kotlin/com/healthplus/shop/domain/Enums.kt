@@ -72,17 +72,8 @@ enum class HistoryPeriod { ALL, TODAY, THIS_WEEK, THIS_MONTH, LAST_30_DAYS }
 
 enum class DelivererAffiliation { SHOP, SF_EXPRESS, JD_LOGISTICS, DADA, MEITUAN }
 
-enum class BillStatus { WAITING_PAYMENT, WAITING_CONFIRM, COMPLETED }
-
+/** What a finance-service bill is for (the paid services issue them). */
 enum class BillKind { NOTICE_NEWS, IMAGE_AD, LOWEST_SERVICE, COMMISSION, DELIVERY }
-
-enum class BillPayMethod { SHOP_WALLET, ALIPAY, WECHAT_PAY, BANK_TRANSFER }
-
-enum class DepositMethod(val currencies: Set<Currency>) {
-    BANK_TRANSFER(setOf(Currency.USD, Currency.RMB)), ALIPAY(setOf(Currency.RMB)), WECHAT_PAY(setOf(Currency.RMB)), PAYPAL(setOf(Currency.USD)),
-}
-
-enum class DepositStatus { PENDING, COMPLETED, FAILED }
 
 /** Lowest service position; the price is per day, charged once per request (price × days). */
 enum class LowestPosition(val perDay: java.math.BigDecimal) {

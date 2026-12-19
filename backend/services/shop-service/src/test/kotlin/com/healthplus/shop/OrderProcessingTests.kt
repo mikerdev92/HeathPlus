@@ -2,7 +2,7 @@ package com.healthplus.shop
 
 import com.fasterxml.jackson.databind.JsonNode
 import com.fasterxml.jackson.databind.ObjectMapper
-import com.healthplus.shop.domain.BuiltinRole
+import com.healthplus.kit.access.BuiltinRole
 import com.healthplus.shop.domain.DeliveryMethod
 import com.healthplus.shop.domain.Order
 import com.healthplus.shop.domain.OrderEvent

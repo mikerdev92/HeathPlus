@@ -17,7 +17,6 @@ import com.healthplus.shop.domain.csv
 import com.healthplus.shop.domain.PaymentMethod
 import com.healthplus.shop.domain.ProductKind
 import com.healthplus.shop.domain.ProductRepository
-import com.healthplus.shop.product.ListingService
 import com.healthplus.shop.support.Auditor
 import com.healthplus.shop.support.Caller
 import com.healthplus.shop.support.Queries
@@ -179,14 +178,14 @@ data class CancelRequest(@field:Size(max = 500) val reason: String? = null)
 class OrderService(
     private val orders: OrderRepository,
     private val products: ProductRepository,
-    private val listings: ListingService,
+    private val catalog: com.healthplus.shop.catalog.ProductCatalog,
     private val queries: Queries,
     private val audit: Auditor,
     private val score: com.healthplus.shop.score.ScoreService,
     private val warehouse: com.healthplus.shop.warehouse.WarehouseService,
     private val consignment: com.healthplus.shop.consign.ConsignmentService,
     private val management: com.healthplus.shop.domain.ManagementInfoRepository,
-    private val staff: com.healthplus.shop.domain.StaffRepository,
+    private val staff: com.healthplus.shop.staff.StaffDirectory,
     private val shippingCosts: ShippingCosts,
     private val clock: Clock,
     @org.springframework.context.annotation.Lazy private val changes: com.healthplus.shop.change.ChangeRequestService,
@@ -342,10 +341,7 @@ class OrderService(
             delivering -> com.healthplus.shop.staff.ActingPermissions.require("ORDER_CHANGE_DELIVERER")
             else -> com.healthplus.shop.staff.ActingPermissions.require("ORDER_ASSIGN")
         }
-        val d = delivererId?.let { did ->
-            staff.findByIdAndShopId(did, shopId)?.takeIf { it.kind == com.healthplus.shop.domain.StaffKind.DELIVERER && it.status != com.healthplus.shop.domain.StaffStatus.DISABLED }
-                ?: throw ApiException.badRequest("UNKNOWN_DELIVERER", "Pick one of the shop's deliverers")
-        }
+        val d = delivererId?.let { did -> staff.deliverer(shopId, did) }
         if (current.delivererId == d?.id) return current.view(withHistory = true)
         return change(caller, shopId, id, "ORDER_DELIVERER", applyApproved, mapOf("delivererId" to delivererId)) { o, now ->
             (listOf(o) + shipmentMates(o).filter { it.status != OrderStatus.CANCELED && it.arrivedAt == null }).forEach { g ->
@@ -365,10 +361,9 @@ class OrderService(
             cb.and(cb.equal(r.get<Long>("shopId"), shopId), cb.equal(r.get<OrderStatus>("status"), OrderStatus.PROGRESSING),
                 cb.isNull(r.get<Instant>("arrivedAt")), cb.isNotNull(r.get<Long>("delivererId")))
         }).groupingBy { it.delivererId!! }.eachCount()
-        return staff.findByShopId(shopId)
-            .filter { it.kind == com.healthplus.shop.domain.StaffKind.DELIVERER && it.status != com.healthplus.shop.domain.StaffStatus.DISABLED }
+        return staff.deliverers(shopId)
             .sortedBy { it.name.lowercase() }
-            .map { DelivererOptionView(it.id!!, it.name, it.username, it.phones.csv().firstOrNull(), busy[it.id] ?: 0) }
+            .map { DelivererOptionView(it.id, it.name, it.username, it.phones.firstOrNull(), busy[it.id] ?: 0) }
     }
 
     /** Delivery completed: arrived, and cash on delivery is now paid. */
@@ -540,11 +535,11 @@ class OrderService(
         val ids = o.items.mapNotNull { it.productId }.distinct()
         if (ids.isEmpty()) return
         val byId = products.findAllById(ids).associateBy { it.id }
-        o.items.forEach { item ->
-            val p = byId[item.productId] ?: return@forEach
-            if (p.listingStatus == null) return@forEach
-            listings.changeStock(p, (p.stock ?: 0) + item.quantity, HistoryReason.CANCEL, "Order ${o.orderNo} canceled")
+        val lines = o.items.mapNotNull { item ->
+            val p = byId[item.productId]?.takeIf { it.listingStatus != null } ?: return@mapNotNull null
+            com.healthplus.shop.catalog.StockLine(p.id!!, delta = item.quantity)
         }
+        catalog.move("order:${o.orderNo}:cancel", o.shopId, HistoryReason.CANCEL, "Order ${o.orderNo} canceled", lines)
     }
 
     private fun conflict(message: String): Nothing = throw ApiException.conflict("INVALID_ORDER_STATE", message)

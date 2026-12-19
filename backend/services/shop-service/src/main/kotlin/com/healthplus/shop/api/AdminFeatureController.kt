@@ -16,19 +16,10 @@ import com.healthplus.shop.ads.ClassificationService
 import com.healthplus.shop.domain.AdKind
 import com.healthplus.shop.domain.AdSort
 import com.healthplus.shop.domain.AdStatus
-import com.healthplus.shop.domain.BillStatus
 import com.healthplus.shop.domain.ClassProductStatus
-import com.healthplus.shop.domain.DepositStatus
 import com.healthplus.shop.domain.PhotoStatus
 import com.healthplus.shop.domain.PreferentialReview
 import com.healthplus.shop.domain.PriceRequestStatus
-import com.healthplus.shop.finance.BillPageView
-import com.healthplus.shop.finance.BillView
-import com.healthplus.shop.finance.DepositView
-import com.healthplus.shop.finance.FinanceService
-import com.healthplus.shop.product.MinPriceRequestView
-import com.healthplus.shop.product.PhotoRequestView
-import com.healthplus.shop.product.ProductExtrasService
 import com.healthplus.shop.product.TabbedPage
 import com.healthplus.shop.promo.PreferentialService
 import com.healthplus.shop.promo.PreferentialView
@@ -56,15 +47,6 @@ import javax.validation.constraints.Max
 import javax.validation.constraints.Min
 import javax.validation.constraints.Size
 
-data class DepositDecision(val complete: Boolean = true)
-
-data class PhotoMoveRequest(
-    val status: PhotoStatus = PhotoStatus.ACCEPTED,
-    @field:DateTimeFormat(iso = DateTimeFormat.ISO.DATE) val expectedDate: LocalDate? = null,
-)
-
-data class MinPriceDecision(val approve: Boolean = true, @field:Size(max = 500) val reason: String? = null)
-
 /**
  * Admin website: the platform's side of the shop features: confirming payments and deposits, reviewing ads,
  * classification products, preferential entries and minimum price requests, photography requests and the FAQ.
@@ -75,41 +57,12 @@ data class MinPriceDecision(val approve: Boolean = true, @field:Size(max = 500) 
 @Validated
 @Tag(name = "Admin: shop features", description = "Payments, reviews and FAQ for the admin website")
 class AdminFeatureController(
-    private val finance: FinanceService,
     private val ads: AdService,
     private val classes: ClassificationService,
     private val preferential: PreferentialService,
-    private val extras: ProductExtrasService,
     private val faq: FaqService,
     private val files: FileService,
 ) {
-    @GetMapping("/bills")
-    fun bills(
-        caller: Caller, @RequestParam(required = false) status: BillStatus?, @RequestParam(required = false) q: String?,
-        @RequestParam(defaultValue = "1") @Min(1) page: Int, @RequestParam(defaultValue = "20") @Min(1) @Max(100) size: Int,
-    ): ApiResponse<BillPageView> {
-        caller.requireStaff()
-        return ApiResponse.ok(finance.bills(null, status, q, page, size))
-    }
-
-    @PostMapping("/bills/{number}/confirm")
-    @Operation(summary = "Confirm a bill's payment arrived (WAITING_CONFIRM → COMPLETED)")
-    fun confirmBill(caller: Caller, @PathVariable number: String): ApiResponse<BillView> = ApiResponse.ok(finance.confirm(caller.requireAdmin(), number))
-
-    @GetMapping("/deposits")
-    fun deposits(
-        caller: Caller, @RequestParam(required = false) status: DepositStatus?,
-        @RequestParam(defaultValue = "1") @Min(1) page: Int, @RequestParam(defaultValue = "20") @Min(1) @Max(100) size: Int,
-    ): ApiResponse<PageResult<DepositView>> {
-        caller.requireStaff()
-        return ApiResponse.ok(finance.deposits(null, status, page, size))
-    }
-
-    @PostMapping("/deposits/{id}/decide")
-    @Operation(summary = "Complete (adds to the shop wallet) or fail a pending deposit")
-    fun decideDeposit(caller: Caller, @PathVariable id: Long, @RequestBody req: DepositDecision): ApiResponse<DepositView> =
-        ApiResponse.ok(finance.decideDeposit(caller.requireAdmin(), id, req.complete))
-
     @GetMapping("/ads")
     fun ads(
         caller: Caller, @RequestParam(required = false) kind: AdKind?, @RequestParam(required = false) status: AdStatus?,
@@ -155,35 +108,7 @@ class AdminFeatureController(
         return ApiResponse.ok(Unit)
     }
 
-    @GetMapping("/min-price-requests")
-    fun minPriceRequests(
-        caller: Caller, @RequestParam(required = false) status: PriceRequestStatus?,
-        @RequestParam(defaultValue = "1") @Min(1) page: Int, @RequestParam(defaultValue = "20") @Min(1) @Max(100) size: Int,
-    ): ApiResponse<PageResult<MinPriceRequestView>> {
-        caller.requireStaff()
-        return ApiResponse.ok(extras.minPriceQueue(status, page, size))
-    }
-
-    @PostMapping("/min-price-requests/{id}/decide")
-    @Operation(summary = "Approve (sets the product's minimum price) or reject a minimum price request")
-    fun decideMinPrice(caller: Caller, @PathVariable id: Long, @Valid @RequestBody req: MinPriceDecision): ApiResponse<Unit> {
-        extras.decideMinPrice(caller.requireStaff(), id, req.approve, req.reason)
-        return ApiResponse.ok(Unit)
-    }
-
-    @GetMapping("/photo-requests")
-    fun photoRequests(
-        caller: Caller, @RequestParam(required = false) status: PhotoStatus?, @RequestParam(required = false) q: String?,
-        @RequestParam(defaultValue = "1") @Min(1) page: Int, @RequestParam(defaultValue = "20") @Min(1) @Max(100) size: Int,
-    ): ApiResponse<PageResult<PhotoRequestView>> {
-        caller.requireStaff()
-        return ApiResponse.ok(extras.allPhotoRequests(status, q, page, size))
-    }
-
-    @PostMapping("/photo-requests/{id}/move")
-    @Operation(summary = "Accept a request (with the expected shoot date) or start it")
-    fun movePhoto(caller: Caller, @PathVariable id: Long, @RequestBody req: PhotoMoveRequest): ApiResponse<PhotoRequestView> =
-        ApiResponse.ok(extras.movePhotoRequest(caller.requireStaff(), id, req.status, req.expectedDate))
+    // Minimum price requests and photography requests are products-service's.
 
     @GetMapping("/media")
     @Operation(summary = "Shop-uploaded pictures waiting for, or already given, an approval")

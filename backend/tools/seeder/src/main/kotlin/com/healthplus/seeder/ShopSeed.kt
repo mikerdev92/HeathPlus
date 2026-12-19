@@ -6,9 +6,9 @@ import com.healthplus.seeder.Data.mobile
 import com.healthplus.seeder.Data.personName
 import com.healthplus.seeder.Data.pick
 import com.healthplus.seeder.Data.weighted
-import com.healthplus.shop.domain.BuiltinRole
+import com.healthplus.kit.access.BuiltinRole
 import com.healthplus.shop.domain.ProductKind
-import com.healthplus.shop.staff.Permissions
+import com.healthplus.kit.access.Permissions
 import java.math.BigDecimal
 import java.math.RoundingMode
 import java.sql.Connection

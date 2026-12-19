@@ -171,9 +171,9 @@ class LowestService(
         val r = requests.save(
             LowestRequest(shopId, req.position, req.days, req.start, req.start.plusDays(req.days - 1L), numbers.joinToString(","), amount, Instant.now(clock)),
         )
-        val bill = finance.issue(shopId, BillKind.LOWEST_SERVICE, amount, "LOWEST", r.id)
+        val bill = finance.issue(shopId, BillKind.LOWEST_SERVICE, amount, "LOWEST", r.id!!)
         audit.record(caller, "LOWEST_REQUEST", "LowestRequest", r.id, shopId, "${r.position} ${r.days}d $amount")
-        return r.view(bill.billNo)
+        return r.view(bill.number)
     }
 }
 

@@ -14,17 +14,20 @@ data class InternalAuditEntry(
     @field:NotBlank @field:Size(max = 64) val entityType: String,
     @field:Size(max = 64) val entityId: String? = null,
     @field:Size(max = 1000) val detail: String? = null,
+    val shopId: Long? = null,
+    /** The sender's id for this entry: sent twice (a retry), it is written once. */
+    @field:Size(max = 40) val eventId: String? = null,
 )
 
 /**
  * Internal (other services → shop-service; not routed by the gateway): changes made elsewhere, such as an
- * account's admin-website access in auth-service, go into the same audit log as the shop's.
+ * account's admin-website access in auth-service or a bill paid in finance-service, go into the same audit log as the shop's.
  */
 @RestController
 class InternalAuditController(private val auditor: Auditor) {
     @PostMapping("/internal/audit")
     fun record(@Valid @RequestBody e: InternalAuditEntry) {
         val roles = e.actorRoles.split(',').map { it.trim() }.filter { it.isNotEmpty() }.toSet()
-        auditor.record(Caller(e.actorId, roles), e.action, e.entityType, e.entityId, null, e.detail)
+        auditor.record(Caller(e.actorId, roles), e.action, e.entityType, e.entityId, e.shopId, e.detail, e.eventId)
     }
 }

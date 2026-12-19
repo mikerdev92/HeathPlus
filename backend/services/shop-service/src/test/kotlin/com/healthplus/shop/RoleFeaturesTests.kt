@@ -157,40 +157,22 @@ class RoleFeaturesTests {
     }
 
     @Test
-    fun `featured, hints, reset and preview each need their permission`() {
+    fun `preview shows the listing as the store does and needs its permission`() {
         val shop = shopId()
         val id = listing("Fish oil", price = "88.00")
-        call(HttpMethod.PUT, "/api/shop/listings/$id/featured", body = mapOf("featured" to true)).andExpect { status { isOk() }; jsonPath("$.data.featured") { value(true) } }
-        call(HttpMethod.PUT, "/api/shop/listings/$id/hints", body = mapOf("hints" to listOf("Take after meals", " ", "Keep dry")))
-            .andExpect { status { isOk() }; jsonPath("$.data.hints.length()") { value(2) } }
-        call(HttpMethod.PUT, "/api/shop/listings/$id/hints", body = mapOf("hints" to listOf("x".repeat(61)))).andExpect { status { isBadRequest() } }
-        call(HttpMethod.PUT, "/api/shop/listings/$id/hints", body = mapOf("hints" to List(6) { "h$it" })).andExpect { status { isBadRequest() } }
+        // Hints are products-service's; here they come into the read copy as its sync would write them.
+        jdbc.update("UPDATE products SET hints = ? WHERE id = ?", "Take after meals\nKeep dry", id)
         call(HttpMethod.GET, "/api/shop/listings/$id/preview").andExpect { status { isOk() }; jsonPath("$.data.hints[0]") { value("Take after meals") } }
 
-        call(HttpMethod.POST, "/api/shop/listings/$id/reset").andExpect { status { isConflict() }; jsonPath("$.error.code") { value("NOTHING_TO_RESET") } }
-        call(HttpMethod.PUT, "/api/shop/listings/$id", body = mapOf("currency" to "RMB", "price" to 99.0, "additionalInfo" to "New text", "recommended" to true))
-            .andExpect { status { isOk() } }
-        call(HttpMethod.POST, "/api/shop/listings/$id/reset").andExpect { status { isOk() } }
-        assertEquals(0, BigDecimal("88.00").compareTo(products.findById(id).get().price))
-
         clerkWith("PRODUCT_INQUIRY", "PRODUCT_EDIT")
-        call(HttpMethod.PUT, "/api/shop/listings/$id/featured", clerk, shop, mapOf("featured" to false)).andExpect { status { isForbidden() } }
-        call(HttpMethod.PUT, "/api/shop/listings/$id/hints", clerk, shop, mapOf("hints" to listOf("a"))).andExpect { status { isForbidden() } }
         call(HttpMethod.GET, "/api/shop/listings/$id/preview", clerk, shop).andExpect { status { isForbidden() } }
-        // Editing may not switch Featured without that permission.
-        call(HttpMethod.PUT, "/api/shop/listings/$id", clerk, shop, mapOf("currency" to "RMB", "price" to 90.0, "recommended" to false))
-            .andExpect { status { isForbidden() } }
     }
 
     @Test
-    fun `downloads are CSV files and analysis pages answer`() {
+    fun `analysis pages and their downloads answer, each by its permission`() {
         val shop = shopId()
         val id = listing("Calcium =tablets", stock = 3)
         order(shop, "A600001", id, 2, "100.00")
-        val csv = call(HttpMethod.GET, "/api/shop/listings/export").andExpect { status { isOk() } }.andReturn().response
-        assertTrue(csv.contentType!!.startsWith("text/csv"))
-        assertTrue(csv.getContentAsString(Charsets.UTF_8).contains("'=tablets") || csv.getContentAsString(Charsets.UTF_8).contains("Calcium =tablets"))
-        call(HttpMethod.GET, "/api/shop/listings/inventory-export").andExpect { status { isOk() } }
         call(HttpMethod.GET, "/api/shop/stats/monthly?year=${LocalDate.now().year}&tz=UTC").andExpect { status { isOk() }; jsonPath("$.data.months.length()") { value(12) } }
         call(HttpMethod.GET, "/api/shop/stats/inventory?lowAt=5").andExpect { status { isOk() }; jsonPath("$.data.items[0].level") { value("LOW") } }
         call(HttpMethod.GET, "/api/shop/stats/price-compare").andExpect { status { isOk() } }
@@ -201,7 +183,6 @@ class RoleFeaturesTests {
         call(HttpMethod.GET, "/api/shop/stats/monthly?year=${LocalDate.now().year}", clerk, shop).andExpect { status { isOk() } }
         call(HttpMethod.GET, "/api/shop/stats/inventory", clerk, shop).andExpect { status { isForbidden() } }
         call(HttpMethod.GET, "/api/shop/stats/export/MONTHLY", clerk, shop).andExpect { status { isForbidden() } }
-        call(HttpMethod.GET, "/api/shop/listings/export", clerk, shop).andExpect { status { isForbidden() } }
     }
 
     @Test

@@ -70,6 +70,9 @@ healthplus:
       gate: true
   services:
     user-service: ${USER_SERVICE_URL:http://localhost:8082}
+    finance-service: ${FINANCE_SERVICE_URL:http://localhost:8085}
+    staff-service: ${STAFF_SERVICE_URL:http://localhost:8086}
+    products-service: ${PRODUCTS_SERVICE_URL:http://localhost:8087}
   # Azure Service Bus for notifications and the audit trail. Leave both empty (local, offline) to write them
   # directly to the database. On Azure the namespace is set and the app's managed identity signs in.
   service-bus:

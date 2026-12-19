@@ -84,6 +84,11 @@ class FileController(private val files: FileService, private val context: ShopCo
     fun rename(caller: Caller, @PathVariable key: String, @Valid @RequestBody req: RenameFileRequest): ApiResponse<ShopFileView> =
         ApiResponse.ok(files.rename(caller, context.writable(caller).id, key, req))
 
+    @PostMapping("/files/{key:[A-Za-z0-9._-]+}/submit")
+    @Operation(summary = "Send a draft or rejected picture to the platform for approval")
+    fun submit(caller: Caller, @PathVariable key: String): ApiResponse<ShopFileView> =
+        ApiResponse.ok(files.submit(caller, context.writable(caller).id, key))
+
     @DeleteMapping("/files/{key:[A-Za-z0-9._-]+}")
     @Operation(summary = "Delete an idle file (FILE_IN_USE while a product shows it)")
     fun delete(caller: Caller, @PathVariable key: String): ApiResponse<Unit> {
@@ -91,18 +96,5 @@ class FileController(private val files: FileService, private val context: ShopCo
         return ApiResponse.ok(Unit)
     }
 
-    @PutMapping("/listings/{id:\\d+}/picture")
-    @Operation(summary = "Add an approved picture to a listing (cover if it has none); only approved pictures")
-    fun setPicture(caller: Caller, @PathVariable id: Long, @Valid @RequestBody req: PictureRequest): ApiResponse<com.healthplus.shop.product.ProductView> =
-        ApiResponse.ok(files.setPicture(caller, context.writable(caller).id, id, req.key))
-
-    @DeleteMapping("/listings/{id:\\d+}/picture")
-    @Operation(summary = "Take every picture off a listing")
-    fun removePicture(caller: Caller, @PathVariable id: Long): ApiResponse<com.healthplus.shop.product.ProductView> =
-        ApiResponse.ok(files.setPicture(caller, context.writable(caller).id, id, null))
-
-    @DeleteMapping("/listings/{id:\\d+}/pictures/{key:[A-Za-z0-9._-]+}")
-    @Operation(summary = "Take one picture off a listing")
-    fun removeOnePicture(caller: Caller, @PathVariable id: Long, @PathVariable key: String): ApiResponse<com.healthplus.shop.product.ProductView> =
-        ApiResponse.ok(files.removePicture(caller, context.writable(caller).id, id, key))
+    // Pictures on listings (PUT/DELETE /listings/{id}/picture) are products-service's.
 }

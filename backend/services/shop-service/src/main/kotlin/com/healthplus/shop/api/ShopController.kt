@@ -8,13 +8,11 @@ import com.healthplus.shop.domain.FeedbackSource
 import com.healthplus.shop.domain.FeedbackStatus
 import com.healthplus.shop.domain.HistoryPeriod
 import com.healthplus.shop.domain.HistoryReason
-import com.healthplus.shop.domain.JoinDevice
 import com.healthplus.shop.domain.ListingStatus
 import com.healthplus.shop.domain.MessageSender
 import com.healthplus.shop.domain.OrderStatus
 import com.healthplus.shop.domain.ProductKind
 import com.healthplus.shop.domain.ReviewStatus
-import com.healthplus.shop.domain.StaffKind
 import com.healthplus.shop.domain.ThreadChannel
 import com.healthplus.shop.domain.ThreadStatus
 import com.healthplus.shop.feedback.FeedbackPageView
@@ -41,14 +39,9 @@ import com.healthplus.shop.product.InventoryHistoryView
 import com.healthplus.shop.product.InventoryRequest
 import com.healthplus.shop.product.ListingDetailView
 import com.healthplus.shop.product.ListingDetailsRequest
-import com.healthplus.shop.product.ListingQuery
-import com.healthplus.shop.product.ListingService
-import com.healthplus.shop.product.ListingSort
 import com.healthplus.shop.product.PriceHistoryView
 import com.healthplus.shop.product.PriceRequest
 import com.healthplus.shop.product.ProductView
-import com.healthplus.shop.product.SubmissionQuery
-import com.healthplus.shop.product.SubmissionService
 import com.healthplus.shop.product.TabbedPage
 import com.healthplus.shop.shop.DashboardService
 import com.healthplus.shop.shop.OrderStatsView
@@ -56,16 +49,6 @@ import com.healthplus.shop.shop.QuestionView
 import com.healthplus.shop.shop.SalesStatsView
 import com.healthplus.shop.shop.ShopContext
 import com.healthplus.shop.shop.ShopOverviewView
-import com.healthplus.shop.staff.PasswordRequest
-import com.healthplus.shop.staff.Permissions
-import com.healthplus.shop.staff.RoleRequest
-import com.healthplus.shop.staff.RoleView
-import com.healthplus.shop.staff.StaffCreateRequest
-import com.healthplus.shop.staff.StaffQuery
-import com.healthplus.shop.staff.StaffService
-import com.healthplus.shop.staff.StaffUpdateRequest
-import com.healthplus.shop.staff.StaffView
-import com.healthplus.shop.staff.StatusRequest
 import com.healthplus.shop.support.Caller
 import com.healthplus.shop.thread.MessageRequest
 import com.healthplus.shop.thread.MessageView
@@ -110,11 +93,8 @@ private const val TZ = "Asia/Shanghai"
 class ShopController(
     private val context: ShopContext,
     private val dashboard: DashboardService,
-    private val listings: ListingService,
-    private val submissions: SubmissionService,
     private val orders: OrderService,
     private val feedback: FeedbackService,
-    private val staff: StaffService,
     private val threads: ThreadService,
     private val settings: com.healthplus.shop.settings.SettingsService,
     private val operations: com.healthplus.shop.shop.ShopOperationService,
@@ -174,132 +154,7 @@ class ShopController(
     fun questionStatus(caller: Caller, @PathVariable id: Long, @Valid @RequestBody req: QuestionStatusRequest): ApiResponse<QuestionView> =
         ApiResponse.ok(qa.setStatus(caller, context.writable(caller).id, id, req.status!!))
 
-    // ---- Approved listings ----
-
-    @GetMapping("/listings")
-    @Operation(summary = "Approved listings: one page of a status tab, plus each tab's count. Filters match ANY ticked box.")
-    fun listings(
-        caller: Caller,
-        @RequestParam(required = false) status: ListingStatus?,
-        @RequestParam(required = false) kind: ProductKind?,
-        @RequestParam(required = false) q: String?,
-        @RequestParam(defaultValue = "LATEST") sort: ListingSort,
-        @RequestParam(defaultValue = "false") asc: Boolean,
-        @RequestParam(defaultValue = "false") outOfStock: Boolean,
-        @RequestParam(defaultValue = "false") noInventory: Boolean,
-        @RequestParam(defaultValue = "false") noPrice: Boolean,
-        @RequestParam(defaultValue = "1") @Min(1) page: Int,
-        @RequestParam(defaultValue = "10") @Min(1) @Max(100) size: Int,
-    ): ApiResponse<TabbedPage<ProductView>> = ApiResponse.ok(
-        listings.page(context.of(caller).id, ListingQuery(status, kind, q, sort, asc, outOfStock, noInventory, noPrice), page, size),
-    )
-
-    @GetMapping("/listings/{id:\\d+}")
-    fun listing(caller: Caller, @PathVariable id: Long): ApiResponse<ListingDetailView> = ApiResponse.ok(listings.detail(context.of(caller).id, id))
-
-    @PatchMapping("/listings/{id:\\d+}/price")
-    @Operation(summary = "Price modal (a product with options sets each option)")
-    fun setPrice(caller: Caller, @PathVariable id: Long, @Valid @RequestBody req: PriceRequest): ApiResponse<ProductView> =
-        ApiResponse.ok(listings.setPrice(caller, context.writable(caller).id, id, req))
-
-    @PatchMapping("/listings/{id:\\d+}/inventory")
-    @Operation(summary = "Inventory modal; reason required")
-    fun setInventory(caller: Caller, @PathVariable id: Long, @Valid @RequestBody req: InventoryRequest): ApiResponse<ProductView> =
-        ApiResponse.ok(listings.setInventory(caller, context.writable(caller).id, id, req))
-
-    @PutMapping("/listings/{id:\\d+}")
-    @Operation(summary = "Product Edit page save")
-    fun saveListing(caller: Caller, @PathVariable id: Long, @Valid @RequestBody req: ListingDetailsRequest): ApiResponse<ListingDetailView> =
-        ApiResponse.ok(listings.saveDetails(caller, context.writable(caller).id, id, req))
-
-    @PostMapping("/listings/{id:\\d+}/trash")
-    fun trashListing(caller: Caller, @PathVariable id: Long): ApiResponse<ProductView> = ApiResponse.ok(listings.trash(caller, context.writable(caller).id, id))
-
-    @PostMapping("/listings/{id:\\d+}/restore")
-    fun restoreListing(caller: Caller, @PathVariable id: Long): ApiResponse<ProductView> = ApiResponse.ok(listings.restore(caller, context.writable(caller).id, id))
-
-    @PostMapping("/listings/{id:\\d+}/unban")
-    @Operation(summary = "Ask to put a banned listing back on sale")
-    fun unbanListing(caller: Caller, @PathVariable id: Long): ApiResponse<ProductView> = ApiResponse.ok(listings.unban(caller, context.writable(caller).id, id))
-
-    @DeleteMapping("/listings/{id:\\d+}")
-    @Operation(summary = "Delete a listing in Trash for good")
-    fun deleteListing(caller: Caller, @PathVariable id: Long): ApiResponse<ProductView> =
-        ApiResponse.ok(listings.delete(caller, context.writable(caller).id, id))
-
-    @GetMapping("/listings/{id:\\d+}/inventory-history")
-    fun inventoryHistory(
-        caller: Caller, @PathVariable id: Long,
-        @RequestParam(defaultValue = "ALL") period: HistoryPeriod, @RequestParam(required = false) reason: HistoryReason?,
-        @RequestParam(required = false) q: String?, @RequestParam(defaultValue = TZ) tz: String,
-        @RequestParam(defaultValue = "1") @Min(1) page: Int, @RequestParam(defaultValue = "20") @Min(1) @Max(100) size: Int,
-    ): ApiResponse<InventoryHistoryView> = ApiResponse.ok(listings.inventoryHistory(context.of(caller).id, id, period, reason, q, zone(tz), page, size))
-
-    @GetMapping("/listings/{id:\\d+}/price-history")
-    fun priceHistory(
-        caller: Caller, @PathVariable id: Long,
-        @RequestParam(defaultValue = "ALL") period: HistoryPeriod, @RequestParam(required = false) reason: HistoryReason?,
-        @RequestParam(required = false) q: String?, @RequestParam(defaultValue = TZ) tz: String,
-        @RequestParam(defaultValue = "1") @Min(1) page: Int, @RequestParam(defaultValue = "20") @Min(1) @Max(100) size: Int,
-        @Parameter(description = "PRICE (sale price) or MIN_PRICE (the platform's minimum price)")
-        @RequestParam(defaultValue = "PRICE") kind: com.healthplus.shop.domain.PriceKind,
-    ): ApiResponse<PriceHistoryView> = ApiResponse.ok(listings.priceHistory(context.of(caller).id, id, period, reason, q, zone(tz), page, size, kind))
-
-    // ---- Under review ----
-
-    @GetMapping("/submissions")
-    fun submissions(
-        caller: Caller,
-        @RequestParam(required = false) status: ReviewStatus?, @RequestParam(required = false) kind: ProductKind?,
-        @RequestParam(required = false) q: String?, @RequestParam(defaultValue = "false") scheduledOnly: Boolean,
-        @RequestParam(defaultValue = "LATEST") sort: ListingSort, @RequestParam(defaultValue = "false") asc: Boolean,
-        @RequestParam(defaultValue = "false") outOfStock: Boolean, @RequestParam(defaultValue = "false") noInventory: Boolean,
-        @RequestParam(defaultValue = "false") noPrice: Boolean,
-        @RequestParam(defaultValue = "1") @Min(1) page: Int, @RequestParam(defaultValue = "10") @Min(1) @Max(100) size: Int,
-    ): ApiResponse<TabbedPage<ProductView>> = ApiResponse.ok(
-        submissions.page(context.of(caller).id, SubmissionQuery(status, kind, q, scheduledOnly, sort, asc, outOfStock, noInventory, noPrice), page, size),
-    )
-
-    @GetMapping("/submissions/{id:\\d+}")
-    fun submission(caller: Caller, @PathVariable id: Long): ApiResponse<ProductView> = ApiResponse.ok(submissions.get(context.of(caller).id, id))
-
-    @PostMapping("/submissions")
-    @ResponseStatus(HttpStatus.CREATED)
-    @Operation(summary = "Create draft")
-    fun createDraft(caller: Caller, @Valid @RequestBody req: DraftRequest): ApiResponse<ProductView> =
-        ApiResponse.ok(submissions.createDraft(caller, context.writable(caller).id, req))
-
-    @PutMapping("/submissions/{id:\\d+}")
-    fun updateDraft(caller: Caller, @PathVariable id: Long, @Valid @RequestBody req: DraftRequest): ApiResponse<ProductView> =
-        ApiResponse.ok(submissions.updateDraft(caller, context.writable(caller).id, id, req))
-
-    @PatchMapping("/submissions/{id:\\d+}/price")
-    @Operation(summary = "Under review: set the price, or each option's price")
-    fun setSubmissionPrice(caller: Caller, @PathVariable id: Long, @Valid @RequestBody req: PriceRequest): ApiResponse<ProductView> =
-        ApiResponse.ok(submissions.setPrice(caller, context.writable(caller).id, id, req))
-
-    @PatchMapping("/submissions/{id:\\d+}/inventory")
-    @Operation(summary = "Under review: set inventory (reason required), or each option's inventory")
-    fun setSubmissionInventory(caller: Caller, @PathVariable id: Long, @Valid @RequestBody req: InventoryRequest): ApiResponse<ProductView> =
-        ApiResponse.ok(submissions.setInventory(caller, context.writable(caller).id, id, req))
-
-    @PostMapping("/submissions/{id:\\d+}/submit")
-    fun submit(caller: Caller, @PathVariable id: Long): ApiResponse<ProductView> = ApiResponse.ok(submissions.submit(caller, context.writable(caller).id, id))
-
-    @PostMapping("/submissions/{id:\\d+}/withdraw")
-    fun withdraw(caller: Caller, @PathVariable id: Long): ApiResponse<ProductView> = ApiResponse.ok(submissions.withdraw(caller, context.writable(caller).id, id))
-
-    @PostMapping("/submissions/{id:\\d+}/trash")
-    fun trashSubmission(caller: Caller, @PathVariable id: Long): ApiResponse<ProductView> = ApiResponse.ok(submissions.trash(caller, context.writable(caller).id, id))
-
-    @PostMapping("/submissions/{id:\\d+}/restore")
-    fun restoreSubmission(caller: Caller, @PathVariable id: Long): ApiResponse<ProductView> = ApiResponse.ok(submissions.restore(caller, context.writable(caller).id, id))
-
-    @DeleteMapping("/submissions/{id:\\d+}")
-    fun deleteSubmission(caller: Caller, @PathVariable id: Long): ApiResponse<Unit> {
-        submissions.delete(caller, context.writable(caller).id, id)
-        return ApiResponse.ok(Unit)
-    }
+    // ---- Listings, the Under review page and product history are products-service's ----
 
     // ---- Orders ----
 
@@ -401,66 +256,6 @@ class ShopController(
     ): ApiResponse<FeedbackPageView> = ApiResponse.ok(
         feedback.page(FeedbackQuery(source, status, q, stars, kind, reviewer, from, to, context.of(caller).id), zone(tz), page, size),
     )
-
-    // ---- Employee management ----
-
-    @GetMapping("/employees")
-    fun employees(
-        caller: Caller, @RequestParam(required = false) q: String?, @RequestParam(required = false) role: Long?,
-        @RequestParam(required = false) device: JoinDevice?, @RequestParam(defaultValue = "false") bannedOnly: Boolean,
-        @RequestParam(defaultValue = "1") @Min(1) page: Int, @RequestParam(defaultValue = "20") @Min(1) @Max(100) size: Int,
-    ): ApiResponse<PageResult<StaffView>> =
-        ApiResponse.ok(staff.page(context.of(caller).id, StaffQuery(StaffKind.EMPLOYEE, q, role, device, bannedOnly), page, size))
-
-    @GetMapping("/deliverers")
-    fun deliverers(
-        caller: Caller, @RequestParam(required = false) q: String?, @RequestParam(required = false) role: Long?,
-        @RequestParam(required = false) device: JoinDevice?, @RequestParam(defaultValue = "false") bannedOnly: Boolean,
-        @RequestParam(required = false) minScore: BigDecimal?,
-        @RequestParam(defaultValue = "1") @Min(1) page: Int, @RequestParam(defaultValue = "20") @Min(1) @Max(100) size: Int,
-    ): ApiResponse<PageResult<StaffView>> =
-        ApiResponse.ok(staff.page(context.of(caller).id, StaffQuery(StaffKind.DELIVERER, q, role, device, bannedOnly, minScore), page, size))
-
-    @PostMapping("/staff")
-    @ResponseStatus(HttpStatus.CREATED)
-    fun addStaff(caller: Caller, @Valid @RequestBody req: StaffCreateRequest): ApiResponse<StaffView> =
-        ApiResponse.ok(staff.create(caller, context.writable(caller).id, req))
-
-    @PutMapping("/staff/{id:\\d+}")
-    fun editStaff(caller: Caller, @PathVariable id: Long, @Valid @RequestBody req: StaffUpdateRequest): ApiResponse<StaffView> =
-        ApiResponse.ok(staff.update(caller, context.writable(caller).id, id, req))
-
-    @PostMapping("/staff/{id:\\d+}/password")
-    fun resetPassword(caller: Caller, @PathVariable id: Long, @Valid @RequestBody req: PasswordRequest): ApiResponse<StaffView> =
-        ApiResponse.ok(staff.resetPassword(caller, context.writable(caller).id, id, req.password))
-
-    @PatchMapping("/staff/{id:\\d+}/status")
-    fun staffStatus(caller: Caller, @PathVariable id: Long, @Valid @RequestBody req: StatusRequest): ApiResponse<StaffView> =
-        ApiResponse.ok(staff.setStatus(caller, context.writable(caller).id, id, req.status!!))
-
-    @DeleteMapping("/staff/{id:\\d+}")
-    fun deleteStaff(caller: Caller, @PathVariable id: Long): ApiResponse<StaffView> =
-        ApiResponse.ok(staff.delete(caller, context.writable(caller).id, id))
-
-    @GetMapping("/roles")
-    fun roles(caller: Caller): ApiResponse<List<RoleView>> = ApiResponse.ok(staff.roles(context.of(caller).id))
-
-    @GetMapping("/permissions")
-    @Operation(summary = "Permission areas and their permissions (Add role page)")
-    fun permissions(): ApiResponse<Map<String, List<String>>> = ApiResponse.ok(Permissions.GROUPS)
-
-    @PostMapping("/roles")
-    @ResponseStatus(HttpStatus.CREATED)
-    fun addRole(caller: Caller, @Valid @RequestBody req: RoleRequest): ApiResponse<RoleView> =
-        ApiResponse.ok(staff.createRole(caller, context.writable(caller).id, req))
-
-    @PutMapping("/roles/{roleId}")
-    fun editRole(caller: Caller, @PathVariable roleId: Long, @Valid @RequestBody req: RoleRequest): ApiResponse<RoleView> =
-        ApiResponse.ok(staff.updateRole(caller, context.writable(caller).id, roleId, req))
-
-    @DeleteMapping("/roles/{roleId}")
-    fun deleteRole(caller: Caller, @PathVariable roleId: Long): ApiResponse<RoleView> =
-        ApiResponse.ok(staff.deleteRole(caller, context.writable(caller).id, roleId))
 
     // ---- Suggestion Box ----
 

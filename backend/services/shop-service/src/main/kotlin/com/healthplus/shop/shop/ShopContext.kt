@@ -1,13 +1,9 @@
 package com.healthplus.shop.shop
 
 import com.healthplus.common.error.ApiException
-import com.healthplus.shop.domain.BuiltinRole
 import com.healthplus.shop.domain.Shop
 import com.healthplus.shop.domain.ShopRepository
-import com.healthplus.shop.domain.ShopRole
-import com.healthplus.shop.domain.ShopRoleRepository
 import com.healthplus.shop.domain.ShopStatus
-import com.healthplus.shop.staff.Permissions
 import com.healthplus.shop.support.Caller
 import org.slf4j.LoggerFactory
 import org.springframework.cache.annotation.CacheEvict
@@ -25,7 +21,6 @@ data class ShopRef(val id: Long, val status: ShopStatus) : Serializable
 @Service
 class ShopContext(
     private val shops: ShopRepository,
-    private val roles: ShopRoleRepository,
     private val users: UserClient,
     private val clock: Clock,
     private val settings: com.healthplus.shop.settings.SettingsService,
@@ -36,12 +31,10 @@ class ShopContext(
 
     /**
      * The shop this call acts on: the one a staff member works for while on their role page (X-Shop-Id, checked by
-     * StaffAccessInterceptor), otherwise the caller's own shop.
+     * the gateway via staff-service), otherwise the caller's own shop.
      */
     fun of(caller: Caller): ShopRef {
-        val acting = org.springframework.web.context.request.RequestContextHolder.getRequestAttributes()
-            ?.getAttribute(com.healthplus.shop.staff.StaffAccessInterceptor.ACTING_SHOP, org.springframework.web.context.request.RequestAttributes.SCOPE_REQUEST)
-        if (acting is ShopRef) return acting
+        com.healthplus.kit.ActingShop.current()?.let { return ShopRef(it.id, ShopStatus.valueOf(it.status)) }
         return self.owned(caller)
     }
 
@@ -84,13 +77,8 @@ class ShopContext(
                 productsPermitted = settings.current().productsPermittedDefault, createdAt = now, updatedAt = now,
             ),
         )
-        seedBuiltinRoles(shop.id!!)
         log.info("Provisioned shop {} for user {}", shop.id, userId)
         return shop
-    }
-
-    fun seedBuiltinRoles(shopId: Long) {
-        roles.saveAll(BuiltinRole.values().map { ShopRole(shopId, it.roleNo, it, it.name, Permissions.defaultsFor(it).sorted().joinToString(",")) })
     }
 
     companion object {

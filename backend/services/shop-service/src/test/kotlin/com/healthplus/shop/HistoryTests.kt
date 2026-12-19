@@ -2,7 +2,7 @@ package com.healthplus.shop
 
 import com.fasterxml.jackson.databind.JsonNode
 import com.fasterxml.jackson.databind.ObjectMapper
-import com.healthplus.shop.domain.BuiltinRole
+import com.healthplus.kit.access.BuiltinRole
 import com.healthplus.shop.domain.DeliveryMethod
 import com.healthplus.shop.domain.Order
 import com.healthplus.shop.domain.OrderEvent
@@ -32,6 +32,7 @@ import org.springframework.test.context.ActiveProfiles
 import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.ResultActionsDsl
 import org.springframework.test.web.servlet.multipart
+import org.springframework.test.web.servlet.post
 import org.springframework.test.web.servlet.request
 import org.springframework.mock.web.MockMultipartFile
 import java.math.BigDecimal
@@ -133,7 +134,21 @@ class HistoryTests {
     fun `history lists changes by name, per type, and staff see only the types their role allows`() {
         val shop = shopId()
         val vit = listing("Vitamin C")
-        call(HttpMethod.PATCH, "/api/shop/listings/$vit/inventory", body = mapOf("stock" to 30, "reason" to "Recount")).andExpect { status { isOk() } }
+        // products-service's side: its audit entries come over /internal/audit, its stock history in the read copy.
+        fun audit(actor: Long, roles: String, action: String, detail: String) = mvc.post("/internal/audit") {
+            contentType = org.springframework.http.MediaType.APPLICATION_JSON
+            content = json.writeValueAsString(mapOf(
+                "actorId" to actor, "actorRoles" to roles, "action" to action, "entityType" to "Product", "entityId" to vit.toString(),
+                "shopId" to shop, "detail" to detail,
+            ))
+        }.andExpect { status { isOk() } }
+        audit(1, "OPERATOR", "PRODUCT_APPROVE", "approved")
+        audit(owner, "USER", "LISTING_INVENTORY", "20>30")
+        jdbc.update("UPDATE products SET stock = 30 WHERE id = ?", vit)
+        jdbc.update(
+            "INSERT INTO inventory_changes (shop_id, product_id, before_qty, after_qty, reason, note, created_at) VALUES (?, ?, 20, 30, 'INVENTORY_UPGRADE', 'Recount', ?)",
+            shop, vit, java.sql.Timestamp.from(java.time.Instant.now()),
+        )
         hire("cs.wang", BuiltinRole.CUSTOMER_SERVICE)
         val o = order(shop, "H100001", vit, 2, "20.00")
         call(HttpMethod.POST, "/api/shop/orders/$o/accept").andExpect { status { isOk() } }

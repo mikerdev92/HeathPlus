@@ -7,7 +7,7 @@ import com.healthplus.seeder.Data.pick
 import com.healthplus.seeder.Data.weighted
 import com.healthplus.shop.ads.AdService
 import com.healthplus.shop.domain.AdClassification
-import com.healthplus.shop.domain.BillPayMethod
+
 import com.healthplus.shop.domain.CurrencySetting
 import com.healthplus.shop.domain.DeliveryTime
 import com.healthplus.shop.domain.LowestPosition
@@ -522,3 +522,6 @@ class FeatureSeed(private val rng: Random, private val now: Instant) {
     }
 }
 
+
+/** finance-service's bill payment methods (its schema's pay_method values). */
+private enum class BillPayMethod { SHOP_WALLET, ALIPAY, WECHAT_PAY, BANK_TRANSFER }

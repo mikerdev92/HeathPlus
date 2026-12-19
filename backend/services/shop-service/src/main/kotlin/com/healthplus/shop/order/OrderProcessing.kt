@@ -13,10 +13,7 @@ import com.healthplus.shop.domain.OrderRepository
 import com.healthplus.shop.domain.OrderStatus
 import com.healthplus.shop.domain.ProductRepository
 import com.healthplus.shop.domain.ShopRepository
-import com.healthplus.shop.domain.StaffRepository
 import com.healthplus.shop.notify.Notifier
-import com.healthplus.shop.product.ListingService
-import com.healthplus.shop.staff.StaffMemberships
 import com.healthplus.shop.support.Auditor
 import com.healthplus.shop.support.Caller
 import com.healthplus.shop.support.Queries
@@ -123,12 +120,11 @@ class OrderProcessingService(
     private val orderService: OrderService,
     private val refunds: OrderRefundRepository,
     private val products: ProductRepository,
-    private val listings: ListingService,
+    private val catalog: com.healthplus.shop.catalog.ProductCatalog,
     private val warehouse: com.healthplus.shop.warehouse.WarehouseService,
     private val consignment: com.healthplus.shop.consign.ConsignmentService,
     private val management: ManagementInfoRepository,
-    private val memberships: StaffMemberships,
-    private val staff: StaffRepository,
+    private val actorNames: com.healthplus.shop.staff.ActorNames,
     private val shops: ShopRepository,
     private val notifier: Notifier,
     private val queries: Queries,
@@ -506,18 +502,18 @@ class OrderProcessingService(
 
     private fun restock(o: Order, lines: List<Pair<com.healthplus.shop.domain.OrderItem, Int>>) {
         val byId = products.findAllById(lines.mapNotNull { it.first.productId }.distinct()).associateBy { it.id }
-        lines.forEach { (item, q) ->
-            val p = byId[item.productId] ?: return@forEach
-            if (p.listingStatus == null) return@forEach
-            listings.changeStock(p, (p.stock ?: 0) + q, HistoryReason.CANCEL, "Return of order ${o.orderNo}")
+        val moves = lines.mapNotNull { (item, q) ->
+            val p = byId[item.productId]?.takeIf { it.listingStatus != null } ?: return@mapNotNull null
+            com.healthplus.shop.catalog.StockLine(p.id!!, delta = q)
         }
+        catalog.move("order:${o.orderNo}:return:${java.util.UUID.randomUUID()}", o.shopId, HistoryReason.CANCEL, "Return of order ${o.orderNo}", moves)
     }
 
     /** The staff member's name, or null for the shop owner. */
     private fun actorName(caller: Caller, shopId: Long): String? {
         val uid = caller.userId ?: return null
-        val m = memberships.of(uid).firstOrNull { it.shopId == shopId } ?: return null
-        return staff.findById(m.staffId).map { it.name }.orElse(null)
+        if (shops.findById(shopId).map { it.ownerUserId == uid }.orElse(false)) return null
+        return actorNames.of(uid, shopId)
     }
 
     private fun conflict(message: String): Nothing = throw ApiException.conflict("INVALID_ORDER_STATE", message)

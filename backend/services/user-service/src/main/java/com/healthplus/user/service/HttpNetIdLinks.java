@@ -26,7 +26,7 @@ public class HttpNetIdLinks implements NetIdLinks {
 
     public HttpNetIdLinks(RestTemplateBuilder builder,
                           @Value("${healthplus.services.auth-service}") String authUrl,
-                          @Value("${healthplus.services.shop-service}") String shopUrl) {
+                          @Value("${healthplus.services.staff-service}") String shopUrl) {
         this.http = builder.setConnectTimeout(Duration.ofSeconds(3)).setReadTimeout(Duration.ofSeconds(5)).build();
         this.authUrl = authUrl.replaceAll("/+$", "");
         this.shopUrl = shopUrl.replaceAll("/+$", "");

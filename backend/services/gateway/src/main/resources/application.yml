@@ -56,10 +56,39 @@ spring:
           filters:
             - name: CircuitBreaker
               args: { name: notices, fallbackUri: "forward:/fallback" }
+        # Before the shop route: these /api/shop paths are finance-service's.
+        - id: finance
+          uri: ${FINANCE_SERVICE_URL:http://localhost:8085}
+          predicates: ["Path=/api/shop/wallet,/api/shop/bills,/api/shop/bills/**,/api/shop/deposits,/api/shop/deposits/**,/api/admin/bills/**,/api/admin/deposits/**"]
+          filters:
+            - name: CircuitBreaker
+              args: { name: finance, fallbackUri: "forward:/fallback" }
+        # Before the shop route: staff, roles and the user's own shop roles are staff-service's.
+        - id: staff
+          uri: ${STAFF_SERVICE_URL:http://localhost:8086}
+          predicates: ["Path=/api/shop/employees,/api/shop/deliverers,/api/shop/staff,/api/shop/staff/**,/api/shop/roles,/api/shop/roles/**,/api/shop/permissions,/api/shop/me/roles,/api/shop/me/roles/**,/api/admin/permissions/**"]
+          filters:
+            - name: CircuitBreaker
+              args: { name: staff, fallbackUri: "forward:/fallback" }
+        # Before the products route: the store-style preview of a listing stays with shop-service.
+        - id: shop-preview
+          uri: ${SHOP_SERVICE_URL:http://localhost:8084}
+          predicates: ["Path=/api/shop/listings/*/preview"]
+          filters:
+            - name: CircuitBreaker
+              args: { name: shop, fallbackUri: "forward:/fallback" }
+        # Before the shop route: listings, drafts and the product extras are products-service's.
+        - id: products
+          uri: ${PRODUCTS_SERVICE_URL:http://localhost:8087}
+          predicates:
+            - "Path=/api/shop/listings,/api/shop/listings/**,/api/shop/submissions,/api/shop/submissions/**,/api/shop/trash-classes,/api/shop/trash-classes/**,/api/shop/photo-requests,/api/shop/photo-requests/**,/api/shop/lowest-price,/api/shop/lowest-price/**,/api/shop/catalogue,/api/shop/catalogue/**,/api/shop/duplicates,/api/shop/product-menu,/api/admin/listings,/api/admin/listings/**,/api/admin/submissions,/api/admin/submissions/**,/api/admin/products/**,/api/admin/min-price-requests,/api/admin/min-price-requests/**,/api/admin/photo-requests,/api/admin/photo-requests/**"
+          filters:
+            - name: CircuitBreaker
+              args: { name: products, fallbackUri: "forward:/fallback" }
         - id: shop
           uri: ${SHOP_SERVICE_URL:http://localhost:8084}
           predicates:
-            - "Path=/api/shop/**,/api/admin/dashboard/**,/api/admin/locations/**,/api/admin/stats/**,/api/admin/notifications/**,/api/admin/shops/**,/api/admin/listings/**,/api/admin/submissions/**,/api/admin/products/**,/api/admin/orders/**,/api/admin/reviews/**,/api/admin/messages/**,/api/admin/questions/**,/api/admin/changes/**,/api/admin/threads/**,/api/admin/audit/**,/api/admin/permissions/**,/api/admin/settings/**,/api/admin/bills/**,/api/admin/deposits/**,/api/admin/ads/**,/api/admin/classification-products/**,/api/admin/preferentials/**,/api/admin/min-price-requests/**,/api/admin/photo-requests/**,/api/admin/media/**,/api/admin/faq/**"
+            - "Path=/api/shop/**,/api/admin/dashboard/**,/api/admin/locations/**,/api/admin/stats/**,/api/admin/notifications/**,/api/admin/shops/**,/api/admin/orders/**,/api/admin/reviews/**,/api/admin/messages/**,/api/admin/questions/**,/api/admin/changes/**,/api/admin/threads/**,/api/admin/audit/**,/api/admin/settings/**,/api/admin/ads/**,/api/admin/classification-products/**,/api/admin/preferentials/**,/api/admin/media/**,/api/admin/faq/**"
           filters:
             - name: CircuitBreaker
               args: { name: shop, fallbackUri: "forward:/fallback" }
@@ -83,6 +112,9 @@ resilience4j:
         timeout-duration: 30s
 
 healthplus:
+  services:
+    # Asked about every /api/shop call: which shop it acts on and what the caller may do (ShopAccessFilter).
+    staff-service: ${STAFF_SERVICE_URL:http://localhost:8086}
   jwt:
     secret: ${JWT_SECRET:dev-only-secret-change-me-at-least-32-characters!}
 
