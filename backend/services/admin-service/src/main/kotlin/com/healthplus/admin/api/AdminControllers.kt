@@ -30,6 +30,8 @@ import java.time.Instant
 import javax.validation.Valid
 import javax.validation.constraints.Max
 import javax.validation.constraints.Min
+import org.springframework.http.HttpStatus
+import org.springframework.web.bind.annotation.ResponseStatus
 
 /** Admin panel: platform settings, the help centre's FAQ and the audit trail. ADMIN / OPERATOR only. */
 @RestController
@@ -55,6 +57,7 @@ class AdminController(private val settings: SettingsService, private val faq: Fa
     }
 
     @PostMapping("/faq")
+    @ResponseStatus(HttpStatus.CREATED)
     fun addFaq(caller: Caller, @Valid @RequestBody req: FaqBody): ApiResponse<FaqView> = ApiResponse.ok(faq.save(caller.requireStaff(), null, req))
 
     @PutMapping("/faq/{id}")

@@ -37,6 +37,8 @@ import java.time.ZoneId
 import javax.validation.Valid
 import javax.validation.constraints.Max
 import javax.validation.constraints.Min
+import org.springframework.http.HttpStatus
+import org.springframework.web.bind.annotation.ResponseStatus
 
 /** Order processing (app sidebar): print, packing, ship together, returns after delivery, download. */
 @RestController
@@ -110,6 +112,7 @@ class OrderProcessingController(
 
     @PostMapping("/orders/{id:\\d+}/returns")
     @Operation(summary = "Take products of a delivered order back with a refund (TOO_MANY_RETURNED, REFUND_TOO_HIGH)")
+    @ResponseStatus(HttpStatus.CREATED)
     fun returnItems(caller: Caller, @PathVariable id: Long, @Valid @RequestBody req: ReturnRequest): ApiResponse<OrderView> =
         ApiResponse.ok(processing.returnItems(caller, write(), id, req))
 

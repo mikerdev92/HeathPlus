@@ -102,7 +102,7 @@ class ProductReplica(private val jdbc: JdbcTemplate) {
             insertOnce("inventory_changes", c.id) {
                 jdbc.update(
                     "INSERT INTO inventory_changes (id, shop_id, product_id, before_qty, after_qty, reason, note, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-                    c.id, c.shopId, c.productId, c.beforeQty, c.afterQty, c.reason, c.note, Timestamp.from(c.createdAt),
+                    c.id, c.shopId, c.productId, c.beforeQty, c.afterQty, c.reason, c.note, ts(c.createdAt),
                 )
             }
         }
@@ -110,7 +110,7 @@ class ProductReplica(private val jdbc: JdbcTemplate) {
             insertOnce("price_changes", c.id) {
                 jdbc.update(
                     "INSERT INTO price_changes (id, shop_id, product_id, before_price, after_price, reason, note, created_at, kind) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                    c.id, c.shopId, c.productId, c.beforePrice, c.afterPrice, c.reason, c.note, Timestamp.from(c.createdAt), c.kind,
+                    c.id, c.shopId, c.productId, c.beforePrice, c.afterPrice, c.reason, c.note, ts(c.createdAt), c.kind,
                 )
             }
         }
@@ -175,7 +175,8 @@ class ProductReplica(private val jdbc: JdbcTemplate) {
 
     private fun Boolean.bit() = if (this) 1 else 0
 
-    private fun ts(i: Instant?) = i?.let { Timestamp.from(it) }
+    /** UTC wall time, like the rows Hibernate writes (hibernate.jdbc.time_zone: UTC). */
+    private fun ts(i: Instant?) = i?.let { com.healthplus.shops.admin.utc(it) }
 
     companion object {
         private val COLUMNS = listOf(

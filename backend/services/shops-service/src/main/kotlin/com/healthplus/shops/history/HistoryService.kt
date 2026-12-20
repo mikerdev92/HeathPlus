@@ -74,8 +74,9 @@ class HistoryService(
         val end = to ?: LocalDate.now(zone)
         val start = from ?: end.minusDays(29)
         if (start.isAfter(end)) throw ApiException.badRequest("END_BEFORE_START", "The start date is after the end date")
-        val lo = Timestamp.from(start.atStartOfDay(zone).toInstant())
-        val hi = Timestamp.from(end.plusDays(1).atStartOfDay(zone).toInstant())
+        // TIMESTAMP columns hold UTC wall time (hibernate.jdbc.time_zone: UTC), whatever the JVM's zone.
+        val lo = com.healthplus.shops.admin.utc(start.atStartOfDay(zone).toInstant())
+        val hi = com.healthplus.shops.admin.utc(end.plusDays(1).atStartOfDay(zone).toInstant())
         val sz = size.coerceIn(1, 100)
         val pg = page.coerceIn(1, MAX_PAGE)
         val needle = q?.trim()?.lowercase()?.take(100)?.ifEmpty { null }?.let { "%" + it.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%" }
@@ -134,7 +135,7 @@ class HistoryService(
             }
         }
         return HistoryEntryView(
-            prefix + (if (prefix == "f") rs.getString("h_ref") else rs.getLong("h_id").toString()), rs.getTimestamp("h_at").toInstant(), rs.getString("h_kind"),
+            prefix + (if (prefix == "f") rs.getString("h_ref") else rs.getLong("h_id").toString()), rs.getTimestamp("h_at").toLocalDateTime().toInstant(java.time.ZoneOffset.UTC), rs.getString("h_kind"),
             (if ("h_staff_id" in cols) rs.getString("h_staff_id")?.let(staffName) else null) ?: rs.getString("h_subject"), rs.getString("h_ref"), rs.getString("h_detail"), rs.getString("h_extra"), actor, rs.getBigDecimal("h_amount"),
         )
     }

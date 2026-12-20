@@ -1,0 +1,967 @@
+{
+    "openapi":  "3.0.1",
+    "info":  {
+                 "title":  "OpenAPI definition",
+                 "version":  "v0"
+             },
+    "servers":  [
+                    {
+                        "url":  "http://127.0.0.1:8091",
+                        "description":  "Generated server url"
+                    }
+                ],
+    "tags":  [
+                 {
+                     "name":  "Administration (app)",
+                     "description":  "App configuration and FAQ"
+                 },
+                 {
+                     "name":  "Administration",
+                     "description":  "Platform settings, FAQ, audit trail"
+                 }
+             ],
+    "paths":  {
+                  "/api/admin/settings":  {
+                                              "get":  {
+                                                          "tags":  [
+                                                                       "Administration"
+                                                                   ],
+                                                          "operationId":  "settings_1",
+                                                          "parameters":  [
+                                                                             {
+                                                                                 "name":  "caller",
+                                                                                 "in":  "query",
+                                                                                 "required":  true,
+                                                                                 "schema":  {
+                                                                                                "$ref":  "#/components/schemas/Caller"
+                                                                                            }
+                                                                             }
+                                                                         ],
+                                                          "responses":  {
+                                                                            "200":  {
+                                                                                        "description":  "OK",
+                                                                                        "content":  {
+                                                                                                        "*/*":  {
+                                                                                                                    "schema":  {
+                                                                                                                                   "$ref":  "#/components/schemas/ApiResponseSettingsView"
+                                                                                                                               }
+                                                                                                                }
+                                                                                                    }
+                                                                                    }
+                                                                        }
+                                                      },
+                                              "put":  {
+                                                          "tags":  [
+                                                                       "Administration"
+                                                                   ],
+                                                          "summary":  "Change platform settings (ADMIN only)",
+                                                          "operationId":  "updateSettings",
+                                                          "parameters":  [
+                                                                             {
+                                                                                 "name":  "caller",
+                                                                                 "in":  "query",
+                                                                                 "required":  true,
+                                                                                 "schema":  {
+                                                                                                "$ref":  "#/components/schemas/Caller"
+                                                                                            }
+                                                                             }
+                                                                         ],
+                                                          "requestBody":  {
+                                                                              "content":  {
+                                                                                              "application/json":  {
+                                                                                                                       "schema":  {
+                                                                                                                                      "$ref":  "#/components/schemas/SettingsRequest"
+                                                                                                                                  }
+                                                                                                                   }
+                                                                                          },
+                                                                              "required":  true
+                                                                          },
+                                                          "responses":  {
+                                                                            "200":  {
+                                                                                        "description":  "OK",
+                                                                                        "content":  {
+                                                                                                        "*/*":  {
+                                                                                                                    "schema":  {
+                                                                                                                                   "$ref":  "#/components/schemas/ApiResponseSettingsView"
+                                                                                                                               }
+                                                                                                                }
+                                                                                                    }
+                                                                                    }
+                                                                        }
+                                                      }
+                                          },
+                  "/api/admin/faq/{id}":  {
+                                              "put":  {
+                                                          "tags":  [
+                                                                       "Administration"
+                                                                   ],
+                                                          "operationId":  "editFaq",
+                                                          "parameters":  [
+                                                                             {
+                                                                                 "name":  "caller",
+                                                                                 "in":  "query",
+                                                                                 "required":  true,
+                                                                                 "schema":  {
+                                                                                                "$ref":  "#/components/schemas/Caller"
+                                                                                            }
+                                                                             },
+                                                                             {
+                                                                                 "name":  "id",
+                                                                                 "in":  "path",
+                                                                                 "required":  true,
+                                                                                 "schema":  {
+                                                                                                "type":  "integer",
+                                                                                                "format":  "int64"
+                                                                                            }
+                                                                             }
+                                                                         ],
+                                                          "requestBody":  {
+                                                                              "content":  {
+                                                                                              "application/json":  {
+                                                                                                                       "schema":  {
+                                                                                                                                      "$ref":  "#/components/schemas/FaqBody"
+                                                                                                                                  }
+                                                                                                                   }
+                                                                                          },
+                                                                              "required":  true
+                                                                          },
+                                                          "responses":  {
+                                                                            "200":  {
+                                                                                        "description":  "OK",
+                                                                                        "content":  {
+                                                                                                        "*/*":  {
+                                                                                                                    "schema":  {
+                                                                                                                                   "$ref":  "#/components/schemas/ApiResponseFaqView"
+                                                                                                                               }
+                                                                                                                }
+                                                                                                    }
+                                                                                    }
+                                                                        }
+                                                      },
+                                              "delete":  {
+                                                             "tags":  [
+                                                                          "Administration"
+                                                                      ],
+                                                             "operationId":  "deleteFaq",
+                                                             "parameters":  [
+                                                                                {
+                                                                                    "name":  "caller",
+                                                                                    "in":  "query",
+                                                                                    "required":  true,
+                                                                                    "schema":  {
+                                                                                                   "$ref":  "#/components/schemas/Caller"
+                                                                                               }
+                                                                                },
+                                                                                {
+                                                                                    "name":  "id",
+                                                                                    "in":  "path",
+                                                                                    "required":  true,
+                                                                                    "schema":  {
+                                                                                                   "type":  "integer",
+                                                                                                   "format":  "int64"
+                                                                                               }
+                                                                                }
+                                                                            ],
+                                                             "responses":  {
+                                                                               "200":  {
+                                                                                           "description":  "OK",
+                                                                                           "content":  {
+                                                                                                           "*/*":  {
+                                                                                                                       "schema":  {
+                                                                                                                                      "$ref":  "#/components/schemas/ApiResponseUnit"
+                                                                                                                                  }
+                                                                                                                   }
+                                                                                                       }
+                                                                                       }
+                                                                           }
+                                                         }
+                                          },
+                  "/internal/audit/entries":  {
+                                                  "post":  {
+                                                               "tags":  [
+                                                                            "internal-controller"
+                                                                        ],
+                                                               "operationId":  "entries",
+                                                               "requestBody":  {
+                                                                                   "content":  {
+                                                                                                   "application/json":  {
+                                                                                                                            "schema":  {
+                                                                                                                                           "$ref":  "#/components/schemas/AuditBatch"
+                                                                                                                                       }
+                                                                                                                        }
+                                                                                               },
+                                                                                   "required":  true
+                                                                               },
+                                                               "responses":  {
+                                                                                 "200":  {
+                                                                                             "description":  "OK",
+                                                                                             "content":  {
+                                                                                                             "*/*":  {
+                                                                                                                         "schema":  {
+                                                                                                                                        "type":  "object",
+                                                                                                                                        "additionalProperties":  {
+                                                                                                                                                                     "type":  "integer",
+                                                                                                                                                                     "format":  "int32"
+                                                                                                                                                                 }
+                                                                                                                                    }
+                                                                                                                     }
+                                                                                                         }
+                                                                                         }
+                                                                             }
+                                                           }
+                                              },
+                  "/api/admin/faq":  {
+                                         "get":  {
+                                                     "tags":  [
+                                                                  "Administration"
+                                                              ],
+                                                     "operationId":  "faq_1",
+                                                     "parameters":  [
+                                                                        {
+                                                                            "name":  "caller",
+                                                                            "in":  "query",
+                                                                            "required":  true,
+                                                                            "schema":  {
+                                                                                           "$ref":  "#/components/schemas/Caller"
+                                                                                       }
+                                                                        }
+                                                                    ],
+                                                     "responses":  {
+                                                                       "200":  {
+                                                                                   "description":  "OK",
+                                                                                   "content":  {
+                                                                                                   "*/*":  {
+                                                                                                               "schema":  {
+                                                                                                                              "$ref":  "#/components/schemas/ApiResponseListFaqView"
+                                                                                                                          }
+                                                                                                           }
+                                                                                               }
+                                                                               }
+                                                                   }
+                                                 },
+                                         "post":  {
+                                                      "tags":  [
+                                                                   "Administration"
+                                                               ],
+                                                      "operationId":  "addFaq",
+                                                      "parameters":  [
+                                                                         {
+                                                                             "name":  "caller",
+                                                                             "in":  "query",
+                                                                             "required":  true,
+                                                                             "schema":  {
+                                                                                            "$ref":  "#/components/schemas/Caller"
+                                                                                        }
+                                                                         }
+                                                                     ],
+                                                      "requestBody":  {
+                                                                          "content":  {
+                                                                                          "application/json":  {
+                                                                                                                   "schema":  {
+                                                                                                                                  "$ref":  "#/components/schemas/FaqBody"
+                                                                                                                              }
+                                                                                                               }
+                                                                                      },
+                                                                          "required":  true
+                                                                      },
+                                                      "responses":  {
+                                                                        "200":  {
+                                                                                    "description":  "OK",
+                                                                                    "content":  {
+                                                                                                    "*/*":  {
+                                                                                                                "schema":  {
+                                                                                                                               "$ref":  "#/components/schemas/ApiResponseFaqView"
+                                                                                                                           }
+                                                                                                            }
+                                                                                                }
+                                                                                }
+                                                                    }
+                                                  }
+                                     },
+                  "/internal/settings":  {
+                                             "get":  {
+                                                         "tags":  [
+                                                                      "internal-controller"
+                                                                  ],
+                                                         "operationId":  "settings",
+                                                         "responses":  {
+                                                                           "200":  {
+                                                                                       "description":  "OK",
+                                                                                       "content":  {
+                                                                                                       "*/*":  {
+                                                                                                                   "schema":  {
+                                                                                                                                  "$ref":  "#/components/schemas/SettingsView"
+                                                                                                                              }
+                                                                                                               }
+                                                                                                   }
+                                                                                   }
+                                                                       }
+                                                     }
+                                         },
+                  "/internal/settings/maintenance":  {
+                                                         "get":  {
+                                                                     "tags":  [
+                                                                                  "internal-controller"
+                                                                              ],
+                                                                     "operationId":  "maintenance",
+                                                                     "responses":  {
+                                                                                       "200":  {
+                                                                                                   "description":  "OK",
+                                                                                                   "content":  {
+                                                                                                                   "*/*":  {
+                                                                                                                               "schema":  {
+                                                                                                                                              "type":  "boolean"
+                                                                                                                                          }
+                                                                                                                           }
+                                                                                                               }
+                                                                                               }
+                                                                                   }
+                                                                 }
+                                                     },
+                  "/api/shop/faq":  {
+                                        "get":  {
+                                                    "tags":  [
+                                                                 "Administration (app)"
+                                                             ],
+                                                    "operationId":  "faq",
+                                                    "parameters":  [
+                                                                       {
+                                                                           "name":  "caller",
+                                                                           "in":  "query",
+                                                                           "required":  true,
+                                                                           "schema":  {
+                                                                                          "$ref":  "#/components/schemas/Caller"
+                                                                                      }
+                                                                       }
+                                                                   ],
+                                                    "responses":  {
+                                                                      "200":  {
+                                                                                  "description":  "OK",
+                                                                                  "content":  {
+                                                                                                  "*/*":  {
+                                                                                                              "schema":  {
+                                                                                                                             "$ref":  "#/components/schemas/ApiResponseListFaqView"
+                                                                                                                         }
+                                                                                                          }
+                                                                                              }
+                                                                              }
+                                                                  }
+                                                }
+                                    },
+                  "/api/shop/config":  {
+                                           "get":  {
+                                                       "tags":  [
+                                                                    "Administration (app)"
+                                                                ],
+                                                       "summary":  "App start-up configuration: default language and maintenance banner",
+                                                       "operationId":  "config",
+                                                       "parameters":  [
+                                                                          {
+                                                                              "name":  "caller",
+                                                                              "in":  "query",
+                                                                              "required":  true,
+                                                                              "schema":  {
+                                                                                             "$ref":  "#/components/schemas/Caller"
+                                                                                         }
+                                                                          }
+                                                                      ],
+                                                       "responses":  {
+                                                                         "200":  {
+                                                                                     "description":  "OK",
+                                                                                     "content":  {
+                                                                                                     "*/*":  {
+                                                                                                                 "schema":  {
+                                                                                                                                "$ref":  "#/components/schemas/ApiResponseAppConfigView"
+                                                                                                                            }
+                                                                                                             }
+                                                                                                 }
+                                                                                 }
+                                                                     }
+                                                   }
+                                       },
+                  "/api/admin/audit":  {
+                                           "get":  {
+                                                       "tags":  [
+                                                                    "Administration"
+                                                                ],
+                                                       "operationId":  "audit",
+                                                       "parameters":  [
+                                                                          {
+                                                                              "name":  "caller",
+                                                                              "in":  "query",
+                                                                              "required":  true,
+                                                                              "schema":  {
+                                                                                             "$ref":  "#/components/schemas/Caller"
+                                                                                         }
+                                                                          },
+                                                                          {
+                                                                              "name":  "actorId",
+                                                                              "in":  "query",
+                                                                              "required":  false,
+                                                                              "schema":  {
+                                                                                             "type":  "integer",
+                                                                                             "format":  "int64"
+                                                                                         }
+                                                                          },
+                                                                          {
+                                                                              "name":  "action",
+                                                                              "in":  "query",
+                                                                              "required":  false,
+                                                                              "schema":  {
+                                                                                             "type":  "string"
+                                                                                         }
+                                                                          },
+                                                                          {
+                                                                              "name":  "entityType",
+                                                                              "in":  "query",
+                                                                              "required":  false,
+                                                                              "schema":  {
+                                                                                             "type":  "string"
+                                                                                         }
+                                                                          },
+                                                                          {
+                                                                              "name":  "entityId",
+                                                                              "in":  "query",
+                                                                              "required":  false,
+                                                                              "schema":  {
+                                                                                             "type":  "string"
+                                                                                         }
+                                                                          },
+                                                                          {
+                                                                              "name":  "shopId",
+                                                                              "in":  "query",
+                                                                              "required":  false,
+                                                                              "schema":  {
+                                                                                             "type":  "integer",
+                                                                                             "format":  "int64"
+                                                                                         }
+                                                                          },
+                                                                          {
+                                                                              "name":  "from",
+                                                                              "in":  "query",
+                                                                              "required":  false,
+                                                                              "schema":  {
+                                                                                             "type":  "string",
+                                                                                             "format":  "date-time"
+                                                                                         }
+                                                                          },
+                                                                          {
+                                                                              "name":  "to",
+                                                                              "in":  "query",
+                                                                              "required":  false,
+                                                                              "schema":  {
+                                                                                             "type":  "string",
+                                                                                             "format":  "date-time"
+                                                                                         }
+                                                                          },
+                                                                          {
+                                                                              "name":  "page",
+                                                                              "in":  "query",
+                                                                              "required":  false,
+                                                                              "schema":  {
+                                                                                             "minimum":  1,
+                                                                                             "type":  "integer",
+                                                                                             "format":  "int32",
+                                                                                             "default":  1
+                                                                                         }
+                                                                          },
+                                                                          {
+                                                                              "name":  "size",
+                                                                              "in":  "query",
+                                                                              "required":  false,
+                                                                              "schema":  {
+                                                                                             "maximum":  100,
+                                                                                             "minimum":  1,
+                                                                                             "type":  "integer",
+                                                                                             "format":  "int32",
+                                                                                             "default":  20
+                                                                                         }
+                                                                          }
+                                                                      ],
+                                                       "responses":  {
+                                                                         "200":  {
+                                                                                     "description":  "OK",
+                                                                                     "content":  {
+                                                                                                     "*/*":  {
+                                                                                                                 "schema":  {
+                                                                                                                                "$ref":  "#/components/schemas/ApiResponsePageResultAuditView"
+                                                                                                                            }
+                                                                                                             }
+                                                                                                 }
+                                                                                 }
+                                                                     }
+                                                   }
+                                       }
+              },
+    "components":  {
+                       "schemas":  {
+                                       "Caller":  {
+                                                      "type":  "object",
+                                                      "properties":  {
+                                                                         "userId":  {
+                                                                                        "type":  "integer",
+                                                                                        "format":  "int64"
+                                                                                    },
+                                                                         "roles":  {
+                                                                                       "uniqueItems":  true,
+                                                                                       "type":  "array",
+                                                                                       "items":  {
+                                                                                                     "type":  "string"
+                                                                                                 }
+                                                                                   },
+                                                                         "admin":  {
+                                                                                       "type":  "boolean"
+                                                                                   },
+                                                                         "staff":  {
+                                                                                       "type":  "boolean"
+                                                                                   },
+                                                                         "rolesHeader":  {
+                                                                                             "type":  "string"
+                                                                                         }
+                                                                     }
+                                                  },
+                                       "SettingsRequest":  {
+                                                               "required":  [
+                                                                                "defaultLocale",
+                                                                                "lowStockThreshold",
+                                                                                "maintenanceMode",
+                                                                                "productsPermittedDefault"
+                                                                            ],
+                                                               "type":  "object",
+                                                               "properties":  {
+                                                                                  "defaultLocale":  {
+                                                                                                        "pattern":  "en|zh-CN",
+                                                                                                        "type":  "string"
+                                                                                                    },
+                                                                                  "maintenanceMode":  {
+                                                                                                          "type":  "boolean"
+                                                                                                      },
+                                                                                  "maintenanceMessage":  {
+                                                                                                             "maxLength":  300,
+                                                                                                             "minLength":  0,
+                                                                                                             "type":  "string"
+                                                                                                         },
+                                                                                  "lowStockThreshold":  {
+                                                                                                            "maximum":  10000,
+                                                                                                            "minimum":  0,
+                                                                                                            "type":  "integer",
+                                                                                                            "format":  "int32"
+                                                                                                        },
+                                                                                  "productsPermittedDefault":  {
+                                                                                                                   "maximum":  100000,
+                                                                                                                   "minimum":  0,
+                                                                                                                   "type":  "integer",
+                                                                                                                   "format":  "int32"
+                                                                                                               },
+                                                                                  "orderProcessHours":  {
+                                                                                                            "maximum":  720,
+                                                                                                            "minimum":  1,
+                                                                                                            "type":  "integer",
+                                                                                                            "format":  "int32"
+                                                                                                        }
+                                                                              }
+                                                           },
+                                       "ApiError":  {
+                                                        "type":  "object",
+                                                        "properties":  {
+                                                                           "code":  {
+                                                                                        "type":  "string"
+                                                                                    },
+                                                                           "message":  {
+                                                                                           "type":  "string"
+                                                                                       }
+                                                                       }
+                                                    },
+                                       "ApiResponseSettingsView":  {
+                                                                       "type":  "object",
+                                                                       "properties":  {
+                                                                                          "success":  {
+                                                                                                          "type":  "boolean"
+                                                                                                      },
+                                                                                          "data":  {
+                                                                                                       "$ref":  "#/components/schemas/SettingsView"
+                                                                                                   },
+                                                                                          "error":  {
+                                                                                                        "$ref":  "#/components/schemas/ApiError"
+                                                                                                    }
+                                                                                      }
+                                                                   },
+                                       "SettingsView":  {
+                                                            "type":  "object",
+                                                            "properties":  {
+                                                                               "defaultLocale":  {
+                                                                                                     "type":  "string"
+                                                                                                 },
+                                                                               "maintenanceMode":  {
+                                                                                                       "type":  "boolean"
+                                                                                                   },
+                                                                               "maintenanceMessage":  {
+                                                                                                          "type":  "string"
+                                                                                                      },
+                                                                               "lowStockThreshold":  {
+                                                                                                         "type":  "integer",
+                                                                                                         "format":  "int32"
+                                                                                                     },
+                                                                               "productsPermittedDefault":  {
+                                                                                                                "type":  "integer",
+                                                                                                                "format":  "int32"
+                                                                                                            },
+                                                                               "orderProcessHours":  {
+                                                                                                         "type":  "integer",
+                                                                                                         "format":  "int32"
+                                                                                                     },
+                                                                               "updatedAt":  {
+                                                                                                 "type":  "string",
+                                                                                                 "format":  "date-time"
+                                                                                             },
+                                                                               "updatedBy":  {
+                                                                                                 "type":  "integer",
+                                                                                                 "format":  "int64"
+                                                                                             }
+                                                                           }
+                                                        },
+                                       "FaqBody":  {
+                                                       "required":  [
+                                                                        "answer",
+                                                                        "link",
+                                                                        "question",
+                                                                        "type"
+                                                                    ],
+                                                       "type":  "object",
+                                                       "properties":  {
+                                                                          "type":  {
+                                                                                       "type":  "string",
+                                                                                       "enum":  [
+                                                                                                    "ORDERS",
+                                                                                                    "DELIVERY",
+                                                                                                    "PRODUCTS",
+                                                                                                    "STORAGE",
+                                                                                                    "PAYMENTS",
+                                                                                                    "ADVERTISING",
+                                                                                                    "EMPLOYEES",
+                                                                                                    "SUGGESTIONS",
+                                                                                                    "ACCOUNT"
+                                                                                                ]
+                                                                                   },
+                                                                          "question":  {
+                                                                                           "maxLength":  300,
+                                                                                           "minLength":  0,
+                                                                                           "type":  "string"
+                                                                                       },
+                                                                          "answer":  {
+                                                                                         "maxLength":  2000,
+                                                                                         "minLength":  0,
+                                                                                         "type":  "string"
+                                                                                     },
+                                                                          "link":  {
+                                                                                       "type":  "string",
+                                                                                       "enum":  [
+                                                                                                    "ORDERS",
+                                                                                                    "NEW_PRODUCT",
+                                                                                                    "PRODUCTS",
+                                                                                                    "UNDER_REVIEW",
+                                                                                                    "LOWEST_PRICE",
+                                                                                                    "TRASH",
+                                                                                                    "DELIVERY_METHOD",
+                                                                                                    "DELIVERY_REGION",
+                                                                                                    "WALLET",
+                                                                                                    "BILLS",
+                                                                                                    "AD_CLASSIFICATION",
+                                                                                                    "EMPLOYEES",
+                                                                                                    "SUGGESTIONS",
+                                                                                                    "MANAGEMENT_INFO",
+                                                                                                    "SETTINGS"
+                                                                                                ]
+                                                                                   },
+                                                                          "position":  {
+                                                                                           "maximum":  9999,
+                                                                                           "minimum":  0,
+                                                                                           "type":  "integer",
+                                                                                           "format":  "int32"
+                                                                                       }
+                                                                      }
+                                                   },
+                                       "ApiResponseFaqView":  {
+                                                                  "type":  "object",
+                                                                  "properties":  {
+                                                                                     "success":  {
+                                                                                                     "type":  "boolean"
+                                                                                                 },
+                                                                                     "data":  {
+                                                                                                  "$ref":  "#/components/schemas/FaqView"
+                                                                                              },
+                                                                                     "error":  {
+                                                                                                   "$ref":  "#/components/schemas/ApiError"
+                                                                                               }
+                                                                                 }
+                                                              },
+                                       "FaqView":  {
+                                                       "type":  "object",
+                                                       "properties":  {
+                                                                          "id":  {
+                                                                                     "type":  "integer",
+                                                                                     "format":  "int64"
+                                                                                 },
+                                                                          "type":  {
+                                                                                       "type":  "string",
+                                                                                       "enum":  [
+                                                                                                    "ORDERS",
+                                                                                                    "DELIVERY",
+                                                                                                    "PRODUCTS",
+                                                                                                    "STORAGE",
+                                                                                                    "PAYMENTS",
+                                                                                                    "ADVERTISING",
+                                                                                                    "EMPLOYEES",
+                                                                                                    "SUGGESTIONS",
+                                                                                                    "ACCOUNT"
+                                                                                                ]
+                                                                                   },
+                                                                          "question":  {
+                                                                                           "type":  "string"
+                                                                                       },
+                                                                          "answer":  {
+                                                                                         "type":  "string"
+                                                                                     },
+                                                                          "link":  {
+                                                                                       "type":  "string",
+                                                                                       "enum":  [
+                                                                                                    "ORDERS",
+                                                                                                    "NEW_PRODUCT",
+                                                                                                    "PRODUCTS",
+                                                                                                    "UNDER_REVIEW",
+                                                                                                    "LOWEST_PRICE",
+                                                                                                    "TRASH",
+                                                                                                    "DELIVERY_METHOD",
+                                                                                                    "DELIVERY_REGION",
+                                                                                                    "WALLET",
+                                                                                                    "BILLS",
+                                                                                                    "AD_CLASSIFICATION",
+                                                                                                    "EMPLOYEES",
+                                                                                                    "SUGGESTIONS",
+                                                                                                    "MANAGEMENT_INFO",
+                                                                                                    "SETTINGS"
+                                                                                                ]
+                                                                                   },
+                                                                          "position":  {
+                                                                                           "type":  "integer",
+                                                                                           "format":  "int32"
+                                                                                       }
+                                                                      }
+                                                   },
+                                       "AuditBatch":  {
+                                                          "type":  "object",
+                                                          "properties":  {
+                                                                             "entries":  {
+                                                                                             "maxItems":  500,
+                                                                                             "minItems":  0,
+                                                                                             "type":  "array",
+                                                                                             "items":  {
+                                                                                                           "$ref":  "#/components/schemas/AuditRecord"
+                                                                                                       }
+                                                                                         }
+                                                                         }
+                                                      },
+                                       "AuditRecord":  {
+                                                           "required":  [
+                                                                            "action",
+                                                                            "createdAt",
+                                                                            "entityType",
+                                                                            "eventId"
+                                                                        ],
+                                                           "type":  "object",
+                                                           "properties":  {
+                                                                              "eventId":  {
+                                                                                              "maxLength":  40,
+                                                                                              "minLength":  0,
+                                                                                              "type":  "string"
+                                                                                          },
+                                                                              "actorId":  {
+                                                                                              "type":  "integer",
+                                                                                              "format":  "int64"
+                                                                                          },
+                                                                              "actorRoles":  {
+                                                                                                 "maxLength":  100,
+                                                                                                 "minLength":  0,
+                                                                                                 "type":  "string"
+                                                                                             },
+                                                                              "actorName":  {
+                                                                                                "maxLength":  100,
+                                                                                                "minLength":  0,
+                                                                                                "type":  "string"
+                                                                                            },
+                                                                              "action":  {
+                                                                                             "maxLength":  60,
+                                                                                             "minLength":  0,
+                                                                                             "type":  "string"
+                                                                                         },
+                                                                              "entityType":  {
+                                                                                                 "maxLength":  40,
+                                                                                                 "minLength":  0,
+                                                                                                 "type":  "string"
+                                                                                             },
+                                                                              "entityId":  {
+                                                                                               "maxLength":  40,
+                                                                                               "minLength":  0,
+                                                                                               "type":  "string"
+                                                                                           },
+                                                                              "shopId":  {
+                                                                                             "type":  "integer",
+                                                                                             "format":  "int64"
+                                                                                         },
+                                                                              "detail":  {
+                                                                                             "maxLength":  1000,
+                                                                                             "minLength":  0,
+                                                                                             "type":  "string"
+                                                                                         },
+                                                                              "requestId":  {
+                                                                                                "maxLength":  64,
+                                                                                                "minLength":  0,
+                                                                                                "type":  "string"
+                                                                                            },
+                                                                              "createdAt":  {
+                                                                                                "type":  "string",
+                                                                                                "format":  "date-time"
+                                                                                            }
+                                                                          }
+                                                       },
+                                       "ApiResponseListFaqView":  {
+                                                                      "type":  "object",
+                                                                      "properties":  {
+                                                                                         "success":  {
+                                                                                                         "type":  "boolean"
+                                                                                                     },
+                                                                                         "data":  {
+                                                                                                      "type":  "array",
+                                                                                                      "items":  {
+                                                                                                                    "$ref":  "#/components/schemas/FaqView"
+                                                                                                                }
+                                                                                                  },
+                                                                                         "error":  {
+                                                                                                       "$ref":  "#/components/schemas/ApiError"
+                                                                                                   }
+                                                                                     }
+                                                                  },
+                                       "ApiResponseAppConfigView":  {
+                                                                        "type":  "object",
+                                                                        "properties":  {
+                                                                                           "success":  {
+                                                                                                           "type":  "boolean"
+                                                                                                       },
+                                                                                           "data":  {
+                                                                                                        "$ref":  "#/components/schemas/AppConfigView"
+                                                                                                    },
+                                                                                           "error":  {
+                                                                                                         "$ref":  "#/components/schemas/ApiError"
+                                                                                                     }
+                                                                                       }
+                                                                    },
+                                       "AppConfigView":  {
+                                                             "type":  "object",
+                                                             "properties":  {
+                                                                                "defaultLocale":  {
+                                                                                                      "type":  "string"
+                                                                                                  },
+                                                                                "maintenanceMode":  {
+                                                                                                        "type":  "boolean"
+                                                                                                    },
+                                                                                "maintenanceMessage":  {
+                                                                                                           "type":  "string"
+                                                                                                       }
+                                                                            }
+                                                         },
+                                       "ApiResponsePageResultAuditView":  {
+                                                                              "type":  "object",
+                                                                              "properties":  {
+                                                                                                 "success":  {
+                                                                                                                 "type":  "boolean"
+                                                                                                             },
+                                                                                                 "data":  {
+                                                                                                              "$ref":  "#/components/schemas/PageResultAuditView"
+                                                                                                          },
+                                                                                                 "error":  {
+                                                                                                               "$ref":  "#/components/schemas/ApiError"
+                                                                                                           }
+                                                                                             }
+                                                                          },
+                                       "AuditView":  {
+                                                         "type":  "object",
+                                                         "properties":  {
+                                                                            "id":  {
+                                                                                       "type":  "integer",
+                                                                                       "format":  "int64"
+                                                                                   },
+                                                                            "actorId":  {
+                                                                                            "type":  "integer",
+                                                                                            "format":  "int64"
+                                                                                        },
+                                                                            "actorRoles":  {
+                                                                                               "type":  "string"
+                                                                                           },
+                                                                            "action":  {
+                                                                                           "type":  "string"
+                                                                                       },
+                                                                            "entityType":  {
+                                                                                               "type":  "string"
+                                                                                           },
+                                                                            "entityId":  {
+                                                                                             "type":  "string"
+                                                                                         },
+                                                                            "shopId":  {
+                                                                                           "type":  "integer",
+                                                                                           "format":  "int64"
+                                                                                       },
+                                                                            "detail":  {
+                                                                                           "type":  "string"
+                                                                                       },
+                                                                            "requestId":  {
+                                                                                              "type":  "string"
+                                                                                          },
+                                                                            "at":  {
+                                                                                       "type":  "string",
+                                                                                       "format":  "date-time"
+                                                                                   }
+                                                                        }
+                                                     },
+                                       "PageResultAuditView":  {
+                                                                   "type":  "object",
+                                                                   "properties":  {
+                                                                                      "items":  {
+                                                                                                    "type":  "array",
+                                                                                                    "items":  {
+                                                                                                                  "$ref":  "#/components/schemas/AuditView"
+                                                                                                              }
+                                                                                                },
+                                                                                      "total":  {
+                                                                                                    "type":  "integer",
+                                                                                                    "format":  "int64"
+                                                                                                },
+                                                                                      "page":  {
+                                                                                                   "type":  "integer",
+                                                                                                   "format":  "int32"
+                                                                                               },
+                                                                                      "size":  {
+                                                                                                   "type":  "integer",
+                                                                                                   "format":  "int32"
+                                                                                               }
+                                                                                  }
+                                                               },
+                                       "ApiResponseUnit":  {
+                                                               "type":  "object",
+                                                               "properties":  {
+                                                                                  "success":  {
+                                                                                                  "type":  "boolean"
+                                                                                              },
+                                                                                  "data":  {
+                                                                                               "$ref":  "#/components/schemas/Unit"
+                                                                                           },
+                                                                                  "error":  {
+                                                                                                "$ref":  "#/components/schemas/ApiError"
+                                                                                            }
+                                                                              }
+                                                           },
+                                       "Unit":  {
+                                                    "type":  "object"
+                                                }
+                                   }
+                   }
+}

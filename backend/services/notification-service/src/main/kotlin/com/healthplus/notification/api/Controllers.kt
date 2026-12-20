@@ -221,6 +221,7 @@ class AdminThreadController(private val threads: ThreadService, private val ques
 
     @PostMapping("/threads/{id:\\d+}/messages")
     @Operation(summary = "Reply as the Administration Department (Company ↔ Administration Department box)")
+    @ResponseStatus(HttpStatus.CREATED)
     fun reply(caller: Caller, @PathVariable id: Long, @Valid @RequestBody req: MessageRequest): ApiResponse<MessageView> =
         ApiResponse.ok(threads.adminReply(caller.requireStaff(), id, req.text, ThreadService.ADMIN_DEPARTMENT))
 

@@ -8,6 +8,17 @@ All clients (Android app, admin panel, load tests) call the **gateway** (`http:/
 | user-service | 8082 | `http://localhost:8082/swagger-ui.html` | `/v3/api-docs` | [openapi/user-service.json](openapi/user-service.json) |
 | notice-service | 8083 | `http://localhost:8083/swagger-ui.html` | `/v3/api-docs` | [openapi/notice-service.json](openapi/notice-service.json) |
 | shops-service | 8084 | `http://localhost:8084/swagger-ui.html` | `/v3/api-docs` | [openapi/shops-service.json](openapi/shops-service.json) |
+| finance-service | 8085 | `http://localhost:8085/swagger-ui.html` | `/v3/api-docs` | [openapi/finance-service.json](openapi/finance-service.json) |
+| staff-service | 8086 | `http://localhost:8086/swagger-ui.html` | `/v3/api-docs` | [openapi/staff-service.json](openapi/staff-service.json) |
+| products-service | 8087 | `http://localhost:8087/swagger-ui.html` | `/v3/api-docs` | [openapi/products-service.json](openapi/products-service.json) |
+| order-service | 8088 | `http://localhost:8088/swagger-ui.html` | `/v3/api-docs` | [openapi/order-service.json](openapi/order-service.json) |
+| store-service | 8089 | `http://localhost:8089/swagger-ui.html` | `/v3/api-docs` | [openapi/store-service.json](openapi/store-service.json) |
+| statistics-service | 8090 | `http://localhost:8090/swagger-ui.html` | `/v3/api-docs` | [openapi/statistics-service.json](openapi/statistics-service.json) |
+| admin-service | 8091 | `http://localhost:8091/swagger-ui.html` | `/v3/api-docs` | [openapi/admin-service.json](openapi/admin-service.json) |
+| media-service | 8092 | `http://localhost:8092/swagger-ui.html` | `/v3/api-docs` | [openapi/media-service.json](openapi/media-service.json) |
+| promotion-service | 8093 | `http://localhost:8093/swagger-ui.html` | `/v3/api-docs` | [openapi/promotion-service.json](openapi/promotion-service.json) |
+| warehouse-service | 8094 | `http://localhost:8094/swagger-ui.html` | `/v3/api-docs` | [openapi/warehouse-service.json](openapi/warehouse-service.json) |
+| notification-service | 8095 | `http://localhost:8095/swagger-ui.html` | `/v3/api-docs` | [openapi/notification-service.json](openapi/notification-service.json) |
 
 Swagger UI is on in `dev` and off in `prod` (`application-prod.yml`). Refresh the exported copies with `.\scripts\export-openapi.ps1` while the backend is running.
 
@@ -19,12 +30,30 @@ Swagger UI is on in `dev` and off in `prod` (`application-prod.yml`). Refresh th
 
 ## Routing (gateway)
 
+The gateway checks routes top to bottom and takes the first match, so the narrow routes come before the broad ones
+(a listing's preview and the store's checkout and product questions before products, orders and the store;
+`/api/shop/**` last). This table follows `services/gateway/src/main/resources/application.yml`.
+
 | Path | Service |
 |---|---|
-| `/api/auth/**`, `/api/admin/access/**` | auth-service – login (CID + NetID, or email), register, refresh, logout; admin-website access |
-| `/api/users/**`, `/api/admin/users/**`, `/api/admin/cids/**` | user-service – profile, admin user management, issued CIDs |
+| `/api/auth/**`, `/api/admin/access/**` | auth-service |
+| `/api/users/**`, `/api/admin/users/**`, `/api/admin/cids/**` | user-service |
 | `/api/notices/**`, `/api/admin/notices/**` | notice-service |
-| `/api/shop/**` and `/api/admin/{dashboard,shops,listings,submissions,products,orders,reviews,messages,threads,audit,permissions,settings,bills,deposits,ads,classification-products,preferentials,min-price-requests,photo-requests,faq}/**` | shops-service |
+| `/api/shop/wallet`, `/api/shop/bills`, `/api/shop/bills/**`, `/api/shop/deposits`, `/api/shop/deposits/**`, `/api/admin/bills/**`, `/api/admin/deposits/**` | finance-service |
+| `/api/shop/employees`, `/api/shop/deliverers`, `/api/shop/staff`, `/api/shop/staff/**`, `/api/shop/roles`, `/api/shop/roles/**`, `/api/shop/permissions`, `/api/shop/me/roles`, `/api/shop/me/roles/**`, `/api/admin/permissions/**` | staff-service |
+| `/api/shop/listings/*/preview` | store-service |
+| `/api/shop/listings`, `/api/shop/listings/**`, `/api/shop/submissions`, `/api/shop/submissions/**`, `/api/shop/trash-classes`, `/api/shop/trash-classes/**`, `/api/shop/photo-requests`, `/api/shop/photo-requests/**`, `/api/shop/lowest-price`, `/api/shop/lowest-price/**`, `/api/shop/catalogue`, `/api/shop/catalogue/**`, `/api/shop/duplicates`, `/api/shop/product-menu`, `/api/admin/listings`, `/api/admin/listings/**`, `/api/admin/submissions`, `/api/admin/submissions/**`, `/api/admin/products/**`, `/api/admin/min-price-requests`, `/api/admin/min-price-requests/**`, `/api/admin/photo-requests`, `/api/admin/photo-requests/**` | products-service |
+| `/api/shop/store/orders` (POST only) | store-service |
+| `/api/shop/orders`, `/api/shop/orders/**`, `/api/shop/deliveries`, `/api/shop/feedback`, `/api/shop/order-processing/**`, `/api/shop/shipping-costs`, `/api/shop/shipping-costs/**`, `/api/shop/store/orders`, `/api/shop/store/orders/**`, `/api/admin/orders`, `/api/admin/orders/**`, `/api/admin/reviews`, `/api/admin/reviews/**` | order-service |
+| `/api/shop/store/products/*/questions` | notification-service |
+| `/api/shop/store`, `/api/shop/store/**` | store-service |
+| `/api/shop/stats`, `/api/shop/stats/**`, `/api/shop/sales-report/**`, `/api/shop/dashboard/orders`, `/api/shop/dashboard/sales`, `/api/admin/dashboard`, `/api/admin/dashboard/**`, `/api/admin/stats/**` | statistics-service |
+| `/api/shop/config`, `/api/shop/faq`, `/api/admin/settings`, `/api/admin/settings/**`, `/api/admin/faq`, `/api/admin/faq/**`, `/api/admin/audit`, `/api/admin/audit/**` | admin-service |
+| `/api/shop/media`, `/api/shop/media/**`, `/api/shop/files`, `/api/shop/files/**`, `/api/admin/media`, `/api/admin/media/**` | media-service |
+| `/api/shop/ads`, `/api/shop/ads/**`, `/api/shop/classification/**`, `/api/shop/promo/**`, `/api/shop/lowest-service`, `/api/shop/lowest-service/**`, `/api/shop/bundles`, `/api/shop/bundles/**`, `/api/shop/preferentials`, `/api/shop/preferentials/**`, `/api/shop/reductions`, `/api/shop/reductions/**`, `/api/admin/ads`, `/api/admin/ads/**`, `/api/admin/classification-products`, `/api/admin/classification-products/**`, `/api/admin/preferentials`, `/api/admin/preferentials/**` | promotion-service |
+| `/api/shop/storage/**`, `/api/shop/receipts`, `/api/shop/receipts/**`, `/api/shop/returns`, `/api/shop/returns/**`, `/api/shop/consignment/**`, `/api/shop/consignors`, `/api/shop/consignors/**`, `/api/shop/consignor/**`, `/api/admin/shops/*/warehouse` | warehouse-service |
+| `/api/shop/notifications`, `/api/shop/notifications/**`, `/api/shop/threads`, `/api/shop/threads/**`, `/api/shop/questions`, `/api/shop/questions/**`, `/api/admin/notifications`, `/api/admin/notifications/**`, `/api/admin/messages`, `/api/admin/messages/**`, `/api/admin/questions`, `/api/admin/questions/**`, `/api/admin/threads`, `/api/admin/threads/**` | notification-service |
+| `/api/shop/**`, `/api/admin/locations/**`, `/api/admin/shops/**`, `/api/admin/changes/**` | shops-service |
 
 ## Authentication and roles
 

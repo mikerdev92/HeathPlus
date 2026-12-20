@@ -304,12 +304,17 @@ left: shops-service's own, the read copies History and statistics use, `bills` a
 
 - **Checked first (local database):** every row of every dropped table was found, by primary key, in the table of the
   service that owns it now.
-- **Backup:** the 37 tables were copied to `HEALTHPLUS_SHOP_OLD`, a locked schema nobody can sign in to (85,767 rows).
-  When it is no longer wanted: `DROP USER HEALTHPLUS_SHOP_OLD CASCADE` (as sysdba, in FREEPDB1). Oracle's recycle bin
-  also holds the dropped tables until it is purged.
-- **Any other database (Azure):** run every `infra/oracle/move-*-data.sql` there **before** deploying this
-  shops-service version, or V32 drops data that was never moved. Those scripts read the old tables, so they cannot
-  run after V32.
+- **Backup:** the 37 tables were copied to `HEALTHPLUS_SHOP_OLD` (85,767 rows) and kept until the split was checked
+  live; that schema was dropped on 2026-12-21. Oracle's recycle bin in `HEALTHPLUS_SHOP` still holds the dropped
+  tables until it is purged.
+- **Any other database (Azure):** the data must be moved before V32 runs; the move scripts read the old tables, so
+  they cannot run after it. shops-service guards this itself (`MovedTablesGuard`, a Flyway callback): while V32 is
+  still to come and any of its tables holds rows, it refuses to start with a message naming them. On such a database:
+  1. Deploy as usual. shops-service stops at startup; every other service starts and creates its own tables.
+  2. As the database admin, run each `infra/oracle/add-*-schema.sql` that was not run yet, then every
+     `infra/oracle/move-*-data.sql`.
+  3. Set the App Service setting `SHOP_OLD_TABLES_MOVED=true` on shops-service and restart it: V32 runs.
+  A new, empty database needs none of this (the tables are empty, V32 just runs).
 - **Tests:** `FakeStaff` (the tests' staff-service) keeps its data in test-only copies of `staff` and `shop_roles`
   (`src/test/resources/db/testonly`).
 - **Not dropped:** `bills` and `wallet_deposits`, which History -> Financial reads. Since 2026-12-21 finance-service

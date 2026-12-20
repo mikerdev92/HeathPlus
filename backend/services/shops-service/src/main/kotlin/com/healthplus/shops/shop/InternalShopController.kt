@@ -92,7 +92,7 @@ class InternalShopController(
                 "INSERT INTO buyer_addresses (id, user_id, name, phone, address, country, province, city, district, building, is_default, created_at, updated_at) " +
                     "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 a.id, batch.userId, a.name, a.phone, a.address, a.country, a.province, a.city, a.district, a.building, if (a.isDefault) 1 else 0,
-                java.sql.Timestamp.from(a.createdAt), java.sql.Timestamp.from(a.updatedAt),
+                com.healthplus.shops.admin.utc(a.createdAt), com.healthplus.shops.admin.utc(a.updatedAt),
             )
         }
     }

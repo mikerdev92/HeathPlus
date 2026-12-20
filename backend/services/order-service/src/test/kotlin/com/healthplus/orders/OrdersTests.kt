@@ -233,7 +233,7 @@ class OrdersTests : OrderServiceTest() {
         assertEquals("8.00", jdbc.queryForObject("SELECT shipping_cost FROM orders WHERE id = ?", java.math.BigDecimal::class.java, id).toPlainString())
 
         call(HttpMethod.POST, "/api/shop/store/orders/$id/review", user = buyer, acting = null, body = mapOf("rating" to 4, "content" to "Fast"))
-            .andExpect { status { isOk() }; jsonPath("$.data.tab") { value("COMPLETED") } }
+            .andExpect { status { isCreated() }; jsonPath("$.data.tab") { value("COMPLETED") } }
         assertEquals(1, effects("SCORE").count { it.path("reason").asText() == "REVIEW" })
         val reviewId = jdbc.queryForObject("SELECT id FROM feedback", Long::class.java)
         // The shop sees it under review; an admin approves it.
@@ -279,13 +279,13 @@ class OrdersTests : OrderServiceTest() {
         val itemId = detail.path("items")[0].path("itemId").asLong()
 
         call(HttpMethod.POST, "/api/shop/store/orders/$id/return-request", user = buyer, acting = null, body = mapOf("lines" to listOf(mapOf("itemId" to itemId, "quantity" to 1)), "reason" to "Broken"))
-            .andExpect { status { isOk() }; jsonPath("$.data.returnRequest.status") { value("PENDING") } }
+            .andExpect { status { isCreated() }; jsonPath("$.data.returnRequest.status") { value("PENDING") } }
         assertEquals(1, effects("NOTIFY_SHOP").size)
         call(HttpMethod.POST, "/api/shop/store/orders/$id/return-request", user = buyer, acting = null, body = mapOf("lines" to listOf(mapOf("itemId" to itemId, "quantity" to 1)), "reason" to "Again"))
             .andExpect { status { isConflict() } }
 
         call(HttpMethod.POST, "/api/shop/orders/$id/returns", body = mapOf("lines" to listOf(mapOf("itemId" to itemId, "quantity" to 1)), "refund" to 10, "reason" to "Broken"))
-            .andExpect { status { isOk() } }
+            .andExpect { status { isCreated() } }
         assertEquals(1, products.moves.count { it.ref.contains(":return:") })
         assertEquals(1, effects("CONSIGN_RETURN").size)
         assertEquals("ORDER_RETURNED", effects("NOTIFY_USER").single().path("notice").asText())

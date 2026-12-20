@@ -82,7 +82,7 @@ class AdminTests {
         call(HttpMethod.POST, "/api/admin/faq", 5, "USER", body).andExpect { status { isForbidden() } }
         call(HttpMethod.POST, "/api/admin/faq", body = body + ("link" to "NOWHERE")).andExpect { status { isBadRequest() } }
         val id = json.readTree(
-            call(HttpMethod.POST, "/api/admin/faq", 2, "OPERATOR", body).andExpect { status { isOk() } }.andReturn().response.contentAsString,
+            call(HttpMethod.POST, "/api/admin/faq", 2, "OPERATOR", body).andExpect { status { isCreated() } }.andReturn().response.contentAsString,
         )["data"]["id"].asLong()
         call(HttpMethod.GET, "/api/shop/faq", 5, "USER").andExpect {
             jsonPath("$.data.length()") { value(35) }

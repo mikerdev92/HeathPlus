@@ -30,6 +30,10 @@ jobs:
       ENV: ${{ inputs.environment || 'dev' }}
       RG: rg-healthplus-${{ inputs.environment || 'dev' }}
       APP: app-${{ vars.APP_PREFIX || 'hplus' }}-${{ inputs.environment || 'dev' }}
+      # Deployed one at a time in this order. Keep shops-service before finance-service: finance-service sends it
+      # BILL_CHANGED / DEPOSIT_CHANGED events, which an older shops-service refuses (finance's outbox lane then waits).
+      # On a database that still has the old shop tables, shops-service will not start until infra/oracle/move-*-data.sql
+      # ran and SHOP_OLD_TABLES_MOVED=true is set (docs/service-split.md, "Cleanup").
       SERVICES: gateway auth-service user-service notice-service shops-service finance-service staff-service products-service order-service store-service statistics-service admin-service media-service promotion-service warehouse-service notification-service
     steps:
       - uses: actions/checkout@v4

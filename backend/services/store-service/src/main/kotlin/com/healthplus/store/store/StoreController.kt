@@ -20,6 +20,8 @@ import org.springframework.web.bind.annotation.RestController
 import javax.validation.Valid
 import javax.validation.constraints.Max
 import javax.validation.constraints.Min
+import org.springframework.http.HttpStatus
+import org.springframework.web.bind.annotation.ResponseStatus
 
 /**
  * The store for app users with the Normal user role (buyers). Under /api/shop/store for the app; nothing here needs or
@@ -58,6 +60,7 @@ class StoreController(private val store: StoreService) {
 
     @PostMapping("/cart")
     @Operation(summary = "Add to cart (adds to the quantity when the product / option is already there)")
+    @ResponseStatus(HttpStatus.CREATED)
     fun addToCart(caller: Caller, @Valid @RequestBody req: CartAddRequest): ApiResponse<CartView> = ApiResponse.ok(store.addToCart(caller, req))
 
     @PatchMapping("/cart/{id:\\d+}")
@@ -81,6 +84,7 @@ class StoreController(private val store: StoreService) {
     fun addresses(caller: Caller): ApiResponse<List<AddressView>> = ApiResponse.ok(store.addresses(caller))
 
     @PostMapping("/addresses")
+    @ResponseStatus(HttpStatus.CREATED)
     fun addAddress(caller: Caller, @Valid @RequestBody req: AddressRequest): ApiResponse<AddressView> = ApiResponse.ok(store.addAddress(caller, req))
 
     @PutMapping("/addresses/{id:\\d+}")
@@ -116,6 +120,7 @@ class StoreController(private val store: StoreService) {
 
     @PostMapping("/orders")
     @Operation(summary = "Place the order: one order per shop (items empty = the cart's selected lines, which leave the cart)")
+    @ResponseStatus(HttpStatus.CREATED)
     fun placeOrders(caller: Caller, @Valid @RequestBody req: PlaceOrderRequest): ApiResponse<List<com.fasterxml.jackson.databind.JsonNode>> =
         ApiResponse.ok(store.placeOrders(caller, req))
 

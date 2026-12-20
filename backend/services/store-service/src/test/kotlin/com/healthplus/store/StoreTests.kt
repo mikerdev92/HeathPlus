@@ -233,7 +233,7 @@ class StoreTests {
         val address = call(HttpMethod.POST, "/api/shop/store/addresses", body = mapOf("name" to "Dana", "phone" to "19912345678", "address" to "8 Tianhe Road, Guangzhou"))
             .data()["id"].asLong()
         call(HttpMethod.POST, "/api/shop/store/orders", body = order + ("addressId" to address) + ("note" to " Ring twice ")).andExpect {
-            status { isOk() }
+            status { isCreated() }
             jsonPath("$.data.length()") { value(2) }
         }
         val req = world.placed.single()

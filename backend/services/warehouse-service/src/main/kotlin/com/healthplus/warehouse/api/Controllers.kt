@@ -53,6 +53,8 @@ import java.time.ZoneId
 import javax.validation.Valid
 import javax.validation.constraints.Max
 import javax.validation.constraints.Min
+import org.springframework.http.HttpStatus
+import org.springframework.web.bind.annotation.ResponseStatus
 
 private const val TZ = "Asia/Shanghai"
 
@@ -108,6 +110,7 @@ class WarehouseController(
 
     @PostMapping("/receipts")
     @Operation(summary = "Goods received: waits for verification before it counts as stock")
+    @ResponseStatus(HttpStatus.CREATED)
     fun receive(caller: Caller, @Valid @RequestBody body: ReceiptBody): ApiResponse<ReceiptView> =
         ApiResponse.ok(warehouse.receive(caller, write(caller), body))
 
@@ -143,6 +146,7 @@ class WarehouseController(
 
     @PostMapping("/consignors")
     @Operation(summary = "Add a consignor by Net ID (409 CONSIGNOR_EXISTS)")
+    @ResponseStatus(HttpStatus.CREATED)
     fun addConsignor(caller: Caller, @Valid @RequestBody body: ConsignorBody): ApiResponse<ConsignorView> =
         ApiResponse.ok(consign.create(caller, write(caller), body))
 
@@ -221,6 +225,7 @@ class WarehouseController(
 
     @PostMapping("/consignor/{consignorId}/requests")
     @Operation(summary = "Ask the shop for a stock, price or payment change")
+    @ResponseStatus(HttpStatus.CREATED)
     fun sendRequest(caller: Caller, @PathVariable consignorId: Long, @Valid @RequestBody body: ConsignRequestBody): ApiResponse<ConsignRequestView> =
         ApiResponse.ok(consign.request(caller, consignorId, body))
 

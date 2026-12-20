@@ -179,7 +179,8 @@ class OrderReplica(private val jdbc: JdbcTemplate) {
         }
     }
 
-    private fun ts(i: Instant?) = i?.let { Timestamp.from(it) }
+    /** UTC wall time, like the rows Hibernate writes (hibernate.jdbc.time_zone: UTC). */
+    private fun ts(i: Instant?) = i?.let { com.healthplus.shops.admin.utc(it) }
 
     private fun Boolean.bit() = if (this) 1 else 0
 
@@ -236,7 +237,7 @@ class OrderEffects(
     @Transactional
     fun apply(e: OrderEffect) {
         try {
-            jdbc.update("INSERT INTO applied_order_effects (event_id, kind, applied_at) VALUES (?, ?, ?)", e.eventId, e.kind, Timestamp.from(Instant.now()))
+            jdbc.update("INSERT INTO applied_order_effects (event_id, kind, applied_at) VALUES (?, ?, ?)", e.eventId, e.kind, com.healthplus.shops.admin.utc(Instant.now()))
         } catch (dup: DuplicateKeyException) {
             return // applied before
         }

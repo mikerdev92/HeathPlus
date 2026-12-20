@@ -116,6 +116,7 @@ public class UserController {
     }
 
     @PostMapping("/api/admin/cids")
+    @ResponseStatus(HttpStatus.CREATED)
     public ApiResponse<IssueCidsResult> issueCids(@RequestHeader(value = Headers.USER_ROLES, defaultValue = "") String roles,
                                                   @Valid @RequestBody IssueCidsRequest request) {
         requireRole(roles, "ADMIN");

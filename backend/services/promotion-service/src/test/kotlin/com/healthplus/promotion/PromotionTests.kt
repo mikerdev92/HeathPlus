@@ -67,7 +67,7 @@ class PromotionTests {
         products.add(1, shop, "P000001", "Vitamin C", "100.00")
         // ¥1.80 × 10 days, once.
         val bill = call(HttpMethod.POST, "/api/shop/lowest-service", mapOf("position" to "CHOICE_1", "days" to 10, "start" to today.toString(), "numbers" to listOf("p000001")))
-            .andExpect { status { isOk() }; jsonPath("$.data.amount") { value(18.0) }; jsonPath("$.data.end") { value(today.plusDays(9).toString()) } }
+            .andExpect { status { isCreated() }; jsonPath("$.data.amount") { value(18.0) }; jsonPath("$.data.end") { value(today.plusDays(9).toString()) } }
             .data()["billNumber"].asText()
         call(HttpMethod.POST, "/api/shop/lowest-service", mapOf("position" to "CHOICE_1", "days" to 10, "start" to today.toString(), "numbers" to listOf("P0")))
             .andExpect { status { isBadRequest() }; jsonPath("$.error.code") { value("UNKNOWN_PRODUCTS") } }

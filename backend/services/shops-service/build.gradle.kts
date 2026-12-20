@@ -32,3 +32,9 @@ dependencies {
     testRuntimeOnly("com.h2database:h2")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 }
+
+tasks.withType<Test>().configureEach {
+    // Run in a zone away from UTC so a TIMESTAMP read or written in the JVM's zone (instead of UTC, like Hibernate)
+    // fails here, not only on a developer's machine: Azure and CI run in UTC, where the mistake does not show.
+    systemProperty("user.timezone", "Asia/Tokyo")
+}

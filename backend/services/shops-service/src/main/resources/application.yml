@@ -68,6 +68,9 @@ healthplus:
   shop:
     changes:
       gate: true
+    # True once infra/oracle/move-*-data.sql ran on this database: lets V32 drop the moved tables while they still
+    # hold rows (MovedTablesGuard). Not needed on a new database or once V32 ran.
+    old-tables-moved: ${SHOP_OLD_TABLES_MOVED:false}
   services:
     user-service: ${USER_SERVICE_URL:http://localhost:8082}
     finance-service: ${FINANCE_SERVICE_URL:http://localhost:8085}

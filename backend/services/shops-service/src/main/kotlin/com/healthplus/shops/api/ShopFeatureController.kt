@@ -44,6 +44,8 @@ import javax.validation.Valid
 import javax.validation.constraints.Max
 import javax.validation.constraints.Min
 import javax.validation.constraints.Size
+import org.springframework.http.HttpStatus
+import org.springframework.web.bind.annotation.ResponseStatus
 
 private const val TZ = "Asia/Shanghai"
 
@@ -82,6 +84,7 @@ class ShopFeatureController(
     fun regions(caller: Caller): ApiResponse<List<RegionServiceView>> = ApiResponse.ok(settings.regionServices(read(caller)))
 
     @PostMapping("/region-services")
+    @ResponseStatus(HttpStatus.CREATED)
     fun addRegion(caller: Caller, @Valid @RequestBody req: RegionServiceBody): ApiResponse<RegionServiceView> =
         ApiResponse.ok(settings.saveRegion(caller, write(caller), null, req))
 

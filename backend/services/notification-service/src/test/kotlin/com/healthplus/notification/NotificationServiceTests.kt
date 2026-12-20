@@ -162,7 +162,7 @@ class NotificationServiceTests {
 
         // Company ↔ Administration Department: delivered at once; the department replies.
         val admin = shopCall(HttpMethod.POST, "/api/shop/threads", mapOf("purpose" to "Fee question", "content" to "Why the new fee?")).andExpect { status { isCreated() } }.data()["id"].asLong()
-        staff(HttpMethod.POST, "/api/admin/threads/$admin/messages", mapOf("text" to "It covers packaging.")).andExpect { status { isOk() } }
+        staff(HttpMethod.POST, "/api/admin/threads/$admin/messages", mapOf("text" to "It covers packaging.")).andExpect { status { isCreated() } }
         shopCall(HttpMethod.GET, "/api/shop/threads/$admin/messages").andExpect { jsonPath("$.data.length()") { value(2) } }
         staff(HttpMethod.PUT, "/api/admin/threads/$admin/status", mapOf("status" to "COMPLETED")).andExpect { status { isOk() } }
         shopCall(HttpMethod.POST, "/api/shop/threads/$admin/messages", mapOf("text" to "Thanks")).andExpect { status { isConflict() } }

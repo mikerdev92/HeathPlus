@@ -600,7 +600,7 @@ class OrderEffects(
     @Transactional
     fun apply(e: WarehouseEffect) {
         try {
-            jdbc.update("INSERT INTO applied_order_effects (event_id, kind, applied_at) VALUES (?, ?, ?)", e.eventId, e.kind, java.sql.Timestamp.from(Instant.now()))
+            jdbc.update("INSERT INTO applied_order_effects (event_id, kind, applied_at) VALUES (?, ?, ?)", e.eventId, e.kind, java.sql.Timestamp.valueOf(java.time.LocalDateTime.now(java.time.ZoneOffset.UTC)))
         } catch (dup: org.springframework.dao.DuplicateKeyException) {
             return // applied before
         }

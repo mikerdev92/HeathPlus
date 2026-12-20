@@ -64,6 +64,8 @@ import org.springframework.web.bind.annotation.RestController
 import javax.validation.Valid
 import javax.validation.constraints.Max
 import javax.validation.constraints.Min
+import org.springframework.http.HttpStatus
+import org.springframework.web.bind.annotation.ResponseStatus
 
 /** The shop an /api/shop call acts on (the gateway resolved it with staff-service). */
 private fun read(caller: Caller): Long {
@@ -120,6 +122,7 @@ class ShopPromotionController(
 
     @PostMapping("/ads/requests")
     @Operation(summary = "News service / image ad request: one charge per request; a bill is issued unless paid with points")
+    @ResponseStatus(HttpStatus.CREATED)
     fun requestAd(caller: Caller, @Valid @RequestBody req: AdRequest): ApiResponse<AdView> = ApiResponse.ok(ads.request(caller, write(caller), req))
 
     @PostMapping("/ads/censor-news")
@@ -149,6 +152,7 @@ class ShopPromotionController(
 
     @PostMapping("/classification/services/{id}/products")
     @Operation(summary = "Put products on sale into the classification (each waits for review)")
+    @ResponseStatus(HttpStatus.CREATED)
     fun addClassProducts(caller: Caller, @PathVariable id: Long, @Valid @RequestBody req: ProductIdsRequest): ApiResponse<Int> =
         ApiResponse.ok(classes.add(caller, write(caller), id, req.productIds))
 
@@ -172,6 +176,7 @@ class ShopPromotionController(
 
     @PostMapping("/lowest-service")
     @Operation(summary = "Lowest service request: price per day × days, charged once (a bill is issued)")
+    @ResponseStatus(HttpStatus.CREATED)
     fun requestLowest(caller: Caller, @Valid @RequestBody req: LowestRequestBody): ApiResponse<LowestRequestView> =
         ApiResponse.ok(lowest.request(caller, write(caller), req))
 
@@ -182,6 +187,7 @@ class ShopPromotionController(
     fun bundle(caller: Caller, @PathVariable id: Long): ApiResponse<BundleView> = ApiResponse.ok(bundles.get(read(caller), id))
 
     @PostMapping("/bundles")
+    @ResponseStatus(HttpStatus.CREATED)
     fun createBundle(caller: Caller, @Valid @RequestBody req: BundleBody): ApiResponse<BundleView> = ApiResponse.ok(bundles.create(caller, write(caller), req))
 
     @PutMapping("/bundles/{id}")
@@ -204,6 +210,7 @@ class ShopPromotionController(
 
     @PostMapping("/preferentials")
     @Operation(summary = "Preferential add (ids are product ids); entries wait for review")
+    @ResponseStatus(HttpStatus.CREATED)
     fun addPreferentials(caller: Caller, @Valid @RequestBody req: PreferentialBody): ApiResponse<List<PreferentialView>> =
         ApiResponse.ok(preferential.add(caller, write(caller), req))
 
@@ -217,6 +224,7 @@ class ShopPromotionController(
 
     @PostMapping("/reductions")
     @Operation(summary = "Add a price reduction (409 OVERLAP when the product already has one in the period)")
+    @ResponseStatus(HttpStatus.CREATED)
     fun addReduction(caller: Caller, @Valid @RequestBody req: ReductionBody): ApiResponse<ReductionView> =
         ApiResponse.ok(reductions.add(caller, write(caller), req))
 

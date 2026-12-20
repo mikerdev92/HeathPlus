@@ -1,0 +1,1684 @@
+{
+    "openapi":  "3.0.1",
+    "info":  {
+                 "title":  "OpenAPI definition",
+                 "version":  "v0"
+             },
+    "servers":  [
+                    {
+                        "url":  "http://127.0.0.1:8089",
+                        "description":  "Generated server url"
+                    }
+                ],
+    "tags":  [
+                 {
+                     "name":  "Store (app)",
+                     "description":  "Buyer-side API used by the Android app\u0027s Normal user pages"
+                 },
+                 {
+                     "name":  "Product preview",
+                     "description":  "A listing as customers see it in the store"
+                 }
+             ],
+    "paths":  {
+                  "/api/shop/store/favorites/{productId}":  {
+                                                                "put":  {
+                                                                            "tags":  [
+                                                                                         "Store (app)"
+                                                                                     ],
+                                                                            "operationId":  "addFavorite",
+                                                                            "parameters":  [
+                                                                                               {
+                                                                                                   "name":  "caller",
+                                                                                                   "in":  "query",
+                                                                                                   "required":  true,
+                                                                                                   "schema":  {
+                                                                                                                  "$ref":  "#/components/schemas/Caller"
+                                                                                                              }
+                                                                                               },
+                                                                                               {
+                                                                                                   "name":  "productId",
+                                                                                                   "in":  "path",
+                                                                                                   "required":  true,
+                                                                                                   "schema":  {
+                                                                                                                  "type":  "integer",
+                                                                                                                  "format":  "int64"
+                                                                                                              }
+                                                                                               }
+                                                                                           ],
+                                                                            "responses":  {
+                                                                                              "200":  {
+                                                                                                          "description":  "OK",
+                                                                                                          "content":  {
+                                                                                                                          "*/*":  {
+                                                                                                                                      "schema":  {
+                                                                                                                                                     "$ref":  "#/components/schemas/ApiResponseBoolean"
+                                                                                                                                                 }
+                                                                                                                                  }
+                                                                                                                      }
+                                                                                                      }
+                                                                                          }
+                                                                        },
+                                                                "delete":  {
+                                                                               "tags":  [
+                                                                                            "Store (app)"
+                                                                                        ],
+                                                                               "operationId":  "removeFavorite",
+                                                                               "parameters":  [
+                                                                                                  {
+                                                                                                      "name":  "caller",
+                                                                                                      "in":  "query",
+                                                                                                      "required":  true,
+                                                                                                      "schema":  {
+                                                                                                                     "$ref":  "#/components/schemas/Caller"
+                                                                                                                 }
+                                                                                                  },
+                                                                                                  {
+                                                                                                      "name":  "productId",
+                                                                                                      "in":  "path",
+                                                                                                      "required":  true,
+                                                                                                      "schema":  {
+                                                                                                                     "type":  "integer",
+                                                                                                                     "format":  "int64"
+                                                                                                                 }
+                                                                                                  }
+                                                                                              ],
+                                                                               "responses":  {
+                                                                                                 "200":  {
+                                                                                                             "description":  "OK",
+                                                                                                             "content":  {
+                                                                                                                             "*/*":  {
+                                                                                                                                         "schema":  {
+                                                                                                                                                        "$ref":  "#/components/schemas/ApiResponseBoolean"
+                                                                                                                                                    }
+                                                                                                                                     }
+                                                                                                                         }
+                                                                                                         }
+                                                                                             }
+                                                                           }
+                                                            },
+                  "/api/shop/store/cart/selection":  {
+                                                         "put":  {
+                                                                     "tags":  [
+                                                                                  "Store (app)"
+                                                                              ],
+                                                                     "operationId":  "selectAll",
+                                                                     "parameters":  [
+                                                                                        {
+                                                                                            "name":  "caller",
+                                                                                            "in":  "query",
+                                                                                            "required":  true,
+                                                                                            "schema":  {
+                                                                                                           "$ref":  "#/components/schemas/Caller"
+                                                                                                       }
+                                                                                        }
+                                                                                    ],
+                                                                     "requestBody":  {
+                                                                                         "content":  {
+                                                                                                         "application/json":  {
+                                                                                                                                  "schema":  {
+                                                                                                                                                 "$ref":  "#/components/schemas/CartSelectRequest"
+                                                                                                                                             }
+                                                                                                                              }
+                                                                                                     },
+                                                                                         "required":  true
+                                                                                     },
+                                                                     "responses":  {
+                                                                                       "200":  {
+                                                                                                   "description":  "OK",
+                                                                                                   "content":  {
+                                                                                                                   "*/*":  {
+                                                                                                                               "schema":  {
+                                                                                                                                              "$ref":  "#/components/schemas/ApiResponseCartView"
+                                                                                                                                          }
+                                                                                                                           }
+                                                                                                               }
+                                                                                               }
+                                                                                   }
+                                                                 }
+                                                     },
+                  "/api/shop/store/addresses/{id}":  {
+                                                         "put":  {
+                                                                     "tags":  [
+                                                                                  "Store (app)"
+                                                                              ],
+                                                                     "operationId":  "editAddress",
+                                                                     "parameters":  [
+                                                                                        {
+                                                                                            "name":  "caller",
+                                                                                            "in":  "query",
+                                                                                            "required":  true,
+                                                                                            "schema":  {
+                                                                                                           "$ref":  "#/components/schemas/Caller"
+                                                                                                       }
+                                                                                        },
+                                                                                        {
+                                                                                            "name":  "id",
+                                                                                            "in":  "path",
+                                                                                            "required":  true,
+                                                                                            "schema":  {
+                                                                                                           "type":  "integer",
+                                                                                                           "format":  "int64"
+                                                                                                       }
+                                                                                        }
+                                                                                    ],
+                                                                     "requestBody":  {
+                                                                                         "content":  {
+                                                                                                         "application/json":  {
+                                                                                                                                  "schema":  {
+                                                                                                                                                 "$ref":  "#/components/schemas/AddressRequest"
+                                                                                                                                             }
+                                                                                                                              }
+                                                                                                     },
+                                                                                         "required":  true
+                                                                                     },
+                                                                     "responses":  {
+                                                                                       "200":  {
+                                                                                                   "description":  "OK",
+                                                                                                   "content":  {
+                                                                                                                   "*/*":  {
+                                                                                                                               "schema":  {
+                                                                                                                                              "$ref":  "#/components/schemas/ApiResponseAddressView"
+                                                                                                                                          }
+                                                                                                                           }
+                                                                                                               }
+                                                                                               }
+                                                                                   }
+                                                                 },
+                                                         "delete":  {
+                                                                        "tags":  [
+                                                                                     "Store (app)"
+                                                                                 ],
+                                                                        "operationId":  "deleteAddress",
+                                                                        "parameters":  [
+                                                                                           {
+                                                                                               "name":  "caller",
+                                                                                               "in":  "query",
+                                                                                               "required":  true,
+                                                                                               "schema":  {
+                                                                                                              "$ref":  "#/components/schemas/Caller"
+                                                                                                          }
+                                                                                           },
+                                                                                           {
+                                                                                               "name":  "id",
+                                                                                               "in":  "path",
+                                                                                               "required":  true,
+                                                                                               "schema":  {
+                                                                                                              "type":  "integer",
+                                                                                                              "format":  "int64"
+                                                                                                          }
+                                                                                           }
+                                                                                       ],
+                                                                        "responses":  {
+                                                                                          "200":  {
+                                                                                                      "description":  "OK",
+                                                                                                      "content":  {
+                                                                                                                      "*/*":  {
+                                                                                                                                  "schema":  {
+                                                                                                                                                 "$ref":  "#/components/schemas/ApiResponseBoolean"
+                                                                                                                                             }
+                                                                                                                              }
+                                                                                                                  }
+                                                                                                  }
+                                                                                      }
+                                                                    }
+                                                     },
+                  "/api/shop/store/quote":  {
+                                                "post":  {
+                                                             "tags":  [
+                                                                          "Store (app)"
+                                                                      ],
+                                                             "summary":  "Checkout summary: lines by shop, delivery fee and total (items empty = the cart\u0027s selected lines)",
+                                                             "operationId":  "quote",
+                                                             "parameters":  [
+                                                                                {
+                                                                                    "name":  "caller",
+                                                                                    "in":  "query",
+                                                                                    "required":  true,
+                                                                                    "schema":  {
+                                                                                                   "$ref":  "#/components/schemas/Caller"
+                                                                                               }
+                                                                                }
+                                                                            ],
+                                                             "requestBody":  {
+                                                                                 "content":  {
+                                                                                                 "application/json":  {
+                                                                                                                          "schema":  {
+                                                                                                                                         "$ref":  "#/components/schemas/QuoteRequest"
+                                                                                                                                     }
+                                                                                                                      }
+                                                                                             },
+                                                                                 "required":  true
+                                                                             },
+                                                             "responses":  {
+                                                                               "200":  {
+                                                                                           "description":  "OK",
+                                                                                           "content":  {
+                                                                                                           "*/*":  {
+                                                                                                                       "schema":  {
+                                                                                                                                      "$ref":  "#/components/schemas/ApiResponseQuoteView"
+                                                                                                                                  }
+                                                                                                                   }
+                                                                                                       }
+                                                                                       }
+                                                                           }
+                                                         }
+                                            },
+                  "/api/shop/store/orders":  {
+                                                 "post":  {
+                                                              "tags":  [
+                                                                           "Store (app)"
+                                                                       ],
+                                                              "summary":  "Place the order: one order per shop (items empty = the cart\u0027s selected lines, which leave the cart)",
+                                                              "operationId":  "placeOrders",
+                                                              "parameters":  [
+                                                                                 {
+                                                                                     "name":  "caller",
+                                                                                     "in":  "query",
+                                                                                     "required":  true,
+                                                                                     "schema":  {
+                                                                                                    "$ref":  "#/components/schemas/Caller"
+                                                                                                }
+                                                                                 }
+                                                                             ],
+                                                              "requestBody":  {
+                                                                                  "content":  {
+                                                                                                  "application/json":  {
+                                                                                                                           "schema":  {
+                                                                                                                                          "$ref":  "#/components/schemas/PlaceOrderRequest"
+                                                                                                                                      }
+                                                                                                                       }
+                                                                                              },
+                                                                                  "required":  true
+                                                                              },
+                                                              "responses":  {
+                                                                                "200":  {
+                                                                                            "description":  "OK",
+                                                                                            "content":  {
+                                                                                                            "*/*":  {
+                                                                                                                        "schema":  {
+                                                                                                                                       "$ref":  "#/components/schemas/ApiResponseListJsonNode"
+                                                                                                                                   }
+                                                                                                                    }
+                                                                                                        }
+                                                                                        }
+                                                                            }
+                                                          }
+                                             },
+                  "/api/shop/store/cart":  {
+                                               "get":  {
+                                                           "tags":  [
+                                                                        "Store (app)"
+                                                                    ],
+                                                           "operationId":  "cart",
+                                                           "parameters":  [
+                                                                              {
+                                                                                  "name":  "caller",
+                                                                                  "in":  "query",
+                                                                                  "required":  true,
+                                                                                  "schema":  {
+                                                                                                 "$ref":  "#/components/schemas/Caller"
+                                                                                             }
+                                                                              }
+                                                                          ],
+                                                           "responses":  {
+                                                                             "200":  {
+                                                                                         "description":  "OK",
+                                                                                         "content":  {
+                                                                                                         "*/*":  {
+                                                                                                                     "schema":  {
+                                                                                                                                    "$ref":  "#/components/schemas/ApiResponseCartView"
+                                                                                                                                }
+                                                                                                                 }
+                                                                                                     }
+                                                                                     }
+                                                                         }
+                                                       },
+                                               "post":  {
+                                                            "tags":  [
+                                                                         "Store (app)"
+                                                                     ],
+                                                            "summary":  "Add to cart (adds to the quantity when the product / option is already there)",
+                                                            "operationId":  "addToCart",
+                                                            "parameters":  [
+                                                                               {
+                                                                                   "name":  "caller",
+                                                                                   "in":  "query",
+                                                                                   "required":  true,
+                                                                                   "schema":  {
+                                                                                                  "$ref":  "#/components/schemas/Caller"
+                                                                                              }
+                                                                               }
+                                                                           ],
+                                                            "requestBody":  {
+                                                                                "content":  {
+                                                                                                "application/json":  {
+                                                                                                                         "schema":  {
+                                                                                                                                        "$ref":  "#/components/schemas/CartAddRequest"
+                                                                                                                                    }
+                                                                                                                     }
+                                                                                            },
+                                                                                "required":  true
+                                                                            },
+                                                            "responses":  {
+                                                                              "200":  {
+                                                                                          "description":  "OK",
+                                                                                          "content":  {
+                                                                                                          "*/*":  {
+                                                                                                                      "schema":  {
+                                                                                                                                     "$ref":  "#/components/schemas/ApiResponseCartView"
+                                                                                                                                 }
+                                                                                                                  }
+                                                                                                      }
+                                                                                      }
+                                                                          }
+                                                        }
+                                           },
+                  "/api/shop/store/addresses":  {
+                                                    "get":  {
+                                                                "tags":  [
+                                                                             "Store (app)"
+                                                                         ],
+                                                                "operationId":  "addresses",
+                                                                "parameters":  [
+                                                                                   {
+                                                                                       "name":  "caller",
+                                                                                       "in":  "query",
+                                                                                       "required":  true,
+                                                                                       "schema":  {
+                                                                                                      "$ref":  "#/components/schemas/Caller"
+                                                                                                  }
+                                                                                   }
+                                                                               ],
+                                                                "responses":  {
+                                                                                  "200":  {
+                                                                                              "description":  "OK",
+                                                                                              "content":  {
+                                                                                                              "*/*":  {
+                                                                                                                          "schema":  {
+                                                                                                                                         "$ref":  "#/components/schemas/ApiResponseListAddressView"
+                                                                                                                                     }
+                                                                                                                      }
+                                                                                                          }
+                                                                                          }
+                                                                              }
+                                                            },
+                                                    "post":  {
+                                                                 "tags":  [
+                                                                              "Store (app)"
+                                                                          ],
+                                                                 "operationId":  "addAddress",
+                                                                 "parameters":  [
+                                                                                    {
+                                                                                        "name":  "caller",
+                                                                                        "in":  "query",
+                                                                                        "required":  true,
+                                                                                        "schema":  {
+                                                                                                       "$ref":  "#/components/schemas/Caller"
+                                                                                                   }
+                                                                                    }
+                                                                                ],
+                                                                 "requestBody":  {
+                                                                                     "content":  {
+                                                                                                     "application/json":  {
+                                                                                                                              "schema":  {
+                                                                                                                                             "$ref":  "#/components/schemas/AddressRequest"
+                                                                                                                                         }
+                                                                                                                          }
+                                                                                                 },
+                                                                                     "required":  true
+                                                                                 },
+                                                                 "responses":  {
+                                                                                   "200":  {
+                                                                                               "description":  "OK",
+                                                                                               "content":  {
+                                                                                                               "*/*":  {
+                                                                                                                           "schema":  {
+                                                                                                                                          "$ref":  "#/components/schemas/ApiResponseAddressView"
+                                                                                                                                      }
+                                                                                                                       }
+                                                                                                           }
+                                                                                           }
+                                                                               }
+                                                             }
+                                                },
+                  "/api/shop/store/cart/{id}":  {
+                                                    "delete":  {
+                                                                   "tags":  [
+                                                                                "Store (app)"
+                                                                            ],
+                                                                   "operationId":  "removeFromCart",
+                                                                   "parameters":  [
+                                                                                      {
+                                                                                          "name":  "caller",
+                                                                                          "in":  "query",
+                                                                                          "required":  true,
+                                                                                          "schema":  {
+                                                                                                         "$ref":  "#/components/schemas/Caller"
+                                                                                                     }
+                                                                                      },
+                                                                                      {
+                                                                                          "name":  "id",
+                                                                                          "in":  "path",
+                                                                                          "required":  true,
+                                                                                          "schema":  {
+                                                                                                         "type":  "integer",
+                                                                                                         "format":  "int64"
+                                                                                                     }
+                                                                                      }
+                                                                                  ],
+                                                                   "responses":  {
+                                                                                     "200":  {
+                                                                                                 "description":  "OK",
+                                                                                                 "content":  {
+                                                                                                                 "*/*":  {
+                                                                                                                             "schema":  {
+                                                                                                                                            "$ref":  "#/components/schemas/ApiResponseCartView"
+                                                                                                                                        }
+                                                                                                                         }
+                                                                                                             }
+                                                                                             }
+                                                                                 }
+                                                               },
+                                                    "patch":  {
+                                                                  "tags":  [
+                                                                               "Store (app)"
+                                                                           ],
+                                                                  "operationId":  "changeCart",
+                                                                  "parameters":  [
+                                                                                     {
+                                                                                         "name":  "caller",
+                                                                                         "in":  "query",
+                                                                                         "required":  true,
+                                                                                         "schema":  {
+                                                                                                        "$ref":  "#/components/schemas/Caller"
+                                                                                                    }
+                                                                                     },
+                                                                                     {
+                                                                                         "name":  "id",
+                                                                                         "in":  "path",
+                                                                                         "required":  true,
+                                                                                         "schema":  {
+                                                                                                        "type":  "integer",
+                                                                                                        "format":  "int64"
+                                                                                                    }
+                                                                                     }
+                                                                                 ],
+                                                                  "requestBody":  {
+                                                                                      "content":  {
+                                                                                                      "application/json":  {
+                                                                                                                               "schema":  {
+                                                                                                                                              "$ref":  "#/components/schemas/CartChangeRequest"
+                                                                                                                                          }
+                                                                                                                           }
+                                                                                                  },
+                                                                                      "required":  true
+                                                                                  },
+                                                                  "responses":  {
+                                                                                    "200":  {
+                                                                                                "description":  "OK",
+                                                                                                "content":  {
+                                                                                                                "*/*":  {
+                                                                                                                            "schema":  {
+                                                                                                                                           "$ref":  "#/components/schemas/ApiResponseCartView"
+                                                                                                                                       }
+                                                                                                                        }
+                                                                                                            }
+                                                                                            }
+                                                                                }
+                                                              }
+                                                },
+                  "/api/shop/store/products":  {
+                                                   "get":  {
+                                                               "tags":  [
+                                                                            "Store (app)"
+                                                                        ],
+                                                               "summary":  "Products on sale in open shops",
+                                                               "operationId":  "products",
+                                                               "parameters":  [
+                                                                                  {
+                                                                                      "name":  "caller",
+                                                                                      "in":  "query",
+                                                                                      "required":  true,
+                                                                                      "schema":  {
+                                                                                                     "$ref":  "#/components/schemas/Caller"
+                                                                                                 }
+                                                                                  },
+                                                                                  {
+                                                                                      "name":  "q",
+                                                                                      "in":  "query",
+                                                                                      "required":  false,
+                                                                                      "schema":  {
+                                                                                                     "type":  "string"
+                                                                                                 }
+                                                                                  },
+                                                                                  {
+                                                                                      "name":  "kind",
+                                                                                      "in":  "query",
+                                                                                      "required":  false,
+                                                                                      "schema":  {
+                                                                                                     "type":  "string",
+                                                                                                     "enum":  [
+                                                                                                                  "VITAMIN",
+                                                                                                                  "DEVICE",
+                                                                                                                  "MASK",
+                                                                                                                  "CARE",
+                                                                                                                  "MEDICINE"
+                                                                                                              ]
+                                                                                                 }
+                                                                                  },
+                                                                                  {
+                                                                                      "name":  "shopId",
+                                                                                      "in":  "query",
+                                                                                      "required":  false,
+                                                                                      "schema":  {
+                                                                                                     "type":  "integer",
+                                                                                                     "format":  "int64"
+                                                                                                 }
+                                                                                  },
+                                                                                  {
+                                                                                      "name":  "sort",
+                                                                                      "in":  "query",
+                                                                                      "required":  false,
+                                                                                      "schema":  {
+                                                                                                     "type":  "string",
+                                                                                                     "default":  "LATEST",
+                                                                                                     "enum":  [
+                                                                                                                  "LATEST",
+                                                                                                                  "SALES",
+                                                                                                                  "PRICE_ASC",
+                                                                                                                  "PRICE_DESC"
+                                                                                                              ]
+                                                                                                 }
+                                                                                  },
+                                                                                  {
+                                                                                      "name":  "page",
+                                                                                      "in":  "query",
+                                                                                      "required":  false,
+                                                                                      "schema":  {
+                                                                                                     "minimum":  1,
+                                                                                                     "type":  "integer",
+                                                                                                     "format":  "int32",
+                                                                                                     "default":  1
+                                                                                                 }
+                                                                                  },
+                                                                                  {
+                                                                                      "name":  "size",
+                                                                                      "in":  "query",
+                                                                                      "required":  false,
+                                                                                      "schema":  {
+                                                                                                     "maximum":  100,
+                                                                                                     "minimum":  1,
+                                                                                                     "type":  "integer",
+                                                                                                     "format":  "int32",
+                                                                                                     "default":  20
+                                                                                                 }
+                                                                                  }
+                                                                              ],
+                                                               "responses":  {
+                                                                                 "200":  {
+                                                                                             "description":  "OK",
+                                                                                             "content":  {
+                                                                                                             "*/*":  {
+                                                                                                                         "schema":  {
+                                                                                                                                        "$ref":  "#/components/schemas/ApiResponsePageResultStoreProductView"
+                                                                                                                                    }
+                                                                                                                     }
+                                                                                                         }
+                                                                                         }
+                                                                             }
+                                                           }
+                                               },
+                  "/api/shop/store/products/{id}":  {
+                                                        "get":  {
+                                                                    "tags":  [
+                                                                                 "Store (app)"
+                                                                             ],
+                                                                    "operationId":  "product",
+                                                                    "parameters":  [
+                                                                                       {
+                                                                                           "name":  "caller",
+                                                                                           "in":  "query",
+                                                                                           "required":  true,
+                                                                                           "schema":  {
+                                                                                                          "$ref":  "#/components/schemas/Caller"
+                                                                                                      }
+                                                                                       },
+                                                                                       {
+                                                                                           "name":  "id",
+                                                                                           "in":  "path",
+                                                                                           "required":  true,
+                                                                                           "schema":  {
+                                                                                                          "type":  "integer",
+                                                                                                          "format":  "int64"
+                                                                                                      }
+                                                                                       }
+                                                                                   ],
+                                                                    "responses":  {
+                                                                                      "200":  {
+                                                                                                  "description":  "OK",
+                                                                                                  "content":  {
+                                                                                                                  "*/*":  {
+                                                                                                                              "schema":  {
+                                                                                                                                             "$ref":  "#/components/schemas/ApiResponseStoreProductDetailView"
+                                                                                                                                         }
+                                                                                                                          }
+                                                                                                              }
+                                                                                              }
+                                                                                  }
+                                                                }
+                                                    },
+                  "/api/shop/store/me":  {
+                                             "get":  {
+                                                         "tags":  [
+                                                                      "Store (app)"
+                                                                  ],
+                                                         "summary":  "The caller in the store: whether they also own a shop, cart / favourite / address counts, My orders counts",
+                                                         "operationId":  "me",
+                                                         "parameters":  [
+                                                                            {
+                                                                                "name":  "caller",
+                                                                                "in":  "query",
+                                                                                "required":  true,
+                                                                                "schema":  {
+                                                                                               "$ref":  "#/components/schemas/Caller"
+                                                                                           }
+                                                                            }
+                                                                        ],
+                                                         "responses":  {
+                                                                           "200":  {
+                                                                                       "description":  "OK",
+                                                                                       "content":  {
+                                                                                                       "*/*":  {
+                                                                                                                   "schema":  {
+                                                                                                                                  "$ref":  "#/components/schemas/ApiResponseStoreMeView"
+                                                                                                                              }
+                                                                                                               }
+                                                                                                   }
+                                                                                   }
+                                                                       }
+                                                     }
+                                         },
+                  "/api/shop/store/locations":  {
+                                                    "get":  {
+                                                                "tags":  [
+                                                                             "Store (app)"
+                                                                         ],
+                                                                "summary":  "Country â province â city catalog for address pickers",
+                                                                "operationId":  "locations",
+                                                                "parameters":  [
+                                                                                   {
+                                                                                       "name":  "caller",
+                                                                                       "in":  "query",
+                                                                                       "required":  true,
+                                                                                       "schema":  {
+                                                                                                      "$ref":  "#/components/schemas/Caller"
+                                                                                                  }
+                                                                                   }
+                                                                               ],
+                                                                "responses":  {
+                                                                                  "200":  {
+                                                                                              "description":  "OK",
+                                                                                              "content":  {
+                                                                                                              "*/*":  {
+                                                                                                                          "schema":  {
+                                                                                                                                         "$ref":  "#/components/schemas/ApiResponseLocationCatalog"
+                                                                                                                                     }
+                                                                                                                      }
+                                                                                                          }
+                                                                                          }
+                                                                              }
+                                                            }
+                                                },
+                  "/api/shop/store/favorites":  {
+                                                    "get":  {
+                                                                "tags":  [
+                                                                             "Store (app)"
+                                                                         ],
+                                                                "operationId":  "favorites",
+                                                                "parameters":  [
+                                                                                   {
+                                                                                       "name":  "caller",
+                                                                                       "in":  "query",
+                                                                                       "required":  true,
+                                                                                       "schema":  {
+                                                                                                      "$ref":  "#/components/schemas/Caller"
+                                                                                                  }
+                                                                                   },
+                                                                                   {
+                                                                                       "name":  "page",
+                                                                                       "in":  "query",
+                                                                                       "required":  false,
+                                                                                       "schema":  {
+                                                                                                      "minimum":  1,
+                                                                                                      "type":  "integer",
+                                                                                                      "format":  "int32",
+                                                                                                      "default":  1
+                                                                                                  }
+                                                                                   },
+                                                                                   {
+                                                                                       "name":  "size",
+                                                                                       "in":  "query",
+                                                                                       "required":  false,
+                                                                                       "schema":  {
+                                                                                                      "maximum":  100,
+                                                                                                      "minimum":  1,
+                                                                                                      "type":  "integer",
+                                                                                                      "format":  "int32",
+                                                                                                      "default":  20
+                                                                                                  }
+                                                                                   }
+                                                                               ],
+                                                                "responses":  {
+                                                                                  "200":  {
+                                                                                              "description":  "OK",
+                                                                                              "content":  {
+                                                                                                              "*/*":  {
+                                                                                                                          "schema":  {
+                                                                                                                                         "$ref":  "#/components/schemas/ApiResponsePageResultStoreProductView"
+                                                                                                                                     }
+                                                                                                                      }
+                                                                                                          }
+                                                                                          }
+                                                                              }
+                                                            }
+                                                },
+                  "/api/shop/listings/{id}/preview":  {
+                                                          "get":  {
+                                                                      "tags":  [
+                                                                                   "Product preview"
+                                                                               ],
+                                                                      "summary":  "The listing as customers see it in the store, whatever its state (NO_PRICE)",
+                                                                      "operationId":  "preview",
+                                                                      "parameters":  [
+                                                                                         {
+                                                                                             "name":  "caller",
+                                                                                             "in":  "query",
+                                                                                             "required":  true,
+                                                                                             "schema":  {
+                                                                                                            "$ref":  "#/components/schemas/Caller"
+                                                                                                        }
+                                                                                         },
+                                                                                         {
+                                                                                             "name":  "id",
+                                                                                             "in":  "path",
+                                                                                             "required":  true,
+                                                                                             "schema":  {
+                                                                                                            "type":  "integer",
+                                                                                                            "format":  "int64"
+                                                                                                        }
+                                                                                         }
+                                                                                     ],
+                                                                      "responses":  {
+                                                                                        "200":  {
+                                                                                                    "description":  "OK",
+                                                                                                    "content":  {
+                                                                                                                    "*/*":  {
+                                                                                                                                "schema":  {
+                                                                                                                                               "$ref":  "#/components/schemas/ApiResponseStoreProductDetailView"
+                                                                                                                                           }
+                                                                                                                            }
+                                                                                                                }
+                                                                                                }
+                                                                                    }
+                                                                  }
+                                                      }
+              },
+    "components":  {
+                       "schemas":  {
+                                       "Caller":  {
+                                                      "type":  "object",
+                                                      "properties":  {
+                                                                         "userId":  {
+                                                                                        "type":  "integer",
+                                                                                        "format":  "int64"
+                                                                                    },
+                                                                         "roles":  {
+                                                                                       "uniqueItems":  true,
+                                                                                       "type":  "array",
+                                                                                       "items":  {
+                                                                                                     "type":  "string"
+                                                                                                 }
+                                                                                   },
+                                                                         "staff":  {
+                                                                                       "type":  "boolean"
+                                                                                   },
+                                                                         "admin":  {
+                                                                                       "type":  "boolean"
+                                                                                   },
+                                                                         "rolesHeader":  {
+                                                                                             "type":  "string"
+                                                                                         }
+                                                                     }
+                                                  },
+                                       "ApiError":  {
+                                                        "type":  "object",
+                                                        "properties":  {
+                                                                           "code":  {
+                                                                                        "type":  "string"
+                                                                                    },
+                                                                           "message":  {
+                                                                                           "type":  "string"
+                                                                                       }
+                                                                       }
+                                                    },
+                                       "ApiResponseBoolean":  {
+                                                                  "type":  "object",
+                                                                  "properties":  {
+                                                                                     "success":  {
+                                                                                                     "type":  "boolean"
+                                                                                                 },
+                                                                                     "data":  {
+                                                                                                  "type":  "boolean"
+                                                                                              },
+                                                                                     "error":  {
+                                                                                                   "$ref":  "#/components/schemas/ApiError"
+                                                                                               }
+                                                                                 }
+                                                              },
+                                       "CartSelectRequest":  {
+                                                                 "type":  "object",
+                                                                 "properties":  {
+                                                                                    "selected":  {
+                                                                                                     "type":  "boolean"
+                                                                                                 }
+                                                                                }
+                                                             },
+                                       "ApiResponseCartView":  {
+                                                                   "type":  "object",
+                                                                   "properties":  {
+                                                                                      "success":  {
+                                                                                                      "type":  "boolean"
+                                                                                                  },
+                                                                                      "data":  {
+                                                                                                   "$ref":  "#/components/schemas/CartView"
+                                                                                               },
+                                                                                      "error":  {
+                                                                                                    "$ref":  "#/components/schemas/ApiError"
+                                                                                                }
+                                                                                  }
+                                                               },
+                                       "CartLineView":  {
+                                                            "type":  "object",
+                                                            "properties":  {
+                                                                               "id":  {
+                                                                                          "type":  "integer",
+                                                                                          "format":  "int64"
+                                                                                      },
+                                                                               "productId":  {
+                                                                                                 "type":  "integer",
+                                                                                                 "format":  "int64"
+                                                                                             },
+                                                                               "variantId":  {
+                                                                                                 "type":  "integer",
+                                                                                                 "format":  "int64"
+                                                                                             },
+                                                                               "shopId":  {
+                                                                                              "type":  "integer",
+                                                                                              "format":  "int64"
+                                                                                          },
+                                                                               "shopName":  {
+                                                                                                "type":  "string"
+                                                                                            },
+                                                                               "name":  {
+                                                                                            "type":  "string"
+                                                                                        },
+                                                                               "kind":  {
+                                                                                            "type":  "string",
+                                                                                            "enum":  [
+                                                                                                         "VITAMIN",
+                                                                                                         "DEVICE",
+                                                                                                         "MASK",
+                                                                                                         "CARE",
+                                                                                                         "MEDICINE"
+                                                                                                     ]
+                                                                                        },
+                                                                               "imageUrl":  {
+                                                                                                "type":  "string"
+                                                                                            },
+                                                                               "spec":  {
+                                                                                            "type":  "string"
+                                                                                        },
+                                                                               "unitPrice":  {
+                                                                                                 "type":  "number"
+                                                                                             },
+                                                                               "quantity":  {
+                                                                                                "type":  "integer",
+                                                                                                "format":  "int32"
+                                                                                            },
+                                                                               "stock":  {
+                                                                                             "type":  "integer",
+                                                                                             "format":  "int32"
+                                                                                         },
+                                                                               "available":  {
+                                                                                                 "type":  "boolean"
+                                                                                             },
+                                                                               "selected":  {
+                                                                                                "type":  "boolean"
+                                                                                            }
+                                                                           }
+                                                        },
+                                       "CartView":  {
+                                                        "type":  "object",
+                                                        "properties":  {
+                                                                           "lines":  {
+                                                                                         "type":  "array",
+                                                                                         "items":  {
+                                                                                                       "$ref":  "#/components/schemas/CartLineView"
+                                                                                                   }
+                                                                                     },
+                                                                           "selectedCount":  {
+                                                                                                 "type":  "integer",
+                                                                                                 "format":  "int32"
+                                                                                             },
+                                                                           "selectedTotal":  {
+                                                                                                 "type":  "number"
+                                                                                             }
+                                                                       }
+                                                    },
+                                       "AddressRequest":  {
+                                                              "required":  [
+                                                                               "address",
+                                                                               "name",
+                                                                               "phone"
+                                                                           ],
+                                                              "type":  "object",
+                                                              "properties":  {
+                                                                                 "name":  {
+                                                                                              "maxLength":  100,
+                                                                                              "minLength":  0,
+                                                                                              "type":  "string"
+                                                                                          },
+                                                                                 "phone":  {
+                                                                                               "pattern":  "^(199|197)\\d{8}$",
+                                                                                               "type":  "string"
+                                                                                           },
+                                                                                 "address":  {
+                                                                                                 "maxLength":  300,
+                                                                                                 "minLength":  0,
+                                                                                                 "type":  "string"
+                                                                                             },
+                                                                                 "country":  {
+                                                                                                 "maxLength":  80,
+                                                                                                 "minLength":  0,
+                                                                                                 "type":  "string"
+                                                                                             },
+                                                                                 "province":  {
+                                                                                                  "maxLength":  80,
+                                                                                                  "minLength":  0,
+                                                                                                  "type":  "string"
+                                                                                              },
+                                                                                 "city":  {
+                                                                                              "maxLength":  80,
+                                                                                              "minLength":  0,
+                                                                                              "type":  "string"
+                                                                                          },
+                                                                                 "district":  {
+                                                                                                  "maxLength":  80,
+                                                                                                  "minLength":  0,
+                                                                                                  "type":  "string"
+                                                                                              },
+                                                                                 "building":  {
+                                                                                                  "maxLength":  200,
+                                                                                                  "minLength":  0,
+                                                                                                  "type":  "string"
+                                                                                              },
+                                                                                 "default":  {
+                                                                                                 "type":  "boolean"
+                                                                                             }
+                                                                             }
+                                                          },
+                                       "AddressView":  {
+                                                           "type":  "object",
+                                                           "properties":  {
+                                                                              "id":  {
+                                                                                         "type":  "integer",
+                                                                                         "format":  "int64"
+                                                                                     },
+                                                                              "name":  {
+                                                                                           "type":  "string"
+                                                                                       },
+                                                                              "phone":  {
+                                                                                            "type":  "string"
+                                                                                        },
+                                                                              "address":  {
+                                                                                              "type":  "string"
+                                                                                          },
+                                                                              "country":  {
+                                                                                              "type":  "string"
+                                                                                          },
+                                                                              "province":  {
+                                                                                               "type":  "string"
+                                                                                           },
+                                                                              "city":  {
+                                                                                           "type":  "string"
+                                                                                       },
+                                                                              "district":  {
+                                                                                               "type":  "string"
+                                                                                           },
+                                                                              "building":  {
+                                                                                               "type":  "string"
+                                                                                           },
+                                                                              "default":  {
+                                                                                              "type":  "boolean"
+                                                                                          }
+                                                                          }
+                                                       },
+                                       "ApiResponseAddressView":  {
+                                                                      "type":  "object",
+                                                                      "properties":  {
+                                                                                         "success":  {
+                                                                                                         "type":  "boolean"
+                                                                                                     },
+                                                                                         "data":  {
+                                                                                                      "$ref":  "#/components/schemas/AddressView"
+                                                                                                  },
+                                                                                         "error":  {
+                                                                                                       "$ref":  "#/components/schemas/ApiError"
+                                                                                                   }
+                                                                                     }
+                                                                  },
+                                       "LineRequest":  {
+                                                           "required":  [
+                                                                            "productId"
+                                                                        ],
+                                                           "type":  "object",
+                                                           "properties":  {
+                                                                              "productId":  {
+                                                                                                "type":  "integer",
+                                                                                                "format":  "int64"
+                                                                                            },
+                                                                              "variantId":  {
+                                                                                                "type":  "integer",
+                                                                                                "format":  "int64"
+                                                                                            },
+                                                                              "quantity":  {
+                                                                                               "maximum":  999,
+                                                                                               "minimum":  1,
+                                                                                               "type":  "integer",
+                                                                                               "format":  "int32"
+                                                                                           }
+                                                                          }
+                                                       },
+                                       "QuoteRequest":  {
+                                                            "required":  [
+                                                                             "deliveryMethod"
+                                                                         ],
+                                                            "type":  "object",
+                                                            "properties":  {
+                                                                               "items":  {
+                                                                                             "type":  "array",
+                                                                                             "items":  {
+                                                                                                           "$ref":  "#/components/schemas/LineRequest"
+                                                                                                       }
+                                                                                         },
+                                                                               "deliveryMethod":  {
+                                                                                                      "type":  "string",
+                                                                                                      "enum":  [
+                                                                                                                   "EXPRESS",
+                                                                                                                   "SAME_DAY",
+                                                                                                                   "PICKUP"
+                                                                                                               ]
+                                                                                                  }
+                                                                           }
+                                                        },
+                                       "ApiResponseQuoteView":  {
+                                                                    "type":  "object",
+                                                                    "properties":  {
+                                                                                       "success":  {
+                                                                                                       "type":  "boolean"
+                                                                                                   },
+                                                                                       "data":  {
+                                                                                                    "$ref":  "#/components/schemas/QuoteView"
+                                                                                                },
+                                                                                       "error":  {
+                                                                                                     "$ref":  "#/components/schemas/ApiError"
+                                                                                                 }
+                                                                                   }
+                                                                },
+                                       "QuoteGroupView":  {
+                                                              "type":  "object",
+                                                              "properties":  {
+                                                                                 "shopId":  {
+                                                                                                "type":  "integer",
+                                                                                                "format":  "int64"
+                                                                                            },
+                                                                                 "shopName":  {
+                                                                                                  "type":  "string"
+                                                                                              },
+                                                                                 "lines":  {
+                                                                                               "type":  "array",
+                                                                                               "items":  {
+                                                                                                             "$ref":  "#/components/schemas/QuoteLineView"
+                                                                                                         }
+                                                                                           },
+                                                                                 "subtotal":  {
+                                                                                                  "type":  "number"
+                                                                                              },
+                                                                                 "deliveryFee":  {
+                                                                                                     "type":  "number"
+                                                                                                 },
+                                                                                 "total":  {
+                                                                                               "type":  "number"
+                                                                                           }
+                                                                             }
+                                                          },
+                                       "QuoteLineView":  {
+                                                             "type":  "object",
+                                                             "properties":  {
+                                                                                "productId":  {
+                                                                                                  "type":  "integer",
+                                                                                                  "format":  "int64"
+                                                                                              },
+                                                                                "variantId":  {
+                                                                                                  "type":  "integer",
+                                                                                                  "format":  "int64"
+                                                                                              },
+                                                                                "name":  {
+                                                                                             "type":  "string"
+                                                                                         },
+                                                                                "kind":  {
+                                                                                             "type":  "string",
+                                                                                             "enum":  [
+                                                                                                          "VITAMIN",
+                                                                                                          "DEVICE",
+                                                                                                          "MASK",
+                                                                                                          "CARE",
+                                                                                                          "MEDICINE"
+                                                                                                      ]
+                                                                                         },
+                                                                                "spec":  {
+                                                                                             "type":  "string"
+                                                                                         },
+                                                                                "imageUrl":  {
+                                                                                                 "type":  "string"
+                                                                                             },
+                                                                                "unitPrice":  {
+                                                                                                  "type":  "number"
+                                                                                              },
+                                                                                "quantity":  {
+                                                                                                 "type":  "integer",
+                                                                                                 "format":  "int32"
+                                                                                             }
+                                                                            }
+                                                         },
+                                       "QuoteView":  {
+                                                         "type":  "object",
+                                                         "properties":  {
+                                                                            "groups":  {
+                                                                                           "type":  "array",
+                                                                                           "items":  {
+                                                                                                         "$ref":  "#/components/schemas/QuoteGroupView"
+                                                                                                     }
+                                                                                       },
+                                                                            "itemCount":  {
+                                                                                              "type":  "integer",
+                                                                                              "format":  "int32"
+                                                                                          },
+                                                                            "subtotal":  {
+                                                                                             "type":  "number"
+                                                                                         },
+                                                                            "deliveryFee":  {
+                                                                                                "type":  "number"
+                                                                                            },
+                                                                            "total":  {
+                                                                                          "type":  "number"
+                                                                                      }
+                                                                        }
+                                                     },
+                                       "PlaceOrderRequest":  {
+                                                                 "required":  [
+                                                                                  "addressId",
+                                                                                  "deliveryMethod",
+                                                                                  "paymentMethod"
+                                                                              ],
+                                                                 "type":  "object",
+                                                                 "properties":  {
+                                                                                    "items":  {
+                                                                                                  "type":  "array",
+                                                                                                  "items":  {
+                                                                                                                "$ref":  "#/components/schemas/LineRequest"
+                                                                                                            }
+                                                                                              },
+                                                                                    "addressId":  {
+                                                                                                      "type":  "integer",
+                                                                                                      "format":  "int64"
+                                                                                                  },
+                                                                                    "deliveryMethod":  {
+                                                                                                           "type":  "string",
+                                                                                                           "enum":  [
+                                                                                                                        "EXPRESS",
+                                                                                                                        "SAME_DAY",
+                                                                                                                        "PICKUP"
+                                                                                                                    ]
+                                                                                                       },
+                                                                                    "paymentMethod":  {
+                                                                                                          "type":  "string",
+                                                                                                          "enum":  [
+                                                                                                                       "WECHAT",
+                                                                                                                       "ALIPAY",
+                                                                                                                       "CARD",
+                                                                                                                       "CASH_ON_DELIVERY"
+                                                                                                                   ]
+                                                                                                      },
+                                                                                    "note":  {
+                                                                                                 "maxLength":  500,
+                                                                                                 "minLength":  0,
+                                                                                                 "type":  "string"
+                                                                                             }
+                                                                                }
+                                                             },
+                                       "ApiResponseListJsonNode":  {
+                                                                       "type":  "object",
+                                                                       "properties":  {
+                                                                                          "success":  {
+                                                                                                          "type":  "boolean"
+                                                                                                      },
+                                                                                          "data":  {
+                                                                                                       "type":  "array",
+                                                                                                       "items":  {
+                                                                                                                     "$ref":  "#/components/schemas/JsonNode"
+                                                                                                                 }
+                                                                                                   },
+                                                                                          "error":  {
+                                                                                                        "$ref":  "#/components/schemas/ApiError"
+                                                                                                    }
+                                                                                      }
+                                                                   },
+                                       "JsonNode":  {
+                                                        "type":  "object"
+                                                    },
+                                       "CartAddRequest":  {
+                                                              "required":  [
+                                                                               "productId"
+                                                                           ],
+                                                              "type":  "object",
+                                                              "properties":  {
+                                                                                 "productId":  {
+                                                                                                   "type":  "integer",
+                                                                                                   "format":  "int64"
+                                                                                               },
+                                                                                 "variantId":  {
+                                                                                                   "type":  "integer",
+                                                                                                   "format":  "int64"
+                                                                                               },
+                                                                                 "quantity":  {
+                                                                                                  "maximum":  999,
+                                                                                                  "minimum":  1,
+                                                                                                  "type":  "integer",
+                                                                                                  "format":  "int32"
+                                                                                              }
+                                                                             }
+                                                          },
+                                       "CartChangeRequest":  {
+                                                                 "type":  "object",
+                                                                 "properties":  {
+                                                                                    "quantity":  {
+                                                                                                     "maximum":  999,
+                                                                                                     "minimum":  1,
+                                                                                                     "type":  "integer",
+                                                                                                     "format":  "int32"
+                                                                                                 },
+                                                                                    "selected":  {
+                                                                                                     "type":  "boolean"
+                                                                                                 }
+                                                                                }
+                                                             },
+                                       "ApiResponsePageResultStoreProductView":  {
+                                                                                     "type":  "object",
+                                                                                     "properties":  {
+                                                                                                        "success":  {
+                                                                                                                        "type":  "boolean"
+                                                                                                                    },
+                                                                                                        "data":  {
+                                                                                                                     "$ref":  "#/components/schemas/PageResultStoreProductView"
+                                                                                                                 },
+                                                                                                        "error":  {
+                                                                                                                      "$ref":  "#/components/schemas/ApiError"
+                                                                                                                  }
+                                                                                                    }
+                                                                                 },
+                                       "PageResultStoreProductView":  {
+                                                                          "type":  "object",
+                                                                          "properties":  {
+                                                                                             "items":  {
+                                                                                                           "type":  "array",
+                                                                                                           "items":  {
+                                                                                                                         "$ref":  "#/components/schemas/StoreProductView"
+                                                                                                                     }
+                                                                                                       },
+                                                                                             "total":  {
+                                                                                                           "type":  "integer",
+                                                                                                           "format":  "int64"
+                                                                                                       },
+                                                                                             "page":  {
+                                                                                                          "type":  "integer",
+                                                                                                          "format":  "int32"
+                                                                                                      },
+                                                                                             "size":  {
+                                                                                                          "type":  "integer",
+                                                                                                          "format":  "int32"
+                                                                                                      }
+                                                                                         }
+                                                                      },
+                                       "StoreProductView":  {
+                                                                "type":  "object",
+                                                                "properties":  {
+                                                                                   "id":  {
+                                                                                              "type":  "integer",
+                                                                                              "format":  "int64"
+                                                                                          },
+                                                                                   "shopId":  {
+                                                                                                  "type":  "integer",
+                                                                                                  "format":  "int64"
+                                                                                              },
+                                                                                   "shopName":  {
+                                                                                                    "type":  "string"
+                                                                                                },
+                                                                                   "name":  {
+                                                                                                "type":  "string"
+                                                                                            },
+                                                                                   "kind":  {
+                                                                                                "type":  "string",
+                                                                                                "enum":  [
+                                                                                                             "VITAMIN",
+                                                                                                             "DEVICE",
+                                                                                                             "MASK",
+                                                                                                             "CARE",
+                                                                                                             "MEDICINE"
+                                                                                                         ]
+                                                                                            },
+                                                                                   "imageUrl":  {
+                                                                                                    "type":  "string"
+                                                                                                },
+                                                                                   "price":  {
+                                                                                                 "type":  "number"
+                                                                                             },
+                                                                                   "stock":  {
+                                                                                                 "type":  "integer",
+                                                                                                 "format":  "int32"
+                                                                                             },
+                                                                                   "sales":  {
+                                                                                                 "type":  "integer",
+                                                                                                 "format":  "int32"
+                                                                                             },
+                                                                                   "rating":  {
+                                                                                                  "type":  "number",
+                                                                                                  "format":  "double"
+                                                                                              },
+                                                                                   "reviews":  {
+                                                                                                   "type":  "integer",
+                                                                                                   "format":  "int64"
+                                                                                               },
+                                                                                   "favorite":  {
+                                                                                                    "type":  "boolean"
+                                                                                                }
+                                                                               }
+                                                            },
+                                       "ApiResponseStoreProductDetailView":  {
+                                                                                 "type":  "object",
+                                                                                 "properties":  {
+                                                                                                    "success":  {
+                                                                                                                    "type":  "boolean"
+                                                                                                                },
+                                                                                                    "data":  {
+                                                                                                                 "$ref":  "#/components/schemas/StoreProductDetailView"
+                                                                                                             },
+                                                                                                    "error":  {
+                                                                                                                  "$ref":  "#/components/schemas/ApiError"
+                                                                                                              }
+                                                                                                }
+                                                                             },
+                                       "ReviewView":  {
+                                                          "type":  "object",
+                                                          "properties":  {
+                                                                             "userName":  {
+                                                                                              "type":  "string"
+                                                                                          },
+                                                                             "rating":  {
+                                                                                            "type":  "integer",
+                                                                                            "format":  "int32"
+                                                                                        },
+                                                                             "content":  {
+                                                                                             "type":  "string"
+                                                                                         },
+                                                                             "createdAt":  {
+                                                                                               "type":  "string",
+                                                                                               "format":  "date-time"
+                                                                                           }
+                                                                         }
+                                                      },
+                                       "StoreProductDetailView":  {
+                                                                      "type":  "object",
+                                                                      "properties":  {
+                                                                                         "product":  {
+                                                                                                         "$ref":  "#/components/schemas/StoreProductView"
+                                                                                                     },
+                                                                                         "description":  {
+                                                                                                             "type":  "string"
+                                                                                                         },
+                                                                                         "additionalInfo":  {
+                                                                                                                "type":  "string"
+                                                                                                            },
+                                                                                         "minBuyCount":  {
+                                                                                                             "type":  "integer",
+                                                                                                             "format":  "int32"
+                                                                                                         },
+                                                                                         "variants":  {
+                                                                                                          "type":  "array",
+                                                                                                          "items":  {
+                                                                                                                        "$ref":  "#/components/schemas/VariantView"
+                                                                                                                    }
+                                                                                                      },
+                                                                                         "latestReviews":  {
+                                                                                                               "type":  "array",
+                                                                                                               "items":  {
+                                                                                                                             "$ref":  "#/components/schemas/ReviewView"
+                                                                                                                         }
+                                                                                                           },
+                                                                                         "ownShop":  {
+                                                                                                         "type":  "boolean"
+                                                                                                     },
+                                                                                         "hints":  {
+                                                                                                       "type":  "array",
+                                                                                                       "items":  {
+                                                                                                                     "type":  "string"
+                                                                                                                 }
+                                                                                                   },
+                                                                                         "images":  {
+                                                                                                        "type":  "array",
+                                                                                                        "items":  {
+                                                                                                                      "type":  "string"
+                                                                                                                  }
+                                                                                                    }
+                                                                                     }
+                                                                  },
+                                       "VariantView":  {
+                                                           "type":  "object",
+                                                           "properties":  {
+                                                                              "id":  {
+                                                                                         "type":  "integer",
+                                                                                         "format":  "int64"
+                                                                                     },
+                                                                              "spec":  {
+                                                                                           "type":  "string"
+                                                                                       },
+                                                                              "price":  {
+                                                                                            "type":  "number"
+                                                                                        },
+                                                                              "stock":  {
+                                                                                            "type":  "integer",
+                                                                                            "format":  "int32"
+                                                                                        }
+                                                                          }
+                                                       },
+                                       "ApiResponseStoreMeView":  {
+                                                                      "type":  "object",
+                                                                      "properties":  {
+                                                                                         "success":  {
+                                                                                                         "type":  "boolean"
+                                                                                                     },
+                                                                                         "data":  {
+                                                                                                      "$ref":  "#/components/schemas/StoreMeView"
+                                                                                                  },
+                                                                                         "error":  {
+                                                                                                       "$ref":  "#/components/schemas/ApiError"
+                                                                                                   }
+                                                                                     }
+                                                                  },
+                                       "StoreMeView":  {
+                                                           "type":  "object",
+                                                           "properties":  {
+                                                                              "userId":  {
+                                                                                             "type":  "integer",
+                                                                                             "format":  "int64"
+                                                                                         },
+                                                                              "hasShop":  {
+                                                                                              "type":  "boolean"
+                                                                                          },
+                                                                              "shopName":  {
+                                                                                               "type":  "string"
+                                                                                           },
+                                                                              "shopStatus":  {
+                                                                                                 "type":  "string"
+                                                                                             },
+                                                                              "cartCount":  {
+                                                                                                "type":  "integer",
+                                                                                                "format":  "int64"
+                                                                                            },
+                                                                              "favoriteCount":  {
+                                                                                                    "type":  "integer",
+                                                                                                    "format":  "int64"
+                                                                                                },
+                                                                              "addressCount":  {
+                                                                                                   "type":  "integer",
+                                                                                                   "format":  "int64"
+                                                                                               },
+                                                                              "orderCounts":  {
+                                                                                                  "type":  "object",
+                                                                                                  "additionalProperties":  {
+                                                                                                                               "type":  "integer",
+                                                                                                                               "format":  "int64"
+                                                                                                                           }
+                                                                                              },
+                                                                              "roles":  {
+                                                                                            "type":  "array",
+                                                                                            "items":  {
+                                                                                                          "$ref":  "#/components/schemas/JsonNode"
+                                                                                                      }
+                                                                                        },
+                                                                              "consignments":  {
+                                                                                                   "type":  "array",
+                                                                                                   "items":  {
+                                                                                                                 "$ref":  "#/components/schemas/JsonNode"
+                                                                                                             }
+                                                                                               }
+                                                                          }
+                                                       },
+                                       "ApiResponseLocationCatalog":  {
+                                                                          "type":  "object",
+                                                                          "properties":  {
+                                                                                             "success":  {
+                                                                                                             "type":  "boolean"
+                                                                                                         },
+                                                                                             "data":  {
+                                                                                                          "$ref":  "#/components/schemas/LocationCatalog"
+                                                                                                      },
+                                                                                             "error":  {
+                                                                                                           "$ref":  "#/components/schemas/ApiError"
+                                                                                                       }
+                                                                                         }
+                                                                      },
+                                       "CityNode":  {
+                                                        "type":  "object",
+                                                        "properties":  {
+                                                                           "code":  {
+                                                                                        "type":  "string"
+                                                                                    },
+                                                                           "name":  {
+                                                                                        "type":  "string"
+                                                                                    },
+                                                                           "districts":  {
+                                                                                             "type":  "array",
+                                                                                             "items":  {
+                                                                                                           "$ref":  "#/components/schemas/DistrictNode"
+                                                                                                       }
+                                                                                         }
+                                                                       }
+                                                    },
+                                       "CountryNode":  {
+                                                           "type":  "object",
+                                                           "properties":  {
+                                                                              "code":  {
+                                                                                           "type":  "string"
+                                                                                       },
+                                                                              "name":  {
+                                                                                           "type":  "string"
+                                                                                       },
+                                                                              "provinces":  {
+                                                                                                "type":  "array",
+                                                                                                "items":  {
+                                                                                                              "$ref":  "#/components/schemas/ProvinceNode"
+                                                                                                          }
+                                                                                            }
+                                                                          }
+                                                       },
+                                       "DistrictNode":  {
+                                                            "type":  "object",
+                                                            "properties":  {
+                                                                               "code":  {
+                                                                                            "type":  "string"
+                                                                                        },
+                                                                               "name":  {
+                                                                                            "type":  "string"
+                                                                                        }
+                                                                           }
+                                                        },
+                                       "LocationCatalog":  {
+                                                               "type":  "object",
+                                                               "properties":  {
+                                                                                  "countries":  {
+                                                                                                    "type":  "array",
+                                                                                                    "items":  {
+                                                                                                                  "$ref":  "#/components/schemas/CountryNode"
+                                                                                                              }
+                                                                                                }
+                                                                              }
+                                                           },
+                                       "ProvinceNode":  {
+                                                            "type":  "object",
+                                                            "properties":  {
+                                                                               "code":  {
+                                                                                            "type":  "string"
+                                                                                        },
+                                                                               "name":  {
+                                                                                            "type":  "string"
+                                                                                        },
+                                                                               "cities":  {
+                                                                                              "type":  "array",
+                                                                                              "items":  {
+                                                                                                            "$ref":  "#/components/schemas/CityNode"
+                                                                                                        }
+                                                                                          }
+                                                                           }
+                                                        },
+                                       "ApiResponseListAddressView":  {
+                                                                          "type":  "object",
+                                                                          "properties":  {
+                                                                                             "success":  {
+                                                                                                             "type":  "boolean"
+                                                                                                         },
+                                                                                             "data":  {
+                                                                                                          "type":  "array",
+                                                                                                          "items":  {
+                                                                                                                        "$ref":  "#/components/schemas/AddressView"
+                                                                                                                    }
+                                                                                                      },
+                                                                                             "error":  {
+                                                                                                           "$ref":  "#/components/schemas/ApiError"
+                                                                                                       }
+                                                                                         }
+                                                                      }
+                                   }
+                   }
+}

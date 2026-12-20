@@ -146,6 +146,8 @@ class ShopFeatureTests {
         call(HttpMethod.GET, "/api/shop/history/financial?from=2026-12-01&to=2026-12-31").andExpect {
             status { isOk() }
             jsonPath("$.data.items[?(@.kind == 'BILL_LOWEST_SERVICE')].ref") { value(org.hamcrest.Matchers.hasItem("BL20261210990001")) }
+            // The time the bill was issued, not shifted by the JVM's zone (these tests run in Asia/Tokyo).
+            jsonPath("$.data.items[?(@.kind == 'BILL_LOWEST_SERVICE')].at") { value(org.hamcrest.Matchers.hasItem("2026-12-10T01:00:00Z")) }
             jsonPath("$.data.items[?(@.kind == 'DEPOSIT')].extra") { value(org.hamcrest.Matchers.hasItem("COMPLETED")) }
         }
 

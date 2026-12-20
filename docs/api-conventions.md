@@ -79,6 +79,10 @@ Every service follows §1–§4. Decisions made while applying them:
 - **The envelope on internal answers** is added in one place: `InternalEnvelopeAdvice` (`libs/common`) wraps every
   `/internal/**` JSON answer, and `EnvelopeDecoder` unwraps it for every Feign client (a body without the envelope
   is still read, so a caller works against both). The gateway's shop-access check unwraps it itself.
+- **`201` on every create** (2026-12-21): each public `POST` that makes something new (an order, a bill, a deposit,
+  an address, a cart line, a bundle, a request, a message, a return request, a review, issued CIDs, …) answers
+  `201 Created` with the envelope and the new thing. Actions (`POST …/actions/{name}`) and questions asked with
+  `POST` (a quote, a count, a sign-in) still answer `200`. Both apps accept any `2xx`.
 - **Staff permissions** (`libs/service-kit` `Rules`) follow the new paths; a specific rule comes before a broader
   one with the same method (`PUT /orders/delivery-fee` before `PUT /orders/*`).
 
@@ -89,8 +93,9 @@ Every service follows §1–§4. Decisions made while applying them:
 - **§5 `POST /internal/events`.** Events still arrive at named endpoints (`/internal/orders/sync`,
   `/internal/order-effects`, `/internal/finance-events`, `/internal/shops/{id}/changed`, …), each with an `eventId`.
 - **`GET /things/{id}/status`** as its own endpoint: a thing's status is read from the thing itself.
-- **`201` on every create and `204` on every delete:** creates answer `200` or `201` as before; deletes answer `200`
-  with the envelope.
+- **`204` on every delete.** Deletes answer `200` with the envelope. The Android app reads what most of them return
+  (the cart after removing a line, the list after deleting a trash class, a team member or a role), so a bodiless
+  `204` would need those screens to load the list again first.
 
 ## What changed (the plan)
 

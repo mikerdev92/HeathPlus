@@ -11,7 +11,299 @@
                     }
                 ],
     "paths":  {
-                  "/api/auth/register":  {
+                  "/internal/credentials/{userId}/net-id":  {
+                                                                "put":  {
+                                                                            "tags":  [
+                                                                                         "internal-credential-controller"
+                                                                                     ],
+                                                                            "operationId":  "changeNetId",
+                                                                            "parameters":  [
+                                                                                               {
+                                                                                                   "name":  "userId",
+                                                                                                   "in":  "path",
+                                                                                                   "required":  true,
+                                                                                                   "schema":  {
+                                                                                                                  "type":  "integer",
+                                                                                                                  "format":  "int64"
+                                                                                                              }
+                                                                                               }
+                                                                                           ],
+                                                                            "requestBody":  {
+                                                                                                "content":  {
+                                                                                                                "application/json":  {
+                                                                                                                                         "schema":  {
+                                                                                                                                                        "$ref":  "#/components/schemas/NetIdChange"
+                                                                                                                                                    }
+                                                                                                                                     }
+                                                                                                            },
+                                                                                                "required":  true
+                                                                                            },
+                                                                            "responses":  {
+                                                                                              "200":  {
+                                                                                                          "description":  "OK"
+                                                                                                      }
+                                                                                          }
+                                                                        }
+                                                            },
+                  "/api/auth/password":  {
+                                             "put":  {
+                                                         "tags":  [
+                                                                      "auth-controller"
+                                                                  ],
+                                                         "operationId":  "changePassword",
+                                                         "parameters":  [
+                                                                            {
+                                                                                "name":  "X-User-Id",
+                                                                                "in":  "header",
+                                                                                "required":  false,
+                                                                                "schema":  {
+                                                                                               "type":  "integer",
+                                                                                               "format":  "int64"
+                                                                                           }
+                                                                            },
+                                                                            {
+                                                                                "name":  "X-User-Roles",
+                                                                                "in":  "header",
+                                                                                "required":  false,
+                                                                                "schema":  {
+                                                                                               "type":  "string",
+                                                                                               "default":  ""
+                                                                                           }
+                                                                            }
+                                                                        ],
+                                                         "requestBody":  {
+                                                                             "content":  {
+                                                                                             "application/json":  {
+                                                                                                                      "schema":  {
+                                                                                                                                     "$ref":  "#/components/schemas/ChangePasswordRequest"
+                                                                                                                                 }
+                                                                                                                  }
+                                                                                         },
+                                                                             "required":  true
+                                                                         },
+                                                         "responses":  {
+                                                                           "200":  {
+                                                                                       "description":  "OK",
+                                                                                       "content":  {
+                                                                                                       "*/*":  {
+                                                                                                                   "schema":  {
+                                                                                                                                  "$ref":  "#/components/schemas/ApiResponseTokenPair"
+                                                                                                                              }
+                                                                                                               }
+                                                                                                   }
+                                                                                   }
+                                                                       }
+                                                     }
+                                         },
+                  "/api/admin/access/{userId}":  {
+                                                     "put":  {
+                                                                 "tags":  [
+                                                                              "admin-access-controller"
+                                                                          ],
+                                                                 "operationId":  "set",
+                                                                 "parameters":  [
+                                                                                    {
+                                                                                        "name":  "X-User-Roles",
+                                                                                        "in":  "header",
+                                                                                        "required":  false,
+                                                                                        "schema":  {
+                                                                                                       "type":  "string",
+                                                                                                       "default":  ""
+                                                                                                   }
+                                                                                    },
+                                                                                    {
+                                                                                        "name":  "X-User-Id",
+                                                                                        "in":  "header",
+                                                                                        "required":  false,
+                                                                                        "schema":  {
+                                                                                                       "type":  "integer",
+                                                                                                       "format":  "int64"
+                                                                                                   }
+                                                                                    },
+                                                                                    {
+                                                                                        "name":  "userId",
+                                                                                        "in":  "path",
+                                                                                        "required":  true,
+                                                                                        "schema":  {
+                                                                                                       "type":  "integer",
+                                                                                                       "format":  "int64"
+                                                                                                   }
+                                                                                    }
+                                                                                ],
+                                                                 "requestBody":  {
+                                                                                     "content":  {
+                                                                                                     "application/json":  {
+                                                                                                                              "schema":  {
+                                                                                                                                             "$ref":  "#/components/schemas/SetAccessRequest"
+                                                                                                                                         }
+                                                                                                                          }
+                                                                                                 },
+                                                                                     "required":  true
+                                                                                 },
+                                                                 "responses":  {
+                                                                                   "200":  {
+                                                                                               "description":  "OK",
+                                                                                               "content":  {
+                                                                                                               "*/*":  {
+                                                                                                                           "schema":  {
+                                                                                                                                          "$ref":  "#/components/schemas/ApiResponseAccessView"
+                                                                                                                                      }
+                                                                                                                       }
+                                                                                                           }
+                                                                                           }
+                                                                               }
+                                                             }
+                                                 },
+                  "/api/admin/access/{userId}/password":  {
+                                                              "put":  {
+                                                                          "tags":  [
+                                                                                       "admin-access-controller"
+                                                                                   ],
+                                                                          "operationId":  "resetPassword",
+                                                                          "parameters":  [
+                                                                                             {
+                                                                                                 "name":  "X-User-Roles",
+                                                                                                 "in":  "header",
+                                                                                                 "required":  false,
+                                                                                                 "schema":  {
+                                                                                                                "type":  "string",
+                                                                                                                "default":  ""
+                                                                                                            }
+                                                                                             },
+                                                                                             {
+                                                                                                 "name":  "X-User-Id",
+                                                                                                 "in":  "header",
+                                                                                                 "required":  false,
+                                                                                                 "schema":  {
+                                                                                                                "type":  "integer",
+                                                                                                                "format":  "int64"
+                                                                                                            }
+                                                                                             },
+                                                                                             {
+                                                                                                 "name":  "userId",
+                                                                                                 "in":  "path",
+                                                                                                 "required":  true,
+                                                                                                 "schema":  {
+                                                                                                                "type":  "integer",
+                                                                                                                "format":  "int64"
+                                                                                                            }
+                                                                                             }
+                                                                                         ],
+                                                                          "requestBody":  {
+                                                                                              "content":  {
+                                                                                                              "application/json":  {
+                                                                                                                                       "schema":  {
+                                                                                                                                                      "$ref":  "#/components/schemas/ResetPasswordRequest"
+                                                                                                                                                  }
+                                                                                                                                   }
+                                                                                                          },
+                                                                                              "required":  true
+                                                                                          },
+                                                                          "responses":  {
+                                                                                            "200":  {
+                                                                                                        "description":  "OK",
+                                                                                                        "content":  {
+                                                                                                                        "*/*":  {
+                                                                                                                                    "schema":  {
+                                                                                                                                                   "$ref":  "#/components/schemas/ApiResponseUnit"
+                                                                                                                                               }
+                                                                                                                                }
+                                                                                                                    }
+                                                                                                    }
+                                                                                        }
+                                                                      }
+                                                          },
+                  "/api/auth/sessions":  {
+                                             "post":  {
+                                                          "tags":  [
+                                                                       "auth-controller"
+                                                                   ],
+                                                          "operationId":  "login",
+                                                          "requestBody":  {
+                                                                              "content":  {
+                                                                                              "application/json":  {
+                                                                                                                       "schema":  {
+                                                                                                                                      "$ref":  "#/components/schemas/LoginRequest"
+                                                                                                                                  }
+                                                                                                                   }
+                                                                                          },
+                                                                              "required":  true
+                                                                          },
+                                                          "responses":  {
+                                                                            "200":  {
+                                                                                        "description":  "OK",
+                                                                                        "content":  {
+                                                                                                        "*/*":  {
+                                                                                                                    "schema":  {
+                                                                                                                                   "$ref":  "#/components/schemas/ApiResponseTokenPair"
+                                                                                                                               }
+                                                                                                                }
+                                                                                                    }
+                                                                                    }
+                                                                        }
+                                                      }
+                                         },
+                  "/api/auth/sessions/actions/refresh":  {
+                                                             "post":  {
+                                                                          "tags":  [
+                                                                                       "auth-controller"
+                                                                                   ],
+                                                                          "operationId":  "refresh",
+                                                                          "requestBody":  {
+                                                                                              "content":  {
+                                                                                                              "application/json":  {
+                                                                                                                                       "schema":  {
+                                                                                                                                                      "$ref":  "#/components/schemas/RefreshRequest"
+                                                                                                                                                  }
+                                                                                                                                   }
+                                                                                                          },
+                                                                                              "required":  true
+                                                                                          },
+                                                                          "responses":  {
+                                                                                            "200":  {
+                                                                                                        "description":  "OK",
+                                                                                                        "content":  {
+                                                                                                                        "*/*":  {
+                                                                                                                                    "schema":  {
+                                                                                                                                                   "$ref":  "#/components/schemas/ApiResponseTokenPair"
+                                                                                                                                               }
+                                                                                                                                }
+                                                                                                                    }
+                                                                                                    }
+                                                                                        }
+                                                                      }
+                                                         },
+                  "/api/auth/sessions/actions/logout":  {
+                                                            "post":  {
+                                                                         "tags":  [
+                                                                                      "auth-controller"
+                                                                                  ],
+                                                                         "operationId":  "logout",
+                                                                         "requestBody":  {
+                                                                                             "content":  {
+                                                                                                             "application/json":  {
+                                                                                                                                      "schema":  {
+                                                                                                                                                     "$ref":  "#/components/schemas/RefreshRequest"
+                                                                                                                                                 }
+                                                                                                                                  }
+                                                                                                         },
+                                                                                             "required":  true
+                                                                                         },
+                                                                         "responses":  {
+                                                                                           "200":  {
+                                                                                                       "description":  "OK",
+                                                                                                       "content":  {
+                                                                                                                       "*/*":  {
+                                                                                                                                   "schema":  {
+                                                                                                                                                  "$ref":  "#/components/schemas/ApiResponseUnit"
+                                                                                                                                              }
+                                                                                                                               }
+                                                                                                                   }
+                                                                                                   }
+                                                                                       }
+                                                                     }
+                                                        },
+                  "/api/auth/accounts":  {
                                              "post":  {
                                                           "tags":  [
                                                                        "auth-controller"
@@ -41,99 +333,331 @@
                                                                         }
                                                       }
                                          },
-                  "/api/auth/refresh":  {
-                                            "post":  {
-                                                         "tags":  [
-                                                                      "auth-controller"
-                                                                  ],
-                                                         "operationId":  "refresh",
-                                                         "requestBody":  {
-                                                                             "content":  {
-                                                                                             "application/json":  {
-                                                                                                                      "schema":  {
-                                                                                                                                     "$ref":  "#/components/schemas/RefreshRequest"
-                                                                                                                                 }
-                                                                                                                  }
-                                                                                         },
-                                                                             "required":  true
-                                                                         },
-                                                         "responses":  {
-                                                                           "200":  {
-                                                                                       "description":  "OK",
-                                                                                       "content":  {
-                                                                                                       "*/*":  {
-                                                                                                                   "schema":  {
-                                                                                                                                  "$ref":  "#/components/schemas/ApiResponseTokenPair"
-                                                                                                                              }
-                                                                                                               }
-                                                                                                   }
-                                                                                   }
-                                                                       }
-                                                     }
-                                        },
-                  "/api/auth/logout":  {
-                                           "post":  {
+                  "/api/admin/access/accounts":  {
+                                                     "post":  {
+                                                                  "tags":  [
+                                                                               "admin-access-controller"
+                                                                           ],
+                                                                  "operationId":  "create",
+                                                                  "parameters":  [
+                                                                                     {
+                                                                                         "name":  "X-User-Roles",
+                                                                                         "in":  "header",
+                                                                                         "required":  false,
+                                                                                         "schema":  {
+                                                                                                        "type":  "string",
+                                                                                                        "default":  ""
+                                                                                                    }
+                                                                                     },
+                                                                                     {
+                                                                                         "name":  "X-User-Id",
+                                                                                         "in":  "header",
+                                                                                         "required":  false,
+                                                                                         "schema":  {
+                                                                                                        "type":  "integer",
+                                                                                                        "format":  "int64"
+                                                                                                    }
+                                                                                     }
+                                                                                 ],
+                                                                  "requestBody":  {
+                                                                                      "content":  {
+                                                                                                      "application/json":  {
+                                                                                                                               "schema":  {
+                                                                                                                                              "$ref":  "#/components/schemas/CreateStaffRequest"
+                                                                                                                                          }
+                                                                                                                           }
+                                                                                                  },
+                                                                                      "required":  true
+                                                                                  },
+                                                                  "responses":  {
+                                                                                    "201":  {
+                                                                                                "description":  "Created",
+                                                                                                "content":  {
+                                                                                                                "*/*":  {
+                                                                                                                            "schema":  {
+                                                                                                                                           "$ref":  "#/components/schemas/ApiResponseAccessView"
+                                                                                                                                       }
+                                                                                                                        }
+                                                                                                            }
+                                                                                            }
+                                                                                }
+                                                              }
+                                                 },
+                  "/api/admin/access":  {
+                                            "get":  {
                                                         "tags":  [
-                                                                     "auth-controller"
+                                                                     "admin-access-controller"
                                                                  ],
-                                                        "operationId":  "logout",
-                                                        "requestBody":  {
-                                                                            "content":  {
-                                                                                            "application/json":  {
-                                                                                                                     "schema":  {
-                                                                                                                                    "$ref":  "#/components/schemas/RefreshRequest"
-                                                                                                                                }
-                                                                                                                 }
-                                                                                        },
-                                                                            "required":  true
-                                                                        },
+                                                        "operationId":  "of",
+                                                        "parameters":  [
+                                                                           {
+                                                                               "name":  "X-User-Roles",
+                                                                               "in":  "header",
+                                                                               "required":  false,
+                                                                               "schema":  {
+                                                                                              "type":  "string",
+                                                                                              "default":  ""
+                                                                                          }
+                                                                           },
+                                                                           {
+                                                                               "name":  "userIds",
+                                                                               "in":  "query",
+                                                                               "required":  true,
+                                                                               "schema":  {
+                                                                                              "type":  "array",
+                                                                                              "items":  {
+                                                                                                            "type":  "integer",
+                                                                                                            "format":  "int64"
+                                                                                                        }
+                                                                                          }
+                                                                           }
+                                                                       ],
                                                         "responses":  {
                                                                           "200":  {
                                                                                       "description":  "OK",
                                                                                       "content":  {
                                                                                                       "*/*":  {
                                                                                                                   "schema":  {
-                                                                                                                                 "$ref":  "#/components/schemas/ApiResponseUnit"
+                                                                                                                                 "$ref":  "#/components/schemas/ApiResponseListAccessView"
                                                                                                                              }
                                                                                                               }
                                                                                                   }
                                                                                   }
                                                                       }
                                                     }
-                                       },
-                  "/api/auth/login":  {
-                                          "post":  {
-                                                       "tags":  [
-                                                                    "auth-controller"
-                                                                ],
-                                                       "operationId":  "login",
-                                                       "requestBody":  {
-                                                                           "content":  {
-                                                                                           "application/json":  {
-                                                                                                                    "schema":  {
-                                                                                                                                   "$ref":  "#/components/schemas/LoginRequest"
-                                                                                                                               }
-                                                                                                                }
-                                                                                       },
-                                                                           "required":  true
-                                                                       },
-                                                       "responses":  {
-                                                                         "200":  {
-                                                                                     "description":  "OK",
-                                                                                     "content":  {
-                                                                                                     "*/*":  {
-                                                                                                                 "schema":  {
-                                                                                                                                "$ref":  "#/components/schemas/ApiResponseTokenPair"
-                                                                                                                            }
-                                                                                                             }
-                                                                                                 }
+                                        },
+                  "/api/admin/access/staff":  {
+                                                  "get":  {
+                                                              "tags":  [
+                                                                           "admin-access-controller"
+                                                                       ],
+                                                              "operationId":  "staff",
+                                                              "parameters":  [
+                                                                                 {
+                                                                                     "name":  "X-User-Roles",
+                                                                                     "in":  "header",
+                                                                                     "required":  false,
+                                                                                     "schema":  {
+                                                                                                    "type":  "string",
+                                                                                                    "default":  ""
+                                                                                                }
                                                                                  }
-                                                                     }
-                                                   }
-                                      }
+                                                                             ],
+                                                              "responses":  {
+                                                                                "200":  {
+                                                                                            "description":  "OK",
+                                                                                            "content":  {
+                                                                                                            "*/*":  {
+                                                                                                                        "schema":  {
+                                                                                                                                       "$ref":  "#/components/schemas/ApiResponseListAccessView"
+                                                                                                                                   }
+                                                                                                                    }
+                                                                                                        }
+                                                                                        }
+                                                                            }
+                                                          }
+                                              }
               },
     "components":  {
                        "schemas":  {
+                                       "NetIdChange":  {
+                                                           "required":  [
+                                                                            "from",
+                                                                            "to"
+                                                                        ],
+                                                           "type":  "object",
+                                                           "properties":  {
+                                                                              "from":  {
+                                                                                           "pattern":  "^[A-Za-z0-9._-]{3,32}$",
+                                                                                           "type":  "string"
+                                                                                       },
+                                                                              "to":  {
+                                                                                         "pattern":  "^[A-Za-z0-9._-]{3,32}$",
+                                                                                         "type":  "string"
+                                                                                     }
+                                                                          }
+                                                       },
+                                       "ChangePasswordRequest":  {
+                                                                     "required":  [
+                                                                                      "currentPassword",
+                                                                                      "newPassword",
+                                                                                      "newPasswordConfirm"
+                                                                                  ],
+                                                                     "type":  "object",
+                                                                     "properties":  {
+                                                                                        "currentPassword":  {
+                                                                                                                "type":  "string"
+                                                                                                            },
+                                                                                        "newPassword":  {
+                                                                                                            "maxLength":  128,
+                                                                                                            "minLength":  8,
+                                                                                                            "type":  "string"
+                                                                                                        },
+                                                                                        "newPasswordConfirm":  {
+                                                                                                                   "type":  "string"
+                                                                                                               }
+                                                                                    }
+                                                                 },
+                                       "ApiError":  {
+                                                        "type":  "object",
+                                                        "properties":  {
+                                                                           "code":  {
+                                                                                        "type":  "string"
+                                                                                    },
+                                                                           "message":  {
+                                                                                           "type":  "string"
+                                                                                       }
+                                                                       }
+                                                    },
+                                       "ApiResponseTokenPair":  {
+                                                                    "type":  "object",
+                                                                    "properties":  {
+                                                                                       "success":  {
+                                                                                                       "type":  "boolean"
+                                                                                                   },
+                                                                                       "data":  {
+                                                                                                    "$ref":  "#/components/schemas/TokenPair"
+                                                                                                },
+                                                                                       "error":  {
+                                                                                                     "$ref":  "#/components/schemas/ApiError"
+                                                                                                 }
+                                                                                   }
+                                                                },
+                                       "TokenPair":  {
+                                                         "type":  "object",
+                                                         "properties":  {
+                                                                            "accessToken":  {
+                                                                                                "type":  "string"
+                                                                                            },
+                                                                            "refreshToken":  {
+                                                                                                 "type":  "string"
+                                                                                             },
+                                                                            "expiresIn":  {
+                                                                                              "type":  "integer",
+                                                                                              "format":  "int64"
+                                                                                          }
+                                                                        }
+                                                     },
+                                       "SetAccessRequest":  {
+                                                                "required":  [
+                                                                                 "level"
+                                                                             ],
+                                                                "type":  "object",
+                                                                "properties":  {
+                                                                                   "level":  {
+                                                                                                 "type":  "string",
+                                                                                                 "enum":  [
+                                                                                                              "NONE",
+                                                                                                              "OPERATOR",
+                                                                                                              "ADMIN"
+                                                                                                          ]
+                                                                                             }
+                                                                               }
+                                                            },
+                                       "AccessView":  {
+                                                          "type":  "object",
+                                                          "properties":  {
+                                                                             "userId":  {
+                                                                                            "type":  "integer",
+                                                                                            "format":  "int64"
+                                                                                        },
+                                                                             "email":  {
+                                                                                           "type":  "string"
+                                                                                       },
+                                                                             "cid":  {
+                                                                                         "type":  "string"
+                                                                                     },
+                                                                             "netId":  {
+                                                                                           "type":  "string"
+                                                                                       },
+                                                                             "level":  {
+                                                                                           "type":  "string",
+                                                                                           "enum":  [
+                                                                                                        "NONE",
+                                                                                                        "OPERATOR",
+                                                                                                        "ADMIN"
+                                                                                                    ]
+                                                                                       },
+                                                                             "enabled":  {
+                                                                                             "type":  "boolean"
+                                                                                         }
+                                                                         }
+                                                      },
+                                       "ApiResponseAccessView":  {
+                                                                     "type":  "object",
+                                                                     "properties":  {
+                                                                                        "success":  {
+                                                                                                        "type":  "boolean"
+                                                                                                    },
+                                                                                        "data":  {
+                                                                                                     "$ref":  "#/components/schemas/AccessView"
+                                                                                                 },
+                                                                                        "error":  {
+                                                                                                      "$ref":  "#/components/schemas/ApiError"
+                                                                                                  }
+                                                                                    }
+                                                                 },
+                                       "ResetPasswordRequest":  {
+                                                                    "required":  [
+                                                                                     "password"
+                                                                                 ],
+                                                                    "type":  "object",
+                                                                    "properties":  {
+                                                                                       "password":  {
+                                                                                                        "maxLength":  128,
+                                                                                                        "minLength":  8,
+                                                                                                        "type":  "string"
+                                                                                                    }
+                                                                                   }
+                                                                },
+                                       "ApiResponseUnit":  {
+                                                               "type":  "object",
+                                                               "properties":  {
+                                                                                  "success":  {
+                                                                                                  "type":  "boolean"
+                                                                                              },
+                                                                                  "data":  {
+                                                                                               "$ref":  "#/components/schemas/Unit"
+                                                                                           },
+                                                                                  "error":  {
+                                                                                                "$ref":  "#/components/schemas/ApiError"
+                                                                                            }
+                                                                              }
+                                                           },
+                                       "Unit":  {
+                                                    "type":  "object"
+                                                },
+                                       "LoginRequest":  {
+                                                            "required":  [
+                                                                             "password"
+                                                                         ],
+                                                            "type":  "object",
+                                                            "properties":  {
+                                                                               "cid":  {
+                                                                                           "type":  "string"
+                                                                                       },
+                                                                               "netId":  {
+                                                                                             "type":  "string"
+                                                                                         },
+                                                                               "email":  {
+                                                                                             "type":  "string"
+                                                                                         },
+                                                                               "password":  {
+                                                                                                "type":  "string"
+                                                                                            }
+                                                                           }
+                                                        },
+                                       "RefreshRequest":  {
+                                                              "required":  [
+                                                                               "refreshToken"
+                                                                           ],
+                                                              "type":  "object",
+                                                              "properties":  {
+                                                                                 "refreshToken":  {
+                                                                                                      "type":  "string"
+                                                                                                  }
+                                                                             }
+                                                          },
                                        "RegisterRequest":  {
                                                                "required":  [
                                                                                 "birthday",
@@ -192,94 +716,61 @@
                                                                                              }
                                                                               }
                                                            },
-                                       "ApiError":  {
-                                                        "type":  "object",
-                                                        "properties":  {
-                                                                           "code":  {
-                                                                                        "type":  "string"
-                                                                                    },
-                                                                           "message":  {
-                                                                                           "type":  "string"
-                                                                                       }
-                                                                       }
-                                                    },
-                                       "ApiResponseTokenPair":  {
-                                                                    "type":  "object",
-                                                                    "properties":  {
-                                                                                       "success":  {
-                                                                                                       "type":  "boolean"
-                                                                                                   },
-                                                                                       "data":  {
-                                                                                                    "$ref":  "#/components/schemas/TokenPair"
-                                                                                                },
-                                                                                       "error":  {
-                                                                                                     "$ref":  "#/components/schemas/ApiError"
-                                                                                                 }
-                                                                                   }
-                                                                },
-                                       "TokenPair":  {
-                                                         "type":  "object",
-                                                         "properties":  {
-                                                                            "accessToken":  {
-                                                                                                "type":  "string"
-                                                                                            },
-                                                                            "refreshToken":  {
-                                                                                                 "type":  "string"
-                                                                                             },
-                                                                            "expiresIn":  {
-                                                                                              "type":  "integer",
-                                                                                              "format":  "int64"
-                                                                                          }
-                                                                        }
-                                                     },
-                                       "RefreshRequest":  {
-                                                              "required":  [
-                                                                               "refreshToken"
-                                                                           ],
-                                                              "type":  "object",
-                                                              "properties":  {
-                                                                                 "refreshToken":  {
+                                       "CreateStaffRequest":  {
+                                                                  "required":  [
+                                                                                   "displayName",
+                                                                                   "email",
+                                                                                   "level",
+                                                                                   "password"
+                                                                               ],
+                                                                  "type":  "object",
+                                                                  "properties":  {
+                                                                                     "email":  {
+                                                                                                   "maxLength":  320,
+                                                                                                   "minLength":  0,
+                                                                                                   "type":  "string"
+                                                                                               },
+                                                                                     "displayName":  {
+                                                                                                         "maxLength":  100,
+                                                                                                         "minLength":  0,
+                                                                                                         "type":  "string"
+                                                                                                     },
+                                                                                     "password":  {
+                                                                                                      "maxLength":  128,
+                                                                                                      "minLength":  8,
                                                                                                       "type":  "string"
-                                                                                                  }
-                                                                             }
-                                                          },
-                                       "ApiResponseUnit":  {
-                                                               "type":  "object",
-                                                               "properties":  {
-                                                                                  "success":  {
-                                                                                                  "type":  "boolean"
-                                                                                              },
-                                                                                  "data":  {
-                                                                                               "$ref":  "#/components/schemas/Unit"
-                                                                                           },
-                                                                                  "error":  {
-                                                                                                "$ref":  "#/components/schemas/ApiError"
-                                                                                            }
-                                                                              }
-                                                           },
-                                       "Unit":  {
-                                                    "type":  "object"
-                                                },
-                                       "LoginRequest":  {
-                                                            "required":  [
-                                                                             "password"
-                                                                         ],
-                                                            "type":  "object",
-                                                            "properties":  {
-                                                                               "cid":  {
-                                                                                           "type":  "string"
-                                                                                       },
-                                                                               "netId":  {
-                                                                                             "type":  "string"
-                                                                                         },
-                                                                               "email":  {
-                                                                                             "type":  "string"
-                                                                                         },
-                                                                               "password":  {
-                                                                                                "type":  "string"
-                                                                                            }
-                                                                           }
-                                                        }
+                                                                                                  },
+                                                                                     "level":  {
+                                                                                                   "type":  "string",
+                                                                                                   "enum":  [
+                                                                                                                "NONE",
+                                                                                                                "OPERATOR",
+                                                                                                                "ADMIN"
+                                                                                                            ]
+                                                                                               },
+                                                                                     "locale":  {
+                                                                                                    "pattern":  "en|zh-CN",
+                                                                                                    "type":  "string"
+                                                                                                }
+                                                                                 }
+                                                              },
+                                       "ApiResponseListAccessView":  {
+                                                                         "type":  "object",
+                                                                         "properties":  {
+                                                                                            "success":  {
+                                                                                                            "type":  "boolean"
+                                                                                                        },
+                                                                                            "data":  {
+                                                                                                         "type":  "array",
+                                                                                                         "items":  {
+                                                                                                                       "$ref":  "#/components/schemas/AccessView"
+                                                                                                                   }
+                                                                                                     },
+                                                                                            "error":  {
+                                                                                                          "$ref":  "#/components/schemas/ApiError"
+                                                                                                      }
+                                                                                        }
+                                                                     }
                                    }
                    }
 }

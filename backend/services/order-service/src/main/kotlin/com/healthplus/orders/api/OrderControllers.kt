@@ -68,6 +68,8 @@ import java.time.ZoneId
 import javax.validation.Valid
 import javax.validation.constraints.Max
 import javax.validation.constraints.Min
+import org.springframework.http.HttpStatus
+import org.springframework.web.bind.annotation.ResponseStatus
 
 internal const val TZ = "Asia/Shanghai"
 
@@ -194,6 +196,7 @@ class BuyerOrderController(private val buyers: BuyerOrderService) {
 
     @PostMapping("/orders/{id:\\d+}/return-request")
     @Operation(summary = "Ask for a return within 7 days of delivery (RETURN_NOT_ALLOWED, RETURN_PENDING, TOO_MANY_RETURNED)")
+    @ResponseStatus(HttpStatus.CREATED)
     fun requestReturn(caller: Caller, @PathVariable id: Long, @Valid @RequestBody req: BuyerReturnRequest): ApiResponse<BuyerOrderView> =
         ApiResponse.ok(buyers.requestReturn(caller, id, req))
 
@@ -213,6 +216,7 @@ class BuyerOrderController(private val buyers: BuyerOrderService) {
     fun receive(caller: Caller, @PathVariable id: Long): ApiResponse<BuyerOrderView> = ApiResponse.ok(buyers.confirmReceipt(caller, id))
 
     @PostMapping("/orders/{id:\\d+}/review")
+    @ResponseStatus(HttpStatus.CREATED)
     fun review(caller: Caller, @PathVariable id: Long, @Valid @RequestBody req: ReviewRequest): ApiResponse<BuyerOrderView> =
         ApiResponse.ok(buyers.review(caller, id, req))
 }

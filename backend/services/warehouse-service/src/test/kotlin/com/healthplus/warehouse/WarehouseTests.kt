@@ -96,7 +96,7 @@ class WarehouseTests {
             .andExpect { status { isBadRequest() }; jsonPath("$.error.code") { value("EXPIRED") } }
         call(HttpMethod.POST, "/api/shop/receipts", mapOf("productId" to 3, "quantity" to 1)).andExpect { status { isNotFound() } }
         val r = call(HttpMethod.POST, "/api/shop/receipts", mapOf("productId" to 1, "quantity" to 30, "batchNo" to "B-2027", "expiryDate" to LocalDate.now().plusYears(1).toString()))
-            .andExpect { status { isOk() }; jsonPath("$.data.status") { value("PENDING") } }.data()["id"].asLong()
+            .andExpect { status { isCreated() }; jsonPath("$.data.status") { value("PENDING") } }.data()["id"].asLong()
         assertEquals(5, stock(1))
         call(HttpMethod.PUT, "/api/shop/receipts/$r/decision", mapOf("decision" to "APPROVED")).andExpect { status { isOk() }; jsonPath("$.data.status") { value("VERIFIED") } }
         assertEquals(35, stock(1))
@@ -139,7 +139,7 @@ class WarehouseTests {
         products.add(1, shop, "Herbal tea", "50.00", 10)
         products.add(2, shop, "Masks", "10.00", 10)
         val c = call(HttpMethod.POST, "/api/shop/consignors", mapOf("username" to "Supplier.Zhao", "name" to "Zhao Lei", "commissionRate" to 20))
-            .andExpect { status { isOk() } }.data()["id"].asLong()
+            .andExpect { status { isCreated() } }.data()["id"].asLong()
         call(HttpMethod.POST, "/api/shop/consignors", mapOf("username" to "supplier.zhao", "commissionRate" to 10)).andExpect { status { isConflict() } }
         call(HttpMethod.PUT, "/api/shop/consignment/products/1", mapOf("consignorId" to c)).andExpect { jsonPath("$.data.consignorName") { value("Zhao Lei") } }
         assertEquals(c, products.items.getValue(1).consignorId)
@@ -153,7 +153,7 @@ class WarehouseTests {
 
         // Inventory and price requests apply when approved.
         val inv = consignor("/api/shop/consignor/$c/requests", HttpMethod.POST, mapOf("kind" to "INVENTORY", "productId" to 1, "quantity" to 15))
-            .andExpect { status { isOk() } }.data()["id"].asLong()
+            .andExpect { status { isCreated() } }.data()["id"].asLong()
         call(HttpMethod.PUT, "/api/shop/consignment/price-requests/$inv/decision", mapOf("decision" to "APPROVED")).andExpect { status { isNotFound() } }
         call(HttpMethod.PUT, "/api/shop/consignment/inventory-requests/$inv/decision", mapOf("decision" to "APPROVED")).andExpect { jsonPath("$.data.status") { value("APPROVED") } }
         assertEquals(25, stock(1))

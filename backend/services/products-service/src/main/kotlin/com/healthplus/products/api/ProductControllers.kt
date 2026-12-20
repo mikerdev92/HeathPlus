@@ -278,6 +278,7 @@ class ProductExtrasController(private val extras: ProductExtras, private val mor
 
     @PostMapping("/trash-classes")
     @Operation(summary = "Add a trash classification (409 TRASH_CLASS_NAME_TAKEN)")
+    @ResponseStatus(HttpStatus.CREATED)
     fun addTrashClass(caller: Caller, @Valid @RequestBody req: TrashClassRequest): ApiResponse<List<TrashClassView>> =
         ApiResponse.ok(more.saveTrashClass(caller, write(), null, req))
 
@@ -300,6 +301,7 @@ class ProductExtrasController(private val extras: ProductExtras, private val mor
 
     @PostMapping("/photo-requests")
     @Operation(summary = "Send a shoot request (starts Submitted; contact defaults to the shop's phone)")
+    @ResponseStatus(HttpStatus.CREATED)
     fun createPhoto(caller: Caller, @Valid @RequestBody req: PhotoRequestBody): ApiResponse<PhotoRequestView> =
         ApiResponse.ok(more.createPhotoRequest(caller, write(), req))
 
@@ -331,6 +333,7 @@ class ProductExtrasController(private val extras: ProductExtras, private val mor
 
     @PostMapping("/lowest-price/requests")
     @Operation(summary = "Ask the platform to change minimum prices (each request starts Submitted)")
+    @ResponseStatus(HttpStatus.CREATED)
     fun requestMinPrices(caller: Caller, @Valid @RequestBody req: MinPriceRequestBody): ApiResponse<Int> =
         ApiResponse.ok(more.requestMinPrices(caller, write(), req))
 
@@ -352,6 +355,7 @@ class ProductExtrasController(private val extras: ProductExtras, private val mor
 
     @PostMapping("/duplicates")
     @Operation(summary = "Duplicate catalogue products into this shop; they go to review (Under review)")
+    @ResponseStatus(HttpStatus.CREATED)
     fun duplicate(caller: Caller, @Valid @RequestBody req: DuplicateRequest): ApiResponse<DuplicateResult> =
         ApiResponse.ok(more.duplicate(caller, write(), req))
 }

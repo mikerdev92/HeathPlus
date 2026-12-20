@@ -84,7 +84,7 @@ class FileService(
 
     private fun row(rs: ResultSet) = Row(
         rs.getString("media_key"), rs.getString("file_name"), rs.getString("content_type"), rs.getInt("byte_size"),
-        rs.getTimestamp("created_at").toInstant(), rs.getString("uploader_name"),
+        rs.getTimestamp("created_at").toLocalDateTime().toInstant(java.time.ZoneOffset.UTC), rs.getString("uploader_name"),
         runCatching { MediaReviewStatus.valueOf(rs.getString("review_status") ?: "APPROVED") }.getOrDefault(MediaReviewStatus.APPROVED),
         rs.getString("reject_reason"), rs.getObject("shop_id")?.let { (it as Number).toLong() },
     )
@@ -188,7 +188,7 @@ class FileService(
         jdbc.update(
             """INSERT INTO media_files (media_key, content_type, byte_size, content, uploaded_by, created_at, shop_id, file_name, uploader_name, review_status)
                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
-            key, type, bytes.size, bytes, caller.userId, Timestamp.from(now), shopId, name, uploader,
+            key, type, bytes.size, bytes, caller.userId, java.sql.Timestamp.valueOf(java.time.LocalDateTime.ofInstant(now, java.time.ZoneOffset.UTC)), shopId, name, uploader,
             MediaReviewStatus.DRAFT.name,
         )
         // History → Files lists uploads from the audit trail: "<bytes> <content type> <name>".

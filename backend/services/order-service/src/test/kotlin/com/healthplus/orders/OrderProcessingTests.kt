@@ -98,7 +98,7 @@ class OrderProcessingTests : OrderServiceTest() {
         // With "Manage returns" on, the products wait in the warehouse instead.
         settings = settings.copy(returnsManaged = true)
         call(HttpMethod.POST, "/api/shop/orders/$o/returns", body = mapOf("lines" to listOf(mapOf("itemId" to item, "quantity" to 1)), "refund" to 0, "reason" to "Late"))
-            .andExpect { status { isOk() } }
+            .andExpect { status { isCreated() } }
         assertEquals(1, products.moves.count { it.ref.contains(":return:") })
         assertEquals("Late", effects("HOLD_RETURNS").single()["reason"].asText())
 
@@ -128,7 +128,7 @@ class OrderProcessingTests : OrderServiceTest() {
 
         // Asked: the shop sees it waiting, with the badge; a second one waits for the first.
         ask(2).andExpect {
-            status { isOk() }
+            status { isCreated() }
             jsonPath("$.data.returnRequest.status") { value("PENDING") }; jsonPath("$.data.returnRequest.amount") { value(60.0) }
             jsonPath("$.data.canRequestReturn") { value(false) }
         }
@@ -153,16 +153,16 @@ class OrderProcessingTests : OrderServiceTest() {
         assertEquals("RETURN_REJECTED", effects("NOTIFY_USER").single()["notice"].asText())
         call(HttpMethod.GET, "/api/shop/orders/returnable?requested=true").andExpect { jsonPath("$.data.total") { value(0) } }
 
-        ask(1).andExpect { status { isOk() } }
+        ask(1).andExpect { status { isCreated() } }
         call(HttpMethod.POST, "/api/shop/orders/$o/returns", body = mapOf("lines" to listOf(mapOf("itemId" to item, "quantity" to 1)), "refund" to 30, "reason" to "Box was damaged"))
-            .andExpect { status { isOk() } }
+            .andExpect { status { isCreated() } }
         call(HttpMethod.GET, "/api/shop/store/orders/$o", buyer, acting = null).andExpect {
             jsonPath("$.data.returnRequest.status") { value("APPROVED") }; jsonPath("$.data.refundedAmount") { value(30.0) }
             jsonPath("$.data.items[0].returnedQuantity") { value(1) }
         }
 
         // Withdrawn by the buyer; more than 7 days after delivery no more requests.
-        ask(1).andExpect { status { isOk() } }
+        ask(1).andExpect { status { isCreated() } }
         call(HttpMethod.DELETE, "/api/shop/store/orders/$o/return-request", buyer, acting = null).andExpect { jsonPath("$.data.returnRequest.status") { value("WITHDRAWN") } }
         jdbc.update("UPDATE orders SET arrived_at = ? WHERE id = ?", Timestamp.from(Instant.now().minus(Duration.ofDays(8))), o)
         ask(1).andExpect { status { isConflict() }; jsonPath("$.error.code") { value("RETURN_NOT_ALLOWED") } }

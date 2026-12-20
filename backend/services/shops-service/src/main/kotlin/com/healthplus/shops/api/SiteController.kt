@@ -21,6 +21,8 @@ import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RestController
 import javax.validation.Valid
+import org.springframework.http.HttpStatus
+import org.springframework.web.bind.annotation.ResponseStatus
 
 /** Site content: About us and the management team. */
 @RestController
@@ -41,6 +43,7 @@ class SiteController(private val site: SiteContent, private val context: ShopCon
 
     @PostMapping("/site/team")
     @Operation(summary = "Add a team member (at most 30; TEAM_FULL)")
+    @ResponseStatus(HttpStatus.CREATED)
     fun add(caller: Caller, @Valid @RequestBody req: TeamMemberRequest): ApiResponse<List<TeamMemberView>> =
         ApiResponse.ok(site.addMember(caller, context.writable(caller).id, req))
 

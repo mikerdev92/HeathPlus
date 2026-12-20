@@ -1,0 +1,1079 @@
+{
+    "openapi":  "3.0.1",
+    "info":  {
+                 "title":  "OpenAPI definition",
+                 "version":  "v0"
+             },
+    "servers":  [
+                    {
+                        "url":  "http://127.0.0.1:8092",
+                        "description":  "Generated server url"
+                    }
+                ],
+    "tags":  [
+                 {
+                     "name":  "Media (admin)",
+                     "description":  "Picture approval"
+                 },
+                 {
+                     "name":  "Media",
+                     "description":  "Product and ad pictures"
+                 },
+                 {
+                     "name":  "Files",
+                     "description":  "The shop\u0027s uploaded pictures"
+                 }
+             ],
+    "paths":  {
+                  "/api/shop/files/{key}/name":  {
+                                                     "put":  {
+                                                                 "tags":  [
+                                                                              "Files"
+                                                                          ],
+                                                                 "summary":  "Rename a file",
+                                                                 "operationId":  "rename",
+                                                                 "parameters":  [
+                                                                                    {
+                                                                                        "name":  "caller",
+                                                                                        "in":  "query",
+                                                                                        "required":  true,
+                                                                                        "schema":  {
+                                                                                                       "$ref":  "#/components/schemas/Caller"
+                                                                                                   }
+                                                                                    },
+                                                                                    {
+                                                                                        "name":  "key",
+                                                                                        "in":  "path",
+                                                                                        "required":  true,
+                                                                                        "schema":  {
+                                                                                                       "type":  "string"
+                                                                                                   }
+                                                                                    }
+                                                                                ],
+                                                                 "requestBody":  {
+                                                                                     "content":  {
+                                                                                                     "application/json":  {
+                                                                                                                              "schema":  {
+                                                                                                                                             "$ref":  "#/components/schemas/RenameFileRequest"
+                                                                                                                                         }
+                                                                                                                          }
+                                                                                                 },
+                                                                                     "required":  true
+                                                                                 },
+                                                                 "responses":  {
+                                                                                   "200":  {
+                                                                                               "description":  "OK",
+                                                                                               "content":  {
+                                                                                                               "*/*":  {
+                                                                                                                           "schema":  {
+                                                                                                                                          "$ref":  "#/components/schemas/ApiResponseShopFileView"
+                                                                                                                                      }
+                                                                                                                       }
+                                                                                                           }
+                                                                                           }
+                                                                               }
+                                                             }
+                                                 },
+                  "/api/admin/media/{key}/decision":  {
+                                                          "put":  {
+                                                                      "tags":  [
+                                                                                   "Media (admin)"
+                                                                               ],
+                                                                      "summary":  "Approve a picture for products and ads, or reject it with a reason",
+                                                                      "operationId":  "decide",
+                                                                      "parameters":  [
+                                                                                         {
+                                                                                             "name":  "caller",
+                                                                                             "in":  "query",
+                                                                                             "required":  true,
+                                                                                             "schema":  {
+                                                                                                            "$ref":  "#/components/schemas/Caller"
+                                                                                                        }
+                                                                                         },
+                                                                                         {
+                                                                                             "name":  "key",
+                                                                                             "in":  "path",
+                                                                                             "required":  true,
+                                                                                             "schema":  {
+                                                                                                            "type":  "string"
+                                                                                                        }
+                                                                                         }
+                                                                                     ],
+                                                                      "requestBody":  {
+                                                                                          "content":  {
+                                                                                                          "application/json":  {
+                                                                                                                                   "schema":  {
+                                                                                                                                                  "$ref":  "#/components/schemas/DecisionRequest"
+                                                                                                                                              }
+                                                                                                                               }
+                                                                                                      },
+                                                                                          "required":  true
+                                                                                      },
+                                                                      "responses":  {
+                                                                                        "200":  {
+                                                                                                    "description":  "OK",
+                                                                                                    "content":  {
+                                                                                                                    "*/*":  {
+                                                                                                                                "schema":  {
+                                                                                                                                               "$ref":  "#/components/schemas/ApiResponseAdminMediaView"
+                                                                                                                                           }
+                                                                                                                            }
+                                                                                                                }
+                                                                                                }
+                                                                                    }
+                                                                  }
+                                                      },
+                  "/api/shop/media":  {
+                                          "post":  {
+                                                       "tags":  [
+                                                                    "Media"
+                                                                ],
+                                                       "summary":  "Upload a JPEG or PNG picture (at most 2 MB); returns its path for products.imageUrl",
+                                                       "operationId":  "upload",
+                                                       "parameters":  [
+                                                                          {
+                                                                              "name":  "caller",
+                                                                              "in":  "query",
+                                                                              "required":  true,
+                                                                              "schema":  {
+                                                                                             "$ref":  "#/components/schemas/Caller"
+                                                                                         }
+                                                                          },
+                                                                          {
+                                                                              "name":  "X-Shop-Id",
+                                                                              "in":  "header",
+                                                                              "required":  false,
+                                                                              "schema":  {
+                                                                                             "type":  "integer",
+                                                                                             "format":  "int64"
+                                                                                         }
+                                                                          }
+                                                                      ],
+                                                       "requestBody":  {
+                                                                           "content":  {
+                                                                                           "multipart/form-data":  {
+                                                                                                                       "schema":  {
+                                                                                                                                      "required":  [
+                                                                                                                                                       "file"
+                                                                                                                                                   ],
+                                                                                                                                      "type":  "object",
+                                                                                                                                      "properties":  {
+                                                                                                                                                         "file":  {
+                                                                                                                                                                      "type":  "string",
+                                                                                                                                                                      "format":  "binary"
+                                                                                                                                                                  }
+                                                                                                                                                     }
+                                                                                                                                  }
+                                                                                                                   }
+                                                                                       }
+                                                                       },
+                                                       "responses":  {
+                                                                         "200":  {
+                                                                                     "description":  "OK",
+                                                                                     "content":  {
+                                                                                                     "*/*":  {
+                                                                                                                 "schema":  {
+                                                                                                                                "$ref":  "#/components/schemas/ApiResponseMediaView"
+                                                                                                                            }
+                                                                                                             }
+                                                                                                 }
+                                                                                 }
+                                                                     }
+                                                   }
+                                      },
+                  "/api/shop/files":  {
+                                          "get":  {
+                                                      "tags":  [
+                                                                   "Files"
+                                                               ],
+                                                      "summary":  "Files newest first: kind IMAGE or PDF (none = all), idle=true for files no product uses, q searches the name",
+                                                      "operationId":  "list",
+                                                      "parameters":  [
+                                                                         {
+                                                                             "name":  "caller",
+                                                                             "in":  "query",
+                                                                             "required":  true,
+                                                                             "schema":  {
+                                                                                            "$ref":  "#/components/schemas/Caller"
+                                                                                        }
+                                                                         },
+                                                                         {
+                                                                             "name":  "kind",
+                                                                             "in":  "query",
+                                                                             "required":  false,
+                                                                             "schema":  {
+                                                                                            "type":  "string",
+                                                                                            "enum":  [
+                                                                                                         "IMAGE",
+                                                                                                         "PDF"
+                                                                                                     ]
+                                                                                        }
+                                                                         },
+                                                                         {
+                                                                             "name":  "idle",
+                                                                             "in":  "query",
+                                                                             "required":  false,
+                                                                             "schema":  {
+                                                                                            "type":  "boolean",
+                                                                                            "default":  false
+                                                                                        }
+                                                                         },
+                                                                         {
+                                                                             "name":  "q",
+                                                                             "in":  "query",
+                                                                             "required":  false,
+                                                                             "schema":  {
+                                                                                            "type":  "string"
+                                                                                        }
+                                                                         },
+                                                                         {
+                                                                             "name":  "page",
+                                                                             "in":  "query",
+                                                                             "required":  false,
+                                                                             "schema":  {
+                                                                                            "minimum":  1,
+                                                                                            "type":  "integer",
+                                                                                            "format":  "int32",
+                                                                                            "default":  1
+                                                                                        }
+                                                                         },
+                                                                         {
+                                                                             "name":  "size",
+                                                                             "in":  "query",
+                                                                             "required":  false,
+                                                                             "schema":  {
+                                                                                            "maximum":  100,
+                                                                                            "minimum":  1,
+                                                                                            "type":  "integer",
+                                                                                            "format":  "int32",
+                                                                                            "default":  50
+                                                                                        }
+                                                                         }
+                                                                     ],
+                                                      "responses":  {
+                                                                        "200":  {
+                                                                                    "description":  "OK",
+                                                                                    "content":  {
+                                                                                                    "*/*":  {
+                                                                                                                "schema":  {
+                                                                                                                               "$ref":  "#/components/schemas/ApiResponsePageResultShopFileView"
+                                                                                                                           }
+                                                                                                            }
+                                                                                                }
+                                                                                }
+                                                                    }
+                                                  },
+                                          "post":  {
+                                                       "tags":  [
+                                                                    "Files"
+                                                                ],
+                                                       "summary":  "Upload a JPEG or PNG (at most 2 MB); 200 MB per shop (STORAGE_FULL)",
+                                                       "operationId":  "upload_1",
+                                                       "parameters":  [
+                                                                          {
+                                                                              "name":  "caller",
+                                                                              "in":  "query",
+                                                                              "required":  true,
+                                                                              "schema":  {
+                                                                                             "$ref":  "#/components/schemas/Caller"
+                                                                                         }
+                                                                          }
+                                                                      ],
+                                                       "requestBody":  {
+                                                                           "content":  {
+                                                                                           "multipart/form-data":  {
+                                                                                                                       "schema":  {
+                                                                                                                                      "required":  [
+                                                                                                                                                       "file"
+                                                                                                                                                   ],
+                                                                                                                                      "type":  "object",
+                                                                                                                                      "properties":  {
+                                                                                                                                                         "file":  {
+                                                                                                                                                                      "type":  "string",
+                                                                                                                                                                      "format":  "binary"
+                                                                                                                                                                  }
+                                                                                                                                                     }
+                                                                                                                                  }
+                                                                                                                   }
+                                                                                       }
+                                                                       },
+                                                       "responses":  {
+                                                                         "201":  {
+                                                                                     "description":  "Created",
+                                                                                     "content":  {
+                                                                                                     "*/*":  {
+                                                                                                                 "schema":  {
+                                                                                                                                "$ref":  "#/components/schemas/ApiResponseShopFileView"
+                                                                                                                            }
+                                                                                                             }
+                                                                                                 }
+                                                                                 }
+                                                                     }
+                                                   }
+                                      },
+                  "/api/shop/files/{key}/actions/submit":  {
+                                                               "post":  {
+                                                                            "tags":  [
+                                                                                         "Files"
+                                                                                     ],
+                                                                            "summary":  "Send a draft or rejected picture to the platform for approval",
+                                                                            "operationId":  "submit",
+                                                                            "parameters":  [
+                                                                                               {
+                                                                                                   "name":  "caller",
+                                                                                                   "in":  "query",
+                                                                                                   "required":  true,
+                                                                                                   "schema":  {
+                                                                                                                  "$ref":  "#/components/schemas/Caller"
+                                                                                                              }
+                                                                                               },
+                                                                                               {
+                                                                                                   "name":  "key",
+                                                                                                   "in":  "path",
+                                                                                                   "required":  true,
+                                                                                                   "schema":  {
+                                                                                                                  "type":  "string"
+                                                                                                              }
+                                                                                               }
+                                                                                           ],
+                                                                            "responses":  {
+                                                                                              "200":  {
+                                                                                                          "description":  "OK",
+                                                                                                          "content":  {
+                                                                                                                          "*/*":  {
+                                                                                                                                      "schema":  {
+                                                                                                                                                     "$ref":  "#/components/schemas/ApiResponseShopFileView"
+                                                                                                                                                 }
+                                                                                                                                  }
+                                                                                                                      }
+                                                                                                      }
+                                                                                          }
+                                                                        }
+                                                           },
+                  "/internal/media/{shopId}/{key}":  {
+                                                         "get":  {
+                                                                     "tags":  [
+                                                                                  "internal-media-controller"
+                                                                              ],
+                                                                     "operationId":  "media",
+                                                                     "parameters":  [
+                                                                                        {
+                                                                                            "name":  "shopId",
+                                                                                            "in":  "path",
+                                                                                            "required":  true,
+                                                                                            "schema":  {
+                                                                                                           "type":  "integer",
+                                                                                                           "format":  "int64"
+                                                                                                       }
+                                                                                        },
+                                                                                        {
+                                                                                            "name":  "key",
+                                                                                            "in":  "path",
+                                                                                            "required":  true,
+                                                                                            "schema":  {
+                                                                                                           "type":  "string"
+                                                                                                       }
+                                                                                        }
+                                                                                    ],
+                                                                     "responses":  {
+                                                                                       "200":  {
+                                                                                                   "description":  "OK",
+                                                                                                   "content":  {
+                                                                                                                   "*/*":  {
+                                                                                                                               "schema":  {
+                                                                                                                                              "$ref":  "#/components/schemas/MediaInfo"
+                                                                                                                                          }
+                                                                                                                           }
+                                                                                                               }
+                                                                                               }
+                                                                                   }
+                                                                 }
+                                                     },
+                  "/api/shop/media/{key}":  {
+                                                "get":  {
+                                                            "tags":  [
+                                                                         "Media"
+                                                                     ],
+                                                            "summary":  "A stored picture (public). Optional size=s (320px) or size=m (960px); omit for the original.",
+                                                            "operationId":  "get",
+                                                            "parameters":  [
+                                                                               {
+                                                                                   "name":  "key",
+                                                                                   "in":  "path",
+                                                                                   "required":  true,
+                                                                                   "schema":  {
+                                                                                                  "type":  "string"
+                                                                                              }
+                                                                               },
+                                                                               {
+                                                                                   "name":  "size",
+                                                                                   "in":  "query",
+                                                                                   "required":  false,
+                                                                                   "schema":  {
+                                                                                                  "type":  "string"
+                                                                                              }
+                                                                               }
+                                                                           ],
+                                                            "responses":  {
+                                                                              "200":  {
+                                                                                          "description":  "OK",
+                                                                                          "content":  {
+                                                                                                          "*/*":  {
+                                                                                                                      "schema":  {
+                                                                                                                                     "type":  "array",
+                                                                                                                                     "items":  {
+                                                                                                                                                   "type":  "string",
+                                                                                                                                                   "format":  "byte"
+                                                                                                                                               }
+                                                                                                                                 }
+                                                                                                                  }
+                                                                                                      }
+                                                                                      }
+                                                                          }
+                                                        }
+                                            },
+                  "/api/shop/files/{key}/products":  {
+                                                         "get":  {
+                                                                     "tags":  [
+                                                                                  "Files"
+                                                                              ],
+                                                                     "summary":  "The products using this picture",
+                                                                     "operationId":  "products",
+                                                                     "parameters":  [
+                                                                                        {
+                                                                                            "name":  "caller",
+                                                                                            "in":  "query",
+                                                                                            "required":  true,
+                                                                                            "schema":  {
+                                                                                                           "$ref":  "#/components/schemas/Caller"
+                                                                                                       }
+                                                                                        },
+                                                                                        {
+                                                                                            "name":  "key",
+                                                                                            "in":  "path",
+                                                                                            "required":  true,
+                                                                                            "schema":  {
+                                                                                                           "type":  "string"
+                                                                                                       }
+                                                                                        }
+                                                                                    ],
+                                                                     "responses":  {
+                                                                                       "200":  {
+                                                                                                   "description":  "OK",
+                                                                                                   "content":  {
+                                                                                                                   "*/*":  {
+                                                                                                                               "schema":  {
+                                                                                                                                              "$ref":  "#/components/schemas/ApiResponseListFileProductView"
+                                                                                                                                          }
+                                                                                                                           }
+                                                                                                               }
+                                                                                               }
+                                                                                   }
+                                                                 }
+                                                     },
+                  "/api/shop/files/{key}/content":  {
+                                                        "get":  {
+                                                                    "tags":  [
+                                                                                 "Files"
+                                                                             ],
+                                                                    "summary":  "The file itself (for PDFs, which are not public)",
+                                                                    "operationId":  "content",
+                                                                    "parameters":  [
+                                                                                       {
+                                                                                           "name":  "caller",
+                                                                                           "in":  "query",
+                                                                                           "required":  true,
+                                                                                           "schema":  {
+                                                                                                          "$ref":  "#/components/schemas/Caller"
+                                                                                                      }
+                                                                                       },
+                                                                                       {
+                                                                                           "name":  "key",
+                                                                                           "in":  "path",
+                                                                                           "required":  true,
+                                                                                           "schema":  {
+                                                                                                          "type":  "string"
+                                                                                                      }
+                                                                                       }
+                                                                                   ],
+                                                                    "responses":  {
+                                                                                      "200":  {
+                                                                                                  "description":  "OK",
+                                                                                                  "content":  {
+                                                                                                                  "*/*":  {
+                                                                                                                              "schema":  {
+                                                                                                                                             "type":  "array",
+                                                                                                                                             "items":  {
+                                                                                                                                                           "type":  "string",
+                                                                                                                                                           "format":  "byte"
+                                                                                                                                                       }
+                                                                                                                                         }
+                                                                                                                          }
+                                                                                                              }
+                                                                                              }
+                                                                                  }
+                                                                }
+                                                    },
+                  "/api/shop/files/summary":  {
+                                                  "get":  {
+                                                              "tags":  [
+                                                                           "Files"
+                                                                       ],
+                                                              "summary":  "How many files, pictures, PDFs and idle files; storage used and the limit",
+                                                              "operationId":  "summary",
+                                                              "parameters":  [
+                                                                                 {
+                                                                                     "name":  "caller",
+                                                                                     "in":  "query",
+                                                                                     "required":  true,
+                                                                                     "schema":  {
+                                                                                                    "$ref":  "#/components/schemas/Caller"
+                                                                                                }
+                                                                                 }
+                                                                             ],
+                                                              "responses":  {
+                                                                                "200":  {
+                                                                                            "description":  "OK",
+                                                                                            "content":  {
+                                                                                                            "*/*":  {
+                                                                                                                        "schema":  {
+                                                                                                                                       "$ref":  "#/components/schemas/ApiResponseFilesSummaryView"
+                                                                                                                                   }
+                                                                                                                    }
+                                                                                                        }
+                                                                                        }
+                                                                            }
+                                                          }
+                                              },
+                  "/api/admin/media":  {
+                                           "get":  {
+                                                       "tags":  [
+                                                                    "Media (admin)"
+                                                                ],
+                                                       "summary":  "Shop-uploaded pictures waiting for, or already given, an approval",
+                                                       "operationId":  "media_1",
+                                                       "parameters":  [
+                                                                          {
+                                                                              "name":  "caller",
+                                                                              "in":  "query",
+                                                                              "required":  true,
+                                                                              "schema":  {
+                                                                                             "$ref":  "#/components/schemas/Caller"
+                                                                                         }
+                                                                          },
+                                                                          {
+                                                                              "name":  "status",
+                                                                              "in":  "query",
+                                                                              "required":  false,
+                                                                              "schema":  {
+                                                                                             "type":  "string",
+                                                                                             "enum":  [
+                                                                                                          "DRAFT",
+                                                                                                          "PENDING",
+                                                                                                          "APPROVED",
+                                                                                                          "REJECTED"
+                                                                                                      ]
+                                                                                         }
+                                                                          },
+                                                                          {
+                                                                              "name":  "q",
+                                                                              "in":  "query",
+                                                                              "required":  false,
+                                                                              "schema":  {
+                                                                                             "type":  "string"
+                                                                                         }
+                                                                          },
+                                                                          {
+                                                                              "name":  "page",
+                                                                              "in":  "query",
+                                                                              "required":  false,
+                                                                              "schema":  {
+                                                                                             "minimum":  1,
+                                                                                             "type":  "integer",
+                                                                                             "format":  "int32",
+                                                                                             "default":  1
+                                                                                         }
+                                                                          },
+                                                                          {
+                                                                              "name":  "size",
+                                                                              "in":  "query",
+                                                                              "required":  false,
+                                                                              "schema":  {
+                                                                                             "maximum":  100,
+                                                                                             "minimum":  1,
+                                                                                             "type":  "integer",
+                                                                                             "format":  "int32",
+                                                                                             "default":  20
+                                                                                         }
+                                                                          }
+                                                                      ],
+                                                       "responses":  {
+                                                                         "200":  {
+                                                                                     "description":  "OK",
+                                                                                     "content":  {
+                                                                                                     "*/*":  {
+                                                                                                                 "schema":  {
+                                                                                                                                "$ref":  "#/components/schemas/ApiResponsePageResultAdminMediaView"
+                                                                                                                            }
+                                                                                                             }
+                                                                                                 }
+                                                                                 }
+                                                                     }
+                                                   }
+                                       },
+                  "/api/shop/files/{key}":  {
+                                                "delete":  {
+                                                               "tags":  [
+                                                                            "Files"
+                                                                        ],
+                                                               "summary":  "Delete an idle file (FILE_IN_USE while a product or ad shows it)",
+                                                               "operationId":  "delete",
+                                                               "parameters":  [
+                                                                                  {
+                                                                                      "name":  "caller",
+                                                                                      "in":  "query",
+                                                                                      "required":  true,
+                                                                                      "schema":  {
+                                                                                                     "$ref":  "#/components/schemas/Caller"
+                                                                                                 }
+                                                                                  },
+                                                                                  {
+                                                                                      "name":  "key",
+                                                                                      "in":  "path",
+                                                                                      "required":  true,
+                                                                                      "schema":  {
+                                                                                                     "type":  "string"
+                                                                                                 }
+                                                                                  }
+                                                                              ],
+                                                               "responses":  {
+                                                                                 "200":  {
+                                                                                             "description":  "OK",
+                                                                                             "content":  {
+                                                                                                             "*/*":  {
+                                                                                                                         "schema":  {
+                                                                                                                                        "$ref":  "#/components/schemas/ApiResponseUnit"
+                                                                                                                                    }
+                                                                                                                     }
+                                                                                                         }
+                                                                                         }
+                                                                             }
+                                                           }
+                                            }
+              },
+    "components":  {
+                       "schemas":  {
+                                       "Caller":  {
+                                                      "type":  "object",
+                                                      "properties":  {
+                                                                         "userId":  {
+                                                                                        "type":  "integer",
+                                                                                        "format":  "int64"
+                                                                                    },
+                                                                         "roles":  {
+                                                                                       "uniqueItems":  true,
+                                                                                       "type":  "array",
+                                                                                       "items":  {
+                                                                                                     "type":  "string"
+                                                                                                 }
+                                                                                   },
+                                                                         "rolesHeader":  {
+                                                                                             "type":  "string"
+                                                                                         },
+                                                                         "staff":  {
+                                                                                       "type":  "boolean"
+                                                                                   },
+                                                                         "admin":  {
+                                                                                       "type":  "boolean"
+                                                                                   }
+                                                                     }
+                                                  },
+                                       "RenameFileRequest":  {
+                                                                 "required":  [
+                                                                                  "name"
+                                                                              ],
+                                                                 "type":  "object",
+                                                                 "properties":  {
+                                                                                    "name":  {
+                                                                                                 "maxLength":  200,
+                                                                                                 "minLength":  0,
+                                                                                                 "type":  "string"
+                                                                                             }
+                                                                                }
+                                                             },
+                                       "ApiError":  {
+                                                        "type":  "object",
+                                                        "properties":  {
+                                                                           "code":  {
+                                                                                        "type":  "string"
+                                                                                    },
+                                                                           "message":  {
+                                                                                           "type":  "string"
+                                                                                       }
+                                                                       }
+                                                    },
+                                       "ApiResponseShopFileView":  {
+                                                                       "type":  "object",
+                                                                       "properties":  {
+                                                                                          "success":  {
+                                                                                                          "type":  "boolean"
+                                                                                                      },
+                                                                                          "data":  {
+                                                                                                       "$ref":  "#/components/schemas/ShopFileView"
+                                                                                                   },
+                                                                                          "error":  {
+                                                                                                        "$ref":  "#/components/schemas/ApiError"
+                                                                                                    }
+                                                                                      }
+                                                                   },
+                                       "ShopFileView":  {
+                                                            "type":  "object",
+                                                            "properties":  {
+                                                                               "key":  {
+                                                                                           "type":  "string"
+                                                                                       },
+                                                                               "name":  {
+                                                                                            "type":  "string"
+                                                                                        },
+                                                                               "kind":  {
+                                                                                            "type":  "string",
+                                                                                            "enum":  [
+                                                                                                         "IMAGE",
+                                                                                                         "PDF"
+                                                                                                     ]
+                                                                                        },
+                                                                               "contentType":  {
+                                                                                                   "type":  "string"
+                                                                                               },
+                                                                               "size":  {
+                                                                                            "type":  "integer",
+                                                                                            "format":  "int32"
+                                                                                        },
+                                                                               "uploadedAt":  {
+                                                                                                  "type":  "string",
+                                                                                                  "format":  "date-time"
+                                                                                              },
+                                                                               "uploader":  {
+                                                                                                "type":  "string"
+                                                                                            },
+                                                                               "url":  {
+                                                                                           "type":  "string"
+                                                                                       },
+                                                                               "usedBy":  {
+                                                                                              "type":  "integer",
+                                                                                              "format":  "int32"
+                                                                                          },
+                                                                               "reviewStatus":  {
+                                                                                                    "type":  "string",
+                                                                                                    "enum":  [
+                                                                                                                 "DRAFT",
+                                                                                                                 "PENDING",
+                                                                                                                 "APPROVED",
+                                                                                                                 "REJECTED"
+                                                                                                             ]
+                                                                                                },
+                                                                               "rejectReason":  {
+                                                                                                    "type":  "string"
+                                                                                                }
+                                                                           }
+                                                        },
+                                       "DecisionRequest":  {
+                                                               "required":  [
+                                                                                "decision"
+                                                                            ],
+                                                               "type":  "object",
+                                                               "properties":  {
+                                                                                  "decision":  {
+                                                                                                   "type":  "string",
+                                                                                                   "enum":  [
+                                                                                                                "APPROVED",
+                                                                                                                "REJECTED"
+                                                                                                            ]
+                                                                                               },
+                                                                                  "reason":  {
+                                                                                                 "maxLength":  500,
+                                                                                                 "minLength":  0,
+                                                                                                 "type":  "string"
+                                                                                             },
+                                                                                  "approved":  {
+                                                                                                   "type":  "boolean"
+                                                                                               }
+                                                                              }
+                                                           },
+                                       "AdminMediaView":  {
+                                                              "type":  "object",
+                                                              "properties":  {
+                                                                                 "key":  {
+                                                                                             "type":  "string"
+                                                                                         },
+                                                                                 "shopId":  {
+                                                                                                "type":  "integer",
+                                                                                                "format":  "int64"
+                                                                                            },
+                                                                                 "shopName":  {
+                                                                                                  "type":  "string"
+                                                                                              },
+                                                                                 "name":  {
+                                                                                              "type":  "string"
+                                                                                          },
+                                                                                 "url":  {
+                                                                                             "type":  "string"
+                                                                                         },
+                                                                                 "size":  {
+                                                                                              "type":  "integer",
+                                                                                              "format":  "int32"
+                                                                                          },
+                                                                                 "uploadedAt":  {
+                                                                                                    "type":  "string",
+                                                                                                    "format":  "date-time"
+                                                                                                },
+                                                                                 "uploader":  {
+                                                                                                  "type":  "string"
+                                                                                              },
+                                                                                 "reviewStatus":  {
+                                                                                                      "type":  "string",
+                                                                                                      "enum":  [
+                                                                                                                   "DRAFT",
+                                                                                                                   "PENDING",
+                                                                                                                   "APPROVED",
+                                                                                                                   "REJECTED"
+                                                                                                               ]
+                                                                                                  },
+                                                                                 "rejectReason":  {
+                                                                                                      "type":  "string"
+                                                                                                  },
+                                                                                 "usedBy":  {
+                                                                                                "type":  "integer",
+                                                                                                "format":  "int32"
+                                                                                            }
+                                                                             }
+                                                          },
+                                       "ApiResponseAdminMediaView":  {
+                                                                         "type":  "object",
+                                                                         "properties":  {
+                                                                                            "success":  {
+                                                                                                            "type":  "boolean"
+                                                                                                        },
+                                                                                            "data":  {
+                                                                                                         "$ref":  "#/components/schemas/AdminMediaView"
+                                                                                                     },
+                                                                                            "error":  {
+                                                                                                          "$ref":  "#/components/schemas/ApiError"
+                                                                                                      }
+                                                                                        }
+                                                                     },
+                                       "ApiResponseMediaView":  {
+                                                                    "type":  "object",
+                                                                    "properties":  {
+                                                                                       "success":  {
+                                                                                                       "type":  "boolean"
+                                                                                                   },
+                                                                                       "data":  {
+                                                                                                    "$ref":  "#/components/schemas/MediaView"
+                                                                                                },
+                                                                                       "error":  {
+                                                                                                     "$ref":  "#/components/schemas/ApiError"
+                                                                                                 }
+                                                                                   }
+                                                                },
+                                       "MediaView":  {
+                                                         "type":  "object",
+                                                         "properties":  {
+                                                                            "key":  {
+                                                                                        "type":  "string"
+                                                                                    },
+                                                                            "url":  {
+                                                                                        "type":  "string"
+                                                                                    },
+                                                                            "size":  {
+                                                                                         "type":  "integer",
+                                                                                         "format":  "int32"
+                                                                                     }
+                                                                        }
+                                                     },
+                                       "MediaInfo":  {
+                                                         "type":  "object",
+                                                         "properties":  {
+                                                                            "key":  {
+                                                                                        "type":  "string"
+                                                                                    },
+                                                                            "name":  {
+                                                                                         "type":  "string"
+                                                                                     },
+                                                                            "kind":  {
+                                                                                         "type":  "string"
+                                                                                     },
+                                                                            "reviewStatus":  {
+                                                                                                 "type":  "string"
+                                                                                             }
+                                                                        }
+                                                     },
+                                       "ApiResponsePageResultShopFileView":  {
+                                                                                 "type":  "object",
+                                                                                 "properties":  {
+                                                                                                    "success":  {
+                                                                                                                    "type":  "boolean"
+                                                                                                                },
+                                                                                                    "data":  {
+                                                                                                                 "$ref":  "#/components/schemas/PageResultShopFileView"
+                                                                                                             },
+                                                                                                    "error":  {
+                                                                                                                  "$ref":  "#/components/schemas/ApiError"
+                                                                                                              }
+                                                                                                }
+                                                                             },
+                                       "PageResultShopFileView":  {
+                                                                      "type":  "object",
+                                                                      "properties":  {
+                                                                                         "items":  {
+                                                                                                       "type":  "array",
+                                                                                                       "items":  {
+                                                                                                                     "$ref":  "#/components/schemas/ShopFileView"
+                                                                                                                 }
+                                                                                                   },
+                                                                                         "total":  {
+                                                                                                       "type":  "integer",
+                                                                                                       "format":  "int64"
+                                                                                                   },
+                                                                                         "page":  {
+                                                                                                      "type":  "integer",
+                                                                                                      "format":  "int32"
+                                                                                                  },
+                                                                                         "size":  {
+                                                                                                      "type":  "integer",
+                                                                                                      "format":  "int32"
+                                                                                                  }
+                                                                                     }
+                                                                  },
+                                       "ApiResponseListFileProductView":  {
+                                                                              "type":  "object",
+                                                                              "properties":  {
+                                                                                                 "success":  {
+                                                                                                                 "type":  "boolean"
+                                                                                                             },
+                                                                                                 "data":  {
+                                                                                                              "type":  "array",
+                                                                                                              "items":  {
+                                                                                                                            "$ref":  "#/components/schemas/FileProductView"
+                                                                                                                        }
+                                                                                                          },
+                                                                                                 "error":  {
+                                                                                                               "$ref":  "#/components/schemas/ApiError"
+                                                                                                           }
+                                                                                             }
+                                                                          },
+                                       "FileProductView":  {
+                                                               "type":  "object",
+                                                               "properties":  {
+                                                                                  "id":  {
+                                                                                             "type":  "integer",
+                                                                                             "format":  "int64"
+                                                                                         },
+                                                                                  "productNo":  {
+                                                                                                    "type":  "string"
+                                                                                                },
+                                                                                  "name":  {
+                                                                                               "type":  "string"
+                                                                                           }
+                                                                              }
+                                                           },
+                                       "ApiResponseFilesSummaryView":  {
+                                                                           "type":  "object",
+                                                                           "properties":  {
+                                                                                              "success":  {
+                                                                                                              "type":  "boolean"
+                                                                                                          },
+                                                                                              "data":  {
+                                                                                                           "$ref":  "#/components/schemas/FilesSummaryView"
+                                                                                                       },
+                                                                                              "error":  {
+                                                                                                            "$ref":  "#/components/schemas/ApiError"
+                                                                                                        }
+                                                                                          }
+                                                                       },
+                                       "FilesSummaryView":  {
+                                                                "type":  "object",
+                                                                "properties":  {
+                                                                                   "files":  {
+                                                                                                 "type":  "integer",
+                                                                                                 "format":  "int32"
+                                                                                             },
+                                                                                   "images":  {
+                                                                                                  "type":  "integer",
+                                                                                                  "format":  "int32"
+                                                                                              },
+                                                                                   "pdfs":  {
+                                                                                                "type":  "integer",
+                                                                                                "format":  "int32"
+                                                                                            },
+                                                                                   "idle":  {
+                                                                                                "type":  "integer",
+                                                                                                "format":  "int32"
+                                                                                            },
+                                                                                   "bytes":  {
+                                                                                                 "type":  "integer",
+                                                                                                 "format":  "int64"
+                                                                                             },
+                                                                                   "limitBytes":  {
+                                                                                                      "type":  "integer",
+                                                                                                      "format":  "int64"
+                                                                                                  }
+                                                                               }
+                                                            },
+                                       "ApiResponsePageResultAdminMediaView":  {
+                                                                                   "type":  "object",
+                                                                                   "properties":  {
+                                                                                                      "success":  {
+                                                                                                                      "type":  "boolean"
+                                                                                                                  },
+                                                                                                      "data":  {
+                                                                                                                   "$ref":  "#/components/schemas/PageResultAdminMediaView"
+                                                                                                               },
+                                                                                                      "error":  {
+                                                                                                                    "$ref":  "#/components/schemas/ApiError"
+                                                                                                                }
+                                                                                                  }
+                                                                               },
+                                       "PageResultAdminMediaView":  {
+                                                                        "type":  "object",
+                                                                        "properties":  {
+                                                                                           "items":  {
+                                                                                                         "type":  "array",
+                                                                                                         "items":  {
+                                                                                                                       "$ref":  "#/components/schemas/AdminMediaView"
+                                                                                                                   }
+                                                                                                     },
+                                                                                           "total":  {
+                                                                                                         "type":  "integer",
+                                                                                                         "format":  "int64"
+                                                                                                     },
+                                                                                           "page":  {
+                                                                                                        "type":  "integer",
+                                                                                                        "format":  "int32"
+                                                                                                    },
+                                                                                           "size":  {
+                                                                                                        "type":  "integer",
+                                                                                                        "format":  "int32"
+                                                                                                    }
+                                                                                       }
+                                                                    },
+                                       "ApiResponseUnit":  {
+                                                               "type":  "object",
+                                                               "properties":  {
+                                                                                  "success":  {
+                                                                                                  "type":  "boolean"
+                                                                                              },
+                                                                                  "data":  {
+                                                                                               "$ref":  "#/components/schemas/Unit"
+                                                                                           },
+                                                                                  "error":  {
+                                                                                                "$ref":  "#/components/schemas/ApiError"
+                                                                                            }
+                                                                              }
+                                                           },
+                                       "Unit":  {
+                                                    "type":  "object"
+                                                }
+                                   }
+                   }
+}

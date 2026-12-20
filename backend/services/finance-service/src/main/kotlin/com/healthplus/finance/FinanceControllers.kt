@@ -21,6 +21,8 @@ import org.springframework.web.bind.annotation.RestController
 import javax.validation.Valid
 import javax.validation.constraints.Max
 import javax.validation.constraints.Min
+import org.springframework.http.HttpStatus
+import org.springframework.web.bind.annotation.ResponseStatus
 
 /** The app's Financial pages: the shop's wallet, bills and deposits (owner, or staff through X-Shop-Id). */
 @RestController
@@ -52,6 +54,7 @@ class ShopFinanceController(private val finance: FinanceService, private val acc
 
     @PostMapping("/deposits")
     @Operation(summary = "Request a wallet deposit; the balance changes once the platform confirms it")
+    @ResponseStatus(HttpStatus.CREATED)
     fun deposit(caller: Caller, @Valid @RequestBody req: DepositRequest): ApiResponse<DepositView> =
         ApiResponse.ok(finance.requestDeposit(caller, access.write(caller), req))
 }
