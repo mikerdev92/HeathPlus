@@ -214,6 +214,7 @@ private fun PhotoRequestDto.toDomain() = PhotoRequest(
     id = id, number = number, status = enumOr(status, PhotoStatus.SUBMITTED), kind = enumOr(kind, ProductKind.MEDICINE),
     requestedAt = IsoTime.localDay(requestedAt), expectedDate = expectedDate, contact = contact, note = note, productCount = productCount,
     quantity = quantity, address = address, building = building, way = way,
+    photographerName = photographerName.orEmpty(), photographerPhone = photographerPhone.orEmpty(),
 )
 
 private fun LowestPriceItemDto.toDomain() = LowestPriceItem(

@@ -297,6 +297,8 @@ enum class PhotoStatus { SUBMITTED, ACCEPTED, PROGRESSING }
  * A request for a shoot at the shop. [requestedAt] and [expectedDate] are yyyy-MM-dd ([expectedDate] null = any
  * day). [productCount] is how many different products. [address] is "province / city / district"; [building] and
  * [way] say where exactly and how to get there. [contact] is the 11-digit mobile number for the shoot.
+ * [photographerName] and [photographerPhone] are set by the Administration Department when it accepts the request
+ * (empty before).
  */
 data class PhotoRequest(
     val id: Long,
@@ -312,6 +314,8 @@ data class PhotoRequest(
     val address: String = "",
     val building: String = "",
     val way: String = "",
+    val photographerName: String = "",
+    val photographerPhone: String = "",
 )
 
 /** A province, city or district for the shoot address; [children] are the next level down. */

@@ -145,6 +145,7 @@ interface ShopFeatureApi {
 data class PhotoRequestDto(
     val id: Long, val number: String, val status: String, val kind: String, val requestedAt: String, val expectedDate: String? = null,
     val contact: String = "", val note: String = "", val productCount: Int, val quantity: Int, val address: String, val building: String = "", val way: String = "",
+    val photographerName: String? = null, val photographerPhone: String? = null,
 )
 @Serializable
 data class PhotoRequestBody(

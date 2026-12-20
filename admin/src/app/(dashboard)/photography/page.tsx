@@ -26,15 +26,15 @@ export default function PhotographyPage() {
   const [q, setQ] = useState("");
   const [accepting, setAccepting] = useState<PhotoRequest | null>(null);
   const [busy, setBusy] = useState(false);
-  const [form] = Form.useForm<{ expectedDate: Dayjs }>();
+  const [form] = Form.useForm<{ expectedDate: Dayjs; photographerName: string; photographerPhone: string }>();
   const { page, size, setPaging, toFirst } = usePaging();
   const { data, loading, error, reload } = useRemote(() => photoRequestsApi.list({ status, q: q || undefined, page, size }), [status, q, page, size]);
   const moderate = can("services:moderate");
 
-  async function move(r: PhotoRequest, to: PhotoStatus, expectedDate?: string) {
+  async function move(r: PhotoRequest, to: PhotoStatus, expectedDate?: string, photographer?: { name: string; phone: string }) {
     setBusy(true);
     try {
-      await photoRequestsApi.move(r.id, to, expectedDate);
+      await photoRequestsApi.move(r.id, to, expectedDate, photographer);
       message.success(t("common.done"));
       setAccepting(null);
       await reload();
@@ -67,6 +67,11 @@ export default function PhotographyPage() {
     },
     { title: t("queue.requestedAt"), width: 150, render: (_, r) => dateTime(r.requestedAt) },
     { title: t("photo.expected"), width: 120, render: (_, r) => r.expectedDate ?? "—" },
+    {
+      title: t("photo.photographer"),
+      width: 160,
+      render: (_, r) => (r.photographerName ? <><div>{r.photographerName}</div><Typography.Text type="secondary">{r.photographerPhone}</Typography.Text></> : "—"),
+    },
     { title: t("common.status"), width: 110, render: (_, r) => <Tag color={colors[r.status]}>{t(`photo.status.${r.status}`)}</Tag> },
     {
       title: t("common.actions"),
@@ -104,7 +109,7 @@ export default function PhotographyPage() {
           current: page, pageSize: size, total: data?.total ?? 0, showSizeChanger: true,
           showTotal: (n) => t("common.total", { n }), onChange: (p, s) => setPaging({ page: p, size: s }),
         }}
-        scroll={{ x: 1450 }}
+        scroll={{ x: 1610 }}
       />
       <Modal
         open={!!accepting}
@@ -115,13 +120,25 @@ export default function PhotographyPage() {
         onCancel={() => setAccepting(null)}
         destroyOnHidden
         onOk={async () => {
-          const { expectedDate } = await form.validateFields();
-          if (accepting) await move(accepting, "ACCEPTED", expectedDate.format("YYYY-MM-DD"));
+          const v = await form.validateFields();
+          if (accepting) {
+            await move(accepting, "ACCEPTED", v.expectedDate.format("YYYY-MM-DD"), { name: v.photographerName.trim(), phone: v.photographerPhone.trim() });
+          }
         }}
       >
         <Form form={form} layout="vertical" preserve={false} initialValues={{ expectedDate: dayjs().add(3, "day") }}>
           <Form.Item name="expectedDate" label={t("photo.expected")} rules={[{ required: true }]}>
             <DatePicker style={{ width: "100%" }} disabledDate={(d) => d.isBefore(dayjs(), "day")} />
+          </Form.Item>
+          <Form.Item name="photographerName" label={t("photo.photographerName")} rules={[{ required: true, whitespace: true }]}>
+            <Input maxLength={50} autoComplete="off" />
+          </Form.Item>
+          <Form.Item
+            name="photographerPhone"
+            label={t("photo.photographerPhone")}
+            rules={[{ required: true, whitespace: true }, { pattern: /^\s*\+?[0-9][0-9 -]{4,18}[0-9]\s*$/, message: t("photo.phoneInvalid") }]}
+          >
+            <Input maxLength={20} inputMode="tel" autoComplete="off" />
           </Form.Item>
         </Form>
       </Modal>

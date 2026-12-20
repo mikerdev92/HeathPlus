@@ -153,7 +153,8 @@ class PhotographyFragment : MainPageFragment() {
 
     /**
      * One request: the request number at the top left and its status at the top right; below, the requesting date,
-     * the expected date, the contact number and the product type. Submitted requests can be cancelled.
+     * the expected date, the contact number and the product type, and once accepted the photographer's name and phone
+     * (tap the phone to call). Submitted requests can be cancelled.
      */
     private fun requestRow(r: PhotoRequest): View {
         val ctx = requireContext()
@@ -167,6 +168,14 @@ class PhotographyFragment : MainPageFragment() {
             addView(infoLine(R.string.photo_requesting_date, r.requestedAt))
             addView(infoLine(R.string.photo_expected_date, r.expectedDate ?: getString(R.string.photo_any_day)))
             addView(infoLine(R.string.photo_contact, r.contact))
+            // Who comes to take the photos: shown once the Administration Department accepts the request.
+            if (r.photographerName.isNotBlank()) {
+                addView(infoLine(R.string.photo_photographer, r.photographerName))
+                addView(infoLine(R.string.photo_photographer_phone, r.photographerPhone, UiColors.Blue).apply {
+                    contentDescription = getString(R.string.photo_call_photographer, r.photographerPhone)
+                    onClick { dial(r.photographerPhone) }
+                })
+            }
             addView(infoLine(R.string.draft_kind, getString(r.kind.label())))
             if (r.note.isNotBlank()) addView(infoLine(R.string.photo_note, r.note, maxLines = 2))
             // Submitted (not yet accepted): Edit and Cancel request.
@@ -177,6 +186,22 @@ class PhotographyFragment : MainPageFragment() {
                         lp(0, dp(30), 1f).apply { leftMargin = dp(8) })
                 }, lp().apply { topMargin = dp(10) })
             }
+        }
+    }
+
+    /**
+     * Opens the phone app with the number filled in (no call is made, no permission needed). A device without a
+     * phone app (a tablet) copies the number instead.
+     */
+    private fun dial(phone: String) {
+        val ctx = requireContext()
+        val intent = android.content.Intent(android.content.Intent.ACTION_DIAL, android.net.Uri.parse("tel:" + phone.filter { it.isDigit() || it == '+' }))
+        try {
+            startActivity(intent)
+        } catch (_: android.content.ActivityNotFoundException) {
+            val cm = ctx.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+            cm.setPrimaryClip(android.content.ClipData.newPlainText(getString(R.string.photo_photographer_phone), phone))
+            android.widget.Toast.makeText(ctx, getString(R.string.ci_copied, phone), android.widget.Toast.LENGTH_SHORT).show()
         }
     }
 

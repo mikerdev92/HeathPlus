@@ -99,6 +99,10 @@ class ChangeRequestTests {
         call(HttpMethod.GET, "/api/admin/changes?review=PENDING", 1, "OPERATOR").andExpect {
             jsonPath("$.data.items[0].payload.priceNumber") { value("FIL-1001") }
         }
+        // A page of one kind, or every kind but one (the Changes page leaves order service requests to their own page).
+        call(HttpMethod.GET, "/api/admin/changes?review=PENDING&kind=LISTING_PRICE", 1, "OPERATOR").andExpect { jsonPath("$.data.total") { value(1) } }
+        call(HttpMethod.GET, "/api/admin/changes?review=PENDING&exceptKind=LISTING_PRICE", 1, "OPERATOR").andExpect { jsonPath("$.data.total") { value(0) } }
+        call(HttpMethod.GET, "/api/admin/changes?review=PENDING&exceptKind=ORDER_AWAIT_SERVICE", 1, "OPERATOR").andExpect { jsonPath("$.data.total") { value(1) } }
         assertTrue(fake.applied.isEmpty())
 
         call(HttpMethod.PUT, "/api/admin/changes/${pendingChangeId()}/decision", 1, "OPERATOR", mapOf("decision" to "APPROVED"))

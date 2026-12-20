@@ -653,6 +653,9 @@ export type PhotoRequest = {
   kind: ProductKind;
   requestedAt: string;
   expectedDate: string | null;
+  /** Set when the request is accepted. */
+  photographerName?: string | null;
+  photographerPhone?: string | null;
   contact: string;
   note: string;
   productCount: number;

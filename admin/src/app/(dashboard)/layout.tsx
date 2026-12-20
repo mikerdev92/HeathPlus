@@ -8,6 +8,7 @@ import {
   AuditOutlined,
   InboxOutlined,
   CameraOutlined,
+  CarOutlined,
   CheckSquareOutlined,
   CommentOutlined,
   DashboardOutlined,
@@ -43,7 +44,7 @@ import { ThemeSwitch } from "@/components/ThemeSwitch";
 import { NotificationBell } from "@/components/NotificationBell";
 import { useI18n } from "@/i18n/I18nProvider";
 import type { MessageKey } from "@/i18n/messages";
-import { dashboardApi } from "@/lib/api";
+import { SERVICE_REQUEST_KIND, changesApi, dashboardApi } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import type { Permission } from "@/lib/rbac";
 
@@ -73,6 +74,7 @@ const groups: NavGroup[] = [
       { href: "/reviews", key: "nav.reviews", icon: <StarOutlined />, perm: "reviews:view" },
       { href: "/messages", key: "nav.messages", icon: <MessageOutlined />, perm: "messages:view" },
       { href: "/questions", key: "nav.questions", icon: <QuestionCircleOutlined />, perm: "messages:view" },
+      { href: "/service-requests", key: "nav.serviceRequests", icon: <CarOutlined />, perm: "products:moderate" },
       { href: "/changes", key: "nav.changes", icon: <InboxOutlined />, perm: "products:moderate" },
       { href: "/threads", key: "nav.threads", icon: <CommentOutlined />, perm: "messages:view" },
     ],
@@ -109,7 +111,7 @@ const groups: NavGroup[] = [
   },
 ];
 
-type Waiting = { products: number; reviews: number; messages: number; changes: number };
+type Waiting = { products: number; reviews: number; messages: number; changes: number; serviceRequests: number };
 
 /** Counts of work waiting for moderators, refreshed every minute (the dashboard endpoint is cached ~1 min). */
 function useWaiting(enabled: boolean): Waiting | null {
@@ -117,11 +119,17 @@ function useWaiting(enabled: boolean): Waiting | null {
   const load = useCallback(async () => {
     try {
       const d = await dashboardApi.get({ range: "TODAY" });
+      // Order service requests have their own page: counted apart from the other change requests.
+      const service = await changesApi
+        .list({ review: "PENDING", kind: SERVICE_REQUEST_KIND, page: 1, size: 1 })
+        .then((p) => p.total)
+        .catch(() => 0);
       setWaiting({
         products: d.submissions.REVIEWING ?? 0,
         reviews: d.reviews.UNDER_REVIEW ?? 0,
         messages: d.pendingMessages,
-        changes: d.pendingChanges ?? 0,
+        changes: Math.max(0, (d.pendingChanges ?? 0) - service),
+        serviceRequests: service,
       });
     } catch {
       // The bell is optional; pages show their own errors.
@@ -162,12 +170,13 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     })
     .filter((x) => x !== null);
 
-  const total = waiting ? waiting.products + waiting.reviews + waiting.messages + waiting.changes : 0;
+  const total = waiting ? waiting.products + waiting.reviews + waiting.messages + waiting.changes + waiting.serviceRequests : 0;
   const bellItems: MenuProps["items"] = waiting
     ? [
         { key: "/review", label: `${t("dashboard.reviewQueue")}: ${waiting.products}`, disabled: !can("products:moderate") },
         { key: "/reviews", label: `${t("dashboard.reviewsPending")}: ${waiting.reviews}` },
         { key: "/messages", label: `${t("dashboard.messagesPending")}: ${waiting.messages}` },
+        { key: "/service-requests", label: `${t("nav.serviceRequests")}: ${waiting.serviceRequests}`, disabled: !can("products:moderate") },
         { key: "/changes", label: `${t("nav.changes")}: ${waiting.changes}`, disabled: !can("products:moderate") },
       ]
     : [{ key: "none", label: t("common.nothingWaiting"), disabled: true }];

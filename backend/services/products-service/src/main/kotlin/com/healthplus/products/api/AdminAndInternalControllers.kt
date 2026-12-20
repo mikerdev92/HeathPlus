@@ -64,6 +64,9 @@ import javax.validation.constraints.Size
 data class PhotoMoveRequest(
     val status: PhotoStatus = PhotoStatus.ACCEPTED,
     @field:DateTimeFormat(iso = DateTimeFormat.ISO.DATE) val expectedDate: LocalDate? = null,
+    /** Required to accept: who takes the photos, shown to the shop. */
+    @field:javax.validation.constraints.Size(max = 50) val photographerName: String? = null,
+    @field:javax.validation.constraints.Size(max = 20) val photographerPhone: String? = null,
 )
 
 
@@ -157,9 +160,9 @@ class AdminProductController(
     }
 
     @PutMapping("/photo-requests/{id}/status")
-    @Operation(summary = "Set a shoot request ACCEPTED (with the expected shoot date) or IN_PROGRESS")
-    fun movePhoto(caller: Caller, @PathVariable id: Long, @RequestBody req: PhotoMoveRequest): ApiResponse<PhotoRequestView> =
-        ApiResponse.ok(more.movePhotoRequest(caller.requireStaff(), id, req.status, req.expectedDate))
+    @Operation(summary = "Set a shoot request ACCEPTED (with the expected shoot date and the photographer's name and phone) or PROGRESSING")
+    fun movePhoto(caller: Caller, @PathVariable id: Long, @Valid @RequestBody req: PhotoMoveRequest): ApiResponse<PhotoRequestView> =
+        ApiResponse.ok(more.movePhotoRequest(caller.requireStaff(), id, req.status, req.expectedDate, req.photographerName, req.photographerPhone))
 }
 
 /** An approved shop change of a product kind, run here (shops-service keeps the change queue). */

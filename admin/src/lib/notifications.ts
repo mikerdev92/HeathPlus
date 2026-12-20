@@ -1,5 +1,6 @@
 import type { MessageKey } from "@/i18n/messages";
 import type { AppNotification } from "@/lib/types";
+import { SERVICE_REQUEST_KIND } from "@/lib/api";
 
 type T = (key: MessageKey, vars?: Record<string, string | number>) => string;
 
@@ -14,7 +15,8 @@ const HREF: Record<string, (n: AppNotification) => string> = {
   STAFF_PHOTO: () => "/photography",
   STAFF_IMAGE: () => "/images",
   STAFF_QUESTION: () => "/questions",
-  STAFF_CHANGE: () => "/changes",
+  // An order's Awaiting Service has its own page; every other change request goes to Change requests.
+  STAFF_CHANGE: (n) => (n.params.kind === SERVICE_REQUEST_KIND ? "/service-requests" : "/changes"),
   STAFF_SUGGESTION: () => "/threads",
   STAFF_AD: () => "/ads",
 };

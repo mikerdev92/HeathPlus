@@ -143,11 +143,12 @@ class ChangeRequestService(
         if (shopId != null) rows.countByShopIdAndReview(shopId, MessageReview.PENDING) else rows.countByReview(MessageReview.PENDING)
 
     @Transactional(readOnly = true)
-    fun adminPage(review: MessageReview?, kind: ChangeKind?, q: String?, page: Int, size: Int): PageResult<AdminChangeView> {
+    fun adminPage(review: MessageReview?, kind: ChangeKind?, q: String?, page: Int, size: Int, exceptKind: ChangeKind? = null): PageResult<AdminChangeView> {
         val where: Where<ShopChangeRequest> = { r, _, cb ->
             val p = mutableListOf<Predicate>()
             p += cb.equal(r.get<MessageReview>("review"), review ?: MessageReview.PENDING)
             kind?.let { p += cb.equal(r.get<ChangeKind>("kind"), it) }
+            exceptKind?.let { p += cb.notEqual(r.get<ChangeKind>("kind"), it) }
             q?.takeIf { it.isNotBlank() }?.let { p += cb.containsAny(r, it, "summary", "kind", "entityType") }
             p
         }

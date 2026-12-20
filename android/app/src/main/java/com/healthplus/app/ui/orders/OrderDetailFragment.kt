@@ -172,13 +172,11 @@ class OrderDetailFragment : PageFragment() {
             }).also { scroll = it }, lp(MATCH, 0, 1f))
             // Bottom buttons, with no strip behind them.
             // The actions that fit the order now and that the role allows (an owner sees all); none → no bar.
-            //   new / paid: Cancel · Accept · Awaiting service;  accepted: Cancel · Awaiting service;
+            //   new / paid / accepted: Cancel · Awaiting service (which accepts the order too, so there is no Accept);
             //   being delivered: Cancel · Complete delivery;  delivered: nothing (canceled orders leave the lists).
-            val isNew = o.status == OrderStatus.NOT_PROCESSED || o.status == OrderStatus.PAID
             val delivering = o.status == OrderStatus.PROGRESSING && o.arrivedAt == null
             val actions = buildList<Triple<Int, Boolean, () -> Unit>> {
                 if (RoleAccess.cancelOrders && o.arrivedAt == null) add(Triple(R.string.order_cancel, false) { confirmCancel(o) })
-                if (RoleAccess.acceptOrders && isNew) add(Triple(R.string.order_accept, false) { confirmAccept(o) })
                 if (RoleAccess.startDelivery && canAwait) add(Triple(R.string.order_awaiting_service, true) { confirmAwait(o) })
                 if (RoleAccess.completeDelivery && delivering) add(Triple(R.string.order_complete, true) { confirmArrive(o) })
             }
@@ -673,23 +671,6 @@ class OrderDetailFragment : PageFragment() {
                 change({ repo.cancel(o.id) }) {
                     Toast.makeText(requireContext(), R.string.order_cancelled, Toast.LENGTH_SHORT).show()
                     nav.back()
-                }
-            },
-        ))
-    }
-
-    private fun confirmAccept(o: Order) {
-        track(requireContext().confirmPopup(
-            icon = R.drawable.ic_tb_circle_check,
-            message = getString(R.string.order_accept_confirm),
-            detail = getString(R.string.order_number, o.number),
-            confirmLabel = getString(R.string.order_accept),
-            cancelLabel = getString(R.string.cancel),
-            accent = UiColors.Blue,
-            onConfirm = {
-                change({ repo.accept(o.id) }) {
-                    Toast.makeText(requireContext(), R.string.order_accept_done, Toast.LENGTH_SHORT).show()
-                    render()
                 }
             },
         ))

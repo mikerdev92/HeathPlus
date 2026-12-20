@@ -359,8 +359,21 @@ class ProductsTests {
         val photo = call(HttpMethod.POST, "/api/shop/photo-requests", body = mapOf(
             "kind" to "DEVICE", "productCount" to 3, "address" to "Beijing Chaoyang", "contact" to "19987654321",
         )).andExpect { jsonPath("$.data.status") { value("SUBMITTED") } }.data()["id"].asLong()
-        call(HttpMethod.PUT, "/api/admin/photo-requests/$photo/status", admin, "ADMIN", null, mapOf("status" to "ACCEPTED", "expectedDate" to java.time.LocalDate.now().plusDays(3).toString()))
-            .andExpect { jsonPath("$.data.status") { value("ACCEPTED") } }
+        val shootDate = java.time.LocalDate.now().plusDays(3).toString()
+        // Accepting needs the photographer: the shop is shown who is coming.
+        call(HttpMethod.PUT, "/api/admin/photo-requests/$photo/status", admin, "ADMIN", null, mapOf("status" to "ACCEPTED", "expectedDate" to shootDate))
+            .andExpect { status { isBadRequest() }; jsonPath("$.error.code") { value("PHOTOGRAPHER_REQUIRED") } }
+        call(HttpMethod.PUT, "/api/admin/photo-requests/$photo/status", admin, "ADMIN", null,
+            mapOf("status" to "ACCEPTED", "expectedDate" to shootDate, "photographerName" to "Wang Lei", "photographerPhone" to "abc"))
+            .andExpect { status { isBadRequest() }; jsonPath("$.error.code") { value("PHOTOGRAPHER_PHONE_INVALID") } }
+        call(HttpMethod.PUT, "/api/admin/photo-requests/$photo/status", admin, "ADMIN", null,
+            mapOf("status" to "ACCEPTED", "expectedDate" to shootDate, "photographerName" to " Wang Lei ", "photographerPhone" to "138 0013 8000"))
+            .andExpect { jsonPath("$.data.status") { value("ACCEPTED") }; jsonPath("$.data.photographerName") { value("Wang Lei") } }
+        // The shop sees the photographer on its request.
+        call(HttpMethod.GET, "/api/shop/photo-requests").andExpect {
+            jsonPath("$.data.page.items[?(@.id == $photo)].photographerName") { value(org.hamcrest.Matchers.hasItem("Wang Lei")) }
+            jsonPath("$.data.page.items[?(@.id == $photo)].photographerPhone") { value(org.hamcrest.Matchers.hasItem("138 0013 8000")) }
+        }
         call(HttpMethod.DELETE, "/api/shop/photo-requests/$photo").andExpect { status { isConflict() } }
 
         // Duplicates of another shop's product on sale.

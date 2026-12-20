@@ -74,6 +74,8 @@ data class PhotoRequestView(
     val id: Long, val number: String, val status: PhotoStatus, val kind: ProductKind, val requestedAt: Instant,
     val expectedDate: LocalDate?, val contact: String, val note: String, val productCount: Int, val quantity: Int,
     val address: String, val building: String, val way: String, val shopId: Long,
+    /** Set once the request is accepted; null before. */
+    val photographerName: String? = null, val photographerPhone: String? = null,
 )
 
 data class PhotoRequestBody(
@@ -280,13 +282,26 @@ class ProductExtrasService(
 
     /** Admin: accept (with the expected shoot date) or start a request. */
     @Transactional
-    fun movePhotoRequest(caller: Caller, id: Long, to: PhotoStatus, expected: LocalDate?): PhotoRequestView {
+    fun movePhotoRequest(
+        caller: Caller, id: Long, to: PhotoStatus, expected: LocalDate?,
+        photographerName: String? = null, photographerPhone: String? = null,
+    ): PhotoRequestView {
         val p = photos.findById(id).orElseThrow { ApiException.notFound("Photography request") }
         val allowed = (p.status == PhotoStatus.SUBMITTED && to == PhotoStatus.ACCEPTED) || (p.status == PhotoStatus.ACCEPTED && to == PhotoStatus.PROGRESSING)
         if (!allowed) throw ApiException.conflict("INVALID_STATE", "A ${p.status} request cannot become $to")
+        if (to == PhotoStatus.ACCEPTED) {
+            // The shop sees who is coming, so accepting needs the photographer's name and phone.
+            val name = photographerName?.trim().orEmpty()
+            val phone = photographerPhone?.trim().orEmpty()
+            if (name.isEmpty()) throw ApiException.badRequest("PHOTOGRAPHER_REQUIRED", "Enter the photographer's name")
+            if (!PHONE.matches(phone)) throw ApiException.badRequest("PHOTOGRAPHER_PHONE_INVALID", "Enter the photographer's phone number")
+            p.photographerName = name
+            p.photographerPhone = phone
+        }
         p.status = to
         expected?.let { p.expectedDate = it }
-        audit.record(caller, "PHOTO_REQUEST_$to", "PhotoRequest", id, p.shopId, expected?.toString())
+        audit.record(caller, "PHOTO_REQUEST_$to", "PhotoRequest", id, p.shopId,
+            listOfNotNull(expected?.toString(), p.photographerName?.takeIf { to == PhotoStatus.ACCEPTED }?.let { "photographer=$it ${p.photographerPhone}" }).joinToString(" "))
         return p.view()
     }
 
@@ -479,8 +494,12 @@ class ProductExtrasService(
     }
 }
 
+/** A phone number: digits, optionally a leading + and spaces or hyphens between, 6 to 20 characters. */
+private val PHONE = Regex("""^\+?[0-9][0-9 -]{4,18}[0-9]$""")
+
 fun PhotoRequest.view() = PhotoRequestView(
     id!!, requestNo, status, kind, requestedAt, expectedDate, contact, note.orEmpty(), productCount, quantity, address, building.orEmpty(), way.orEmpty(), shopId,
+    photographerName, photographerPhone,
 )
 
 fun MinPriceRequest.view() = PriceRequestView(price, status, requestedAt, rejectReason, reason.orEmpty())

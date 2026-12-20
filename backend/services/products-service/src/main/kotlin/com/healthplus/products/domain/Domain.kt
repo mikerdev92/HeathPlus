@@ -164,6 +164,9 @@ class PhotoRequest(
     var contact: String,
     @Column(name = "expected_date") var expectedDate: LocalDate? = null,
     @Column(name = "requested_at") val requestedAt: Instant,
+    /** Who takes the photos: set when the Administration Department accepts the request. */
+    @Column(name = "photographer_name") var photographerName: String? = null,
+    @Column(name = "photographer_phone") var photographerPhone: String? = null,
     @Id @GeneratedValue(strategy = GenerationType.IDENTITY) val id: Long? = null,
 ) {
     @Version var version: Long = 0

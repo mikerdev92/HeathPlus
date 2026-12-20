@@ -127,10 +127,12 @@ class AdminController(
     fun changes(
         caller: Caller, @RequestParam(required = false) review: MessageReview?, @RequestParam(required = false) kind: com.healthplus.shops.change.ChangeKind?,
         @RequestParam(required = false) q: String?,
+        /** Leaves one kind out: the Changes page hides order service requests, which have a page of their own. */
+        @RequestParam(required = false) exceptKind: com.healthplus.shops.change.ChangeKind?,
         @RequestParam(defaultValue = "1") @Min(1) page: Int, @RequestParam(defaultValue = "20") @Min(1) @Max(100) size: Int,
     ): ApiResponse<PageResult<com.healthplus.shops.change.AdminChangeView>> {
         caller.requireStaff()
-        return ApiResponse.ok(changeRequests.adminPage(review, kind, q, page, size))
+        return ApiResponse.ok(changeRequests.adminPage(review, kind, q, page, size, exceptKind))
     }
 
     @PutMapping("/changes/{id:\\d+}/decision")

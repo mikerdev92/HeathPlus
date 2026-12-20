@@ -1433,6 +1433,9 @@
     <string name="photo_requesting_date">申请日期</string>
     <string name="photo_expected_date">期望日期</string>
     <string name="photo_contact">联系电话</string>
+    <string name="photo_photographer">摄影师</string>
+    <string name="photo_photographer_phone">摄影师电话</string>
+    <string name="photo_call_photographer">拨打摄影师电话 %1$s</string>
     <string name="photo_any_day">任意日期</string>
     <string name="photo_note">备注</string>
     <string name="photo_cancel_request">取消申请</string>

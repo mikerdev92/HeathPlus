@@ -11,7 +11,7 @@ import { dateTime } from "@/components/format";
 import { usePaging, useRemote } from "@/hooks/useRemote";
 import { useI18n } from "@/i18n/I18nProvider";
 import type { MessageKey } from "@/i18n/messages";
-import { changesApi } from "@/lib/api";
+import { SERVICE_REQUEST_KIND, changesApi } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import type { AdminChange, MessageReview } from "@/lib/types";
 
@@ -21,7 +21,11 @@ export default function ChangesPage() {
   const { can } = useAuth();
   const [review, setReview] = useState<MessageReview>("PENDING");
   const { page, size, setPaging, toFirst } = usePaging();
-  const { data, loading, error, reload } = useRemote(() => changesApi.list({ review, page, size }), [review, page, size]);
+  // Order service requests (Awaiting Service) are handled on their own page.
+  const { data, loading, error, reload } = useRemote(
+    () => changesApi.list({ review, exceptKind: SERVICE_REQUEST_KIND, page, size }),
+    [review, page, size],
+  );
 
   if (error && !data) return <ErrorState error={error} onRetry={reload} />;
 

@@ -135,7 +135,7 @@ export function OrderTable({ shopId }: { shopId?: number }) {
   );
 }
 
-function OrderDrawer({ id, onClose }: { id: number | null; onClose: () => void }) {
+export function OrderDrawer({ id, onClose }: { id: number | null; onClose: () => void }) {
   const { t } = useI18n();
   const { data, error, reload } = useRemote(() => (id ? ordersApi.get(id) : Promise.resolve(undefined)), [id]);
   return (

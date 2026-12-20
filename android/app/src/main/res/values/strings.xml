@@ -1475,6 +1475,9 @@
     <string name="photo_requesting_date">Requesting date</string>
     <string name="photo_expected_date">Expected date</string>
     <string name="photo_contact">Contact number</string>
+    <string name="photo_photographer">Photographer</string>
+    <string name="photo_photographer_phone">Photographer phone</string>
+    <string name="photo_call_photographer">Call the photographer, %1$s</string>
     <string name="photo_any_day">Any day</string>
     <string name="photo_note">Note</string>
     <string name="photo_cancel_request">Cancel request</string>

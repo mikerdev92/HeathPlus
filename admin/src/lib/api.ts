@@ -315,8 +315,11 @@ export const messagesApi = {
     send<BulkResult>("PUT", "/api/admin/messages/decisions", { ids, decision: decisionOf(action === "approve") }),
 };
 
+/** A shop's Awaiting Service on an order: listed on the Service requests page, not on Change requests. */
+export const SERVICE_REQUEST_KIND = "ORDER_AWAIT_SERVICE";
+
 export const changesApi = {
-  list: (q: { review?: MessageReview; kind?: string; q?: string; page: number; size: number }) =>
+  list: (q: { review?: MessageReview; kind?: string; exceptKind?: string; q?: string; page: number; size: number }) =>
     get<PageResult<AdminChange>>("/api/admin/changes", q),
   decide: (id: number, approved: boolean, reason?: string) =>
     send<AdminChange>("PUT", `/api/admin/changes/${id}/decision`, { decision: decisionOf(approved), reason }),
@@ -390,7 +393,10 @@ export const minPricesApi = {
 
 export const photoRequestsApi = {
   list: (q: { status?: PhotoStatus; q?: string } & Paging) => get<PageResult<PhotoRequest>>("/api/admin/photo-requests", q),
-  move: (id: number, status: PhotoStatus, expectedDate?: string) => send<PhotoRequest>("PUT", `/api/admin/photo-requests/${id}/status`, { status, expectedDate }),
+  move: (id: number, status: PhotoStatus, expectedDate?: string, photographer?: { name: string; phone: string }) =>
+    send<PhotoRequest>("PUT", `/api/admin/photo-requests/${id}/status`, {
+      status, expectedDate, photographerName: photographer?.name, photographerPhone: photographer?.phone,
+    }),
 };
 
 export const mediaApi = {
