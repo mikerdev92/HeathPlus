@@ -687,18 +687,17 @@ class ApprovedProductsFragment : MainPageFragment() {
             box.setError(v.isNotBlank() && !valid)
         }
         box = ctx.inputBox(field, 48) { addView(ctx.text("¥", 16) { padDp(0, 0, 4, 0) }) }
-        val (metaView, meta) = ctx.priceApprovalBlock(l.product.priceNumber, l.product.approvalNumber, l.product.priceApprovalDate)
         val body = ctx.vertical {
             addView(ctx.horizontal {
                 addView(ctx.text(getString(R.string.listing_price), 15, UiColors.Title, bold = true), lp(dp(64), WRAP))
                 addView(box, lp(0, WRAP, 1f))
             })
             addView(error)
-            addView(metaView)
         }
         ok = openListingModal(l, body, onCancel = { pricing = null }) {
             field.text.toString().trim().toDoubleOrNull()?.let {
-                vm.setPrice(l.product.id, it, meta.number.text.toString().trim(), meta.approval.text.toString().trim(), meta.date)
+                // No Price No. / Approval No. / Approval date on this page: the product keeps the ones it has.
+                vm.setPrice(l.product.id, it, l.product.priceNumber, l.product.approvalNumber, l.product.priceApprovalDate)
             }
             closeModals()
         }
@@ -773,7 +772,6 @@ class ApprovedProductsFragment : MainPageFragment() {
         val ctx = requireContext()
         pricing = l.product.id
         lateinit var ok: TextView
-        lateinit var meta: PriceApprovalInputs
         val fields = mutableListOf<Pair<ListingVariant, EditText>>()
         fun valid(t: String) = t.trim().toDoubleOrNull()?.let { it > 0.0 } == true
         fun check() { ok.isEnabled = fields.all { valid(it.second.text.toString()) } }
@@ -797,15 +795,12 @@ class ApprovedProductsFragment : MainPageFragment() {
                     addView(error)
                 }))
             }
-            val pair = ctx.priceApprovalBlock(l.product.priceNumber, l.product.approvalNumber, l.product.priceApprovalDate)
-            meta = pair.second
-            addView(pair.first)
         }
         ok = openListingModal(l, body, onCancel = { pricing = null }) {
             vm.setVariantPrices(
                 l.product.id,
                 fields.associate { (v, f) -> v.variant.id to f.text.toString().trim().toDouble() },
-                meta.number.text.toString().trim(), meta.approval.text.toString().trim(), meta.date,
+                l.product.priceNumber, l.product.approvalNumber, l.product.priceApprovalDate,
             )
             closeModals()
         }

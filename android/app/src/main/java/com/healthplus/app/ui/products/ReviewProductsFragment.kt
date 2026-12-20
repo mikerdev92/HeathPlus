@@ -24,6 +24,7 @@ import com.healthplus.app.domain.ProductKind
 import com.healthplus.app.domain.ReviewStatus
 import com.healthplus.app.domain.Submission
 import com.healthplus.app.ui.common.bottomSheet
+import com.healthplus.app.ui.common.sheetRow
 import com.healthplus.app.ui.common.confirmPopup
 import com.healthplus.app.ui.common.endSheet
 import com.healthplus.app.ui.common.pagination
@@ -62,6 +63,7 @@ import com.healthplus.app.ui.main.MainPageFragment
 import com.healthplus.app.ui.main.MainTab
 import com.healthplus.app.ui.main.PageFrame
 import com.healthplus.app.ui.main.whiteSearchHeader
+import com.healthplus.app.ui.navigation.HistoryKind
 import com.healthplus.app.ui.navigation.nav
 import com.healthplus.app.ui.kit.loadFailedBox
 import com.healthplus.app.ui.kit.offlineStrip
@@ -349,7 +351,27 @@ class ReviewProductsFragment : MainPageFragment() {
                     confirm(R.drawable.ic_tb_trash, R.string.review_trash_confirm, s, R.string.listing_move_to_trash, UiColors.Price) { vm.trash(id) }
                 }, gap())
             }
+            // Change history, always there (as on Approved listings).
+            addView(lowButton(icon = R.drawable.ic_tb_history, description = getString(R.string.listing_history)) { showHistorySheet(s) }, gap())
         }
+    }
+
+    /** History: Inventory history and Price change history, the same screens as on Approved listings. */
+    private fun showHistorySheet(s: Submission) {
+        val ctx = requireContext()
+        var sheet: Dialog? = null
+        val content = ctx.vertical {
+            padDp(0, 12, 0, 16)
+            addView(ctx.text(s.product.name, 16, UiColors.Title, bold = true, maxLines = 2) { padDp(16, 4, 16, 2) })
+            addView(ctx.text(s.product.number, 12, UiColors.Grey, maxLines = 1) { padDp(16, 0, 16, 8) })
+            addView(ctx.sheetRow(R.drawable.ic_tb_package, getString(R.string.history_inventory)) {
+                sheet?.dismiss(); nav.openHistory(s.product.id, HistoryKind.INVENTORY)
+            })
+            addView(ctx.sheetRow(R.drawable.ic_tb_report_money, getString(R.string.history_price)) {
+                sheet?.dismiss(); nav.openHistory(s.product.id, HistoryKind.PRICE)
+            })
+        }
+        sheet = track(ctx.bottomSheet(content))
     }
 
     private fun openEdit(productId: Long) {
@@ -454,18 +476,17 @@ class ReviewProductsFragment : MainPageFragment() {
             box.setError(v.isNotBlank() && !valid)
         }
         box = ctx.inputBox(field, 48) { addView(ctx.text("¥", 16) { padDp(0, 0, 4, 0) }) }
-        val (metaView, meta) = ctx.priceApprovalBlock(s.product.priceNumber, s.product.approvalNumber, s.product.priceApprovalDate)
         val body = ctx.vertical {
             addView(ctx.horizontal {
                 addView(ctx.text(getString(R.string.listing_price), 15, UiColors.Title, bold = true), lp(dp(64), WRAP))
                 addView(box, lp(0, WRAP, 1f))
             })
             addView(error)
-            addView(metaView)
         }
         ok = openSubmissionModal(s, body) {
             field.text.toString().trim().toDoubleOrNull()?.let {
-                vm.setPrice(s.product.id, it, meta.number.text.toString().trim(), meta.approval.text.toString().trim(), meta.date)
+                // No Price No. / Approval No. / Approval date on this page: the product keeps the ones it has.
+                vm.setPrice(s.product.id, it, s.product.priceNumber, s.product.approvalNumber, s.product.priceApprovalDate)
             }
             closeModals()
         }
@@ -530,7 +551,6 @@ class ReviewProductsFragment : MainPageFragment() {
     private fun openVariantPrices(s: Submission, variants: List<ListingVariant>) {
         val ctx = requireContext()
         lateinit var ok: TextView
-        lateinit var meta: PriceApprovalInputs
         val fields = mutableListOf<Pair<ListingVariant, EditText>>()
         fun valid(t: String) = t.trim().toDoubleOrNull()?.let { it > 0.0 } == true
         fun check() { ok.isEnabled = fields.all { valid(it.second.text.toString()) } }
@@ -554,15 +574,12 @@ class ReviewProductsFragment : MainPageFragment() {
                     addView(error)
                 }))
             }
-            val pair = ctx.priceApprovalBlock(s.product.priceNumber, s.product.approvalNumber, s.product.priceApprovalDate)
-            meta = pair.second
-            addView(pair.first)
         }
         ok = openSubmissionModal(s, body) {
             vm.setVariantPrices(
                 s.product.id,
                 fields.associate { (v, f) -> v.variant.id to f.text.toString().trim().toDouble() },
-                meta.number.text.toString().trim(), meta.approval.text.toString().trim(), meta.date,
+                s.product.priceNumber, s.product.approvalNumber, s.product.priceApprovalDate,
             )
             closeModals()
         }

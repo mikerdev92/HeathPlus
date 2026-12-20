@@ -259,6 +259,24 @@ class ProductsTests {
     }
 
     @Test
+    fun `a product still under review has its price and inventory history, for its own shop only`() {
+        val draft = call(HttpMethod.POST, "/api/shop/submissions", body = mapOf("name" to "Fish gel", "kind" to "VITAMIN", "currency" to "RMB", "price" to 5))
+            .andExpect { status { isCreated() } }.data()["id"].asLong()
+        call(HttpMethod.PUT, "/api/shop/submissions/$draft/price", body = mapOf("price" to "7.00")).andExpect { status { isOk() } }
+        call(HttpMethod.PUT, "/api/shop/submissions/$draft/inventory", body = mapOf("stock" to 3, "reason" to "First count"))
+            .andExpect { status { isOk() } }
+        call(HttpMethod.GET, "/api/shop/listings/$draft/price-history").andExpect {
+            status { isOk() }
+            jsonPath("$.data.entries.items[0].after") { value(7.0) }
+        }
+        call(HttpMethod.GET, "/api/shop/listings/$draft/inventory-history").andExpect {
+            status { isOk() }
+            jsonPath("$.data.entries.items[0].after") { value(3) }
+        }
+        call(HttpMethod.GET, "/api/shop/listings/$draft/price-history", 4999, "USER", 71).andExpect { status { isNotFound() } }
+    }
+
+    @Test
     fun `a banned listing goes back on sale, and another shop cannot see it`() {
         val id = listing()
         call(HttpMethod.POST, "/api/shop/listings/$id/actions/unban").andExpect { status { isConflict() }; jsonPath("$.error.code") { value("NOT_BANNED") } }

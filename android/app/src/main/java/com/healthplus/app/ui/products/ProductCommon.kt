@@ -3,12 +3,9 @@ package com.healthplus.app.ui.products
 import com.healthplus.app.ui.kit.productPhoto
 import android.app.DatePickerDialog
 import android.content.Context
-import android.text.InputFilter
 import android.text.InputType
 import android.view.Gravity
 import android.view.View
-import android.widget.EditText
-import androidx.annotation.StringRes
 import com.healthplus.app.R
 import com.healthplus.app.data.remote.shop.ShopFileDto
 import com.healthplus.app.domain.ListingStatus
@@ -220,30 +217,6 @@ internal fun Context.statusChip(s: ListingStatus): View {
 }
 
 internal fun String.toYuan(): Double = removePrefix("¥").toDoubleOrNull() ?: 0.0
-
-/** Price No. / Approval No. / Approval date on the Price modal (Approved listings and Under review). */
-internal class PriceApprovalInputs(val number: EditText, val approval: EditText, var date: String)
-
-internal fun Context.priceApprovalBlock(number: String, approval: String, date: String): Pair<View, PriceApprovalInputs> {
-    val num = plainField(getString(R.string.price_number_hint), 14, InputType.TYPE_CLASS_TEXT)
-    num.filters = arrayOf(InputFilter.LengthFilter(40))
-    num.setText(number)
-    val appr = plainField(getString(R.string.price_approval_number_hint), 14, InputType.TYPE_CLASS_TEXT)
-    appr.filters = arrayOf(InputFilter.LengthFilter(40))
-    appr.setText(approval)
-    val inputs = PriceApprovalInputs(num, appr, date)
-    fun labeled(@StringRes label: Int, field: View) = horizontal {
-        gravity = Gravity.CENTER_VERTICAL
-        addView(text(getString(label), 12, UiColors.Grey), lp(dp(84), WRAP))
-        addView(field, lp(0, WRAP, 1f))
-    }
-    val block = vertical {
-        addView(labeled(R.string.price_number, inputBox(num, 40) { gravity = Gravity.CENTER_VERTICAL }), lp().apply { topMargin = dp(8) })
-        addView(labeled(R.string.price_approval_number, inputBox(appr, 40) { gravity = Gravity.CENTER_VERTICAL }), lp().apply { topMargin = dp(8) })
-        addView(labeled(R.string.price_approval_date, datePickField(inputs.date) { inputs.date = it }), lp().apply { topMargin = dp(8) })
-    }
-    return block to inputs
-}
 
 /** Date box: the date (or "Select date") with a calendar icon; an X clears it. */
 internal fun Context.datePickField(value: String, onPicked: (String) -> Unit): View {

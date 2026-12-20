@@ -360,7 +360,7 @@ class ListingService(
     fun inventoryHistory(
         shopId: Long, id: Long, period: HistoryPeriod, reason: HistoryReason?, q: String?, zone: ZoneId, page: Int, size: Int,
     ): InventoryHistoryView {
-        val p = listing(shopId, id)
+        val p = ownProduct(shopId, id)
         val from = periodStart(period, zone)
         val inPeriod: Where<InventoryChange> = { r, cq, cb ->
             listOfNotNull(cb.equal(r.get<Long>("productId"), id), from?.let { cb.greaterThanOrEqualTo(r.get("createdAt"), it) })
@@ -390,7 +390,7 @@ class ListingService(
         shopId: Long, id: Long, period: HistoryPeriod, reason: HistoryReason?, q: String?, zone: ZoneId, page: Int, size: Int,
         kind: PriceKind = PriceKind.PRICE,
     ): PriceHistoryView {
-        val p = listing(shopId, id)
+        val p = ownProduct(shopId, id)
         val from = periodStart(period, zone)
         val inPeriod: Where<PriceChange> = { r, cq, cb ->
             listOfNotNull(
@@ -418,6 +418,10 @@ class ListingService(
     }
 
     // ---- Shared with orders and admin ----
+
+    /** Any product of the shop, approved or still under review: History works on both pages. */
+    private fun ownProduct(shopId: Long, id: Long): Product =
+        products.findByIdAndShopId(id, shopId) ?: throw ApiException.notFound("Product")
 
     fun listing(shopId: Long, id: Long): Product =
         products.findByIdAndShopId(id, shopId)?.takeIf { it.listingStatus != null } ?: throw ApiException.notFound("Listing")
