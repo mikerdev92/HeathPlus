@@ -64,9 +64,8 @@ class HistoryTests {
     @BeforeEach
     fun clean() {
         (WAREHOUSE_TABLES + FEATURE_TABLES + listOf(
-            "media_files", "notification_reads", "notification_marks", "notifications",
-            "audit_log", "thread_messages", "threads", "staff", "shop_roles", "product_questions", "feedback", "order_events",
-            "order_items", "orders", "price_changes", "inventory_changes", "product_variants", "products", "shop_daily_visits", "shops",
+            "audit_log", "staff", "shop_roles", "feedback", "order_events",
+            "order_items", "orders", "price_changes", "inventory_changes", "product_variants", "products", "shops",
         )).forEach { jdbc.execute("DELETE FROM $it") }
         FakeAdmin.reset()
         caches.cacheNames.forEach { caches.getCache(it)?.clear() }

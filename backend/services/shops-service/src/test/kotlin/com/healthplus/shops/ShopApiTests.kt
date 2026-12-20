@@ -46,14 +46,14 @@ import kotlin.test.assertTrue
 
 /** Tables of V3 that point at shops, products or staff: emptied first. */
 val FEATURE_TABLES = listOf(
-    "product_images", "lowest_requests", "min_price_requests", "photo_requests", "trash_classes", "ads", "shop_notices",
-    "classification_products", "shop_classifications", "bundle_items", "bundles", "preferentials", "price_reductions", "score_entries",
-    "delivery_settings", "delivery_regions", "management_info", "product_daily_visits", "product_hourly_visits", "search_words",
-    "staff_daily_work", "shop_hourly_visits", "shop_change_requests",
+    "product_images", "shop_notices",
+    "score_entries",
+    "delivery_settings", "delivery_regions", "management_info", "search_words",
+    "shop_change_requests",
 )
 
 /** shops-service's old copies of the warehouse tables (warehouse-service's now; kept until the data move is checked). */
-val WAREHOUSE_TABLES = listOf("order_refunds", "stock_receipts", "order_returns", "consign_entries", "consign_requests", "consignors")
+val WAREHOUSE_TABLES = listOf("order_refunds")
 
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -78,8 +78,8 @@ class ShopApiTests {
     @BeforeEach
     fun clean() {
         (FEATURE_TABLES + listOf(
-            "audit_log", "thread_messages", "threads", "staff", "shop_roles", "product_questions", "feedback", "order_events",
-            "order_items", "orders", "price_changes", "inventory_changes", "product_variants", "products", "shop_daily_visits", "shops",
+            "audit_log", "staff", "shop_roles", "feedback", "order_events",
+            "order_items", "orders", "price_changes", "inventory_changes", "product_variants", "products", "shops",
         )).forEach { jdbc.execute("DELETE FROM $it") }
         FakeAdmin.reset()
         caches.cacheNames.forEach { caches.getCache(it)?.clear() }

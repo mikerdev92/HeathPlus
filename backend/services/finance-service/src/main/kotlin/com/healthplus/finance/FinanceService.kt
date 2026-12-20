@@ -146,6 +146,7 @@ class FinanceService(
         } else {
             b.status = BillStatus.WAITING_CONFIRM
         }
+        changed(b)
         outbox.audit(caller, "BILL_PAY", "Bill", b.billNo, shopId, "$method ${b.amount}")
         return b.view()
     }
@@ -157,6 +158,7 @@ class FinanceService(
         if (b.status != BillStatus.WAITING_CONFIRM) throw ApiException.conflict("INVALID_STATE", "Only paid bills can be confirmed")
         b.status = BillStatus.COMPLETED
         b.confirmedAt = Instant.now(clock)
+        changed(b)
         outbox.billSettled(b.shopId, b.sourceType, b.sourceId, b.billNo)
         outbox.audit(caller, "BILL_CONFIRM", "Bill", b.billNo, b.shopId, null)
         return b.view()
@@ -177,6 +179,7 @@ class FinanceService(
         )
         // Unique and readable once the id is known: issue day + id.
         b.billNo = "BL" + day.format(DateTimeFormatter.BASIC_ISO_DATE) + "%06d".format(b.id!! % 1_000_000)
+        changed(b)
         return b.view()
     }
 
@@ -184,7 +187,10 @@ class FinanceService(
     @Transactional
     fun cancelUnpaid(shopId: Long, number: String) {
         val b = bills.findByBillNoAndShopId(number, shopId) ?: return
-        if (b.status == BillStatus.WAITING_PAYMENT) bills.delete(b)
+        if (b.status == BillStatus.WAITING_PAYMENT) {
+            bills.delete(b)
+            outbox.billDeleted(b)
+        }
     }
 
     @Transactional(readOnly = true)
@@ -208,6 +214,7 @@ class FinanceService(
             throw ApiException.badRequest("METHOD_CURRENCY", "${req.method} does not take ${req.currency}")
         }
         val d = deposits.save(WalletDeposit(shopId, req.amount!!, req.currency, req.method, req.collateral, requestedAt = Instant.now(clock)))
+        changed(d)
         outbox.audit(caller, "DEPOSIT_REQUEST", "WalletDeposit", d.id, shopId, "${d.amount} ${d.currency} ${d.method}")
         return d.view()
     }
@@ -220,6 +227,7 @@ class FinanceService(
         val now = Instant.now(clock)
         d.status = if (complete) DepositStatus.COMPLETED else DepositStatus.FAILED
         d.decidedAt = now
+        changed(d)
         if (complete) {
             val w = lockOrCreate(d.shopId, now)
             if (d.currency == Currency.USD) w.walletUsd = w.walletUsd + d.amount else w.balance = w.balance + d.amount
@@ -262,6 +270,17 @@ class FinanceService(
     private fun changed(w: Wallet) {
         wallets.saveAndFlush(w)
         outbox.walletChanged(w)
+    }
+
+    /** Flushes so the version is the new one, then sends shops-service its copy of the bill. */
+    private fun changed(b: Bill) {
+        bills.saveAndFlush(b)
+        outbox.billChanged(b)
+    }
+
+    private fun changed(d: WalletDeposit) {
+        deposits.saveAndFlush(d)
+        outbox.depositChanged(d)
     }
 
     companion object {

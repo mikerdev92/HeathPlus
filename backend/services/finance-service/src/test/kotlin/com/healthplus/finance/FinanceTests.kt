@@ -106,6 +106,22 @@ class FinanceTests {
         assertTrue("PROMOTION_BILL_SETTLED" in types)
         assertEquals(2, types.count { it == "WALLET_CHANGED" })
         assertEquals(3, types.count { it == "AUDIT" })
+        // ...and its copies for History -> Financial: the bill when issued and when paid (the refused payment changed
+        // nothing), the deposit when requested and when completed. Each carries the whole row and its new version.
+        val billCopies = outbox.findAll().filter { it.eventType == "BILL_CHANGED" }.map { json.readTree(it.body) }
+        assertEquals(listOf("WAITING_PAYMENT", "COMPLETED"), billCopies.map { it["status"].asText() })
+        assertEquals(bill, billCopies.last()["billNo"].asText())
+        assertEquals(bills.findByBillNo(bill)!!.version, billCopies.last()["version"].asLong())
+        assertTrue(billCopies.last()["issuedAt"].asText().endsWith("Z"))
+        val depositCopies = outbox.findAll().filter { it.eventType == "DEPOSIT_CHANGED" }.map { json.readTree(it.body) }
+        assertEquals(listOf("PENDING", "COMPLETED"), depositCopies.map { it["status"].asText() })
+        assertEquals(deposits.findById(dep).get().version, depositCopies.last()["version"].asLong())
+
+        // An unpaid bill withdrawn by the service that asked for it: shops-service drops its copy.
+        val withdrawn = issue("5.00", 2)
+        internal(HttpMethod.DELETE, "/internal/bills/$withdrawn?shopId=$shopId").andExpect { status { isOk() } }
+        val deleted = outbox.findAll().single { it.eventType == "BILL_DELETED" }
+        assertEquals(withdrawn, json.readTree(deleted.body)["billNo"].asText())
     }
 
     @Test

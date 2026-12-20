@@ -65,8 +65,8 @@ class ShopFeatureTests {
     @BeforeEach
     fun clean() {
         (FEATURE_TABLES + listOf(
-            "audit_log", "thread_messages", "threads", "staff", "shop_roles", "product_questions", "feedback", "order_events",
-            "order_items", "orders", "price_changes", "inventory_changes", "product_variants", "products", "shop_daily_visits", "shops",
+            "audit_log", "staff", "shop_roles", "feedback", "order_events",
+            "order_items", "orders", "price_changes", "inventory_changes", "product_variants", "products", "shops",
         )).forEach { jdbc.execute("DELETE FROM $it") }
         FakeAdmin.reset()
         caches.cacheNames.forEach { caches.getCache(it)?.clear() }
@@ -106,6 +106,53 @@ class ShopFeatureTests {
         changed(1, "100.00")
         changed(2, "82.00")
         shops.findById(shop).get().let { assertEquals(0, BigDecimal("82.00").compareTo(it.balance)); assertEquals(2L, it.walletVersion) }
+    }
+
+    @Test
+    fun `finance-service keeps the copies of bills and deposits History lists, newest version only`() {
+        val shop = shopId()
+        val id = 990_001L
+        fun event(body: Map<String, Any?>) = mvc.post("/internal/finance-events") {
+            contentType = MediaType.APPLICATION_JSON
+            content = json.writeValueAsString(body + ("shopId" to shop) + ("eventId" to java.util.UUID.randomUUID().toString()))
+        }.andExpect { status { isOk() } }
+        fun bill(version: Long, status: String, paidAt: String?) = event(mapOf(
+            "type" to "BILL_CHANGED", "id" to id, "billNo" to "BL20261210990001", "kind" to "LOWEST_SERVICE", "status" to status,
+            "amount" to 18, "issuedAt" to "2026-12-10T01:00:00Z", "dueDate" to "2026-12-17", "paidAt" to paidAt, "confirmedAt" to paidAt,
+            "payMethod" to paidAt?.let { "SHOP_WALLET" }, "sourceType" to "LOWEST", "sourceId" to 4, "version" to version,
+        ))
+        fun billRow() = jdbc.queryForMap("SELECT status, version, issued_at FROM bills WHERE id = ?", id)
+
+        bill(0, "WAITING_PAYMENT", null)                      // a new bill: inserted with finance-service's id
+        bill(1, "COMPLETED", "2026-12-11T02:30:00Z")
+        bill(0, "WAITING_PAYMENT", null)                      // late and older: ignored
+        bill(1, "COMPLETED", "2026-12-11T02:30:00Z")          // a repeat: changes nothing
+        billRow().let {
+            assertEquals("COMPLETED", it["STATUS"]); assertEquals(1L, (it["VERSION"] as Number).toLong())
+            // UTC wall time, like the rows finance-service writes through Hibernate.
+            assertEquals(java.time.LocalDateTime.of(2026, 12, 10, 1, 0), (it["ISSUED_AT"] as java.sql.Timestamp).toLocalDateTime())
+        }
+
+        fun deposit(version: Long, status: String) = event(mapOf(
+            "type" to "DEPOSIT_CHANGED", "id" to id, "amount" to "100.00", "currency" to "RMB", "method" to "ALIPAY", "collateral" to false,
+            "status" to status, "requestedAt" to "2026-12-10T03:00:00Z", "decidedAt" to (if (status == "PENDING") null else "2026-12-10T04:00:00Z"),
+            "version" to version,
+        ))
+        deposit(0, "PENDING")
+        deposit(1, "COMPLETED")
+        assertEquals("COMPLETED", jdbc.queryForObject("SELECT status FROM wallet_deposits WHERE id = ?", String::class.java, id))
+
+        // Both show in History -> Financial.
+        call(HttpMethod.GET, "/api/shop/history/financial?from=2026-12-01&to=2026-12-31").andExpect {
+            status { isOk() }
+            jsonPath("$.data.items[?(@.kind == 'BILL_LOWEST_SERVICE')].ref") { value(org.hamcrest.Matchers.hasItem("BL20261210990001")) }
+            jsonPath("$.data.items[?(@.kind == 'DEPOSIT')].extra") { value(org.hamcrest.Matchers.hasItem("COMPLETED")) }
+        }
+
+        // A withdrawn unpaid bill: the copy goes; a repeat finds nothing to drop.
+        repeat(2) { event(mapOf("type" to "BILL_DELETED", "id" to id, "billNo" to "BL20261210990001")) }
+        assertEquals(0L, jdbc.queryForObject("SELECT COUNT(*) FROM bills WHERE id = ?", Long::class.java, id))
+        jdbc.update("DELETE FROM wallet_deposits WHERE id = ?", id)
     }
 
     @Test

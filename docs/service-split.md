@@ -58,7 +58,7 @@ come after the services that have fewer connections.
   shops-service keeps that copy for the admin shop list's balance sort and the Home header.
 - **Existing database:** run `infra/oracle/add-finance-schema.sql`, start finance-service once (it creates its
   tables), then run `infra/oracle/move-finance-data.sql` before opening it to traffic. shops-service's old `bills` and
-  `wallet_deposits` tables are no longer used; a later migration drops them.
+  `wallet_deposits` tables stay: History -> Financial still reads them (see "Cleanup" at the end).
 - **Local:** `scripts/seed.ps1` fills the finance schema too.
 
 ## Step 2: staff-service (done)
@@ -295,3 +295,26 @@ come after the services that have fewer connections.
 - **Unchanged on purpose:** the Oracle schema stays `healthplus_shop` (an Oracle user cannot be renamed; moving it
   would copy every table for no gain), and error codes such as `SHOP_SERVICE_UNAVAILABLE` stay as the apps know them
   (the API conventions step decides them).
+
+## Cleanup: the old tables (2026-12-20)
+
+shops-service migration `V32__drop_moved_tables.sql` drops the 37 tables of `healthplus_shop` that moved to other
+services (promotion, store, warehouse, admin, media, notification, statistics, staff and products). 28 tables are
+left: shops-service's own, the read copies History and statistics use, `bills` and `wallet_deposits`.
+
+- **Checked first (local database):** every row of every dropped table was found, by primary key, in the table of the
+  service that owns it now.
+- **Backup:** the 37 tables were copied to `HEALTHPLUS_SHOP_OLD`, a locked schema nobody can sign in to (85,767 rows).
+  When it is no longer wanted: `DROP USER HEALTHPLUS_SHOP_OLD CASCADE` (as sysdba, in FREEPDB1). Oracle's recycle bin
+  also holds the dropped tables until it is purged.
+- **Any other database (Azure):** run every `infra/oracle/move-*-data.sql` there **before** deploying this
+  shops-service version, or V32 drops data that was never moved. Those scripts read the old tables, so they cannot
+  run after V32.
+- **Tests:** `FakeStaff` (the tests' staff-service) keeps its data in test-only copies of `staff` and `shop_roles`
+  (`src/test/resources/db/testonly`).
+- **Not dropped:** `bills` and `wallet_deposits`, which History -> Financial reads. Since 2026-12-21 finance-service
+  keeps them up to date: every bill issued, paid, confirmed or withdrawn and every deposit requested or decided goes
+  to shops-service as an outbox event (`BILL_CHANGED`, `BILL_DELETED`, `DEPOSIT_CHANGED` on `/internal/finance-events`)
+  with the whole row and its version; shops-service upserts it by id and ignores an older version. The copies matched
+  finance-service row for row when this started, so nothing needed copying again. Deploy shops-service before
+  finance-service: until it knows these events, finance-service's lane to it waits.

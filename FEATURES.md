@@ -109,7 +109,7 @@ What is left of the old shop-service once the other services took their parts (s
 - **Delivery settings** (currency, regions, paid/free delivery, fees, times) and **region services**; order-service reads them.
 - **Management information** (e.g. manage returns, packing required), **About** page and **Team** members (ordered, ≤30).
 - **Score history**.
-- **History** in 15 types: account, company, product, inventory, order item, shipping, deliverer, review, comment, file, consignor, classification, financial, discount, waste. Built from copies of orders, products and addresses the owning services send.
+- **History** in 15 types: account, company, product, inventory, order item, shipping, deliverer, review, comment, file, consignor, classification, financial, discount, waste. Built from copies of orders, products, addresses, bills and deposits the owning services send.
 
 #### Change requests
 - Shop add/change/delete requests that need the Administration Department's approval wait here; an approved change runs in the service that owns it (`POST /internal/changes/actions/apply` in products, order, staff and warehouse).
@@ -136,7 +136,7 @@ Own Oracle schema (`healthplus_finance`); the first service split out of shops-s
 - Shop **wallet** (RMB and USD), **bills** (pay from wallet or by Alipay, WeChat Pay or bank transfer), **deposits**: the app's Financial pages (`/api/shop/wallet`, `/bills`, `/deposits`), owner or staff by role.
 - Admin: bills (confirm outside payments), deposits (complete or fail, ADMIN decides).
 - Internal API for shops-service: issue a paid service's bill (once per service), find it, pay from the wallet, withdraw an unpaid bill, debit or credit the wallet with an idempotency ref.
-- Tells shops-service when a bill is settled (the ad it paid for goes live) and when a balance changes; audit entries go to the shared audit log.
+- Tells shops-service when a bill is settled (the ad it paid for goes live) and when a balance changes, and sends it every bill and deposit change for its History -> Financial copy (newest version wins); audit entries go to the shared audit log.
 - **API style** (follows the API conventions): pay a bill `POST /api/shop/bills/{number}/actions/pay`; admin confirms an outside payment `POST /api/admin/bills/{number}/actions/confirm`; deposit decision `PUT /api/admin/deposits/{id}/decision`; internal wallet moves `POST /internal/wallets/{shopId}/actions/debit|credit`, wallet payment `POST /internal/bills/{number}/actions/pay-wallet`, counts `GET /internal/bills/counts?shopId=`.
 
 ---

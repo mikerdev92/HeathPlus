@@ -18,7 +18,12 @@ import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.RestController
+import org.springframework.jdbc.core.JdbcTemplate
 import java.math.BigDecimal
+import java.time.Instant
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.ZoneOffset
 import java.time.ZoneId
 
 /*
@@ -134,6 +139,7 @@ class FinanceService(private val client: FinanceClient) {
 class FinanceEventsController(
     private val shops: ShopRepository,
     private val events: ApplicationEventPublisher,
+    private val jdbc: JdbcTemplate,
 ) {
     @PostMapping("/internal/finance-events")
     @Transactional
@@ -153,7 +159,47 @@ class FinanceEventsController(
                     }
                 }
             }
+            // History -> Financial reads these copies. Each event carries the whole row; an older version than the copy is ignored.
+            "BILL_CHANGED" -> copy(
+                "bills", e,
+                linkedMapOf(
+                    "shop_id" to shopId, "bill_no" to e["billNo"], "kind" to e["kind"], "status" to e["status"], "amount" to number(e["amount"]),
+                    "issued_at" to utc(e["issuedAt"]), "due_date" to java.sql.Date.valueOf(LocalDate.parse(e["dueDate"] as String)),
+                    "paid_at" to utc(e["paidAt"]), "confirmed_at" to utc(e["confirmedAt"]), "pay_method" to e["payMethod"],
+                    "source_type" to e["sourceType"], "source_id" to (e["sourceId"] as Number?)?.toLong(),
+                ),
+            )
+            "BILL_DELETED" -> jdbc.update("DELETE FROM bills WHERE id = ?", id(e))
+            "DEPOSIT_CHANGED" -> copy(
+                "wallet_deposits", e,
+                linkedMapOf(
+                    "shop_id" to shopId, "amount" to number(e["amount"]), "currency" to e["currency"], "method" to e["method"],
+                    "collateral" to if (e["collateral"] == true) 1 else 0, "status" to e["status"],
+                    "requested_at" to utc(e["requestedAt"]), "decided_at" to utc(e["decidedAt"]),
+                ),
+            )
             else -> throw ApiException.badRequest("UNKNOWN_EVENT", "Unknown finance event ${e["type"]}")
         }
     }
+
+    /** Updates the copy when [e] is newer than it, or inserts it with finance-service's id when there is none. */
+    private fun copy(table: String, e: Map<String, Any?>, columns: LinkedHashMap<String, Any?>) {
+        val id = id(e)
+        val version = (e["version"] as Number).toLong()
+        val values = columns.values.toTypedArray()
+        val set = columns.keys.joinToString(", ") { "$it = ?" }
+        if (jdbc.update("UPDATE $table SET $set, version = ? WHERE id = ? AND version < ?", *values, version, id, version) > 0) return
+        if (jdbc.queryForObject("SELECT COUNT(*) FROM $table WHERE id = ?", Long::class.java, id)!! > 0) return // ours is as new or newer
+        jdbc.update(
+            "INSERT INTO $table (id, ${columns.keys.joinToString(", ")}, version) VALUES (?, ${columns.keys.joinToString(", ") { "?" }}, ?)",
+            id, *values, version,
+        )
+    }
+
+    private fun id(e: Map<String, Any?>): Long = (e["id"] as Number?)?.toLong() ?: throw ApiException.badRequest("VALIDATION_FAILED", "id")
+
+    private fun number(v: Any?): BigDecimal = BigDecimal(v.toString())
+
+    /** Stored as UTC wall time, the way finance-service (and before it this service) writes them through Hibernate. */
+    private fun utc(v: Any?): LocalDateTime? = (v as String?)?.let { LocalDateTime.ofInstant(Instant.parse(it), ZoneOffset.UTC) }
 }

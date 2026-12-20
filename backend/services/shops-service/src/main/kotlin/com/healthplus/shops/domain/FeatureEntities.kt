@@ -27,51 +27,6 @@ fun String?.csv(): List<String> = this.orEmpty().split(',').map { it.trim() }.fi
 fun Collection<Any>.joinCsv(): String? = joinToString(",").ifEmpty { null }
 
 @Entity
-@Table(name = "min_price_requests")
-class MinPriceRequest(
-    @Column(name = "shop_id") val shopId: Long,
-    @Column(name = "product_id") val productId: Long,
-    var price: BigDecimal,
-    @Enumerated(EnumType.STRING) var status: PriceRequestStatus,
-    var reason: String?,
-    @Column(name = "reject_reason") var rejectReason: String? = null,
-    @Column(name = "requested_at") var requestedAt: Instant,
-    @Id @GeneratedValue(strategy = GenerationType.IDENTITY) val id: Long? = null,
-) {
-    @Version var version: Long = 0
-}
-
-@Entity
-@Table(name = "photo_requests")
-class PhotoRequest(
-    @Column(name = "shop_id") val shopId: Long,
-    @Column(name = "request_no") var requestNo: String,
-    @Enumerated(EnumType.STRING) var status: PhotoStatus,
-    @Enumerated(EnumType.STRING) var kind: ProductKind,
-    @Column(name = "product_count") var productCount: Int,
-    var quantity: Int,
-    var address: String,
-    var building: String?,
-    var way: String?,
-    var note: String?,
-    var contact: String,
-    @Column(name = "expected_date") var expectedDate: LocalDate? = null,
-    @Column(name = "requested_at") val requestedAt: Instant,
-    @Id @GeneratedValue(strategy = GenerationType.IDENTITY) val id: Long? = null,
-) {
-    @Version var version: Long = 0
-}
-
-@Entity
-@Table(name = "trash_classes")
-class TrashClass(
-    @Column(name = "shop_id") val shopId: Long,
-    var name: String,
-    var days: Int,
-    @Id @GeneratedValue(strategy = GenerationType.IDENTITY) val id: Long? = null,
-)
-
-@Entity
 @Table(name = "shop_notices")
 class ShopNotice(
     @Column(name = "shop_id") val shopId: Long,

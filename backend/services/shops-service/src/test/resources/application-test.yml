@@ -10,6 +10,9 @@ spring:
       ddl-auto: none
   cache:
     type: simple
+  flyway:
+    # db/testonly holds the tables the test stand-ins for other services keep their data in.
+    locations: classpath:db/migration,classpath:db/testonly
 management:
   health:
     redis:

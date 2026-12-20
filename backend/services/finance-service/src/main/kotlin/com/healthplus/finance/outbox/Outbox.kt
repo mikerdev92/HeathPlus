@@ -1,7 +1,9 @@
 package com.healthplus.finance.outbox
 
 import com.fasterxml.jackson.databind.ObjectMapper
+import com.healthplus.finance.domain.Bill
 import com.healthplus.finance.domain.OutboxEvent
+import com.healthplus.finance.domain.WalletDeposit
 import com.healthplus.finance.domain.OutboxRepository
 import com.healthplus.finance.domain.Wallet
 import com.healthplus.finance.shop.AuditRecord
@@ -28,6 +30,12 @@ object EventType {
     const val WALLET_CHANGED = "WALLET_CHANGED"
     /** An entry for the platform audit log, which shops-service keeps. */
     const val AUDIT = "AUDIT"
+    /** A bill was issued or changed: shops-service keeps a copy for History -> Financial (the whole row, with its version). */
+    const val BILL_CHANGED = "BILL_CHANGED"
+    /** An unpaid bill was withdrawn: shops-service drops its copy. */
+    const val BILL_DELETED = "BILL_DELETED"
+    /** A deposit was requested or decided: shops-service keeps a copy for History -> Financial. */
+    const val DEPOSIT_CHANGED = "DEPOSIT_CHANGED"
     /** BILL_SETTLED of an ad or the Lowest service: for promotion-service, sent in a lane of its own. */
     const val PROMOTION_BILL_SETTLED = "PROMOTION_BILL_SETTLED"
 
@@ -66,6 +74,29 @@ class Outbox(
     /** Call after the wallet changed and was flushed (its version is the new one). */
     fun walletChanged(w: Wallet) =
         add(EventType.WALLET_CHANGED, mapOf("shopId" to w.shopId, "balance" to w.balance, "walletUsd" to w.walletUsd, "version" to w.version))
+
+    /** Call after the bill was flushed (its version is the new one). Times go as ISO-8601 UTC text. */
+    fun billChanged(b: Bill) = add(
+        EventType.BILL_CHANGED,
+        mapOf(
+            "shopId" to b.shopId, "id" to b.id, "billNo" to b.billNo, "kind" to b.kind.name, "status" to b.status.name, "amount" to b.amount,
+            "issuedAt" to b.issuedAt.toString(), "dueDate" to b.dueDate.toString(), "paidAt" to b.paidAt?.toString(),
+            "confirmedAt" to b.confirmedAt?.toString(), "payMethod" to b.payMethod?.name, "sourceType" to b.sourceType,
+            "sourceId" to b.sourceId, "version" to b.version,
+        ),
+    )
+
+    fun billDeleted(b: Bill) = add(EventType.BILL_DELETED, mapOf("shopId" to b.shopId, "id" to b.id, "billNo" to b.billNo))
+
+    /** Call after the deposit was flushed (its version is the new one). */
+    fun depositChanged(d: WalletDeposit) = add(
+        EventType.DEPOSIT_CHANGED,
+        mapOf(
+            "shopId" to d.shopId, "id" to d.id, "amount" to d.amount, "currency" to d.currency.name, "method" to d.method.name,
+            "collateral" to d.collateral, "status" to d.status.name, "requestedAt" to d.requestedAt.toString(),
+            "decidedAt" to d.decidedAt?.toString(), "version" to d.version,
+        ),
+    )
 
     fun audit(actor: Caller, action: String, entityType: String, entityId: Any?, shopId: Long?, detail: String? = null) =
         add(

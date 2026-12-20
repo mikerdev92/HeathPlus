@@ -43,7 +43,7 @@ class OrderCopyTests {
     @BeforeEach
     fun clean() {
         (WAREHOUSE_TABLES + FEATURE_TABLES + listOf(
-            "applied_order_effects", "notification_reads", "notification_marks", "notifications", "return_requests", "audit_log",
+            "applied_order_effects", "return_requests", "audit_log",
             "feedback", "order_events", "order_items", "orders", "staff", "shop_roles", "shops",
         )).forEach { jdbc.execute("DELETE FROM $it") }
         caches.cacheNames.forEach { caches.getCache(it)?.clear() }
@@ -125,7 +125,7 @@ class OrderCopyTests {
         // Held returns are warehouse-service's (order-service sends them there): one that still arrives here changes nothing.
         call(HttpMethod.POST, "/internal/order-effects", mapOf("eventId" to "e-2", "kind" to "HOLD_RETURNS", "at" to Instant.now(), "order" to facts,
             "lines" to mapOf("6010" to 1), "reason" to "Late"), null).andExpect { status { isOk() } }
-        assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM order_returns WHERE order_id = 601", Int::class.java))
+        assertEquals(12, jdbc.queryForObject("SELECT SUM(points) FROM score_entries WHERE shop_id = ?", Int::class.java, shop))
 
         call(HttpMethod.POST, "/internal/order-effects", mapOf("eventId" to "e-3", "kind" to "NOTIFY_USER", "at" to Instant.now(), "targetId" to buyer,
             "notice" to "ORDER_RETURNED", "params" to mapOf("orderNo" to "S601"), "linkId" to 601), null).andExpect { status { isOk() } }
