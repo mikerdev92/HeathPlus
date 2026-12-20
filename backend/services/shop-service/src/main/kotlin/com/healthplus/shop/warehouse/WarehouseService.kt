@@ -260,18 +260,13 @@ class WarehouseService(
     }
 
     /**
-     * Called by OrderService.cancel in the order's transaction. With "Manage returns" on, the order's products wait
-     * in Return processing and true is returned; otherwise false (the caller puts them back into stock at once).
+     * A canceled order, or products taken back after delivery ([lines]: order item id → quantity), of a shop that
+     * manages returns (order-service checked "Manage returns"): the products wait in Return processing.
      */
     @Transactional(propagation = Propagation.MANDATORY)
-    fun holdReturns(o: Order, reason: String?, at: Instant): Boolean = holdReturnLines(o, o.items.map { it to it.quantity }, reason, at)
-
-    /** Like [holdReturns] for some products of the order (taken back after delivery). */
-    @Transactional(propagation = Propagation.MANDATORY)
-    fun holdReturnLines(o: Order, lines: List<Pair<com.healthplus.shop.domain.OrderItem, Int>>, reason: String?, at: Instant): Boolean {
-        if (!management.findById(o.shopId).map { it.returnsManaged }.orElse(false)) return false
-        returns.saveAll(lines.map { (item, q) -> OrderReturn(o.shopId, o.id!!, o.orderNo, item.productId, item.productName, q, reason.clean(), createdAt = at) })
-        return true
+    fun holdReturnLines(o: com.healthplus.shop.order.OrderFacts, lines: Map<Long, Int>, reason: String?, at: Instant) {
+        val byId = o.items.associateBy { it.id }
+        returns.saveAll(lines.mapNotNull { (itemId, q) -> byId[itemId]?.let { item -> OrderReturn(o.shopId, o.id, o.orderNo, item.productId, item.productName, q, reason.clean(), createdAt = at) } })
     }
 
     private fun String?.clean(): String? = this?.trim()?.ifEmpty { null }

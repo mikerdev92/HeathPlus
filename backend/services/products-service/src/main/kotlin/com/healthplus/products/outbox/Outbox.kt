@@ -4,9 +4,11 @@ import com.fasterxml.jackson.databind.ObjectMapper
 import com.healthplus.kit.Caller
 import com.healthplus.products.clients.AuditRecord
 import com.healthplus.products.clients.ShopClient
+import com.healthplus.products.clients.StatisticsClient
 import com.healthplus.products.domain.OutboxEvent
 import com.healthplus.products.domain.OutboxRepository
 import com.healthplus.products.sync.ProductSync
+import com.healthplus.products.sync.ProductSyncBatch
 import org.slf4j.LoggerFactory
 import org.springframework.beans.factory.annotation.Value
 import org.springframework.scheduling.annotation.Async
@@ -26,6 +28,12 @@ object EventType {
 
     /** Products changed: their current state goes to shop-service's read copy. */
     const val PRODUCT_SYNC = "PRODUCT_SYNC"
+
+    /** The same product snapshots for statistics-service's copy. */
+    const val STATS_PRODUCT_SYNC = "STATS_PRODUCT_SYNC"
+
+    val SHOP_LANE = listOf(AUDIT, PRODUCT_SYNC)
+    val STATISTICS_LANE = listOf(STATS_PRODUCT_SYNC)
 }
 
 /** Kicks the relay once the transaction that wrote events commits, so they go out at once. */
@@ -59,14 +67,18 @@ class Outbox(
         )
 
     /** Only the ids: the relay sends each product as it is when the event goes out, and the history rows. */
-    fun productsChanged(ids: List<Long>, inventoryIds: List<Long>, priceIds: List<Long>) =
+    fun productsChanged(ids: List<Long>, inventoryIds: List<Long>, priceIds: List<Long>) {
         add(EventType.PRODUCT_SYNC, mapOf("ids" to ids, "inventory" to inventoryIds, "prices" to priceIds))
+        // statistics-service keeps no stock history.
+        if (ids.isNotEmpty() || priceIds.isNotEmpty()) add(EventType.STATS_PRODUCT_SYNC, mapOf("ids" to ids, "inventory" to emptyList<Long>(), "prices" to priceIds))
+    }
 }
 
 @Component
 class OutboxRelay(
     private val events: OutboxRepository,
     private val shop: ShopClient,
+    private val statistics: StatisticsClient,
     private val sync: ProductSync,
     private val json: ObjectMapper,
     private val tx: TransactionTemplate,
@@ -74,7 +86,8 @@ class OutboxRelay(
     @Value("\${healthplus.outbox.enabled:true}") private val enabled: Boolean,
 ) {
     private val log = LoggerFactory.getLogger(javaClass)
-    private val running = AtomicBoolean(false)
+    private val shopLane = AtomicBoolean(false)
+    private val statisticsLane = AtomicBoolean(false)
 
     @Async
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
@@ -84,12 +97,21 @@ class OutboxRelay(
     @Scheduled(fixedDelayString = "\${healthplus.outbox.interval-ms:5000}")
     fun scheduled() = relay()
 
-    /** Sends pending events in order; stops at the first failure so a later event never overtakes an earlier one. */
+    /**
+     * Sends pending events in order, one lane per destination (statistics-service being down never holds up
+     * shop-service's events); a lane stops at its first failure so a later event never overtakes an earlier one.
+     */
     fun relay() {
-        if (!enabled || !running.compareAndSet(false, true)) return
+        if (!enabled) return
+        lane(EventType.SHOP_LANE, shopLane)
+        lane(EventType.STATISTICS_LANE, statisticsLane)
+    }
+
+    private fun lane(types: List<String>, running: AtomicBoolean) {
+        if (!running.compareAndSet(false, true)) return
         try {
             while (true) {
-                val batch = tx.execute { events.findTop100BySentAtIsNullOrderByIdAsc() }.orEmpty()
+                val batch = tx.execute { events.findTop100BySentAtIsNullAndEventTypeInOrderByIdAsc(types) }.orEmpty()
                 if (batch.isEmpty()) return
                 for (e in batch) {
                     try {
@@ -118,15 +140,16 @@ class OutboxRelay(
                     e.eventId,
                 ),
             )
-            EventType.PRODUCT_SYNC -> {
+            EventType.PRODUCT_SYNC, EventType.STATS_PRODUCT_SYNC -> {
+                val to: (ProductSyncBatch) -> Unit = if (e.eventType == EventType.PRODUCT_SYNC) shop::syncProducts else statistics::syncProducts
                 fun ids(key: String) = (body[key] as List<*>?).orEmpty().map { (it as Number).toLong() }
                 val ids = ids("ids")
                 val inventory = ids("inventory")
                 val prices = ids("prices")
                 // Large transactions (a bulk approve) go in pieces; products first, so history rows find them.
-                ids.chunked(200).forEach { chunk -> tx.execute { sync.batch(chunk, emptyList(), emptyList()) }?.let { shop.syncProducts(it) } }
-                inventory.chunked(500).forEach { chunk -> tx.execute { sync.batch(emptyList(), chunk, emptyList()) }?.let { shop.syncProducts(it) } }
-                prices.chunked(500).forEach { chunk -> tx.execute { sync.batch(emptyList(), emptyList(), chunk) }?.let { shop.syncProducts(it) } }
+                ids.chunked(200).forEach { chunk -> tx.execute { sync.batch(chunk, emptyList(), emptyList()) }?.let(to) }
+                inventory.chunked(500).forEach { chunk -> tx.execute { sync.batch(emptyList(), chunk, emptyList()) }?.let(to) }
+                prices.chunked(500).forEach { chunk -> tx.execute { sync.batch(emptyList(), emptyList(), chunk) }?.let(to) }
             }
         }
     }

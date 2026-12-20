@@ -70,13 +70,13 @@ spring:
           filters:
             - name: CircuitBreaker
               args: { name: staff, fallbackUri: "forward:/fallback" }
-        # Before the products route: the store-style preview of a listing stays with shop-service.
-        - id: shop-preview
-          uri: ${SHOP_SERVICE_URL:http://localhost:8084}
+        # Before the products route: the store-style preview of a listing is store-service's.
+        - id: store-preview
+          uri: ${STORE_SERVICE_URL:http://localhost:8089}
           predicates: ["Path=/api/shop/listings/*/preview"]
           filters:
             - name: CircuitBreaker
-              args: { name: shop, fallbackUri: "forward:/fallback" }
+              args: { name: store, fallbackUri: "forward:/fallback" }
         # Before the shop route: listings, drafts and the product extras are products-service's.
         - id: products
           uri: ${PRODUCTS_SERVICE_URL:http://localhost:8087}
@@ -85,10 +85,58 @@ spring:
           filters:
             - name: CircuitBreaker
               args: { name: products, fallbackUri: "forward:/fallback" }
+        # Before the orders route: checkout (placing an order) checks the cart in store-service, which hands it on.
+        - id: store-checkout
+          uri: ${STORE_SERVICE_URL:http://localhost:8089}
+          predicates: ["Path=/api/shop/store/orders", "Method=POST"]
+          filters:
+            - name: CircuitBreaker
+              args: { name: store, fallbackUri: "forward:/fallback" }
+        # Before the shop route: orders, order processing, shipping costs, My orders and reviews are order-service's.
+        - id: orders
+          uri: ${ORDER_SERVICE_URL:http://localhost:8088}
+          predicates:
+            - "Path=/api/shop/orders,/api/shop/orders/**,/api/shop/deliveries,/api/shop/feedback,/api/shop/order-processing/**,/api/shop/shipping-costs,/api/shop/shipping-costs/**,/api/shop/store/orders,/api/shop/store/orders/**,/api/admin/orders,/api/admin/orders/**,/api/admin/reviews,/api/admin/reviews/**"
+          filters:
+            - name: CircuitBreaker
+              args: { name: orders, fallbackUri: "forward:/fallback" }
+        # Before the store route: questions on a product stay with the shop's Q&A in shop-service.
+        - id: shop-questions
+          uri: ${SHOP_SERVICE_URL:http://localhost:8084}
+          predicates: ["Path=/api/shop/store/products/*/questions"]
+          filters:
+            - name: CircuitBreaker
+              args: { name: shop, fallbackUri: "forward:/fallback" }
+        # After the orders route (My orders) and before the shop route: the rest of the store is store-service's.
+        - id: store
+          uri: ${STORE_SERVICE_URL:http://localhost:8089}
+          predicates: ["Path=/api/shop/store,/api/shop/store/**"]
+          filters:
+            - name: CircuitBreaker
+              args: { name: store, fallbackUri: "forward:/fallback" }
+        # Before the shop route: Analyze, the Home charts, the Sales report download and the admin dashboard are
+        # statistics-service's.
+        - id: statistics
+          uri: ${STATISTICS_SERVICE_URL:http://localhost:8090}
+          predicates:
+            - "Path=/api/shop/stats,/api/shop/stats/**,/api/shop/sales-report/**,/api/shop/dashboard/orders,/api/shop/dashboard/sales,/api/admin/dashboard,/api/admin/dashboard/**,/api/admin/stats/**"
+          filters:
+            - name: CircuitBreaker
+              args: { name: statistics, fallbackUri: "forward:/fallback" }
+          metadata:
+            response-timeout: 30000
+        # Before the shop route: platform settings, the FAQ and the audit trail are admin-service's.
+        - id: admin
+          uri: ${ADMIN_SERVICE_URL:http://localhost:8091}
+          predicates:
+            - "Path=/api/shop/config,/api/shop/faq,/api/admin/settings,/api/admin/settings/**,/api/admin/faq,/api/admin/faq/**,/api/admin/audit,/api/admin/audit/**"
+          filters:
+            - name: CircuitBreaker
+              args: { name: admin, fallbackUri: "forward:/fallback" }
         - id: shop
           uri: ${SHOP_SERVICE_URL:http://localhost:8084}
           predicates:
-            - "Path=/api/shop/**,/api/admin/dashboard/**,/api/admin/locations/**,/api/admin/stats/**,/api/admin/notifications/**,/api/admin/shops/**,/api/admin/orders/**,/api/admin/reviews/**,/api/admin/messages/**,/api/admin/questions/**,/api/admin/changes/**,/api/admin/threads/**,/api/admin/audit/**,/api/admin/settings/**,/api/admin/ads/**,/api/admin/classification-products/**,/api/admin/preferentials/**,/api/admin/media/**,/api/admin/faq/**"
+            - "Path=/api/shop/**,/api/admin/locations/**,/api/admin/notifications/**,/api/admin/shops/**,/api/admin/messages/**,/api/admin/questions/**,/api/admin/changes/**,/api/admin/threads/**,/api/admin/ads/**,/api/admin/classification-products/**,/api/admin/preferentials/**,/api/admin/media/**"
           filters:
             - name: CircuitBreaker
               args: { name: shop, fallbackUri: "forward:/fallback" }
@@ -109,6 +157,12 @@ resilience4j:
         timeout-duration: 5s
     instances:
       shop:
+        timeout-duration: 30s
+      # Checkout waits for order-service to make the orders and take the stock.
+      store:
+        timeout-duration: 15s
+      # The admin dashboard adds up every order of the period.
+      statistics:
         timeout-duration: 30s
 
 healthplus:

@@ -6,7 +6,6 @@ import com.healthplus.common.error.ApiException
 import com.healthplus.shop.domain.MessageReview
 import com.healthplus.shop.domain.ShopRepository
 import com.healthplus.shop.notify.Notifier
-import com.healthplus.shop.order.OrderView
 import com.healthplus.shop.product.BulkResult
 import com.healthplus.shop.product.ProductView
 import com.healthplus.shop.support.Auditor
@@ -93,7 +92,6 @@ data class AdminChangeView(
 ) : Serializable
 
 fun ProductView.queued(r: ShopChangeRequest) = copy(review = r.review, pendingKind = r.kind.name, pendingSummary = r.summary)
-fun OrderView.queued(r: ShopChangeRequest) = copy(review = r.review, pendingKind = r.kind.name, pendingSummary = r.summary)
 
 /**
  * Shop live writes: the shop submits, Administration Department decides, then the original action runs.

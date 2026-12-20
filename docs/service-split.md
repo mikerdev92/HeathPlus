@@ -32,11 +32,11 @@ working: the gateway sends the moved paths to the new service and shop-service g
 | 1 | finance-service | 8085 | Wallets, bills, deposits | **Done** |
 | 2 | staff-service | 8086 | Staff, roles, permissions, memberships, the shop access check | **Done** |
 | 3 | products-service | 8087 | Listings, drafts and submissions, options, pictures on listings, stock and price history, trash classes, minimum prices, photography, duplicates | **Done** |
-| 4 | order-service | 8088 | Orders, processing, deliveries, returns, shipping costs, feedback | Next |
-| 5 | store-service | 8089 | The buyer side: cart, favourites, addresses, store pages | |
-| 6 | statistics-service | 8090 | Statistics and analysis, fed by product and order events | |
-| 7 | admin-service | 8091 | Moderation, change requests, audit log, platform settings, FAQ and site content, threads | |
-| 8 | media, promotion, warehouse/consignment, notification services | 8092–8095 | Files and pictures; ads and paid services; stock receipts and consignment; notifications | |
+| 4 | order-service | 8088 | Orders, processing, deliveries, returns, shipping costs, feedback | **Done** |
+| 5 | store-service | 8089 | The buyer side: cart, favourites, addresses, store pages | **Done** |
+| 6 | statistics-service | 8090 | Analyze, the Home charts, the Sales report download, the admin dashboard | **Done** |
+| 7 | admin-service | 8091 | Platform settings, the FAQ, the audit trail | **Done** |
+| 8 | media, promotion, warehouse/consignment, notification services | 8092–8095 | Files and pictures (and their moderation); ads, classification products and preferentials (and their moderation); stock receipts, consignment and the change requests; notifications, the Suggestion Box and product questions | Next |
 | 9 | shops-service (renamed from shop-service) | 8084 | What is left: shops, their settings and dashboard | |
 
 Product and order are the most tied together (placing an order reserves stock; the statistics read both), so they
@@ -98,3 +98,103 @@ come after the services that have fewer connections.
   `infra/oracle/move-products-data.sql` (ids are kept). shop-service keeps its product tables as the read copy; its
   `trash_classes`, `min_price_requests` and `photo_requests` are no longer used. V27 drops the pictures' foreign key
   to media, since products-service now decides which pictures a product has.
+
+## Step 4: order-service (done)
+
+- **Owns:** `orders`, `order_items`, `order_events`, `order_refunds`, `return_requests`, `feedback` (reviews),
+  `outbox_events`.
+- **Public:** the shop's `/api/shop/orders/**`, `/deliveries`, `/feedback`, `/order-processing/**`,
+  `/shipping-costs/**`; the buyer's My orders `/api/shop/store/orders/**` (list, detail, pay, cancel, confirm receipt,
+  review, return requests); admin `/api/admin/orders/**` and `/api/admin/reviews/**`.
+- **Checkout stays in shop-service** (`POST /api/shop/store/orders`, routed there before the order-service route): it
+  checks the cart, prices, promotions and addresses, then hands the orders to `POST /internal/orders/place`.
+- **Internal:** placing orders, a buyer's order counts, and applying an approved order change from the change queue
+  (shop-service's ChangeApplier forwards every `ORDER_*` kind to `POST /internal/changes/apply`).
+- **Read copy in shop-service:** statistics, Home, History, the store's "me" counts, consignment and returns still read
+  orders in shop-service's tables. Every order change writes an `ORDER_SYNC` outbox event in the same transaction
+  (orders with items and history, reviews, refunds, return requests), sent to `POST /internal/orders/sync`; an older
+  version never overwrites a newer one. Audit entries are written after it, so the notification rules read the order as
+  it now is.
+- **Order effects:** what an order change means for the rest of the shop is an `ORDER_EFFECT` outbox event sent to
+  `POST /internal/order-effects` and applied once per event id (`applied_order_effects`): score entries, consignment
+  sales, refunds and returns, products held for return processing, and notifications to the buyer or the shop.
+- **Calls** shop-service (shop facts and names, order settings: packing, managed returns, delivery companies and
+  regions; the change queue; audit), staff-service (deliverers, staff names) and products-service (stock moves, undone
+  if order-service's transaction fails; whether a product is still listed when putting stock back).
+- **Existing database:** run `infra/oracle/add-orders-schema.sql`, start order-service once, then
+  `infra/oracle/move-orders-data.sql` (ids are kept). shop-service keeps its order tables as the read copy; V28 drops
+  their foreign keys to products and adds `applied_order_effects`.
+- **Buyer cancel and confirm receipt** go through the same change gate as the shop's own order changes (as before the
+  split): when the gate is on for that change they wait for approval.
+
+
+## Step 5: store-service (done)
+
+- **Owns:** `buyer_addresses`, `buyer_cart_items`, `buyer_favorites` (no foreign keys to products: a cart line whose
+  product is gone is left out), `outbox_events`.
+- **Public:** `/api/shop/store/**` (me, products and product pages, cart, addresses, locations, favourites, quote,
+  checkout `POST /store/orders`) and the shop's listing preview `/api/shop/listings/{id}/preview`. My orders
+  (`/store/orders/**` other than placing) are order-service's; questions on a product
+  (`/store/products/{id}/questions`) stay with the shop's Q&A in shop-service. Gateway order: preview before products,
+  checkout before orders, questions before the store route, store before shop.
+- **Reads, no copies:** the catalogue from products-service (`GET /internal/store/products` with the open shops' ids,
+  `GET /internal/store/products/details`), shops from shop-service (`/internal/shops/open-ids`, `/states`,
+  `/owned-by`), ratings and the latest reviews from order-service (`/internal/reviews/ratings`, `/latest`), the My
+  orders counts from order-service, staff roles from staff-service and consignor roles from shop-service
+  (`/internal/consignors/memberships`). Ratings, reviews, counts and roles are left out when their service is down;
+  products and shops are needed (503).
+- **Checkout** checks the lines (sellable, open shop, not the buyer's own shop, stock, minimum count) and hands them to
+  order-service's `POST /internal/orders/place`, which takes the stock all or nothing; the ordered lines then leave the
+  cart.
+- **Read copy in shop-service:** `buyer_addresses`, which the admin statistics count by city. Every address change
+  writes an `ADDRESSES` outbox event; the relay sends all of that shopper's addresses to `POST /internal/addresses/sync`.
+- **Existing database:** run `infra/oracle/add-store-schema.sql`, start store-service once, then
+  `infra/oracle/move-store-data.sql` (ids are kept). shop-service's cart and favourites tables are no longer used.
+
+## Step 6: statistics-service (done)
+
+- **Owns:** visitors (`shop_daily_visits`, `shop_hourly_visits`, `product_daily_visits`, `product_hourly_visits`), search
+  words and employees' daily work (`search_words`, `staff_daily_work`), moved from shop-service.
+- **Public:** the shop's Analyze pages and downloads (`/api/shop/stats/**`), the Sales report download
+  (`/api/shop/sales-report/export`), the Home order and sales charts (`/api/shop/dashboard/orders`, `/dashboard/sales`),
+  and the admin dashboard and per-shop figures (`/api/admin/dashboard`, `/api/admin/stats/shops`). The gateway route
+  comes before the shop route; the permissions per path are unchanged (StaffRules, checked by the gateway).
+- **Copies of its own**, written only by `/internal/{orders,products,shops,addresses}/sync` with the columns the
+  statistics read: orders with items, reviews and return requests (order-service), products and price changes
+  (products-service), shops (shop-service) and delivery addresses (store-service). A row with a version is skipped when
+  the copy has a newer one.
+- **Fed by the owners' outboxes:** order-service, products-service and store-service write a second event next to the
+  one for shop-service (`STATS_ORDER_SYNC`, `STATS_PRODUCT_SYNC`, `STATS_ADDRESSES`) and send each destination in its
+  own lane, so statistics-service being down never holds up shop-service's copies. shop-service got an outbox
+  (`outbox_events`, V29): a Hibernate listener records every shop insert, update and delete in the same transaction,
+  and the relay sends the shops as they are now (`SHOP_SYNC`).
+- **Asks live:** staff-service for deliverers and employees' names and the staff count, user-service for user counts,
+  shop-service for what waits for the Administration Department (`GET /internal/admin/pending`). The dashboard does
+  without the counts when one of them is down; shop-service's Home header asks statistics-service for today's
+  visitors (`GET /internal/visits`), 0 while it is down.
+- **Fixed on the way:** the admin dashboard read order times in the JVM's zone, so on a server east of UTC today's
+  orders counted as yesterday's for part of each day. statistics-service reads every TIMESTAMP as UTC; a test pins
+  the clock at 01:30 UTC to keep it so.
+- **Existing database:** run `infra/oracle/add-statistics-schema.sql`, start statistics-service once, then
+  `infra/oracle/move-statistics-data.sql` (copies from the owners' schemas, ids kept). shop-service's visit, search-word
+  and work tables are no longer read.
+
+## Step 7: admin-service (done)
+
+- **Owns:** `platform_settings`, `faq_items` and the audit trail (`audit_log`).
+- **Public:** `/api/admin/settings` (staff read, ADMIN change), `/api/admin/faq` (staff edit, ADMIN delete),
+  `/api/admin/audit`, and the app's `/api/shop/config` and `/api/shop/faq`. Gateway route before the shop route.
+- **Settings for the others:** `GET /internal/settings` (shop-service: maintenance, low-stock threshold, products
+  allowed to a new shop, order processing hours; kept 30 s, the last answer used while admin-service is down) and
+  `GET /internal/settings/maintenance` (staff-service, for the `X-Maintenance` header; no maintenance while it is down).
+- **Audit trail:** every service still sends its entries to shop-service (`/internal/audit`), whose notification rules
+  turn them into notifications and whose History pages read them with its copies of products and orders. shop-service
+  writes each entry to its `audit_log` and, in the same transaction, to its outbox (`ADMIN_AUDIT`), in a lane of its
+  own; admin-service writes it once per event id. Its own changes (settings, FAQ) go straight into its trail.
+- **Kept in shop-service on purpose:** the Suggestion Box threads and the product questions call each other both ways
+  and read the order copy, so they move together, with notifications. Change requests change warehouse, consignment
+  and staff data when approved, so they move with warehouse/consignment. Ads, classification products, preferentials
+  and pictures are moderated where they live (promotion and media services).
+- **Existing database:** run `infra/oracle/add-admin-schema.sql`, start admin-service once, then
+  `infra/oracle/move-admin-data.sql` (settings, FAQ with ids, and the audit trail; entries already forwarded are not
+  copied twice). shop-service's `platform_settings` and `faq_items` are no longer read.

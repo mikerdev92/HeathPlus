@@ -49,6 +49,7 @@ class HistoryTests {
     @Autowired lateinit var mvc: MockMvc
     @Autowired lateinit var json: ObjectMapper
     @Autowired lateinit var jdbc: JdbcTemplate
+    @Autowired lateinit var moves: OrderMoves
     @Autowired lateinit var caches: CacheManager
     @Autowired lateinit var products: ProductRepository
     @Autowired lateinit var orders: OrderRepository
@@ -69,7 +70,7 @@ class HistoryTests {
             "audit_log", "thread_messages", "threads", "staff", "shop_roles", "product_questions", "feedback", "order_events",
             "order_items", "orders", "price_changes", "inventory_changes", "product_variants", "products", "shop_daily_visits", "shops",
         )).forEach { jdbc.execute("DELETE FROM $it") }
-        jdbc.update("UPDATE platform_settings SET maintenance_mode = 0, maintenance_message = NULL, order_process_hours = 24")
+        FakeAdmin.reset()
         caches.cacheNames.forEach { caches.getCache(it)?.clear() }
         `when`(users.get(anyLong())).thenAnswer { UserDto(it.getArgument(0), "Zhao Lei", "19912345678", "ACTIVE", netIds[it.getArgument(0)]) }
     }
@@ -151,7 +152,7 @@ class HistoryTests {
         )
         hire("cs.wang", BuiltinRole.CUSTOMER_SERVICE)
         val o = order(shop, "H100001", vit, 2, "20.00")
-        call(HttpMethod.POST, "/api/shop/orders/$o/accept").andExpect { status { isOk() } }
+        moves.accept(o, owner)
         mvc.multipart("/api/shop/media") {
             file(MockMultipartFile("file", "pill.png", "image/png", byteArrayOf(1, 2, 3)))
             header("X-User-Id", owner); header("X-User-Roles", "USER")

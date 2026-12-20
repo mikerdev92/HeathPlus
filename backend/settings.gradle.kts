@@ -24,5 +24,9 @@ include(
     ":services:finance-service",
     ":services:staff-service",
     ":services:products-service",
+    ":services:order-service",
+    ":services:store-service",
+    ":services:statistics-service",
+    ":services:admin-service",
     ":tools:seeder",
 )

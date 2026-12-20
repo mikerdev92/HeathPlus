@@ -47,6 +47,7 @@ class StaffTests {
 
     @MockBean lateinit var shops: ShopClient
     @MockBean lateinit var users: UserClient
+    @MockBean lateinit var admin: com.healthplus.staff.clients.AdminClient
 
     private val shop = 70L
     private val owner = 4101L
@@ -70,7 +71,7 @@ class StaffTests {
             val id = it.getArgument<Long>(0)
             if (id == owner) ShopInfo(shop, owner, "Kang Pharmacy", "Gao Min", shopStatus) else ShopInfo(900 + id, id, "Other", null, "ACTIVE")
         }
-        `when`(shops.maintenance()).thenReturn(false)
+        `when`(admin.maintenance()).thenReturn(false)
     }
 
     /** A call as the gateway forwards it: identity headers, and the acting shop it resolved (null: none, e.g. /me/roles). */

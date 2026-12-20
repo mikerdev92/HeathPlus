@@ -59,3 +59,10 @@ interface ShopClient {
     @PostMapping("/internal/products/sync")
     fun syncProducts(@RequestBody batch: ProductSyncBatch)
 }
+
+/** statistics-service's internal API: its copies get the same snapshots as shop-service's. */
+@FeignClient(name = "statistics-service", url = "\${healthplus.services.statistics-service}", primary = false)
+interface StatisticsClient {
+    @PostMapping("/internal/products/sync")
+    fun syncProducts(@RequestBody batch: ProductSyncBatch)
+}

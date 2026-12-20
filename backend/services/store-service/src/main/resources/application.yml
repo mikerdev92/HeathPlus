@@ -1,0 +1,68 @@
+server:
+  port: 8089
+  shutdown: graceful
+  tomcat:
+    threads:
+      max: ${TOMCAT_MAX_THREADS:200}
+      min-spare: ${TOMCAT_MIN_SPARE_THREADS:10}
+
+spring:
+  application:
+    name: store-service
+  profiles:
+    default: dev
+  datasource:
+    # Oracle: one schema (user) per service.
+    url: jdbc:oracle:thin:@//${DB_HOST:localhost}:${DB_PORT:1521}/${DB_SERVICE:FREEPDB1}
+    username: ${DB_USER:healthplus_store}
+    password: ${DB_PASSWORD:}
+    hikari:
+      maximum-pool-size: ${DB_POOL_MAX:20}
+      minimum-idle: ${DB_POOL_MIN_IDLE:5}
+      connection-timeout: 5000
+      max-lifetime: 1800000
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: ${JPA_DDL_AUTO:none}
+    properties:
+      hibernate:
+        jdbc:
+          # TIMESTAMP columns hold UTC whatever the JVM's zone (the seeder writes UTC too).
+          time_zone: UTC
+  flyway:
+    enabled: true
+
+feign:
+  client:
+    config:
+      default:
+        connect-timeout: 2000
+        read-timeout: 5000
+
+healthplus:
+  services:
+    shop-service: ${SHOP_SERVICE_URL:http://localhost:8084}
+    statistics-service: ${STATISTICS_SERVICE_URL:http://localhost:8090}
+    staff-service: ${STAFF_SERVICE_URL:http://localhost:8086}
+    products-service: ${PRODUCTS_SERVICE_URL:http://localhost:8087}
+    order-service: ${ORDER_SERVICE_URL:http://localhost:8088}
+    user-service: ${USER_SERVICE_URL:http://localhost:8082}
+  # Address changes are written with each change and sent to shop-service's read copy afterwards; this is how often the
+  # ones that could not be sent are retried.
+  outbox:
+    enabled: true
+    interval-ms: 5000
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus,metrics
+  endpoint:
+    health:
+      probes:
+        enabled: true
+  metrics:
+    tags:
+      application: store-service

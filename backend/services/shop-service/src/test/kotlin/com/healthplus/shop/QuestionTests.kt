@@ -47,7 +47,7 @@ class QuestionTests {
             "audit_log", "thread_messages", "threads", "staff", "shop_roles", "product_questions", "feedback", "order_events",
             "order_items", "orders", "price_changes", "inventory_changes", "product_variants", "products", "shop_daily_visits", "shops",
         )).forEach { jdbc.execute("DELETE FROM $it") }
-        jdbc.update("UPDATE platform_settings SET maintenance_mode = 0, maintenance_message = NULL")
+        FakeAdmin.reset()
         caches.cacheNames.forEach { caches.getCache(it)?.clear() }
         `when`(users.get(anyLong())).thenAnswer {
             val id = it.getArgument<Long>(0)

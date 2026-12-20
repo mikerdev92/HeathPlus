@@ -285,7 +285,7 @@ class OutboxEvent(
 )
 
 interface OutboxRepository : JpaRepository<OutboxEvent, Long> {
-    fun findTop100BySentAtIsNullOrderByIdAsc(): List<OutboxEvent>
+    fun findTop100BySentAtIsNullAndEventTypeInOrderByIdAsc(types: Collection<String>): List<OutboxEvent>
 }
 
 /** Days a listing in Trash under "Other" is kept, per shop (no row = [DEFAULT_DAYS]). */

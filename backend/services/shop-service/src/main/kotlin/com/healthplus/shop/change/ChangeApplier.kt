@@ -6,17 +6,6 @@ import com.healthplus.shop.consign.ConsignmentService
 import com.healthplus.shop.consign.ConsignorBody
 import com.healthplus.shop.consign.ConsignorStatusBody
 import com.healthplus.shop.domain.ConsignRequestKind
-import com.healthplus.shop.order.CancelRequest
-import com.healthplus.shop.order.DeliveryFeeRequest
-import com.healthplus.shop.order.DeliveryInfoRequest
-import com.healthplus.shop.order.DeliveryTimeRequest
-import com.healthplus.shop.order.IdsRequest
-import com.healthplus.shop.order.OrderEditRequest
-import com.healthplus.shop.order.OrderProcessingService
-import com.healthplus.shop.order.OrderService
-import com.healthplus.shop.order.ProductsEditRequest
-import com.healthplus.shop.order.RejectReturnRequest
-import com.healthplus.shop.order.ReturnRequest
 import com.healthplus.shop.settings.DeliverySettingsBody
 import com.healthplus.shop.settings.RegionServiceBody
 import com.healthplus.shop.settings.ShopSettingsService
@@ -31,8 +20,7 @@ import org.springframework.stereotype.Component
 class ChangeApplier(
     private val json: ObjectMapper,
     @Lazy private val catalog: com.healthplus.shop.catalog.ProductCatalog,
-    @Lazy private val orders: OrderService,
-    @Lazy private val processing: OrderProcessingService,
+    @Lazy private val orders: com.healthplus.shop.order.OrderLink,
     @Lazy private val settings: ShopSettingsService,
     @Lazy private val staff: com.healthplus.shop.staff.StaffDirectory,
     @Lazy private val warehouse: WarehouseService,
@@ -50,28 +38,15 @@ class ChangeApplier(
                 catalog.applyChange(com.healthplus.shop.catalog.ApplyProductChange(
                     shopId, row.kind.name, id, row.payload?.let { json.readTree(it) }, caller.userId, caller.rolesHeader,
                 ))
-            ChangeKind.ORDER_ACCEPT -> orders.accept(caller, shopId, id!!, true)
-            ChangeKind.ORDER_AWAIT_SERVICE -> orders.awaitService(caller, shopId, id!!, true)
-            ChangeKind.ORDER_ARRIVED -> orders.arrive(caller, shopId, id!!, true)
-            ChangeKind.ORDER_CANCEL -> orders.cancel(caller, shopId, id!!, body<CancelRequest>(row).reason, true)
-            ChangeKind.ORDER_EDIT -> orders.edit(caller, shopId, id!!, body(row), true)
-            ChangeKind.ORDER_DELIVERY_INFO -> orders.editDelivery(caller, shopId, id!!, body(row), true)
-            ChangeKind.ORDER_PRODUCTS -> orders.editProducts(caller, shopId, id!!, body(row), true)
-            ChangeKind.ORDER_DELIVERY_TIME -> orders.editDeliveryTime(caller, shopId, id!!, body<DeliveryTimeRequest>(row).at!!, true)
-            ChangeKind.ORDER_DELIVERY_FEES -> body<DeliveryFeeRequest>(row).let { orders.editDeliveryFees(caller, shopId, it.ids, it.fee!!, true) }
-            ChangeKind.ORDER_DELIVERER -> orders.setDeliverer(caller, shopId, id!!, body<DelivererBody>(row).delivererId, true)
-            ChangeKind.ORDER_PRINT -> {
-                val tree = json.readTree(row.payload ?: "{}")
-                val ids = tree.path("ids").map { it.asLong() }
-                if (tree.has("printed")) processing.setPrintStatus(caller, shopId, ids, tree.get("printed").asBoolean(), true)
-                else processing.markPrinted(caller, shopId, ids, true)
-            }
-            ChangeKind.ORDER_PACK -> processing.pack(caller, shopId, id!!, true)
-            ChangeKind.ORDER_UNPACK -> processing.unpack(caller, shopId, id!!, true)
-            ChangeKind.ORDER_SHIP -> processing.shipTogether(caller, shopId, body<IdsRequest>(row).ids, true)
-            ChangeKind.ORDER_LEAVE_SHIPMENT -> processing.leaveShipment(caller, shopId, id!!, true)
-            ChangeKind.ORDER_RETURN -> processing.returnItems(caller, shopId, id!!, body(row), true)
-            ChangeKind.ORDER_REJECT_RETURN -> processing.rejectReturn(caller, shopId, id!!, body(row), true)
+            // Orders live in order-service: it runs the approved change.
+            ChangeKind.ORDER_ACCEPT, ChangeKind.ORDER_AWAIT_SERVICE, ChangeKind.ORDER_ARRIVED, ChangeKind.ORDER_CANCEL,
+            ChangeKind.ORDER_EDIT, ChangeKind.ORDER_DELIVERY_INFO, ChangeKind.ORDER_PRODUCTS, ChangeKind.ORDER_DELIVERY_TIME,
+            ChangeKind.ORDER_DELIVERY_FEES, ChangeKind.ORDER_DELIVERER, ChangeKind.ORDER_PRINT, ChangeKind.ORDER_PACK,
+            ChangeKind.ORDER_UNPACK, ChangeKind.ORDER_SHIP, ChangeKind.ORDER_LEAVE_SHIPMENT, ChangeKind.ORDER_RETURN,
+            ChangeKind.ORDER_REJECT_RETURN ->
+                orders.applyChange(com.healthplus.shop.order.ApplyOrderChange(
+                    shopId, row.kind.name, id, row.payload?.let { json.readTree(it) }, caller.userId, caller.rolesHeader,
+                ))
             ChangeKind.DELIVERY_SETTINGS -> settings.saveDelivery(caller, shopId, body(row), true)
             ChangeKind.REGION_SAVE -> settings.saveRegion(caller, shopId, id, body(row), true)
             ChangeKind.REGION_DELETE -> settings.deleteRegion(caller, shopId, id!!, true)
@@ -100,5 +75,4 @@ class ChangeApplier(
     private fun kindOf(row: ShopChangeRequest): ConsignRequestKind =
         json.readTree(row.payload ?: "{}").path("kind").asText("INVENTORY").let { ConsignRequestKind.valueOf(it) }
 
-    private data class DelivererBody(val delivererId: Long? = null)
 }

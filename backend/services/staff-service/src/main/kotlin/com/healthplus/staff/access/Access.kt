@@ -80,7 +80,7 @@ class StaffMemberships(
 
 /** Shops, from shop-service (cached briefly: names and statuses change rarely, and changes evict). */
 @Service
-class ShopLookup(private val shops: ShopClient) {
+class ShopLookup(private val shops: ShopClient, private val admin: com.healthplus.staff.clients.AdminClient) {
     @Cacheable(cacheNames = [CACHE], key = "#id", unless = "#result == null")
     fun find(id: Long): ShopInfo? = try {
         shops.shop(id)
@@ -94,8 +94,9 @@ class ShopLookup(private val shops: ShopClient) {
     @Cacheable(cacheNames = [OWNED], key = "#userId")
     fun owned(userId: Long): ShopInfo = call { shops.owned(userId) }
 
+    /** From admin-service; while it cannot answer, the platform counts as not in maintenance. */
     fun maintenance(): Boolean = try {
-        shops.maintenance()
+        admin.maintenance()
     } catch (e: Exception) {
         false
     }

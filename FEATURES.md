@@ -22,10 +22,14 @@ Spring Boot 2.6.7 (Java 17 + Kotlin), Oracle, Redis, Azure Blob Storage, Azure S
 | auth-service | 8081 | Sign-in, registration, tokens, passwords, website access |
 | user-service | 8082 | Profiles, admin user management, issued CIDs |
 | notice-service | 8083 | App notices |
-| shop-service | 8084 | Shops, store, orders, products, statistics, admin moderation (being split up: [docs/service-split.md](docs/service-split.md)) |
+| shop-service | 8084 | Shops, admin moderation (being split up: [docs/service-split.md](docs/service-split.md)) |
 | finance-service | 8085 | Shop wallets, bills, deposits |
 | staff-service | 8086 | Employees, deliverers, roles and permissions; decides which shop a call acts on |
 | products-service | 8087 | Listings, drafts, options, stock and price history, product extras |
+| order-service | 8088 | Orders, processing, deliveries, shipping costs, My orders, returns, reviews |
+| store-service | 8089 | Store pages, cart, favourites, addresses, checkout, listing preview |
+| statistics-service | 8090 | Analyze, Home charts, Sales report download, admin dashboard |
+| admin-service | 8091 | Platform settings, FAQ, audit trail |
 
 ### 1.1 Platform-wide
 
@@ -41,7 +45,7 @@ Spring Boot 2.6.7 (Java 17 + Kotlin), Oracle, Redis, Azure Blob Storage, Azure S
 - **Resilience**: OpenFeign + Resilience4j circuit breakers, with gateway fallbacks.
 - **Async events** via Azure Service Bus (`shop-events` topic) for notifications and audit entries.
 - **Shop access checked once in the gateway**: it asks staff-service which shop each `/api/shop` call acts on and what the caller's role allows, and passes the answer to every service as trusted headers.
-- **Transactional outbox** between services (finance-service, staff-service and products-service → shop-service): events are saved with the change and sent until accepted; each is safe to apply twice.
+- **Transactional outbox** between services (finance-service, staff-service, products-service, order-service and store-service → shop-service; order-, products-, store- and shop-service → statistics-service, each destination in its own lane): events are saved with the change and sent until accepted; each is safe to apply twice.
 - **Idempotent internal calls**: a request id or ref per call, so a retry never charges or pays twice; a call made inside a failed change is undone.
 - **OpenAPI / Swagger UI** per service (dev profile only), exported to [docs/openapi](docs/openapi).
 - **Three environments**: dev, staging, prod (Spring profiles).
@@ -83,7 +87,7 @@ Spring Boot 2.6.7 (Java 17 + Kotlin), Oracle, Redis, Azure Blob Storage, Azure S
 ### 1.6 shop-service
 
 #### Shop (owner side, `/api/shop`)
-- **Shop config and profile** (`me`), **dashboard**: order status and sales charts by range.
+- **Shop config and profile** (`me`, the Home header; its visitors come from statistics-service). The Home charts are statistics-service's (1.12).
 - **Shop operations**: shops with overdue orders are stopped automatically (every 5 min), and the shop can **return to operations** once no order is overdue.
 - **Product Q&A**: answer questions and set their status (Accepted / Discussing / Resolved). The buyer is notified.
 - **Approved listings**: edit, price, inventory, trash/restore, delete, inventory and price history, featured flag, customer hints (≤5), reset to the version before the last edit, preview.
@@ -129,11 +133,11 @@ Spring Boot 2.6.7 (Java 17 + Kotlin), Oracle, Redis, Azure Blob Storage, Azure S
 
 #### Settings, site and history
 - **Management information** (e.g. manage returns, packing required), **About** page and **Team** members (ordered, ≤30).
-- **FAQ** (read), **score history**.
+- **Score history** (the FAQ is admin-service's, 1.13).
 - **History** in 15 types: account, company, product, inventory, order item, shipping, deliverer, review, comment, file, consignor, classification, financial, discount, waste.
 
-#### Statistics (Analyze)
-- Sale status, credit, visitors (wired/mobile), earnings, earning days, orders, clients, deliveries, employees, search words, products (with per-product history/orders), monthly, inventory levels (OUT/LOW/SLOW/OK, days of cover), price comparison with other shops. Cached per shop and arguments.
+#### Statistics (moved to statistics-service, see 1.12)
+- Sends every shop change to statistics-service through its outbox (a Hibernate listener records it in the same transaction), and tells it what waits for review.
 
 #### Suggestion Box
 - Conversation threads by channel (Users, Administration Department, Petition box), messages with before/after paging, and the products a customer ordered.
@@ -152,13 +156,52 @@ Spring Boot 2.6.7 (Java 17 + Kotlin), Oracle, Redis, Azure Blob Storage, Azure S
 - Audiences USER / SHOP (app) and STAFF (admin). Unread count, mark read (single, list, all up to an id). Deleted after 90 days.
 
 #### Admin API (`/api/admin`)
-- Dashboard (whole platform or one shop) and per-shop statistics with totals.
+- Dashboard and per-shop statistics: statistics-service (1.12).
 - Shops: edit, suspend/close/reactivate with a reason, see stopped shops, warehouse view.
 - Listings and submissions moderation (single and bulk), products, orders, reviews.
 - Message approval queue and threads.
-- Audit log, permission catalogue, **platform settings** (default language, maintenance mode and message, low-stock threshold, products permitted, order processing hours).
-- Queues: ads, classification products, preferentials, min-price requests, photography requests, FAQ CRUD.
+- Permission catalogue. The audit log and platform settings are admin-service's (1.13).
+- Queues: ads, classification products, preferentials, min-price requests, photography requests.
 - Staff notifications.
+
+### 1.13 admin-service
+
+Own Oracle schema (`healthplus_admin`); split out of shop-service after statistics.
+
+- **Platform settings**: default language, maintenance mode and message, low-stock threshold, products allowed to a new shop, order processing hours (1–720). Staff read them, only ADMIN changes them; every service reads them (shop-service keeps them 30 s and uses the last answer while admin-service is down).
+- **App start-up configuration** (`/api/shop/config`) and the **help centre FAQ** (`/api/shop/faq`); staff add and edit questions, only ADMIN deletes.
+- **Audit trail** of every service, searchable by actor, action, entity, shop and time; shop-service forwards each entry through its outbox and it is written once.
+
+### 1.12 statistics-service
+
+Own Oracle schema (`healthplus_statistics`); split out of shop-service after the store.
+
+- **Analyze** (`/api/shop/stats/**`): sale status, credit, visitors (wired/mobile), earnings, earning days, orders, clients, deliveries, employees, search words, products (with per-product history/orders), monthly, inventory levels (OUT/LOW/SLOW/OK, days of cover), price comparison with other shops, and their CSV downloads; the **Sales report** download. Cached per shop and arguments (60 s).
+- **Home charts**: order status (submitted / completed / canceled, delivery fees, unpaid and free deliveries) and sales by range.
+- **Admin dashboard** (whole platform or one shop, with place, product, kind, order, delivery and user-type filters; KPIs, period comparison, charts) and **per-shop statistics** with totals.
+- Keeps **its own copies** of orders, products, shops, reviews, return requests and addresses, fed by the owners' outboxes; owns visitors, search words and employees' daily work.
+- Reads every time as UTC, so "today" is right in any zone on any server.
+
+### 1.11 store-service
+
+Own Oracle schema (`healthplus_store`); split out of shop-service after orders.
+
+- **Store pages** for every app user: products on sale in open shops (search, kind, shop, sort), product page with options, pictures, hints, rating and the latest reviews; the shop's preview of its own listing.
+- **Cart** (options, stock, own-shop and minimum-count checks), **favourites**, **delivery addresses** (one default, location picker).
+- **Checkout**: quote per shop with delivery fees, then the orders are handed to order-service, which takes the stock all or nothing.
+- **Me**: whether the user owns a shop, cart / favourite / address counts, My orders counts, staff and consignor roles.
+- Keeps **shop-service's read copy** of addresses current (admin statistics by city).
+
+### 1.10 order-service
+
+Own Oracle schema (`healthplus_orders`); split out of shop-service after products.
+
+- **Shop orders**: tabs with counts, search and filters, details with history, accept, cancel (with reason), deliverer, delivery time and info, delivery fee, items, start delivery, complete; bulk actions; CSV export.
+- **Order processing**: print and print status, packing, consolidated shipments, returns and refunds; shipping costs per company and region.
+- **My orders** (buyer): list and counts, details, pay, cancel, confirm receipt, review, return requests (and withdrawing them).
+- **Reviews**: the shop's feedback page; admin moderation (approve, reject, in bulk).
+- Order changes wait in the change queue when the shop's gate is on; approved ones are applied here.
+- Keeps **shop-service's read copy** of orders current through the outbox, and sends it each change's effects (score, consignment, held returns, notifications), applied once.
 
 ### 1.9 products-service
 
@@ -308,8 +351,8 @@ Kotlin, Android Views built in code (no Compose), AppCompat/Material, Hilt, Room
 - **Seeder** ([backend/tools/seeder](backend/tools/seeder)): about 180,000 linked test rows with a real product catalogue and images (`scripts/seed.ps1`).
 - **Scripts**: start/stop backend (all six services), seed (fills the finance schema too), load test, OpenAPI export (PowerShell).
 - **Load tests** with k6 ([load/](load)); capacity notes in [docs/performance.md](docs/performance.md).
-- **Database migrations**: Flyway per service (shop-service V1–V27, finance-service V1, staff-service V1, products-service V1); `infra/oracle/move-finance-data.sql`, `move-staff-data.sql` and `move-products-data.sql` copy existing data to the new services once.
-- **Tests**: auth-service, user-service, shop-service, finance-service, staff-service and products-service unit/integration tests (incl. the StaffRules coverage check).
+- **Database migrations**: Flyway per service (shop-service V1–V29, finance-service V1, staff-service V1, products-service V1, order-service V1, store-service V1, statistics-service V1, admin-service V1–V2); `infra/oracle/move-finance-data.sql`, `move-staff-data.sql`, `move-products-data.sql`, `move-orders-data.sql` and `move-store-data.sql` copy existing data to the new services once.
+- **Tests**: auth-service, user-service, shop-service, finance-service, staff-service, products-service, order-service, store-service, statistics-service and admin-service unit/integration tests (incl. the StaffRules coverage check).
 
 ---
 

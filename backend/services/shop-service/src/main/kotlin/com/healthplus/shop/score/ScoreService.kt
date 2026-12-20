@@ -47,7 +47,7 @@ class ScoreService(private val entries: ScoreEntryRepository, private val querie
 
     /** Called inside the order's transaction (arrive / cancel). */
     @Transactional(propagation = Propagation.MANDATORY)
-    fun record(o: Order, reason: ScoreReason, at: Instant) {
+    fun record(o: com.healthplus.shop.order.OrderFacts, reason: ScoreReason, at: Instant) {
         val amount = o.salesPrice
         val tenth = amount.divide(BigDecimal.TEN, 0, RoundingMode.HALF_UP).toInt().coerceAtLeast(1)
         val change = when (reason) {

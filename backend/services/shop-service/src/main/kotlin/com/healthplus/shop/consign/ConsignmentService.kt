@@ -370,7 +370,7 @@ class ConsignmentService(
 
     /** A completed order: each consigned product sold adds a SALE (sale − the consignor's commission is theirs). */
     @Transactional(propagation = Propagation.MANDATORY)
-    fun recordSales(o: Order, at: Instant) = consignedItems(o).forEach { (item, c) ->
+    fun recordSales(o: com.healthplus.shop.order.OrderFacts, at: Instant) = consignedItems(o).forEach { (item, c) ->
         val amount = item.unitPrice.multiply(BigDecimal(item.quantity)).setScale(2, RoundingMode.HALF_UP)
         val commission = amount.multiply(c.commissionRate).divide(HUNDRED, 2, RoundingMode.HALF_UP)
         entries.save(ConsignEntry(o.shopId, c.id!!, ConsignEntryKind.SALE, o.orderNo, item.productId, item.productName, item.quantity, amount, commission, amount - commission, null, at))
@@ -378,7 +378,7 @@ class ConsignmentService(
 
     /** A canceled order: listed under the consignor's refunds; nothing was owed for it yet. */
     @Transactional(propagation = Propagation.MANDATORY)
-    fun recordRefunds(o: Order, at: Instant) = consignedItems(o).forEach { (item, c) ->
+    fun recordRefunds(o: com.healthplus.shop.order.OrderFacts, at: Instant) = consignedItems(o).forEach { (item, c) ->
         val amount = item.unitPrice.multiply(BigDecimal(item.quantity)).setScale(2, RoundingMode.HALF_UP)
         entries.save(ConsignEntry(o.shopId, c.id!!, ConsignEntryKind.REFUND, o.orderNo, item.productId, item.productName, item.quantity, amount, BigDecimal.ZERO, BigDecimal.ZERO, null, at))
     }
@@ -388,7 +388,7 @@ class ConsignmentService(
      * had owed the consignor (amount less the shop's commission).
      */
     @Transactional(propagation = Propagation.MANDATORY)
-    fun recordReturn(o: Order, lines: Map<Long, Int>, at: Instant) = consignedItems(o).forEach { (item, c) ->
+    fun recordReturn(o: com.healthplus.shop.order.OrderFacts, lines: Map<Long, Int>, at: Instant) = consignedItems(o).forEach { (item, c) ->
         val q = lines[item.id] ?: return@forEach
         val amount = item.unitPrice.multiply(BigDecimal(q)).setScale(2, RoundingMode.HALF_UP)
         val commission = amount.multiply(c.commissionRate).divide(HUNDRED, 2, RoundingMode.HALF_UP)
@@ -396,7 +396,7 @@ class ConsignmentService(
             commission.negate(), (amount - commission).negate(), null, at))
     }
 
-    private fun consignedItems(o: Order): List<Pair<com.healthplus.shop.domain.OrderItem, Consignor>> {
+    private fun consignedItems(o: com.healthplus.shop.order.OrderFacts): List<Pair<com.healthplus.shop.order.EffectItem, Consignor>> {
         val ids = o.items.mapNotNull { it.productId }.distinct()
         if (ids.isEmpty()) return emptyList()
         val owner = products.findAllById(ids).filter { it.consignorId != null }.associate { it.id to it.consignorId!! }

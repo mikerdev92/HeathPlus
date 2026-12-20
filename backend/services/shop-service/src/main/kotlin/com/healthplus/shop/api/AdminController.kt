@@ -4,12 +4,6 @@ import com.healthplus.shop.people.ShopPeople
 import com.healthplus.shop.people.UserShopLink
 import com.healthplus.common.api.ApiResponse
 import com.healthplus.common.api.PageResult
-import com.healthplus.shop.admin.AuditQueryService
-import com.healthplus.shop.admin.AuditView
-import com.healthplus.shop.admin.PlatformDashboardService
-import com.healthplus.shop.admin.PlatformDashboardView
-import com.healthplus.shop.admin.ShopStatsSort
-import com.healthplus.shop.admin.ShopStatsPage
 import com.healthplus.shop.admin.ShopAdminService
 import com.healthplus.shop.admin.ShopAdminView
 import com.healthplus.shop.admin.ShopStatusRequest
@@ -27,15 +21,6 @@ import com.healthplus.shop.domain.ReviewStatus
 import com.healthplus.shop.domain.ShopStatus
 import com.healthplus.shop.domain.ThreadChannel
 import com.healthplus.shop.domain.ThreadStatus
-import com.healthplus.shop.feedback.FeedbackPageView
-import com.healthplus.shop.feedback.FeedbackQuery
-import com.healthplus.shop.feedback.FeedbackService
-import com.healthplus.shop.feedback.FeedbackView
-import com.healthplus.shop.order.OrderPageView
-import com.healthplus.shop.order.OrderQuery
-import com.healthplus.shop.order.OrderService
-import com.healthplus.shop.order.OrderSort
-import com.healthplus.shop.order.OrderView
 import com.healthplus.shop.product.BulkReasonRequest
 import com.healthplus.shop.product.BulkResult
 import com.healthplus.shop.product.ProductView
@@ -80,15 +65,10 @@ private const val TZ = "Asia/Shanghai"
 @Validated
 @Tag(name = "Commerce (admin)", description = "Admin panel: dashboard, shops, moderation, orders, Suggestion Box, audit")
 class AdminController(
-    private val dashboard: PlatformDashboardService,
     private val shops: ShopAdminService,
-    private val orders: OrderService,
-    private val feedback: FeedbackService,
     private val threads: ThreadService,
     private val questions: com.healthplus.shop.qa.QuestionService,
     private val changeRequests: com.healthplus.shop.change.ChangeRequestService,
-    private val audit: AuditQueryService,
-    private val settings: com.healthplus.shop.settings.SettingsService,
     private val userShops: com.healthplus.shop.people.UserShops,
 ) {
     @GetMapping("/locations")
@@ -96,50 +76,6 @@ class AdminController(
     fun locations(caller: Caller): ApiResponse<com.healthplus.shop.geo.LocationCatalog> {
         caller.requireStaff()
         return ApiResponse.ok(Locations.CATALOG)
-    }
-
-    @GetMapping("/dashboard")
-    @Operation(summary = "Platform (or one shop's) KPIs, charts, period comparison and filters (cached ~1 min). range=CUSTOM takes from/to")
-    fun dashboard(
-        caller: Caller,
-        @RequestParam(defaultValue = "LAST_30_DAYS") range: DateRange,
-        @RequestParam(defaultValue = TZ) tz: String,
-        @RequestParam(required = false) shopId: Long?,
-        @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) from: java.time.LocalDate?,
-        @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) to: java.time.LocalDate?,
-        @RequestParam(required = false) country: String?,
-        @RequestParam(required = false) province: String?,
-        @RequestParam(required = false) city: String?,
-        @RequestParam(required = false) district: String?,
-        @RequestParam(required = false) productId: Long?,
-        @RequestParam(required = false) kind: ProductKind?,
-        @RequestParam(required = false) orderStatus: OrderStatus?,
-        @RequestParam(required = false) deliveryStatus: String?,
-        @RequestParam(required = false) userType: String?,
-    ): ApiResponse<PlatformDashboardView> {
-        caller.requireStaff()
-        return ApiResponse.ok(
-            dashboard.dashboard(range, tz, shopId, from, to, country, province, city, district, productId, kind, orderStatus, deliveryStatus, userType),
-        )
-    }
-
-    @GetMapping("/stats/shops")
-    @Operation(summary = "Per-shop figures for a period: orders, items, completed, canceled, cancel rate, turnover, average order, delivery fees")
-    fun shopStats(
-        caller: Caller,
-        @RequestParam(defaultValue = "LAST_30_DAYS") range: DateRange,
-        @RequestParam(defaultValue = TZ) tz: String,
-        @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) from: java.time.LocalDate?,
-        @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) to: java.time.LocalDate?,
-        @RequestParam(required = false) q: String?,
-        @RequestParam(required = false) status: ShopStatus?,
-        @RequestParam(defaultValue = "TURNOVER") sort: ShopStatsSort,
-        @RequestParam(defaultValue = "false") asc: Boolean,
-        @RequestParam(defaultValue = "1") page: Int,
-        @RequestParam(defaultValue = "20") size: Int,
-    ): ApiResponse<ShopStatsPage> {
-        caller.requireStaff()
-        return ApiResponse.ok(dashboard.shopStats(range, tz, from, to, q, status, sort, asc, page, size))
     }
 
     // ---- Shops ----
@@ -190,60 +126,9 @@ class AdminController(
 
     // ---- Products (listings, the review queue, moderation) are products-service's ----
 
-    // ---- Orders (read) ----
+    // ---- Orders and review moderation are order-service's ----
 
-    @GetMapping("/orders")
-    fun orders(
-        caller: Caller, @RequestParam(required = false) shopId: Long?, @RequestParam(required = false) status: OrderStatus?,
-        @RequestParam(required = false) q: String?, @RequestParam(defaultValue = "CREATED") sort: OrderSort,
-        @RequestParam(defaultValue = "false") asc: Boolean,
-        @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) from: Instant?,
-        @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) to: Instant?,
-        @RequestParam(defaultValue = TZ) tz: String,
-        @RequestParam(defaultValue = "1") @Min(1) page: Int, @RequestParam(defaultValue = "20") @Min(1) @Max(100) size: Int,
-    ): ApiResponse<OrderPageView> {
-        caller.requireStaff()
-        return ApiResponse.ok(orders.page(OrderQuery(status = status, q = q, sort = sort, ascending = asc, shopId = shopId, from = from, to = to), zone(tz), page, size))
-    }
-
-    @GetMapping("/orders/{id:\\d+}")
-    fun order(caller: Caller, @PathVariable id: Long): ApiResponse<OrderView> {
-        caller.requireStaff()
-        return ApiResponse.ok(orders.detail(null, id))
-    }
-
-    // ---- Reviews moderation ----
-
-    @GetMapping("/reviews")
-    fun reviews(
-        caller: Caller, @RequestParam(required = false) shopId: Long?, @RequestParam(required = false) source: FeedbackSource?,
-        @RequestParam(required = false) status: FeedbackStatus?, @RequestParam(required = false) q: String?,
-        @RequestParam(required = false) @Min(1) @Max(5) stars: Int?, @RequestParam(required = false) kind: ProductKind?,
-        @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) from: LocalDate?,
-        @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) to: LocalDate?,
-        @RequestParam(defaultValue = TZ) tz: String,
-        @RequestParam(defaultValue = "1") @Min(1) page: Int, @RequestParam(defaultValue = "20") @Min(1) @Max(100) size: Int,
-    ): ApiResponse<FeedbackPageView> {
-        caller.requireStaff()
-        return ApiResponse.ok(feedback.page(FeedbackQuery(source, status, q, stars, kind, null, from, to, shopId), zone(tz), page, size))
-    }
-
-    @PostMapping("/reviews/{id:\\d+}/approve")
-    fun approveReview(caller: Caller, @PathVariable id: Long): ApiResponse<FeedbackView> = ApiResponse.ok(feedback.approve(caller.requireStaff(), id))
-
-    @PostMapping("/reviews/{id:\\d+}/reject")
-    fun rejectReview(caller: Caller, @PathVariable id: Long, @Valid @RequestBody req: ReasonRequest): ApiResponse<FeedbackView> =
-        ApiResponse.ok(feedback.reject(caller.requireStaff(), id, req.reason))
-
-    @PostMapping("/reviews/bulk/{action}")
-    fun bulkReviews(caller: Caller, @PathVariable action: String, @Valid @RequestBody req: BulkReasonRequest): ApiResponse<BulkResult> {
-        val status = when (action) {
-            "approve" -> FeedbackStatus.APPROVED
-            "reject" -> FeedbackStatus.REJECTED
-            else -> throw com.healthplus.common.error.ApiException.badRequest("UNKNOWN_ACTION", "Unknown bulk action: $action")
-        }
-        return ApiResponse.ok(feedback.bulk(caller.requireStaff(), req.ids, status, req.reason?.trim()))
-    }
+    // ---- Settings, FAQ and the audit trail are admin-service's ----
 
     // ---- Suggestion Box: Administration Department ----
 
@@ -358,29 +243,5 @@ class AdminController(
     fun threadStatus(caller: Caller, @PathVariable id: Long, @Valid @RequestBody req: ThreadStatusRequest): ApiResponse<ThreadView> =
         ApiResponse.ok(threads.setStatus(caller.requireStaff(), id, req.status!!))
 
-    // ---- Audit and reference ----
 
-    @GetMapping("/audit")
-    fun audit(
-        caller: Caller, @RequestParam(required = false) actorId: Long?, @RequestParam(required = false) action: String?,
-        @RequestParam(required = false) entityType: String?, @RequestParam(required = false) entityId: String?,
-        @RequestParam(required = false) shopId: Long?,
-        @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) from: Instant?,
-        @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) to: Instant?,
-        @RequestParam(defaultValue = "1") @Min(1) page: Int, @RequestParam(defaultValue = "20") @Min(1) @Max(100) size: Int,
-    ): ApiResponse<PageResult<AuditView>> {
-        caller.requireStaff()
-        return ApiResponse.ok(audit.page(actorId, action, entityType, entityId, shopId, from, to, page, size))
-    }
-
-    @GetMapping("/settings")
-    fun settings(caller: Caller): ApiResponse<com.healthplus.shop.settings.SettingsView> {
-        caller.requireStaff()
-        return ApiResponse.ok(settings.current())
-    }
-
-    @PutMapping("/settings")
-    @Operation(summary = "Change platform settings (ADMIN only)")
-    fun updateSettings(caller: Caller, @Valid @RequestBody req: com.healthplus.shop.settings.SettingsRequest): ApiResponse<com.healthplus.shop.settings.SettingsView> =
-        ApiResponse.ok(settings.update(caller.requireAdmin(), req))
 }

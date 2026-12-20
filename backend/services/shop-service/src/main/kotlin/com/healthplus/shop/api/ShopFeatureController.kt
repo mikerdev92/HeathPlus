@@ -48,27 +48,11 @@ import com.healthplus.shop.promo.ReductionView
 import com.healthplus.shop.score.ScoreEntryView
 import com.healthplus.shop.score.ScoreService
 import com.healthplus.shop.settings.DeliverySettingsBody
-import com.healthplus.shop.settings.FaqService
-import com.healthplus.shop.settings.FaqView
 import com.healthplus.shop.settings.ManagementInfoBody
 import com.healthplus.shop.settings.RegionServiceBody
 import com.healthplus.shop.settings.RegionServiceView
 import com.healthplus.shop.settings.ShopSettingsService
 import com.healthplus.shop.shop.ShopContext
-import com.healthplus.shop.stats.CreditView
-import com.healthplus.shop.stats.DeliveryStatsView
-import com.healthplus.shop.stats.EarningDayView
-import com.healthplus.shop.stats.EarningsView
-import com.healthplus.shop.stats.EmployeeStatsView
-import com.healthplus.shop.stats.ProductHistoryPointView
-import com.healthplus.shop.stats.ProductSaleOrderView
-import com.healthplus.shop.stats.ProductStatView
-import com.healthplus.shop.stats.SaleStatusView
-import com.healthplus.shop.stats.SearchWordView
-import com.healthplus.shop.stats.StatsClientView
-import com.healthplus.shop.stats.StatsOrderView
-import com.healthplus.shop.stats.StatsService
-import com.healthplus.shop.stats.VisitorsView
 import com.healthplus.shop.support.Caller
 import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.tags.Tag
@@ -110,9 +94,7 @@ class ShopFeatureController(
     private val preferential: PreferentialService,
     private val reductions: ReductionService,
     private val settings: ShopSettingsService,
-    private val faq: FaqService,
     private val score: ScoreService,
-    private val stats: StatsService,
 ) {
     private fun read(caller: Caller) = context.of(caller).id
     private fun write(caller: Caller) = context.writable(caller).id
@@ -286,12 +268,6 @@ class ShopFeatureController(
     fun saveManagementInfo(caller: Caller, @Valid @RequestBody req: ManagementInfoBody): ApiResponse<ManagementInfoBody> =
         ApiResponse.ok(settings.saveManagementInfo(caller, write(caller), req))
 
-    @GetMapping("/faq")
-    fun faq(caller: Caller): ApiResponse<List<FaqView>> {
-        caller.requireUser()
-        return ApiResponse.ok(faq.all())
-    }
-
     @GetMapping("/score")
     @Operation(summary = "Score history in a date range, newest first")
     fun score(
@@ -300,68 +276,4 @@ class ShopFeatureController(
         @RequestParam(defaultValue = TZ) tz: String,
         @RequestParam(defaultValue = "1") @Min(1) page: Int, @RequestParam(defaultValue = "100") @Min(1) @Max(100) size: Int,
     ): ApiResponse<PageResult<ScoreEntryView>> = ApiResponse.ok(score.history(read(caller), from, to, q, zone(tz), page, size))
-
-    // ---- Analyze ----
-
-    @GetMapping("/stats/sale-status")
-    fun saleStatus(caller: Caller, @RequestParam range: SummaryRange, @RequestParam(defaultValue = TZ) tz: String): ApiResponse<SaleStatusView> =
-        ApiResponse.ok(stats.saleStatus(read(caller), range, zone(tz)))
-
-    @GetMapping("/stats/credit")
-    fun credit(caller: Caller): ApiResponse<CreditView> = ApiResponse.ok(stats.credit(read(caller)))
-
-    @GetMapping("/stats/visitors")
-    fun visitors(
-        caller: Caller, @RequestParam range: SummaryRange, @RequestParam(defaultValue = "BY_DAY") unit: CountUnit,
-        @RequestParam(required = false) network: VisitorNetwork?, @RequestParam(defaultValue = TZ) tz: String,
-    ): ApiResponse<VisitorsView> = ApiResponse.ok(stats.visitors(read(caller), range, unit, network, zone(tz)))
-
-    @GetMapping("/stats/earnings")
-    fun earnings(
-        caller: Caller, @RequestParam range: SummaryRange, @RequestParam(defaultValue = "BY_DAY") unit: CountUnit,
-        @RequestParam(defaultValue = "RMB") currency: Currency, @RequestParam(defaultValue = TZ) tz: String,
-    ): ApiResponse<EarningsView> = ApiResponse.ok(stats.earnings(read(caller), range, unit, currency, zone(tz)))
-
-    @GetMapping("/stats/earning-days")
-    fun earningDays(
-        caller: Caller, @RequestParam range: SummaryRange, @RequestParam(defaultValue = "RMB") currency: Currency, @RequestParam(defaultValue = TZ) tz: String,
-    ): ApiResponse<List<EarningDayView>> = ApiResponse.ok(stats.earningDays(read(caller), range, currency, zone(tz)))
-
-    @GetMapping("/stats/orders")
-    fun statsOrders(
-        caller: Caller, @RequestParam range: SummaryRange, @RequestParam(required = false) currency: Currency?, @RequestParam(defaultValue = TZ) tz: String,
-    ): ApiResponse<List<StatsOrderView>> = ApiResponse.ok(stats.orderList(read(caller), range, currency, zone(tz)))
-
-    @GetMapping("/stats/clients")
-    fun clients(caller: Caller, @RequestParam range: SummaryRange, @RequestParam(defaultValue = TZ) tz: String): ApiResponse<List<StatsClientView>> =
-        ApiResponse.ok(stats.clients(read(caller), range, zone(tz)))
-
-    @GetMapping("/stats/deliveries")
-    fun deliveries(caller: Caller, @RequestParam range: SummaryRange, @RequestParam(defaultValue = TZ) tz: String): ApiResponse<DeliveryStatsView> =
-        ApiResponse.ok(stats.deliveries(read(caller), range, zone(tz)))
-
-    @GetMapping("/stats/employees")
-    fun employees(caller: Caller, @RequestParam range: SummaryRange, @RequestParam(defaultValue = TZ) tz: String): ApiResponse<EmployeeStatsView> =
-        ApiResponse.ok(stats.employees(read(caller), range, zone(tz)))
-
-    @GetMapping("/stats/search-words")
-    fun searchWords(caller: Caller, @RequestParam(defaultValue = TZ) tz: String): ApiResponse<List<SearchWordView>> =
-        ApiResponse.ok(stats.searchWords(read(caller), zone(tz)))
-
-    @GetMapping("/stats/products")
-    fun productStats(
-        caller: Caller, @RequestParam range: SummaryRange, @RequestParam(required = false) kind: ProductKind?, @RequestParam(required = false) q: String?,
-        @RequestParam(defaultValue = TZ) tz: String,
-    ): ApiResponse<List<ProductStatView>> = ApiResponse.ok(stats.productStats(read(caller), range, kind, q?.trim()?.ifEmpty { null }, zone(tz)))
-
-    @GetMapping("/stats/products/{id}")
-    fun statsProduct(caller: Caller, @PathVariable id: Long): ApiResponse<ProductView> = ApiResponse.ok(stats.product(read(caller), id))
-
-    @GetMapping("/stats/products/{id}/history")
-    fun productHistory(caller: Caller, @PathVariable id: Long, @RequestParam range: SummaryRange, @RequestParam(defaultValue = TZ) tz: String): ApiResponse<List<ProductHistoryPointView>> =
-        ApiResponse.ok(stats.productHistory(read(caller), id, range, zone(tz)))
-
-    @GetMapping("/stats/products/{id}/orders")
-    fun productOrders(caller: Caller, @PathVariable id: Long, @RequestParam range: SummaryRange, @RequestParam(defaultValue = TZ) tz: String): ApiResponse<List<ProductSaleOrderView>> =
-        ApiResponse.ok(stats.productOrders(read(caller), id, range, zone(tz)))
 }

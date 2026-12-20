@@ -41,6 +41,7 @@ class NotificationTests {
     @Autowired lateinit var mvc: MockMvc
     @Autowired lateinit var json: ObjectMapper
     @Autowired lateinit var jdbc: JdbcTemplate
+    @Autowired lateinit var moves: OrderMoves
     @Autowired lateinit var caches: CacheManager
     @Autowired lateinit var orders: OrderRepository
     @Autowired lateinit var operations: ShopOperationService
@@ -60,7 +61,7 @@ class NotificationTests {
             "audit_log", "thread_messages", "threads", "staff", "shop_roles", "product_questions", "feedback", "order_events",
             "order_items", "orders", "price_changes", "inventory_changes", "product_variants", "products", "shop_daily_visits", "shops",
         )).forEach { jdbc.execute("DELETE FROM $it") }
-        jdbc.update("UPDATE platform_settings SET maintenance_mode = 0, maintenance_message = NULL, order_process_hours = 24")
+        FakeAdmin.reset()
         caches.cacheNames.forEach { caches.getCache(it)?.clear() }
         `when`(users.get(anyLong())).thenAnswer { UserDto(it.getArgument(0), "Wang Fang", "19912345678", "ACTIVE") }
     }
@@ -99,10 +100,10 @@ class NotificationTests {
         val second = order(shop, "N400002")
 
         // The shop accepts and ships: the buyer hears about both, the shop about neither.
-        call(HttpMethod.POST, "/api/shop/orders/$first/accept").andExpect { status { isOk() } }
-        call(HttpMethod.POST, "/api/shop/orders/$first/await-service").andExpect { status { isOk() } }
+        moves.accept(first, owner)
+        moves.awaitService(first, owner)
         // The buyer cancels the other order: the shop hears about it.
-        call(HttpMethod.POST, "/api/shop/store/orders/$second/cancel", buyer, body = mapOf("reason" to "Ordered twice")).andExpect { status { isOk() } }
+        moves.cancel(second, buyer, "Canceled by the buyer: Ordered twice")
 
         val mine = inbox(buyer)
         assertEquals(2, mine["total"].asInt())

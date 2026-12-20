@@ -8,10 +8,6 @@ import com.healthplus.shop.domain.DeliveryRegionRepository
 import com.healthplus.shop.domain.DeliverySettingsRepository
 import com.healthplus.shop.domain.DeliverySettingsRow
 import com.healthplus.shop.domain.DeliveryTime
-import com.healthplus.shop.domain.FaqItem
-import com.healthplus.shop.domain.FaqLink
-import com.healthplus.shop.domain.FaqRepository
-import com.healthplus.shop.domain.FaqType
 import com.healthplus.shop.domain.FreeShipping
 import com.healthplus.shop.domain.ManagementInfoRepository
 import com.healthplus.shop.domain.ManagementInfoRow
@@ -98,16 +94,6 @@ data class ManagementInfoBody(
 )
 
 // ---- FAQ ----
-
-data class FaqView(val id: Long, val type: FaqType, val question: String, val answer: String, val link: FaqLink, val position: Int = 0) : Serializable
-
-data class FaqBody(
-    @field:NotNull val type: FaqType?,
-    @field:NotBlank @field:Size(max = 300) val question: String = "",
-    @field:NotBlank @field:Size(max = 2000) val answer: String = "",
-    @field:NotNull val link: FaqLink?,
-    @field:Min(0) @field:Max(9999) val position: Int = 0,
-)
 
 /** Delivery method, Service of region, and Management Information Settings: one row (or list) per shop. */
 @Service
@@ -294,37 +280,3 @@ private fun ManagementInfoRow.body() = ManagementInfoBody(
     payMethods.csv().mapNotNull { runCatching { ShopPayMethod.valueOf(it) }.getOrNull() }.toSet(), maxInventory, priceDiscussion, exceedCapacity,
     storageManaged, returnsManaged, packingRequired,
 )
-
-/** Help centre questions; the same for every shop, cached and edited by the platform. */
-@Service
-class FaqService(private val faq: FaqRepository, private val audit: Auditor, private val clock: Clock) {
-    @Cacheable(cacheNames = [CACHE], key = "'all'")
-    @Transactional(readOnly = true)
-    fun all(): List<FaqView> = faq.allOrdered().map { it.view() }
-
-    @CacheEvict(cacheNames = [CACHE], allEntries = true)
-    @Transactional
-    fun save(caller: Caller, id: Long?, b: FaqBody): FaqView {
-        val now = Instant.now(clock)
-        val item = if (id == null) faq.save(FaqItem(b.type!!, b.question.trim(), b.answer.trim(), b.link!!, b.position, now))
-        else faq.findById(id).orElseThrow { ApiException.notFound("FAQ item") }.apply {
-            type = b.type!!; question = b.question.trim(); answer = b.answer.trim(); link = b.link!!; position = b.position; updatedAt = now
-        }
-        audit.record(caller, "FAQ_SAVE", "FaqItem", item.id, null, item.question.take(100))
-        return item.view()
-    }
-
-    @CacheEvict(cacheNames = [CACHE], allEntries = true)
-    @Transactional
-    fun delete(caller: Caller, id: Long) {
-        val item = faq.findById(id).orElseThrow { ApiException.notFound("FAQ item") }
-        faq.delete(item)
-        audit.record(caller, "FAQ_DELETE", "FaqItem", id, null, item.question.take(100))
-    }
-
-    companion object {
-        const val CACHE = "faq"
-    }
-}
-
-private fun FaqItem.view() = FaqView(id!!, type, question, answer, link, position)

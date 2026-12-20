@@ -17,6 +17,10 @@ $services = @(
     @{ Name = 'finance-service'; Port = 8085 },
     @{ Name = 'staff-service'; Port = 8086 },
     @{ Name = 'products-service'; Port = 8087 },
+    @{ Name = 'order-service'; Port = 8088 },
+    @{ Name = 'store-service'; Port = 8089 },
+    @{ Name = 'statistics-service'; Port = 8090 },
+    @{ Name = 'admin-service'; Port = 8091 },
     @{ Name = 'gateway'; Port = 8080 }
 )
 

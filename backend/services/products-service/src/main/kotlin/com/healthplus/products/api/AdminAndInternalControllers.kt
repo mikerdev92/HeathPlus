@@ -169,7 +169,25 @@ class InternalProductController(
     private val more: ProductExtrasService,
     private val pictures: PictureService,
     private val json: ObjectMapper,
+    private val catalog: com.healthplus.products.product.StoreCatalog,
 ) {
+    /** The store's product list (store-service): products on sale in the open shops it names. */
+    @GetMapping("/store/products")
+    fun storeProducts(
+        @RequestParam shopIds: List<Long>,
+        @RequestParam(required = false) q: String?,
+        @RequestParam(required = false) kind: com.healthplus.products.domain.ProductKind?,
+        @RequestParam(required = false) shopId: Long?,
+        @RequestParam(defaultValue = "LATEST") sort: com.healthplus.products.product.CatalogSort,
+        @RequestParam(defaultValue = "1") page: Int,
+        @RequestParam(defaultValue = "20") size: Int,
+    ): com.healthplus.common.api.PageResult<com.healthplus.products.product.CatalogProduct> =
+        catalog.search(shopIds, q, kind, shopId, sort, page.coerceAtLeast(1), size.coerceIn(1, 100))
+
+    /** Products by id with options and pictures, in any state (a missing id is left out). */
+    @GetMapping("/store/products/details")
+    fun storeDetails(@RequestParam ids: List<Long>): List<com.healthplus.products.product.CatalogProduct> = catalog.details(ids)
+
     /** Stock taken by an order or put back by a cancel, a return or a goods receipt; a repeated ref changes nothing. */
     @PostMapping("/stock/moves")
     fun move(@RequestBody req: StockMoveRequest): StockMoveResult = stock.move(req)

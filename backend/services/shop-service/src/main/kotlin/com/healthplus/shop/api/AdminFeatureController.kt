@@ -24,9 +24,6 @@ import com.healthplus.shop.product.TabbedPage
 import com.healthplus.shop.promo.PreferentialService
 import com.healthplus.shop.promo.PreferentialView
 import com.healthplus.shop.promo.ReviewDecision
-import com.healthplus.shop.settings.FaqBody
-import com.healthplus.shop.settings.FaqService
-import com.healthplus.shop.settings.FaqView
 import com.healthplus.shop.support.Caller
 import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.tags.Tag
@@ -60,7 +57,6 @@ class AdminFeatureController(
     private val ads: AdService,
     private val classes: ClassificationService,
     private val preferential: PreferentialService,
-    private val faq: FaqService,
     private val files: FileService,
 ) {
     @GetMapping("/ads")
@@ -125,21 +121,5 @@ class AdminFeatureController(
     fun decideMedia(caller: Caller, @PathVariable key: String, @Valid @RequestBody req: MediaDecisionRequest): ApiResponse<AdminMediaView> =
         ApiResponse.ok(files.decide(caller.requireStaff(), key, req))
 
-    @GetMapping("/faq")
-    fun faq(caller: Caller): ApiResponse<List<FaqView>> {
-        caller.requireStaff()
-        return ApiResponse.ok(faq.all())
-    }
 
-    @PostMapping("/faq")
-    fun addFaq(caller: Caller, @Valid @RequestBody req: FaqBody): ApiResponse<FaqView> = ApiResponse.ok(faq.save(caller.requireStaff(), null, req))
-
-    @PutMapping("/faq/{id}")
-    fun editFaq(caller: Caller, @PathVariable id: Long, @Valid @RequestBody req: FaqBody): ApiResponse<FaqView> = ApiResponse.ok(faq.save(caller.requireStaff(), id, req))
-
-    @DeleteMapping("/faq/{id}")
-    fun deleteFaq(caller: Caller, @PathVariable id: Long): ApiResponse<Unit> {
-        faq.delete(caller.requireAdmin(), id)
-        return ApiResponse.ok(Unit)
-    }
 }

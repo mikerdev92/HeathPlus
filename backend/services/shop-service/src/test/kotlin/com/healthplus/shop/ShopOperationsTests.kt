@@ -43,6 +43,7 @@ class ShopOperationsTests {
     @Autowired lateinit var mvc: MockMvc
     @Autowired lateinit var json: ObjectMapper
     @Autowired lateinit var jdbc: JdbcTemplate
+    @Autowired lateinit var moves: OrderMoves
     @Autowired lateinit var caches: CacheManager
     @Autowired lateinit var orders: OrderRepository
     @Autowired lateinit var operations: ShopOperationService
@@ -59,7 +60,7 @@ class ShopOperationsTests {
             "audit_log", "thread_messages", "threads", "staff", "shop_roles", "product_questions", "feedback", "order_events",
             "order_items", "orders", "price_changes", "inventory_changes", "product_variants", "products", "shop_daily_visits", "shops",
         )).forEach { jdbc.execute("DELETE FROM $it") }
-        jdbc.update("UPDATE platform_settings SET maintenance_mode = 0, maintenance_message = NULL, order_process_hours = 24")
+        FakeAdmin.reset()
         caches.cacheNames.forEach { caches.getCache(it)?.clear() }
         `when`(users.get(anyLong())).thenAnswer { UserDto(it.getArgument(0), "Wang Fang", "19912345678", "ACTIVE") }
     }
@@ -122,12 +123,12 @@ class ShopOperationsTests {
         }
 
         // A stopped shop still processes its orders, but cannot return while overdue ones are left.
-        call(HttpMethod.POST, "/api/shop/orders/$late/accept").andExpect { status { isOk() } }
+        moves.accept(late, owner)
         call(HttpMethod.POST, "/api/shop/operations/resume").andExpect {
             status { isConflict() }
             jsonPath("$.error.code") { value("ORDERS_OVERDUE") }
         }
-        call(HttpMethod.POST, "/api/shop/orders/$latePaid/cancel", body = mapOf("reason" to "Out of stock")).andExpect { status { isOk() } }
+        moves.cancel(latePaid, owner, "Out of stock")
         call(HttpMethod.POST, "/api/shop/operations/resume").andExpect {
             status { isOk() }
             jsonPath("$.data.running") { value(true) }
@@ -147,14 +148,7 @@ class ShopOperationsTests {
         order(shop, "O300011", hoursAgo = 10)
         assertEquals(0, operations.stopOverdueShops(tx))
 
-        call(
-            HttpMethod.PUT, "/api/admin/settings", 1, "ADMIN",
-            mapOf("defaultLocale" to "en", "maintenanceMode" to false, "lowStockThreshold" to 5, "productsPermittedDefault" to 500, "orderProcessHours" to 8),
-        ).andExpect { status { isOk() }; jsonPath("$.data.orderProcessHours") { value(8) } }
-        call(
-            HttpMethod.PUT, "/api/admin/settings", 1, "ADMIN",
-            mapOf("defaultLocale" to "en", "maintenanceMode" to false, "lowStockThreshold" to 5, "productsPermittedDefault" to 500, "orderProcessHours" to 0),
-        ).andExpect { status { isBadRequest() } }
+        FakeAdmin.settings = com.healthplus.shop.settings.SettingsView(orderProcessHours = 8)
 
         assertEquals(1, operations.stopOverdueShops(tx))
         call(HttpMethod.GET, "/api/shop/operations").andExpect {

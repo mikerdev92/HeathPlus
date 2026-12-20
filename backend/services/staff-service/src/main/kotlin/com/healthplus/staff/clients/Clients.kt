@@ -38,9 +38,6 @@ interface ShopClient {
     @GetMapping("/internal/shops/owned-by")
     fun ownedBy(@RequestParam userIds: List<Long>): List<ShopInfo>
 
-    @GetMapping("/internal/settings/maintenance")
-    fun maintenance(): Boolean
-
     @PostMapping("/internal/changes")
     fun submitChange(@RequestBody req: SubmitChange): PendingChange
 
@@ -49,6 +46,13 @@ interface ShopClient {
 
     @PostMapping("/internal/audit")
     fun audit(@RequestBody entry: AuditRecord)
+}
+
+/** admin-service's internal API: the platform settings. */
+@FeignClient(name = "admin-service", url = "\${healthplus.services.admin-service}")
+interface AdminClient {
+    @GetMapping("/internal/settings/maintenance")
+    fun maintenance(): Boolean
 }
 
 data class UserDto(val id: Long, val displayName: String?, val netId: String? = null)

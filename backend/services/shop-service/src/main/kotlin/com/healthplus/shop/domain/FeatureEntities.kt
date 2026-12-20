@@ -335,17 +335,3 @@ class ManagementInfoRow(
     /** Orders go out for delivery only once packed (Order processing → Packing). */
     @Column(name = "packing_required") var packingRequired: Boolean = false
 }
-
-@Entity
-@Table(name = "faq_items")
-class FaqItem(
-    @Enumerated(EnumType.STRING) @Column(name = "faq_type") var type: FaqType,
-    var question: String,
-    var answer: String,
-    @Enumerated(EnumType.STRING) var link: FaqLink,
-    var position: Int = 0,
-    @Column(name = "updated_at") var updatedAt: Instant,
-    @Id @GeneratedValue(strategy = GenerationType.IDENTITY) val id: Long? = null,
-) {
-    @Version var version: Long = 0
-}

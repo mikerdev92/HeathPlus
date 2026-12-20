@@ -43,6 +43,7 @@ feign:
 healthplus:
   services:
     shop-service: ${SHOP_SERVICE_URL:http://localhost:8084}
+    statistics-service: ${STATISTICS_SERVICE_URL:http://localhost:8090}
   shop:
     changes:
       # Product changes wait for the Administration Department's approval.

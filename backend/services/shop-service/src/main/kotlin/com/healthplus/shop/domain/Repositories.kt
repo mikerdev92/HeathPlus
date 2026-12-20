@@ -115,35 +115,10 @@ interface OrderRepository : JpaRepository<Order, Long>, JpaSpecificationExecutor
     @Query("select o.status as key, count(o) as count from Order o group by o.status")
     fun countAllByStatus(): List<KeyCount>
 
-    /** Orders created in [from, to) — the Home charts bucket them. Only the columns the charts need. */
-    @Query(
-        "select o.createdAt as createdAt, o.arrivedAt as arrivedAt, o.canceledAt as canceledAt, o.itemCount as itemCount, " +
-            "o.salesPrice as salesPrice, o.deliveryFee as deliveryFee, o.status as status, o.paid as paid " +
-            "from Order o where o.shopId = :shopId and o.createdAt >= :from and o.createdAt < :to",
-    )
-    fun chartRows(@Param("shopId") shopId: Long, @Param("from") from: Instant, @Param("to") to: Instant): List<OrderChartRow>
-
-    @Query(
-        "select o.createdAt as createdAt, o.arrivedAt as arrivedAt, o.canceledAt as canceledAt, o.itemCount as itemCount, " +
-            "o.salesPrice as salesPrice, o.deliveryFee as deliveryFee, o.status as status, o.paid as paid " +
-            "from Order o where o.createdAt >= :from and o.createdAt < :to",
-    )
-    fun platformChartRows(@Param("from") from: Instant, @Param("to") to: Instant): List<OrderChartRow>
-
     @Query("select coalesce(max(o.id), 0) from Order o")
     fun maxId(): Long
 }
 
-interface OrderChartRow {
-    val createdAt: Instant
-    val arrivedAt: Instant?
-    val canceledAt: Instant?
-    val itemCount: Int
-    val salesPrice: java.math.BigDecimal
-    val deliveryFee: java.math.BigDecimal
-    val status: OrderStatus
-    val paid: Boolean
-}
 
 interface FeedbackRepository : JpaRepository<Feedback, Long>, JpaSpecificationExecutor<Feedback> {
     @Query("select f.status as key, count(f) as count from Feedback f group by f.status")

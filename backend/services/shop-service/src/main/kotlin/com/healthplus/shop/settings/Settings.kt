@@ -1,110 +1,61 @@
 package com.healthplus.shop.settings
 
 import com.healthplus.common.error.ApiException
-import com.healthplus.shop.support.Auditor
-import com.healthplus.shop.support.Caller
-import org.springframework.cache.annotation.CacheEvict
-import org.springframework.cache.annotation.Cacheable
-import org.springframework.data.jpa.repository.JpaRepository
+import org.slf4j.LoggerFactory
+import org.springframework.beans.factory.annotation.Value
+import org.springframework.cloud.openfeign.FeignClient
 import org.springframework.stereotype.Service
-import org.springframework.transaction.annotation.Transactional
+import org.springframework.web.bind.annotation.GetMapping
 import java.io.Serializable
-import java.time.Clock
 import java.time.Instant
-import javax.persistence.Column
-import javax.persistence.Entity
-import javax.persistence.Id
-import javax.persistence.Table
-import javax.persistence.Version
-import javax.validation.constraints.Max
-import javax.validation.constraints.Min
-import javax.validation.constraints.NotNull
-import javax.validation.constraints.Pattern
-import javax.validation.constraints.Size
 
-@Entity
-@Table(name = "platform_settings")
-class PlatformSettings(
-    @Id val id: Int = 1,
-    @Column(name = "default_locale") var defaultLocale: String = "zh-CN",
-    @Column(name = "maintenance_mode") var maintenanceMode: Boolean = false,
-    @Column(name = "maintenance_message") var maintenanceMessage: String? = null,
-    @Column(name = "low_stock_threshold") var lowStockThreshold: Int = 5,
-    @Column(name = "products_permitted_default") var productsPermittedDefault: Int = 500,
-    /** Hours an order may stay unaccepted before it is overdue and stops its shop. */
-    @Column(name = "order_process_hours") var orderProcessHours: Int = 24,
-    @Column(name = "updated_at") var updatedAt: Instant = Instant.now(),
-    @Column(name = "updated_by") var updatedBy: Long? = null,
-    @Version var version: Long = 0,
-)
-
-interface PlatformSettingsRepository : JpaRepository<PlatformSettings, Int>
-
+/** The platform settings as admin-service keeps them. */
 data class SettingsView(
-    val defaultLocale: String,
-    val maintenanceMode: Boolean,
-    val maintenanceMessage: String?,
-    val lowStockThreshold: Int,
-    val productsPermittedDefault: Int,
-    val orderProcessHours: Int,
-    val updatedAt: Instant,
-    val updatedBy: Long?,
+    val defaultLocale: String = "zh-CN",
+    val maintenanceMode: Boolean = false,
+    val maintenanceMessage: String? = null,
+    val lowStockThreshold: Int = 5,
+    val productsPermittedDefault: Int = 500,
+    val orderProcessHours: Int = 24,
+    val updatedAt: Instant? = null,
+    val updatedBy: Long? = null,
 ) : Serializable
 
-/** What the app needs at start: language default and whether the platform is in maintenance. */
-data class AppConfigView(val defaultLocale: String, val maintenanceMode: Boolean, val maintenanceMessage: String?) : Serializable
+@FeignClient(name = "admin-settings", url = "\${healthplus.services.admin-service}", primary = false)
+interface SettingsClient {
+    @GetMapping("/internal/settings")
+    fun current(): SettingsView
+}
 
-data class SettingsRequest(
-    @field:NotNull @field:Pattern(regexp = "en|zh-CN") val defaultLocale: String?,
-    @field:NotNull val maintenanceMode: Boolean?,
-    @field:Size(max = 300) val maintenanceMessage: String? = null,
-    @field:NotNull @field:Min(0) @field:Max(10000) val lowStockThreshold: Int?,
-    @field:NotNull @field:Min(0) @field:Max(100000) val productsPermittedDefault: Int?,
-    /** Optional so older clients keep working; null keeps the current value. */
-    @field:Min(1) @field:Max(720) val orderProcessHours: Int? = null,
-)
-
+/**
+ * The platform settings, read from admin-service and kept for [cacheSeconds] (read on most shop requests). While
+ * admin-service cannot answer, the last settings it gave are used; before it ever answered, the defaults (no
+ * maintenance).
+ */
 @Service
 class SettingsService(
-    private val repository: PlatformSettingsRepository,
-    private val audit: Auditor,
-    private val clock: Clock,
+    private val client: SettingsClient,
+    @Value("\${healthplus.settings.cache-seconds:30}") private val cacheSeconds: Long,
 ) {
-    /** Read on most shop requests, so cached (evicted on save; ~60 s TTL across instances). */
-    @Cacheable(cacheNames = [CACHE], key = "'current'")
-    @Transactional(readOnly = true)
-    fun current(): SettingsView = load().view()
+    private val log = LoggerFactory.getLogger(javaClass)
 
-    fun appConfig(): AppConfigView = current().let { AppConfigView(it.defaultLocale, it.maintenanceMode, it.maintenanceMessage) }
+    @Volatile private var known: SettingsView? = null
+    @Volatile private var fetchedAt: Long = 0
 
-    @CacheEvict(cacheNames = [CACHE], allEntries = true)
-    @Transactional
-    fun update(caller: Caller, req: SettingsRequest): SettingsView {
-        val s = load()
-        s.defaultLocale = req.defaultLocale!!
-        s.maintenanceMode = req.maintenanceMode!!
-        s.maintenanceMessage = req.maintenanceMessage?.trim()?.ifEmpty { null }
-        s.lowStockThreshold = req.lowStockThreshold!!
-        s.productsPermittedDefault = req.productsPermittedDefault!!
-        req.orderProcessHours?.let { s.orderProcessHours = it }
-        s.updatedAt = Instant.now(clock)
-        s.updatedBy = caller.userId
-        audit.record(caller, "SETTINGS_UPDATE", "Settings", 1, null, "maintenance=${s.maintenanceMode}, lowStock=${s.lowStockThreshold}, orderHours=${s.orderProcessHours}")
-        return s.view()
+    fun current(): SettingsView {
+        val now = System.currentTimeMillis()
+        known?.takeIf { now - fetchedAt < cacheSeconds * 1000 }?.let { return it }
+        return try {
+            client.current().also { known = it; fetchedAt = now }
+        } catch (e: Exception) {
+            log.warn("admin-service settings unavailable, using the last known: {}", e.message)
+            known ?: SettingsView()
+        }
     }
 
     /** Throws while the platform is in maintenance (shop changes only; reads keep working). */
     fun requireNotInMaintenance() {
         val s = current()
         if (s.maintenanceMode) throw ApiException(503, "MAINTENANCE", s.maintenanceMessage ?: "The platform is under maintenance. Please try again later.")
-    }
-
-    private fun load(): PlatformSettings = repository.findById(1).orElseGet { repository.save(PlatformSettings()) }
-
-    private fun PlatformSettings.view() =
-        SettingsView(defaultLocale, maintenanceMode, maintenanceMessage, lowStockThreshold, productsPermittedDefault, orderProcessHours, updatedAt, updatedBy)
-
-    companion object {
-        const val CACHE = "platformSettings"
     }
 }

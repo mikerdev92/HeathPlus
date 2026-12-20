@@ -30,6 +30,7 @@ import org.springframework.http.MediaType
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.test.context.ActiveProfiles
 import org.springframework.test.web.servlet.MockMvc
+import org.springframework.test.web.servlet.get
 import org.springframework.test.web.servlet.ResultActionsDsl
 import org.springframework.test.web.servlet.request
 import java.math.BigDecimal
@@ -47,6 +48,7 @@ class WarehouseConsignmentTests {
     @Autowired lateinit var finance: FakeFinance
     @Autowired lateinit var json: ObjectMapper
     @Autowired lateinit var jdbc: JdbcTemplate
+    @Autowired lateinit var moves: OrderMoves
     @Autowired lateinit var caches: CacheManager
     @Autowired lateinit var products: ProductRepository
     @Autowired lateinit var orders: OrderRepository
@@ -67,7 +69,7 @@ class WarehouseConsignmentTests {
             "audit_log", "thread_messages", "threads", "staff", "shop_roles", "product_questions", "feedback", "order_events",
             "order_items", "orders", "price_changes", "inventory_changes", "product_variants", "products", "shop_daily_visits", "shops",
         )).forEach { jdbc.execute("DELETE FROM $it") }
-        jdbc.update("UPDATE platform_settings SET maintenance_mode = 0, maintenance_message = NULL, order_process_hours = 24")
+        FakeAdmin.reset()
         caches.cacheNames.forEach { caches.getCache(it)?.clear() }
         `when`(users.get(anyLong())).thenAnswer { UserDto(it.getArgument(0), "Zhao Lei", "19912345678", "ACTIVE", netIds[it.getArgument(0)]) }
     }
@@ -142,7 +144,7 @@ class WarehouseConsignmentTests {
 
         // Without "Manage returns" a cancel restocks at once; with it, the products wait for Return processing.
         val first = order(shop, "W100001", vit, 2, "100.00")
-        call(HttpMethod.POST, "/api/shop/orders/$first/cancel", body = mapOf("reason" to "Out of area")).andExpect { status { isOk() } }
+        moves.cancel(first, owner, "Out of area")
         assertEquals(37, stock(vit))
         val info = call(HttpMethod.GET, "/api/shop/management-info").data()
         call(HttpMethod.PUT, "/api/shop/management-info", body = mapOf(
@@ -151,8 +153,8 @@ class WarehouseConsignmentTests {
         )).andExpect { status { isOk() } }
         val second = order(shop, "W100002", vit, 4, "100.00")
         val third = order(shop, "W100003", vit, 1, "100.00")
-        call(HttpMethod.POST, "/api/shop/orders/$second/cancel", body = mapOf("reason" to "Buyer changed mind")).andExpect { status { isOk() } }
-        call(HttpMethod.POST, "/api/shop/orders/$third/cancel", body = mapOf<String, Any>()).andExpect { status { isOk() } }
+        moves.cancel(second, owner, "Buyer changed mind")
+        moves.cancel(third, owner)
         assertEquals(37, stock(vit))
         val waiting = call(HttpMethod.GET, "/api/shop/returns?status=PENDING").andExpect { jsonPath("$.data.total") { value(2) } }.data()["items"]
         val ret4 = waiting.single { it["quantity"].asInt() == 4 }["id"].asLong()
@@ -181,8 +183,8 @@ class WarehouseConsignmentTests {
         call(HttpMethod.POST, "/api/shop/consignors", body = mapOf("username" to "supplier.zhao", "commissionRate" to 10)).andExpect { status { isConflict() } }
         call(HttpMethod.PUT, "/api/shop/consignment/products/$tea", body = mapOf("consignorId" to c)).andExpect { jsonPath("$.data.consignorName") { value("Zhao Lei") } }
 
-        // The consignor (their Net ID) sees the shop on store/me and their goods on their page; others cannot.
-        call(HttpMethod.GET, "/api/shop/store/me", supplier).andExpect { jsonPath("$.data.consignments[0].consignorId") { value(c) }; jsonPath("$.data.consignments[0].products") { value(1) } }
+        // The consignor (their Net ID) sees the shop on store/me (store-service asks here) and their goods on their page; others cannot.
+        mvc.get("/internal/consignors/memberships?userId=$supplier").andExpect { jsonPath("$[0].consignorId") { value(c) }; jsonPath("$[0].products") { value(1) } }
         call(HttpMethod.GET, "/api/shop/consignor/$c/products", supplier).andExpect { jsonPath("$.data.length()") { value(1) } }
         call(HttpMethod.GET, "/api/shop/consignor/$c/products", stranger).andExpect { status { isForbidden() } }
         // Only their own listings.
@@ -203,10 +205,10 @@ class WarehouseConsignmentTests {
 
         // A completed order: ¥100 sold, 20% commission, ¥80 owed. A canceled one is a refund, owed nothing.
         val sold = order(shop, "C200001", tea, 2, "50.00")
-        call(HttpMethod.POST, "/api/shop/orders/$sold/await-service").andExpect { status { isOk() } }
-        call(HttpMethod.POST, "/api/shop/orders/$sold/arrive").andExpect { status { isOk() } }
+        moves.awaitService(sold, owner)
+        moves.arrive(sold, owner)
         val gone = order(shop, "C200002", tea, 1, "50.00")
-        call(HttpMethod.POST, "/api/shop/orders/$gone/cancel", body = mapOf<String, Any>()).andExpect { status { isOk() } }
+        moves.cancel(gone, owner)
         call(HttpMethod.GET, "/api/shop/consignment/refunds").andExpect { jsonPath("$.data.total") { value(1) }; jsonPath("$.data.items[0].orderNo") { value("C200002") } }
         val today = LocalDate.now()
         call(HttpMethod.GET, "/api/shop/consignment/finance?from=$today&to=$today").andExpect {
@@ -225,7 +227,7 @@ class WarehouseConsignmentTests {
         finance.setBalance(shop, "500")
         call(HttpMethod.POST, "/api/shop/consignment/payment-requests/$pay/approve").andExpect { jsonPath("$.data.status") { value("APPROVED") } }
         assertEquals(0, BigDecimal("440").compareTo(finance.balance(shop)))
-        call(HttpMethod.GET, "/api/shop/store/me", supplier).andExpect { jsonPath("$.data.consignments[0].balance") { value(20.0) } }
+        mvc.get("/internal/consignors/memberships?userId=$supplier").andExpect { jsonPath("$[0].balance") { value(20.0) } }
         call(HttpMethod.GET, "/api/shop/consignor/$c/entries?kind=PAYOUT", supplier).andExpect { jsonPath("$.data.items[0].payable") { value(-60.0) } }
 
         // A disabled consignor still sees their account but cannot ask for anything.

@@ -9,7 +9,11 @@
                                        limit)    JWT check, ├─► shop-service ───────┤
                                                  circuit    ├─► finance-service ────┤
                                                  breaker)   ├─► staff-service ──────┤
-                                                            └─► products-service ───┘
+                                                            ├─► products-service ───┤
+                                                            ├─► order-service ──────┤
+                                                            ├─► store-service ──────┤
+                                                            ├─► statistics-service ─┤
+                                                            └─► admin-service ──────┘
                                                                                           Azure Service Bus (events)
                                                                                           Blob Storage (media)
 ```
@@ -24,10 +28,14 @@ All services run on **Azure App Service** (Linux, no containers): each backend s
 | `auth-service` | Kotlin | 8081 | Login, registration, token issue/refresh/revoke, roles & permissions |
 | `user-service` | Java | 8082 | User profiles and accounts, admin user management |
 | `notice-service` | Kotlin | 8083 | App notices (public list, admin create/update/delete, drafts and scheduling) with Redis cache |
-| `shop-service` | Kotlin | 8084 | Shops and everything the app's shop pages show: dashboard, approved listings and drafts under review, orders and deliveries, feedback, Suggestion Box conversations; the admin side (moderation, approval queue, audit log, platform settings) |
+| `shop-service` | Kotlin | 8084 | Shops and everything the app's shop pages show: the Home header, the order read copy, Suggestion Box conversations; the admin side (moderation, approval queue) |
 | `finance-service` | Kotlin | 8085 | Shop wallets (RMB and USD), bills and deposits: the app's Financial pages and the admin's bill confirmation and deposit decisions. Being split out of shop-service, see [service-split.md](service-split.md) |
 | `staff-service` | Kotlin | 8086 | Employees, deliverers, roles and permissions, the user's own shop roles, and the shop access check the gateway makes for every `/api/shop` call |
 | `products-service` | Kotlin | 8087 | Listings and drafts, options, pictures on listings, stock and price history, trash classes, minimum prices, photography and duplicates; keeps shop-service's read copy of products current |
+| `order-service` | Kotlin | 8088 | Orders, order processing (print, pack, ship, returns), deliveries and deliverers, shipping costs, the buyer's My orders and return requests, reviews and their moderation; keeps shop-service's read copy of orders current and sends it the order effects (score, consignment, notifications) |
+| `store-service` | Kotlin | 8089 | The store for every app user: product list and pages, cart, favourites, delivery addresses, checkout (orders are made by order-service), the shop's listing preview; keeps shop-service's read copy of addresses current |
+| `admin-service` | Kotlin | 8091 | Platform settings (maintenance, defaults, order processing hours), the help centre's FAQ, the audit trail of every service (shop-service forwards each entry through its outbox) |
+| `statistics-service` | Kotlin | 8090 | The shop's Analyze pages and downloads, the Sales report download, the Home order and sales charts, the admin dashboard and per-shop figures; keeps its own copies of orders, products, shops and addresses, fed by their owners' outboxes |
 | `libs/service-kit` | Kotlin | – | Shared by the shop-side services: caller and acting-shop headers, the permission catalogue and StaffRules, paged queries, error mapping |
 | `libs/common` | Java | – | Shared API envelope, error model, exceptions, Feign error decoding |
 

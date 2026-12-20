@@ -105,8 +105,3 @@ interface DeliveryRegionRepository : JpaRepository<DeliveryRegion, Long> {
 }
 
 interface ManagementInfoRepository : JpaRepository<ManagementInfoRow, Long>
-
-interface FaqRepository : JpaRepository<FaqItem, Long> {
-    @Query("select f from FaqItem f order by f.type, f.position, f.id")
-    fun allOrdered(): List<FaqItem>
-}

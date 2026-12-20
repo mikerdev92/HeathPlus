@@ -53,7 +53,7 @@ class StaffAccessTests {
             "audit_log", "thread_messages", "threads", "staff", "shop_roles", "product_questions", "feedback", "order_events",
             "order_items", "orders", "price_changes", "inventory_changes", "product_variants", "products", "shop_daily_visits", "shops",
         )).forEach { jdbc.execute("DELETE FROM $it") }
-        jdbc.update("UPDATE platform_settings SET maintenance_mode = 0, maintenance_message = NULL, order_process_hours = 24")
+        FakeAdmin.reset()
         caches.cacheNames.forEach { caches.getCache(it)?.clear() }
         `when`(users.get(anyLong())).thenAnswer { UserDto(it.getArgument(0), "Wang Fang", "19912345678", "ACTIVE", netIds[it.getArgument(0)]) }
     }
@@ -91,19 +91,17 @@ class StaffAccessTests {
         call(HttpMethod.POST, "/api/shop/me/roles/$shop/join", cashier).andExpect { status { isOk() } }
         assertEquals("ACTIVE", jdbc.queryForObject("SELECT status FROM staff WHERE id = ?", String::class.java, cashierId))
         call(HttpMethod.POST, "/api/shop/me/roles/$shop/join", stranger).andExpect { status { isForbidden() } }
-        // The store's "me" carries it too, for the app's "To my role page" button.
-        assertEquals(1, call(HttpMethod.GET, "/api/shop/store/me", cashier).data()["roles"].size())
 
         // As the shop: orders yes (both roles), wallet only the cashier, employees neither.
-        call(HttpMethod.GET, "/api/shop/orders", deliverer, shop).andExpect { status { isOk() } }
+        mvc.shopAccess(deliverer, shop, HttpMethod.GET, "/orders").andExpect { status { isOk() } }
         call(HttpMethod.GET, "/api/shop/me", deliverer, shop).andExpect { status { isOk() }; jsonPath("$.data.id") { value(shop) } }
         mvc.shopAccess(deliverer, shop, HttpMethod.GET, "/wallet").andExpect { status { isForbidden() }; jsonPath("$.error.code") { value("PERMISSION_DENIED") } }
         mvc.shopAccess(cashier, shop, HttpMethod.GET, "/wallet").andExpect { status { isOk() } }
         call(HttpMethod.GET, "/api/shop/employees", cashier, shop).andExpect { status { isForbidden() } }
         call(HttpMethod.POST, "/api/shop/roles", cashier, shop, mapOf("name" to "Boss", "permissions" to Permissions.ALL)).andExpect { status { isForbidden() } }
         // Not their shop / not staff at all.
-        call(HttpMethod.GET, "/api/shop/orders", stranger, shop).andExpect { status { isForbidden() }; jsonPath("$.error.code") { value("NOT_STAFF") } }
-        call(HttpMethod.GET, "/api/shop/orders", cashier, shop + 999).andExpect { status { isForbidden() } }
+        mvc.shopAccess(stranger, shop, HttpMethod.GET, "/orders").andExpect { status { isForbidden() }; jsonPath("$.error.code") { value("NOT_STAFF") } }
+        mvc.shopAccess(cashier, shop + 999, HttpMethod.GET, "/orders").andExpect { status { isForbidden() } }
         // The owner with the header is unaffected.
         call(HttpMethod.GET, "/api/shop/employees", owner, shop).andExpect { status { isOk() } }
 

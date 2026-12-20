@@ -22,3 +22,9 @@ healthplus:
     changes:
       # Existing suites apply at once; ChangeRequestTests turns the gate on.
       gate: false
+  outbox:
+    # Tests read the outbox table instead of sending it.
+    enabled: false
+  settings:
+    # Tests change the fake admin-service's settings and expect them at once.
+    cache-seconds: 0

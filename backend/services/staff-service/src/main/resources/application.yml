@@ -55,6 +55,7 @@ feign:
 healthplus:
   services:
     shop-service: ${SHOP_SERVICE_URL:http://localhost:8084}
+    admin-service: ${ADMIN_SERVICE_URL:http://localhost:8091}
     user-service: ${USER_SERVICE_URL:http://localhost:8082}
   shop:
     changes:

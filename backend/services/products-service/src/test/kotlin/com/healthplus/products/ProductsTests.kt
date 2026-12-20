@@ -214,6 +214,23 @@ class ProductsTests {
     }
 
     @Test
+    fun `the store lists products on sale in the shops it names, and gets any product's details`() {
+        val sold = listing("Fish oil")
+        val draft = call(HttpMethod.POST, "/api/shop/submissions", body = mapOf("name" to "Fish gel", "kind" to "VITAMIN", "currency" to "RMB", "price" to 5))
+            .andExpect { status { isCreated() } }.data()["id"].asLong()
+        internal(HttpMethod.GET, "/internal/store/products?shopIds=$shop&q=fish").andExpect {
+            jsonPath("$.total") { value(1) }
+            jsonPath("$.items[0].id") { value(sold) }
+            jsonPath("$.items[0].listingStatus") { value("SELLING") }
+        }
+        internal(HttpMethod.GET, "/internal/store/products?shopIds=999&q=fish").andExpect { jsonPath("$.total") { value(0) } }
+        internal(HttpMethod.GET, "/internal/store/products/details?ids=$sold,$draft,999999").andExpect {
+            jsonPath("$.length()") { value(2) }
+            jsonPath("$[?(@.id == $draft)].listingStatus") { value(null as Any?) }
+        }
+    }
+
+    @Test
     fun `a banned listing goes back on sale, and another shop cannot see it`() {
         val id = listing()
         call(HttpMethod.POST, "/api/shop/listings/$id/unban").andExpect { status { isConflict() }; jsonPath("$.error.code") { value("NOT_BANNED") } }

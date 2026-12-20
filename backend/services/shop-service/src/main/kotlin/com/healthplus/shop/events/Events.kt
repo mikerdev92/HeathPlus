@@ -60,7 +60,11 @@ interface EventBus {
  * consumers are idempotent.
  */
 @Component
-class EventStore(private val jdbc: JdbcTemplate, private val audits: AuditRepository) {
+class EventStore(
+    private val jdbc: JdbcTemplate,
+    private val audits: AuditRepository,
+    private val json: ObjectMapper,
+) {
     private val log = LoggerFactory.getLogger(javaClass)
 
     /** In the caller's transaction: a change that rolls back leaves no notification (no Service Bus). */
@@ -80,6 +84,8 @@ class EventStore(private val jdbc: JdbcTemplate, private val audits: AuditReposi
                 actorName = m.actorName, createdAt = m.createdAt, eventId = m.eventId,
             ),
         )
+        // The trail itself is admin-service's: forwarded through the outbox, in this transaction.
+        com.healthplus.shop.admin.AuditOutbox.record(jdbc, json, m)
     }
 
     /** From the queue: a repeat (already written) is fine. */

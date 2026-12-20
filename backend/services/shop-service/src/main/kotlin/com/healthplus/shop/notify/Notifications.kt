@@ -115,13 +115,18 @@ class NotificationRules(
     private val products: ProductRepository,
     private val feedback: FeedbackRepository,
     private val shops: ShopRepository,
+    txManager: org.springframework.transaction.PlatformTransactionManager,
 ) {
     private val log = LoggerFactory.getLogger(javaClass)
+    private val tx = org.springframework.transaction.support.TransactionTemplate(txManager)
 
     @EventListener
     fun on(e: AuditEvent) {
         try {
-            apply(e)
+            // An entry from another service (/internal/audit) comes without a transaction: the rules still read the
+            // order's history (lazy), so they get one of their own.
+            if (org.springframework.transaction.support.TransactionSynchronizationManager.isActualTransactionActive()) apply(e)
+            else tx.executeWithoutResult { apply(e) }
         } catch (ex: Exception) {
             log.warn("Notification for {} {} {} not written", e.action, e.entityType, e.entityId, ex)
         }

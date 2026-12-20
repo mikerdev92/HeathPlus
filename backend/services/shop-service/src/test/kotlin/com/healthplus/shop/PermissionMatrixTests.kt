@@ -63,7 +63,7 @@ class PermissionMatrixTests {
             "audit_log", "thread_messages", "threads", "staff", "shop_roles", "product_questions", "feedback", "order_events",
             "order_items", "orders", "price_changes", "inventory_changes", "product_variants", "products", "shop_daily_visits", "shops",
         )).forEach { jdbc.execute("DELETE FROM $it") }
-        jdbc.update("UPDATE platform_settings SET maintenance_mode = 0, maintenance_message = NULL, order_process_hours = 24")
+        FakeAdmin.reset()
         caches.cacheNames.forEach { caches.getCache(it)?.clear() }
         `when`(users.get(anyLong())).thenAnswer { UserDto(it.getArgument(0), "Gao Min", "19912345678", "ACTIVE", if (it.getArgument<Long>(0) == member) "member.gao" else null) }
     }
@@ -204,8 +204,12 @@ class PermissionMatrixTests {
 
     private fun status(shop: Long, p: Probe): Int =
         // Finance pages are finance-service's: what matters here is what shop-service tells it.
-        if (FinancePaths.owns(p.path)) mvc.shopAccess(member, shop, p.method, p.path).andReturn().response.status
+        // The preview is store-service's; statistics (Analyze, the Home charts, the Sales report) are statistics-service's.
+        if (FinancePaths.owns(p.path) || p.path.endsWith("/preview") || statistics(p.path)) mvc.shopAccess(member, shop, p.method, p.path).andReturn().response.status
         else call(p.method, "/api/shop" + p.path, member, shop, p.body).andReturn().response.status
+
+    private fun statistics(path: String) =
+        path.startsWith("/stats/") || path.startsWith("/dashboard/") || path.startsWith("/sales-report/")
 
     @Test
     fun `every permission opens its own feature and nothing else opens it`() {
@@ -250,17 +254,7 @@ class PermissionMatrixTests {
     @Test
     fun `checks inside the services split shared endpoints by permission`() {
         val shop = setUp()
-        // Order history in order details.
-        val o = orders.save(Order(
-            shopId = shop, orderNo = "M700001", status = OrderStatus.NOT_PROCESSED, clientName = "Zhang San", contactName = "Zhang San",
-            contactPhone = "19700000001", address = "1 Nanjing Road", paymentMethod = PaymentMethod.CASH_ON_DELIVERY, paid = false,
-            deliveryMethod = DeliveryMethod.EXPRESS, salesPrice = BigDecimal("10.00"), itemCount = 1,
-            createdAt = Instant.now().minus(Duration.ofHours(1)), deliveryRequestAt = Instant.now().plus(Duration.ofDays(1)), region = "Shanghai",
-        ).also { it.events += OrderEvent(OrderEventType.CREATED) }).id!!
-        grant("ORDER_DETAILS")
-        call(HttpMethod.GET, "/api/shop/orders/$o", member, shop).andExpect { status { isOk() }; jsonPath("$.data.history[0]") { doesNotExist() } }
-        grant("ORDER_DETAILS", "ORDER_HISTORY")
-        call(HttpMethod.GET, "/api/shop/orders/$o", member, shop).andExpect { jsonPath("$.data.history[0]") { exists() } }
+        // Order history in order details is order-service's check (OrdersTests there).
 
         // Writing to management vs answering customers.
         grant("SERVICE_RESPOND")

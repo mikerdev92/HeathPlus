@@ -50,6 +50,7 @@ class ShopFeatureTests {
     @Autowired lateinit var finance: FakeFinance
     @Autowired lateinit var json: ObjectMapper
     @Autowired lateinit var jdbc: JdbcTemplate
+    @Autowired lateinit var moves: OrderMoves
     @Autowired lateinit var caches: CacheManager
     @Autowired lateinit var shops: ShopRepository
     @Autowired lateinit var products: ProductRepository
@@ -67,7 +68,7 @@ class ShopFeatureTests {
             "audit_log", "thread_messages", "threads", "staff", "shop_roles", "product_questions", "feedback", "order_events",
             "order_items", "orders", "price_changes", "inventory_changes", "product_variants", "products", "shop_daily_visits", "shops",
         )).forEach { jdbc.execute("DELETE FROM $it") }
-        jdbc.update("UPDATE platform_settings SET maintenance_mode = 0, maintenance_message = NULL")
+        FakeAdmin.reset()
         caches.cacheNames.forEach { caches.getCache(it)?.clear() }
         `when`(users.get(anyLong())).thenAnswer { UserDto(it.getArgument(0), "Wang Fang", "19912345678", "ACTIVE") }
     }
@@ -220,7 +221,7 @@ class ShopFeatureTests {
     }
 
     @Test
-    fun `settings - delivery method, regions, management information and FAQ`() {
+    fun `settings - delivery method, regions and management information (the FAQ is admin-service's)`() {
         call(HttpMethod.GET, "/api/shop/delivery-settings").andExpect { jsonPath("$.data.currency") { value("RMB") } }
         val option = mapOf("fee" to "8.00", "companyFee" to "6.00", "days" to "NEXT_DAY", "by" to "18:00")
         val settings = mapOf("currency" to "RMB", "regions" to listOf("Beijing", "Shanghai"), "normal" to option, "outFee" to "2.00", "usePaid" to true,
@@ -246,15 +247,10 @@ class ShopFeatureTests {
         call(HttpMethod.PUT, "/api/shop/management-info", body = info).andExpect { jsonPath("$.data.currency") { value("RMB_ONLY") } }
         call(HttpMethod.GET, "/api/shop/management-info").andExpect { jsonPath("$.data.customTypes[0]") { value("Herbal") }; jsonPath("$.data.priceDiscussion") { value(true) } }
 
-        call(HttpMethod.GET, "/api/shop/faq").andExpect { jsonPath("$.data.length()") { value(34) } }
-        val q = admin(HttpMethod.POST, "/api/admin/faq", mapOf("type" to "ACCOUNT", "question" to "How?", "answer" to "Like this.", "link" to "SETTINGS")).data()["id"].asLong()
-        call(HttpMethod.GET, "/api/shop/faq").andExpect { jsonPath("$.data.length()") { value(35) } }
-        call(HttpMethod.DELETE, "/api/admin/faq/$q", 1, "OPERATOR").andExpect { status { isForbidden() } }
-        admin(HttpMethod.DELETE, "/api/admin/faq/$q").andExpect { status { isOk() } }
     }
 
     @Test
-    fun `completed and cancelled orders change the score and the statistics`() {
+    fun `completed and cancelled orders change the score (the statistics are statistics-service's)`() {
         val p = listing(price = "59.00")
         val shop = shopId()
         fun order(no: String, currency: com.healthplus.shop.domain.Currency = com.healthplus.shop.domain.Currency.RMB): Long {
@@ -271,11 +267,11 @@ class ShopFeatureTests {
         val a = order("O200001")
         val b = order("O200002")
         order("O200003", com.healthplus.shop.domain.Currency.USD)
-        call(HttpMethod.POST, "/api/shop/orders/$a/accept")
-        call(HttpMethod.POST, "/api/shop/orders/$a/await-service")
-        call(HttpMethod.POST, "/api/shop/orders/$a/arrive").andExpect { status { isOk() } }
-        call(HttpMethod.POST, "/api/shop/orders/$b/accept")
-        call(HttpMethod.POST, "/api/shop/orders/$b/cancel").andExpect { status { isOk() } }
+        moves.accept(a, owner)
+        moves.awaitService(a, owner)
+        moves.arrive(a, owner)
+        moves.accept(b, owner)
+        moves.cancel(b, owner)
 
         call(HttpMethod.GET, "/api/shop/score?from=${today.minusDays(1)}&to=$today").andExpect {
             jsonPath("$.data.total") { value(2) }
@@ -283,30 +279,5 @@ class ShopFeatureTests {
             jsonPath("$.data.items[0].total") { value(1007) }
             jsonPath("$.data.items[1].change") { value(12) }
         }
-        call(HttpMethod.GET, "/api/shop/stats/sale-status?range=TODAY").andExpect {
-            jsonPath("$.data.totals.SUBMITTED.RMB.orders") { value(2) }
-            jsonPath("$.data.totals.COMPLETED.RMB.orders") { value(1) }
-            jsonPath("$.data.totals.REJECTED.RMB.orders") { value(1) }
-            jsonPath("$.data.totals.SUBMITTED.USD.orders") { value(1) }
-        }
-        call(HttpMethod.GET, "/api/shop/stats/earnings?range=LAST_7_DAYS&currency=RMB").andExpect {
-            jsonPath("$.data.current.orders") { value(2) }
-            jsonPath("$.data.current.cancelled") { value(1) }
-            jsonPath("$.data.current.completed") { value(1) }
-            jsonPath("$.data.current.salePrice") { value(118.0) }
-            jsonPath("$.data.labels.length()") { value(7) }
-        }
-        call(HttpMethod.GET, "/api/shop/stats/orders?range=TODAY").andExpect { jsonPath("$.data.length()") { value(3) }; jsonPath("$.data[0].items[0].quantity") { value(2) } }
-        call(HttpMethod.GET, "/api/shop/stats/clients?range=TODAY").andExpect { jsonPath("$.data.length()") { value(2) } }
-        call(HttpMethod.GET, "/api/shop/stats/products?range=TODAY").andExpect { jsonPath("$.data[0].salesCount") { value(4) }; jsonPath("$.data[0].orders") { value(2) } }
-        call(HttpMethod.GET, "/api/shop/stats/products/$p/orders?range=TODAY").andExpect { jsonPath("$.data.length()") { value(3) } }
-        val history = call(HttpMethod.GET, "/api/shop/stats/products/$p/history?range=LAST_7_DAYS").data()
-        assertEquals(7, history.size())
-        assertTrue(history[0]["salesCount"].asInt() == 4)
-        call(HttpMethod.GET, "/api/shop/stats/credit").andExpect { jsonPath("$.data.level") { value(1) } }
-        call(HttpMethod.GET, "/api/shop/stats/visitors?range=TODAY").andExpect { jsonPath("$.data.previous.values.length()") { value(24) } }
-        call(HttpMethod.GET, "/api/shop/stats/employees?range=LAST_30_DAYS").andExpect { jsonPath("$.data.inspections.length()") { value(0) } }
-        call(HttpMethod.GET, "/api/shop/stats/search-words").andExpect { jsonPath("$.data.length()") { value(0) } }
-        call(HttpMethod.GET, "/api/shop/stats/deliveries?range=TODAY").andExpect { jsonPath("$.data.records.length()") { value(0) } }
     }
 }
