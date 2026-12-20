@@ -1,4 +1,4 @@
--- Copies the wallets, bills and deposits from shop-service's schema to finance-service's, once, when finance-service
+-- Copies the wallets, bills and deposits from shops-service's schema to finance-service's, once, when finance-service
 -- is first deployed on a database that already has shop data. Run as SYS after finance-service has started once
 -- (its Flyway migration creates the tables) and before anyone uses it:
 --   sqlplus / as sysdba, then ALTER SESSION SET CONTAINER = FREEPDB1; @infra/oracle/move-finance-data.sql
@@ -22,7 +22,7 @@ BEGIN
         FROM healthplus_shop.bills;
     INSERT INTO healthplus_finance.wallet_deposits (id, shop_id, amount, currency, method, collateral, status, requested_at, decided_at, version)
         SELECT id, shop_id, amount, currency, method, collateral, status, requested_at, decided_at, version FROM healthplus_shop.wallet_deposits;
-    -- shop-service's copy (shops.balance, wallet_usd) already holds these amounts; its version (0) is below the
+    -- shops-service's copy (shops.balance, wallet_usd) already holds these amounts; its version (0) is below the
     -- wallets' (1), so the next change finance-service reports replaces it.
     DBMS_OUTPUT.PUT_LINE('Copied ' || SQL%ROWCOUNT || ' wallets with their bills and deposits');
     COMMIT;

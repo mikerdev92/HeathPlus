@@ -104,7 +104,7 @@ class AppController(private val settings: SettingsService, private val faq: FaqS
 @RestController
 @RequestMapping("/internal")
 class InternalController(private val settings: SettingsService, private val audit: AuditService) {
-    /** The whole settings, for shop-service (it caches them). */
+    /** The whole settings, for shops-service (it caches them). */
     @GetMapping("/settings")
     fun settings(): SettingsView = settings.current()
 
@@ -112,7 +112,7 @@ class InternalController(private val settings: SettingsService, private val audi
     @GetMapping("/settings/maintenance")
     fun maintenance(): Boolean = settings.current().maintenanceMode
 
-    /** shop-service's outbox: the audit entries it recorded. Safe to send twice. */
+    /** shops-service's outbox: the audit entries it recorded. Safe to send twice. */
     @PostMapping("/audit/entries")
     fun entries(@Valid @RequestBody batch: AuditBatch): Map<String, Int> = mapOf("written" to audit.receive(batch.entries))
 }

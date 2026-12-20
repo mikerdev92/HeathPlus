@@ -30,7 +30,7 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
- * Normal reduce: price reductions from shop-service. A reduced price must be below the price, and a product's periods
+ * Normal reduce: price reductions from shops-service. A reduced price must be below the price, and a product's periods
  * may not overlap (OVERLAP). Saved for offline viewing; changes need the network.
  */
 @Singleton

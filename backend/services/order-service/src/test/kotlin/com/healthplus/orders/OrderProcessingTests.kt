@@ -42,14 +42,14 @@ class OrderProcessingTests : OrderServiceTest() {
         val a = order("P300001", 1, "20.00")
         val b = order("P300002", 2, "20.00")
         val other = order("P300003", 1, "20.00", phone = "19700000009", address = "9 Huaihai Road")
-        listOf(a, b, other).forEach { call(HttpMethod.POST, "/api/shop/orders/$it/accept").andExpect { status { isOk() } } }
+        listOf(a, b, other).forEach { call(HttpMethod.POST, "/api/shop/orders/$it/actions/accept").andExpect { status { isOk() } } }
 
         // Print: accepted orders wait to be printed; printing marks them (and counts); the mark can be cleared.
         call(HttpMethod.GET, "/api/shop/order-processing/summary").andExpect { jsonPath("$.data.toPrint") { value(3) }; jsonPath("$.data.toPack") { value(3) } }
-        call(HttpMethod.POST, "/api/shop/orders/print", body = mapOf("ids" to listOf(a, b))).andExpect { jsonPath("$.data[0].printCount") { value(1) }; jsonPath("$.data[0].items.length()") { value(1) } }
-        call(HttpMethod.POST, "/api/shop/orders/print", body = mapOf("ids" to listOf(a))).andExpect { jsonPath("$.data[0].printCount") { value(2) } }
+        call(HttpMethod.POST, "/api/shop/orders/actions/print", body = mapOf("ids" to listOf(a, b))).andExpect { jsonPath("$.data[0].printCount") { value(1) }; jsonPath("$.data[0].items.length()") { value(1) } }
+        call(HttpMethod.POST, "/api/shop/orders/actions/print", body = mapOf("ids" to listOf(a))).andExpect { jsonPath("$.data[0].printCount") { value(2) } }
         call(HttpMethod.GET, "/api/shop/orders/print-queue?filter=PRINTED").andExpect { jsonPath("$.data.total") { value(2) } }
-        call(HttpMethod.PATCH, "/api/shop/orders/print-status", body = mapOf("ids" to listOf(b), "printed" to false)).andExpect { status { isOk() } }
+        call(HttpMethod.PUT, "/api/shop/orders/print-status", body = mapOf("ids" to listOf(b), "printed" to false)).andExpect { status { isOk() } }
         call(HttpMethod.GET, "/api/shop/orders/print-queue").andExpect { jsonPath("$.data.total") { value(2) } }
 
         // Ship together: same phone and address only; the pair is offered, the other order is not.
@@ -59,37 +59,37 @@ class OrderProcessingTests : OrderServiceTest() {
 
         // Packing required (the shop's setting): the shipment goes out only when every order in it is packed, and then together.
         settings = settings.copy(packingRequired = true)
-        call(HttpMethod.POST, "/api/shop/orders/$a/pack").andExpect { jsonPath("$.data.packedAt") { exists() } }
-        call(HttpMethod.POST, "/api/shop/orders/$a/await-service").andExpect { status { isConflict() }; jsonPath("$.error.code") { value("NOT_PACKED") } }
-        call(HttpMethod.POST, "/api/shop/orders/$b/pack", user = pharmacist, permissions = setOf("ORDER_PACK"))
+        call(HttpMethod.POST, "/api/shop/orders/$a/actions/pack").andExpect { jsonPath("$.data.packedAt") { exists() } }
+        call(HttpMethod.POST, "/api/shop/orders/$a/actions/await-service").andExpect { status { isConflict() }; jsonPath("$.error.code") { value("NOT_PACKED") } }
+        call(HttpMethod.POST, "/api/shop/orders/$b/actions/pack", user = pharmacist, permissions = setOf("ORDER_PACK"))
             .andExpect { status { isOk() }; jsonPath("$.data.packedBy") { value("Staff") } }
-        call(HttpMethod.POST, "/api/shop/orders/$a/await-service").andExpect { status { isOk() } }
+        call(HttpMethod.POST, "/api/shop/orders/$a/actions/await-service").andExpect { status { isOk() } }
         assertEquals("PROGRESSING", status(b))
-        call(HttpMethod.POST, "/api/shop/orders/$b/arrive").andExpect { status { isOk() } }
+        call(HttpMethod.POST, "/api/shop/orders/$b/actions/arrive").andExpect { status { isOk() } }
         assertTrue(jdbc.queryForObject("SELECT arrived_at FROM orders WHERE id = ?", Timestamp::class.java, a) != null)
         assertEquals(2, effects("CONSIGN_SALES").size) // both arrived
-        call(HttpMethod.POST, "/api/shop/orders/$a/unpack").andExpect { status { isConflict() } }
+        call(HttpMethod.POST, "/api/shop/orders/$a/actions/unpack").andExpect { status { isConflict() } }
     }
 
     @Test
     fun `returns after delivery restock, refund at most the price, and tell the buyer`() {
         val o = order("R400001", 3, "30.00")
-        call(HttpMethod.POST, "/api/shop/orders/$o/await-service").andExpect { status { isOk() } }
+        call(HttpMethod.POST, "/api/shop/orders/$o/actions/await-service").andExpect { status { isOk() } }
         val item = data(call(HttpMethod.GET, "/api/shop/orders/$o"))["items"][0]["id"].asLong()
-        call(HttpMethod.POST, "/api/shop/orders/$o/return", body = mapOf("lines" to listOf(mapOf("itemId" to item, "quantity" to 1)), "refund" to 30, "reason" to "Broken"))
+        call(HttpMethod.POST, "/api/shop/orders/$o/returns", body = mapOf("lines" to listOf(mapOf("itemId" to item, "quantity" to 1)), "refund" to 30, "reason" to "Broken"))
             .andExpect { status { isConflict() } }
-        call(HttpMethod.POST, "/api/shop/orders/$o/arrive").andExpect { status { isOk() } }
+        call(HttpMethod.POST, "/api/shop/orders/$o/actions/arrive").andExpect { status { isOk() } }
 
         call(HttpMethod.GET, "/api/shop/orders/returnable").andExpect { jsonPath("$.data.total") { value(1) } }
-        call(HttpMethod.POST, "/api/shop/orders/$o/return", body = mapOf("lines" to listOf(mapOf("itemId" to item, "quantity" to 2)), "refund" to 61, "reason" to "Broken"))
+        call(HttpMethod.POST, "/api/shop/orders/$o/returns", body = mapOf("lines" to listOf(mapOf("itemId" to item, "quantity" to 2)), "refund" to 61, "reason" to "Broken"))
             .andExpect { status { isBadRequest() }; jsonPath("$.error.code") { value("REFUND_TOO_HIGH") } }
-        call(HttpMethod.POST, "/api/shop/orders/$o/return", body = mapOf("lines" to listOf(mapOf("itemId" to item, "quantity" to 2)), "refund" to 60, "reason" to "Broken"))
+        call(HttpMethod.POST, "/api/shop/orders/$o/returns", body = mapOf("lines" to listOf(mapOf("itemId" to item, "quantity" to 2)), "refund" to 60, "reason" to "Broken"))
             .andExpect { jsonPath("$.data.refundedAmount") { value(60.0) }; jsonPath("$.data.items[0].returnedQuantity") { value(2) } }
         // Back into stock (products-service), and the consignor's share taken back.
         val back = products.moves.single { it.ref.contains(":return:") }
         assertEquals(listOf(1L to 2), back.lines.map { it.productId to it.delta })
         assertEquals(mapOf(item.toString() to 2), effects("CONSIGN_RETURN").single()["lines"].fields().asSequence().associate { it.key to it.value.asInt() })
-        call(HttpMethod.POST, "/api/shop/orders/$o/return", body = mapOf("lines" to listOf(mapOf("itemId" to item, "quantity" to 2)), "refund" to 0, "reason" to "Again"))
+        call(HttpMethod.POST, "/api/shop/orders/$o/returns", body = mapOf("lines" to listOf(mapOf("itemId" to item, "quantity" to 2)), "refund" to 0, "reason" to "Again"))
             .andExpect { status { isConflict() }; jsonPath("$.error.code") { value("TOO_MANY_RETURNED") } }
         call(HttpMethod.GET, "/api/shop/orders/refunds").andExpect { jsonPath("$.data.items[0].amount") { value(60.0) }; jsonPath("$.data.items[0].items") { value("Fish oil ×2") } }
         assertEquals("ORDER_RETURNED", effects("NOTIFY_USER").single()["notice"].asText())
@@ -97,12 +97,14 @@ class OrderProcessingTests : OrderServiceTest() {
 
         // With "Manage returns" on, the products wait in the warehouse instead.
         settings = settings.copy(returnsManaged = true)
-        call(HttpMethod.POST, "/api/shop/orders/$o/return", body = mapOf("lines" to listOf(mapOf("itemId" to item, "quantity" to 1)), "refund" to 0, "reason" to "Late"))
+        call(HttpMethod.POST, "/api/shop/orders/$o/returns", body = mapOf("lines" to listOf(mapOf("itemId" to item, "quantity" to 1)), "refund" to 0, "reason" to "Late"))
             .andExpect { status { isOk() } }
         assertEquals(1, products.moves.count { it.ref.contains(":return:") })
         assertEquals("Late", effects("HOLD_RETURNS").single()["reason"].asText())
 
-        val csv = call(HttpMethod.GET, "/api/shop/orders/export?from=${LocalDate.now().minusDays(1)}&to=${LocalDate.now()}")
+        // Up to tomorrow: the rows above are written through JDBC in the JVM's zone and read back as UTC, so late in the
+        // day an order can fall on the next Shanghai day.
+        val csv = call(HttpMethod.GET, "/api/shop/orders/export?from=${LocalDate.now().minusDays(1)}&to=${LocalDate.now().plusDays(1)}")
             .andExpect { status { isOk() } }.andReturn().response.getContentAsString(Charsets.UTF_8)
         assert(csv.startsWith("\uFEFF\"Order No.\"")) { csv.take(80) }
         assert("\"R400001\"" in csv && "\"60.00\"" in csv) { csv }
@@ -117,8 +119,8 @@ class OrderProcessingTests : OrderServiceTest() {
 
         // Not before delivery, and only the buyer.
         ask(1).andExpect { status { isConflict() }; jsonPath("$.error.code") { value("RETURN_NOT_ALLOWED") } }
-        call(HttpMethod.POST, "/api/shop/orders/$o/await-service").andExpect { status { isOk() } }
-        call(HttpMethod.POST, "/api/shop/orders/$o/arrive").andExpect { status { isOk() } }
+        call(HttpMethod.POST, "/api/shop/orders/$o/actions/await-service").andExpect { status { isOk() } }
+        call(HttpMethod.POST, "/api/shop/orders/$o/actions/arrive").andExpect { status { isOk() } }
         call(HttpMethod.GET, "/api/shop/store/orders/$o", buyer, acting = null).andExpect { jsonPath("$.data.canRequestReturn") { value(true) } }
         call(HttpMethod.POST, "/api/shop/store/orders/$o/return-request", owner, acting = null,
             body = mapOf("lines" to listOf(mapOf("itemId" to item, "quantity" to 1)), "reason" to "x")).andExpect { status { isNotFound() } }
@@ -140,7 +142,8 @@ class OrderProcessingTests : OrderServiceTest() {
         assertEquals("RETURN_REQUESTED", effects("NOTIFY_SHOP").single()["notice"].asText())
 
         // Rejected with a note the buyer sees; then asked again and approved by taking one back.
-        call(HttpMethod.POST, "/api/shop/orders/$o/return-request/reject", body = mapOf("note" to "Opened medicines cannot be returned"))
+        call(HttpMethod.PUT, "/api/shop/orders/$o/return-request/decision", body = mapOf("decision" to "APPROVED")).andExpect { status { isBadRequest() }; jsonPath("$.error.code") { value("APPROVE_BY_RETURN") } }
+        call(HttpMethod.PUT, "/api/shop/orders/$o/return-request/decision", body = mapOf("decision" to "REJECTED", "reason" to "Opened medicines cannot be returned"))
             .andExpect { status { isOk() } }
         call(HttpMethod.GET, "/api/shop/store/orders/$o", buyer, acting = null).andExpect {
             jsonPath("$.data.returnRequest.status") { value("REJECTED") }
@@ -151,7 +154,7 @@ class OrderProcessingTests : OrderServiceTest() {
         call(HttpMethod.GET, "/api/shop/orders/returnable?requested=true").andExpect { jsonPath("$.data.total") { value(0) } }
 
         ask(1).andExpect { status { isOk() } }
-        call(HttpMethod.POST, "/api/shop/orders/$o/return", body = mapOf("lines" to listOf(mapOf("itemId" to item, "quantity" to 1)), "refund" to 30, "reason" to "Box was damaged"))
+        call(HttpMethod.POST, "/api/shop/orders/$o/returns", body = mapOf("lines" to listOf(mapOf("itemId" to item, "quantity" to 1)), "refund" to 30, "reason" to "Box was damaged"))
             .andExpect { status { isOk() } }
         call(HttpMethod.GET, "/api/shop/store/orders/$o", buyer, acting = null).andExpect {
             jsonPath("$.data.returnRequest.status") { value("APPROVED") }; jsonPath("$.data.refundedAmount") { value(30.0) }

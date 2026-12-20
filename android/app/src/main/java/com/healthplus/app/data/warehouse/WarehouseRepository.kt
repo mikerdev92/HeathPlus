@@ -1,5 +1,6 @@
 package com.healthplus.app.data.warehouse
 
+import com.healthplus.app.data.remote.shop.DecisionBody
 import com.healthplus.app.core.ApiResult
 import com.healthplus.app.data.remote.CachedCall
 import com.healthplus.app.data.remote.Loaded
@@ -35,7 +36,7 @@ import javax.inject.Singleton
 enum class ConsignKind(val path: String) { INVENTORY("inventory"), PRICE("price"), PAYMENT("payment") }
 
 /**
- * Warehouse and Consignment from shop-service. Lists load whole (every page) and are saved for offline viewing;
+ * Warehouse and Consignment from shops-service. Lists load whole (every page) and are saved for offline viewing;
  * searches and filters run on the phone. Changes need the network; each reloads what it touched.
  */
 @Singleton
@@ -59,9 +60,9 @@ class WarehouseRepository @Inject constructor(private val api: WarehouseApi, pri
 
     suspend fun receive(body: ReceiptBody): ApiResult<*> = receipts.write(summary) { api.receive(body) }
 
-    suspend fun verify(id: Long): ApiResult<*> = receipts.write(stock, summary) { api.verify(id) }
+    suspend fun verify(id: Long): ApiResult<*> = receipts.write(stock, summary) { api.decideReceipt(id, DecisionBody(DecisionBody.APPROVED)) }
 
-    suspend fun rejectReceipt(id: Long, reason: String): ApiResult<*> = receipts.write(summary) { api.rejectReceipt(id, ReasonBody(reason)) }
+    suspend fun rejectReceipt(id: Long, reason: String): ApiResult<*> = receipts.write(summary) { api.decideReceipt(id, DecisionBody(DecisionBody.REJECTED, reason)) }
 
     suspend fun restock(id: Long, note: String?): ApiResult<*> = returns.write(stock, summary) { api.restock(id, ReasonBody(note)) }
 
@@ -105,11 +106,11 @@ class WarehouseRepository @Inject constructor(private val api: WarehouseApi, pri
             ConsignKind.PRICE -> arrayOf(consignSummary, consignProducts)
             ConsignKind.PAYMENT -> arrayOf(consignSummary, consignors)
         }
-        return requests.getValue(kind).write(*after) { api.approve(kind.path, id) }
+        return requests.getValue(kind).write(*after) { api.decideRequest(kind.path, id, DecisionBody(DecisionBody.APPROVED)) }
     }
 
     suspend fun reject(kind: ConsignKind, id: Long, reason: String): ApiResult<*> =
-        requests.getValue(kind).write(consignSummary) { api.reject(kind.path, id, ReasonBody(reason)) }
+        requests.getValue(kind).write(consignSummary) { api.decideRequest(kind.path, id, DecisionBody(DecisionBody.REJECTED, reason)) }
 
     // ---- The consignor's own page (kept as the user's own data, whatever side they are on) ----
 

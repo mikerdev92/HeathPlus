@@ -24,7 +24,7 @@ import javax.persistence.Table
 import javax.persistence.Version
 
 // Orders, their items and history, refunds, buyers' return requests and reviews: this service's tables (moved from
-// shop-service, which keeps a read copy). Shops, products and staff are referred to by id.
+// shops-service, which keeps a read copy). Shops, products and staff are referred to by id.
 
 @Entity
 @Table(name = "orders")

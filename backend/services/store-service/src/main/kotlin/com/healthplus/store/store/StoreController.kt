@@ -23,7 +23,7 @@ import javax.validation.constraints.Min
 
 /**
  * The store for app users with the Normal user role (buyers). Under /api/shop/store for the app; nothing here needs or
- * creates a shop: every signed-in app user can use it. Questions on a product are shop-service's; My orders are
+ * creates a shop: every signed-in app user can use it. Questions on a product are shops-service's; My orders are
  * order-service's.
  */
 @RestController
@@ -64,7 +64,7 @@ class StoreController(private val store: StoreService) {
     fun changeCart(caller: Caller, @PathVariable id: Long, @Valid @RequestBody req: CartChangeRequest): ApiResponse<CartView> =
         ApiResponse.ok(store.changeCart(caller, id, req))
 
-    @PatchMapping("/cart/select")
+    @PutMapping("/cart/selection")
     fun selectAll(caller: Caller, @RequestBody req: CartSelectRequest): ApiResponse<CartView> = ApiResponse.ok(store.selectAll(caller, req.selected))
 
     @DeleteMapping("/cart/{id:\\d+}")

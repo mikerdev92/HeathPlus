@@ -1,5 +1,7 @@
 package com.healthplus.orders.api
 
+import com.healthplus.kit.DecisionRequest
+import com.healthplus.kit.BulkDecisionRequest
 import com.fasterxml.jackson.databind.JsonNode
 import com.fasterxml.jackson.databind.ObjectMapper
 import com.healthplus.common.api.ApiResponse
@@ -53,7 +55,6 @@ import org.springframework.format.annotation.DateTimeFormat
 import org.springframework.validation.annotation.Validated
 import org.springframework.web.bind.annotation.DeleteMapping
 import org.springframework.web.bind.annotation.GetMapping
-import org.springframework.web.bind.annotation.PatchMapping
 import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.PutMapping
@@ -117,10 +118,10 @@ class ShopOrderController(private val orders: OrderService, private val feedback
         @RequestParam(defaultValue = "1") @Min(1) page: Int, @RequestParam(defaultValue = "20") @Min(1) @Max(100) size: Int,
     ): ApiResponse<PageResult<OrderView>> = ApiResponse.ok(orders.deliveries(read(), stage, q, sort, asc, onlyPaid, page, size))
 
-    @PostMapping("/orders/{id:\\d+}/accept")
+    @PostMapping("/orders/{id:\\d+}/actions/accept")
     fun accept(caller: Caller, @PathVariable id: Long): ApiResponse<OrderView> = ApiResponse.ok(orders.accept(caller, write(), id))
 
-    @PostMapping("/orders/{id:\\d+}/await-service")
+    @PostMapping("/orders/{id:\\d+}/actions/await-service")
     fun awaitService(caller: Caller, @PathVariable id: Long): ApiResponse<OrderView> = ApiResponse.ok(orders.awaitService(caller, write(), id))
 
     @PutMapping("/orders/{id:\\d+}/deliverer")
@@ -130,10 +131,10 @@ class ShopOrderController(private val orders: OrderService, private val feedback
     @GetMapping("/orders/deliverer-options")
     fun delivererOptions(caller: Caller): ApiResponse<List<DelivererOptionView>> = ApiResponse.ok(orders.delivererOptions(read()))
 
-    @PostMapping("/orders/{id:\\d+}/arrive")
+    @PostMapping("/orders/{id:\\d+}/actions/arrive")
     fun arrive(caller: Caller, @PathVariable id: Long): ApiResponse<OrderView> = ApiResponse.ok(orders.arrive(caller, write(), id))
 
-    @PostMapping("/orders/{id:\\d+}/cancel")
+    @PostMapping("/orders/{id:\\d+}/actions/cancel")
     fun cancel(caller: Caller, @PathVariable id: Long, @Valid @RequestBody(required = false) req: CancelRequest?): ApiResponse<OrderView> =
         ApiResponse.ok(orders.cancel(caller, write(), id, req?.reason))
 
@@ -153,7 +154,7 @@ class ShopOrderController(private val orders: OrderService, private val feedback
     fun editDeliveryTime(caller: Caller, @PathVariable id: Long, @Valid @RequestBody req: DeliveryTimeRequest): ApiResponse<OrderView> =
         ApiResponse.ok(orders.editDeliveryTime(caller, write(), id, req.at!!))
 
-    @PatchMapping("/orders/delivery-fee")
+    @PutMapping("/orders/delivery-fee")
     @Operation(summary = "Same delivery fee for several orders (all or nothing)")
     fun deliveryFees(caller: Caller, @Valid @RequestBody req: DeliveryFeeRequest): ApiResponse<List<OrderView>> =
         ApiResponse.ok(orders.editDeliveryFees(caller, write(), req.ids, req.fee!!))
@@ -173,7 +174,7 @@ class ShopOrderController(private val orders: OrderService, private val feedback
         ApiResponse.ok(feedback.page(FeedbackQuery(source, status, q, stars, kind, reviewer, from, to, read()), zone(tz), page, size))
 }
 
-/** The shopper's My orders (placing an order goes through shop-service's checkout, which checks the cart and stock). */
+/** The shopper's My orders (placing an order goes through shops-service's checkout, which checks the cart and stock). */
 @RestController
 @RequestMapping("/api/shop/store")
 @Validated
@@ -200,15 +201,15 @@ class BuyerOrderController(private val buyers: BuyerOrderService) {
     @Operation(summary = "Withdraw the waiting return request")
     fun withdrawReturn(caller: Caller, @PathVariable id: Long): ApiResponse<BuyerOrderView> = ApiResponse.ok(buyers.withdrawReturn(caller, id))
 
-    @PostMapping("/orders/{id:\\d+}/pay")
+    @PostMapping("/orders/{id:\\d+}/actions/pay")
     fun pay(caller: Caller, @PathVariable id: Long, @RequestBody(required = false) req: PayRequest?): ApiResponse<BuyerOrderView> =
         ApiResponse.ok(buyers.pay(caller, id, req ?: PayRequest()))
 
-    @PostMapping("/orders/{id:\\d+}/cancel")
+    @PostMapping("/orders/{id:\\d+}/actions/cancel")
     fun cancel(caller: Caller, @PathVariable id: Long, @Valid @RequestBody(required = false) req: BuyerCancelRequest?): ApiResponse<BuyerOrderView> =
         ApiResponse.ok(buyers.cancel(caller, id, req?.reason))
 
-    @PostMapping("/orders/{id:\\d+}/receive")
+    @PostMapping("/orders/{id:\\d+}/actions/receive")
     fun receive(caller: Caller, @PathVariable id: Long): ApiResponse<BuyerOrderView> = ApiResponse.ok(buyers.confirmReceipt(caller, id))
 
     @PostMapping("/orders/{id:\\d+}/review")
@@ -255,20 +256,18 @@ class AdminOrderController(private val orders: OrderService, private val feedbac
         return ApiResponse.ok(feedback.page(FeedbackQuery(source, status, q, stars, kind, null, from, to, shopId), zone(tz), page, size))
     }
 
-    @PostMapping("/reviews/{id:\\d+}/approve")
-    fun approveReview(caller: Caller, @PathVariable id: Long): ApiResponse<FeedbackView> = ApiResponse.ok(feedback.approve(caller.requireStaff(), id))
+    @PutMapping("/reviews/{id:\\d+}/decision")
+    @Operation(summary = "APPROVED publishes the review; REJECTED (reason required) hides it")
+    fun decideReview(caller: Caller, @PathVariable id: Long, @Valid @RequestBody req: DecisionRequest): ApiResponse<FeedbackView> {
+        val staff = caller.requireStaff()
+        if (req.approved) return ApiResponse.ok(feedback.approve(staff, id))
+        return ApiResponse.ok(feedback.reject(staff, id, requireReason(req.reason)))
+    }
 
-    @PostMapping("/reviews/{id:\\d+}/reject")
-    fun rejectReview(caller: Caller, @PathVariable id: Long, @Valid @RequestBody req: ReasonRequest): ApiResponse<FeedbackView> =
-        ApiResponse.ok(feedback.reject(caller.requireStaff(), id, req.reason))
-
-    @PostMapping("/reviews/bulk/{action}")
-    fun bulkReviews(caller: Caller, @PathVariable action: String, @Valid @RequestBody req: BulkReasonRequest): ApiResponse<BulkResult> {
-        val status = when (action) {
-            "approve" -> FeedbackStatus.APPROVED
-            "reject" -> FeedbackStatus.REJECTED
-            else -> throw ApiException.badRequest("UNKNOWN_ACTION", "Unknown bulk action: $action")
-        }
+    @PutMapping("/reviews/decisions")
+    @Operation(summary = "The same decision for up to 200 reviews")
+    fun decideReviews(caller: Caller, @Valid @RequestBody req: BulkDecisionRequest): ApiResponse<BulkResult> {
+        val status = if (req.approved) FeedbackStatus.APPROVED else FeedbackStatus.REJECTED
         return ApiResponse.ok(feedback.bulk(caller.requireStaff(), req.ids, status, req.reason?.trim()))
     }
 }
@@ -305,15 +304,15 @@ class InternalOrderController(
             .map { ReviewFacts(it.userName, it.rating, it.content, it.createdAt) }
 
     /** store-service's checkout: the cart and stock are checked, these become orders (one per shop). */
-    @PostMapping("/orders/place")
+    @PostMapping("/orders")
     fun place(@RequestBody req: PlaceOrdersRequest): List<BuyerOrderView> = buyers.place(req)
 
     /** The My orders tab counts of a shopper (the store's Me page). */
-    @GetMapping("/buyers/{userId}/order-counts")
-    fun buyerCounts(@PathVariable userId: Long): Map<String, Long> = buyers.counts(userId)
+    @GetMapping("/orders/counts")
+    fun buyerCounts(@RequestParam buyerId: Long): Map<String, Long> = buyers.counts(buyerId)
 
-    /** An order change the Administration Department approved (shop-service's change queue). */
-    @PostMapping("/changes/apply")
+    /** An order change the Administration Department approved (shops-service's change queue). */
+    @PostMapping("/changes/actions/apply")
     fun applyChange(@RequestBody req: ApplyChangeRequest) {
         val caller = Caller.of(req.actorId, req.actorRoles)
         val shopId = req.shopId
@@ -345,4 +344,11 @@ class InternalOrderController(
             else -> throw ApiException.badRequest("UNKNOWN_CHANGE", "order-service does not run ${req.kind}")
         }
     }
+}
+
+/** A rejection needs its reason (API conventions §3: the reason travels in the decision). */
+internal fun requireReason(reason: String?): String {
+    val r = reason?.trim()
+    if (r.isNullOrEmpty()) throw ApiException.badRequest("VALIDATION_FAILED", "reason: required to reject")
+    return r
 }

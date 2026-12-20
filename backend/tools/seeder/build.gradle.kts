@@ -4,8 +4,8 @@ plugins {
 }
 
 dependencies {
-    // Built-in role permissions and enums come from shop-service itself, so seeded roles match the API's.
-    implementation(project(":services:shop-service"))
+    // Built-in role permissions and enums come from shops-service itself, so seeded roles match the API's.
+    implementation(project(":services:shops-service"))
     implementation(project(":libs:service-kit"))
     implementation("org.flywaydb:flyway-core")
     implementation("com.fasterxml.jackson.core:jackson-databind") // reads resources/catalog/catalog.json
@@ -15,7 +15,7 @@ dependencies {
 }
 
 configurations.all {
-    // shop-service brings Logback through Spring Boot; the seeder logs with slf4j-simple.
+    // shops-service brings Logback through Spring Boot; the seeder logs with slf4j-simple.
     exclude(group = "ch.qos.logback")
     exclude(group = "org.apache.logging.log4j", module = "log4j-to-slf4j")
 }

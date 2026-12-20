@@ -4,14 +4,13 @@ import com.healthplus.app.data.remote.ApiEnvelope
 import kotlinx.serialization.Serializable
 import retrofit2.http.Body
 import retrofit2.http.GET
-import retrofit2.http.PATCH
 import retrofit2.http.POST
 import retrofit2.http.PUT
 import retrofit2.http.Path
 import retrofit2.http.Query
 
 /**
- * shop-service Warehouse (stock, Product verification, Return processing) and Consignment (server
+ * shops-service Warehouse (stock, Product verification, Return processing) and Consignment (server
  * api/WarehouseController.kt). The shop's pages act for the shop of the role page (X-Shop-Id, added by
  * AuthInterceptor); /consignor is the signed-in consignor's own page. Money is ¥ (Double), instants ISO-8601 UTC.
  */
@@ -20,23 +19,22 @@ interface WarehouseApi {
     @GET("api/shop/storage/summary") suspend fun storageSummary(@Query("low") low: Int): ApiEnvelope<StorageSummaryDto>
     @GET("api/shop/storage/items")
     suspend fun storageItems(@Query("filter") filter: String, @Query("low") low: Int, @Query("page") page: Int, @Query("size") size: Int): ApiEnvelope<PageDto<StockItemDto>>
-    @PATCH("api/shop/listings/{id}/inventory") suspend fun setInventory(@Path("id") id: Long, @Body body: StockBody): ApiEnvelope<ProductDto>
+    @PUT("api/shop/listings/{id}/inventory") suspend fun setInventory(@Path("id") id: Long, @Body body: StockBody): ApiEnvelope<ProductDto>
 
     @GET("api/shop/receipts") suspend fun receipts(@Query("page") page: Int, @Query("size") size: Int): ApiEnvelope<PageDto<ReceiptDto>>
     @POST("api/shop/receipts") suspend fun receive(@Body body: ReceiptBody): ApiEnvelope<ReceiptDto>
-    @POST("api/shop/receipts/{id}/verify") suspend fun verify(@Path("id") id: Long): ApiEnvelope<ReceiptDto>
-    @POST("api/shop/receipts/{id}/reject") suspend fun rejectReceipt(@Path("id") id: Long, @Body body: ReasonBody): ApiEnvelope<ReceiptDto>
+    @PUT("api/shop/receipts/{id}/decision") suspend fun decideReceipt(@Path("id") id: Long, @Body body: DecisionBody): ApiEnvelope<ReceiptDto>
 
     @GET("api/shop/returns") suspend fun returns(@Query("page") page: Int, @Query("size") size: Int): ApiEnvelope<PageDto<ReturnDto>>
-    @POST("api/shop/returns/{id}/restock") suspend fun restock(@Path("id") id: Long, @Body body: ReasonBody): ApiEnvelope<ReturnDto>
-    @POST("api/shop/returns/{id}/discard") suspend fun discard(@Path("id") id: Long, @Body body: ReasonBody): ApiEnvelope<ReturnDto>
+    @POST("api/shop/returns/{id}/actions/restock") suspend fun restock(@Path("id") id: Long, @Body body: ReasonBody): ApiEnvelope<ReturnDto>
+    @POST("api/shop/returns/{id}/actions/discard") suspend fun discard(@Path("id") id: Long, @Body body: ReasonBody): ApiEnvelope<ReturnDto>
 
     // ---- Consignment (shop side) ----
     @GET("api/shop/consignment/summary") suspend fun consignSummary(): ApiEnvelope<ConsignSummaryDto>
     @GET("api/shop/consignors") suspend fun consignors(): ApiEnvelope<List<ConsignorDto>>
     @POST("api/shop/consignors") suspend fun addConsignor(@Body body: ConsignorBody): ApiEnvelope<ConsignorDto>
     @PUT("api/shop/consignors/{id}") suspend fun editConsignor(@Path("id") id: Long, @Body body: ConsignorBody): ApiEnvelope<ConsignorDto>
-    @PATCH("api/shop/consignors/{id}/status") suspend fun consignorStatus(@Path("id") id: Long, @Body body: ConsignorStatusBody): ApiEnvelope<ConsignorDto>
+    @PUT("api/shop/consignors/{id}/status") suspend fun consignorStatus(@Path("id") id: Long, @Body body: ConsignorStatusBody): ApiEnvelope<ConsignorDto>
 
     @GET("api/shop/consignment/products")
     suspend fun consignProducts(@Query("page") page: Int, @Query("size") size: Int): ApiEnvelope<PageDto<ConsignProductDto>>
@@ -45,9 +43,8 @@ interface WarehouseApi {
     /** [kind]: inventory, price or payment. */
     @GET("api/shop/consignment/{kind}-requests")
     suspend fun consignRequests(@Path("kind") kind: String, @Query("page") page: Int, @Query("size") size: Int): ApiEnvelope<PageDto<ConsignRequestDto>>
-    @POST("api/shop/consignment/{kind}-requests/{id}/approve") suspend fun approve(@Path("kind") kind: String, @Path("id") id: Long): ApiEnvelope<ConsignRequestDto>
-    @POST("api/shop/consignment/{kind}-requests/{id}/reject")
-    suspend fun reject(@Path("kind") kind: String, @Path("id") id: Long, @Body body: ReasonBody): ApiEnvelope<ConsignRequestDto>
+    @PUT("api/shop/consignment/{kind}-requests/{id}/decision")
+    suspend fun decideRequest(@Path("kind") kind: String, @Path("id") id: Long, @Body body: DecisionBody): ApiEnvelope<ConsignRequestDto>
 
     @GET("api/shop/consignment/finance")
     suspend fun consignFinance(@Query("from") from: String, @Query("to") to: String, @Query("tz") tz: String): ApiEnvelope<ConsignFinanceDto>
@@ -59,7 +56,7 @@ interface WarehouseApi {
     @GET("api/shop/consignor/{cid}/requests")
     suspend fun myRequests(@Path("cid") consignorId: Long, @Query("page") page: Int, @Query("size") size: Int): ApiEnvelope<PageDto<ConsignRequestDto>>
     @POST("api/shop/consignor/{cid}/requests") suspend fun sendRequest(@Path("cid") consignorId: Long, @Body body: ConsignRequestBody): ApiEnvelope<ConsignRequestDto>
-    @POST("api/shop/consignor/{cid}/requests/{id}/cancel") suspend fun cancelRequest(@Path("cid") consignorId: Long, @Path("id") id: Long): ApiEnvelope<ConsignRequestDto>
+    @POST("api/shop/consignor/{cid}/requests/{id}/actions/cancel") suspend fun cancelRequest(@Path("cid") consignorId: Long, @Path("id") id: Long): ApiEnvelope<ConsignRequestDto>
     @GET("api/shop/consignor/{cid}/entries")
     suspend fun myEntries(@Path("cid") consignorId: Long, @Query("page") page: Int, @Query("size") size: Int): ApiEnvelope<PageDto<ConsignEntryDto>>
 }
@@ -94,6 +91,18 @@ data class ReceiptBody(
 
 @Serializable
 data class ReasonBody(val reason: String? = null)
+
+/**
+ * API conventions §3: every workflow decision is `{ decision: APPROVED | REJECTED, reason }`. [decision] has no default
+ * on purpose: the app's Json leaves defaults out, and the server needs it.
+ */
+@Serializable
+data class DecisionBody(val decision: String, val reason: String? = null) {
+    companion object {
+        const val APPROVED = "APPROVED"
+        const val REJECTED = "REJECTED"
+    }
+}
 
 @Serializable
 data class ReturnDto(

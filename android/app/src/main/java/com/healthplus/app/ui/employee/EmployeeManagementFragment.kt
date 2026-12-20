@@ -121,7 +121,7 @@ enum class EmployeeTab(@StringRes val label: Int) {
  *   (Role select → bottom sheet of all roles; Phone numbers, more added with + in the field).
  * - The round **+** button at the bottom right: Employee list → Add employee modal (User ID, Role, Password, Confirm,
  *   Phone numbers); Deliverer list: the same as Add deliverer.
- * From shop-service, saved for offline viewing.
+ * From shops-service, saved for offline viewing.
  */
 @AndroidEntryPoint
 class EmployeeManagementFragment : MainPageFragment() {

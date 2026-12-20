@@ -81,7 +81,7 @@ import com.healthplus.app.ui.kit.tone
 
 /**
  * Ad manage → Classification service, first page: a search box, then the themes (For holiday, For farmers, For
- * baby…). Tapping a theme opens its classification list ([ClassificationListFragment]). From shop-service, saved for offline viewing.
+ * baby…). Tapping a theme opens its classification list ([ClassificationListFragment]). From shops-service, saved for offline viewing.
  */
 @AndroidEntryPoint
 class ClassificationServiceFragment : MainPageFragment() {

@@ -19,7 +19,7 @@ export function loginAppUsers(count, batch = 20) {
     const reqs = [];
     for (let n = start; n < start + batch && n <= count; n++) {
       const u = appUser(n);
-      reqs.push(['POST', `${BASE}/api/auth/login`, JSON.stringify({ cid: u.cid, netId: u.netId, password }), { headers: JSON_HEADERS, tags: { name: 'setup-login' } }]);
+      reqs.push(['POST', `${BASE}/api/auth/sessions`, JSON.stringify({ cid: u.cid, netId: u.netId, password }), { headers: JSON_HEADERS, tags: { name: 'setup-login' } }]);
     }
     for (const r of http.batch(reqs)) {
       if (r.status === 200) tokens.push(r.json('data.accessToken'));
@@ -30,7 +30,7 @@ export function loginAppUsers(count, batch = 20) {
 }
 
 export function loginAdmin() {
-  const r = http.post(`${BASE}/api/auth/login`,
+  const r = http.post(`${BASE}/api/auth/sessions`,
     JSON.stringify({ email: __ENV.ADMIN_EMAIL || fail('ADMIN_EMAIL is not set'), password: __ENV.ADMIN_PASSWORD || fail('ADMIN_PASSWORD is not set') }),
     { headers: JSON_HEADERS, tags: { name: 'setup-login' } });
   if (r.status !== 200) fail(`admin login failed: ${r.status}`);

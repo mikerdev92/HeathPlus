@@ -12,7 +12,7 @@ import java.io.Serializable
 import java.math.BigDecimal
 import java.time.Instant
 
-// ---- shop-service ----
+// ---- shops-service ----
 
 data class ShopInfo(val id: Long, val ownerUserId: Long, val name: String, val ownerName: String?, val status: String) : Serializable
 
@@ -28,8 +28,8 @@ data class AddressRow(
 
 data class AddressSyncBatch(val userId: Long, val addresses: List<AddressRow>)
 
-/** shop-service's internal API (not routed by the gateway). */
-@FeignClient(name = "shop-service", url = "\${healthplus.services.shop-service}", primary = false)
+/** shops-service's internal API (not routed by the gateway). */
+@FeignClient(name = "shops-service", url = "\${healthplus.services.shops-service}", primary = false)
 interface ShopClient {
     @GetMapping("/internal/shops/open-ids")
     fun openIds(): List<Long>
@@ -40,13 +40,18 @@ interface ShopClient {
     @GetMapping("/internal/shops/owned-by")
     fun ownedBy(@RequestParam userIds: List<Long>): List<ShopInfo>
 
-    /** The shops the user consigns goods to (shop-service's consignor page), as it shows them. */
-    @GetMapping("/internal/consignors/memberships")
-    fun consignorMemberships(@RequestParam userId: Long): List<JsonNode>
-
-    /** shop-service's read copy of addresses (the admin statistics count buyers by city). */
+    /** shops-service's read copy of addresses (the admin statistics count buyers by city). */
     @PostMapping("/internal/addresses/sync")
     fun syncAddresses(@RequestBody batch: AddressSyncBatch)
+}
+
+// ---- warehouse-service ----
+
+@FeignClient(name = "warehouse-service", url = "\${healthplus.services.warehouse-service}", primary = false)
+interface WarehouseClient {
+    /** The shops the user consigns goods to ("To my consignor page"), as warehouse-service shows them. */
+    @GetMapping("/internal/consignors/memberships")
+    fun consignorMemberships(@RequestParam userId: Long): List<JsonNode>
 }
 
 // ---- staff-service ----
@@ -128,12 +133,12 @@ data class ReviewFacts(val userName: String, val rating: Int, val content: Strin
 @FeignClient(name = "order-service", url = "\${healthplus.services.order-service}", primary = false)
 interface OrdersClient {
     /** One order per shop; stock is taken (all or nothing). 409 NOT_ENOUGH_STOCK places nothing. Returns My orders views. */
-    @PostMapping("/internal/orders/place")
+    @PostMapping("/internal/orders")
     fun place(@RequestBody req: PlaceOrdersRequest): List<JsonNode>
 
     /** The My orders tab counts. */
-    @GetMapping("/internal/buyers/{userId}/order-counts")
-    fun orderCounts(@PathVariable userId: Long): Map<String, Long>
+    @GetMapping("/internal/orders/counts")
+    fun orderCounts(@RequestParam("buyerId") userId: Long): Map<String, Long>
 
     @GetMapping("/internal/reviews/ratings")
     fun ratings(@RequestParam ids: List<Long>): List<ProductRating>
@@ -152,7 +157,7 @@ interface UserClient {
     fun get(@PathVariable id: Long): UserDto
 }
 
-/** statistics-service's internal API: its copies get the same snapshots as shop-service's. */
+/** statistics-service's internal API: its copies get the same snapshots as shops-service's. */
 @FeignClient(name = "statistics-service", url = "\${healthplus.services.statistics-service}", primary = false)
 interface StatisticsClient {
     @PostMapping("/internal/addresses/sync")

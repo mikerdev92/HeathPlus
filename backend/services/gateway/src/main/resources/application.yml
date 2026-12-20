@@ -100,13 +100,14 @@ spring:
           filters:
             - name: CircuitBreaker
               args: { name: orders, fallbackUri: "forward:/fallback" }
-        # Before the store route: questions on a product stay with the shop's Q&A in shop-service.
-        - id: shop-questions
-          uri: ${SHOP_SERVICE_URL:http://localhost:8084}
+        # Before the store route: questions on a product stay with the shop's Q&A in shops-service.
+        # Shoppers' product questions are notification-service's (before the store route).
+        - id: store-questions
+          uri: ${NOTIFICATION_SERVICE_URL:http://localhost:8095}
           predicates: ["Path=/api/shop/store/products/*/questions"]
           filters:
             - name: CircuitBreaker
-              args: { name: shop, fallbackUri: "forward:/fallback" }
+              args: { name: notification, fallbackUri: "forward:/fallback" }
         # After the orders route (My orders) and before the shop route: the rest of the store is store-service's.
         - id: store
           uri: ${STORE_SERVICE_URL:http://localhost:8089}
@@ -133,10 +134,42 @@ spring:
           filters:
             - name: CircuitBreaker
               args: { name: admin, fallbackUri: "forward:/fallback" }
-        - id: shop
-          uri: ${SHOP_SERVICE_URL:http://localhost:8084}
+        # Pictures (public GET), the shop's files and picture approval.
+        - id: media
+          uri: ${MEDIA_SERVICE_URL:http://localhost:8092}
           predicates:
-            - "Path=/api/shop/**,/api/admin/locations/**,/api/admin/notifications/**,/api/admin/shops/**,/api/admin/messages/**,/api/admin/questions/**,/api/admin/changes/**,/api/admin/threads/**,/api/admin/ads/**,/api/admin/classification-products/**,/api/admin/preferentials/**,/api/admin/media/**"
+            - "Path=/api/shop/media,/api/shop/media/**,/api/shop/files,/api/shop/files/**,/api/admin/media,/api/admin/media/**"
+          filters:
+            - name: CircuitBreaker
+              args: { name: media, fallbackUri: "forward:/fallback" }
+        # Ads, classification services and promotions, and their review.
+        - id: promotion
+          uri: ${PROMOTION_SERVICE_URL:http://localhost:8093}
+          predicates:
+            - "Path=/api/shop/ads,/api/shop/ads/**,/api/shop/classification/**,/api/shop/promo/**,/api/shop/lowest-service,/api/shop/lowest-service/**,/api/shop/bundles,/api/shop/bundles/**,/api/shop/preferentials,/api/shop/preferentials/**,/api/shop/reductions,/api/shop/reductions/**,/api/admin/ads,/api/admin/ads/**,/api/admin/classification-products,/api/admin/classification-products/**,/api/admin/preferentials,/api/admin/preferentials/**"
+          filters:
+            - name: CircuitBreaker
+              args: { name: promotion, fallbackUri: "forward:/fallback" }
+        # Warehouse (stock, Product verification, Return processing) and consignment, the consignor's own page included.
+        - id: warehouse
+          uri: ${WAREHOUSE_SERVICE_URL:http://localhost:8094}
+          predicates:
+            - "Path=/api/shop/storage/**,/api/shop/receipts,/api/shop/receipts/**,/api/shop/returns,/api/shop/returns/**,/api/shop/consignment/**,/api/shop/consignors,/api/shop/consignors/**,/api/shop/consignor/**,/api/admin/shops/*/warehouse"
+          filters:
+            - name: CircuitBreaker
+              args: { name: warehouse, fallbackUri: "forward:/fallback" }
+        # Notifications (both inboxes), the Suggestion Box and product questions.
+        - id: notification
+          uri: ${NOTIFICATION_SERVICE_URL:http://localhost:8095}
+          predicates:
+            - "Path=/api/shop/notifications,/api/shop/notifications/**,/api/shop/threads,/api/shop/threads/**,/api/shop/questions,/api/shop/questions/**,/api/admin/notifications,/api/admin/notifications/**,/api/admin/messages,/api/admin/messages/**,/api/admin/questions,/api/admin/questions/**,/api/admin/threads,/api/admin/threads/**"
+          filters:
+            - name: CircuitBreaker
+              args: { name: notification, fallbackUri: "forward:/fallback" }
+        - id: shop
+          uri: ${SHOPS_SERVICE_URL:http://localhost:8084}
+          predicates:
+            - "Path=/api/shop/**,/api/admin/locations/**,/api/admin/shops/**,/api/admin/changes/**"
           filters:
             - name: CircuitBreaker
               args: { name: shop, fallbackUri: "forward:/fallback" }
@@ -160,6 +193,9 @@ resilience4j:
         timeout-duration: 30s
       # Checkout waits for order-service to make the orders and take the stock.
       store:
+        timeout-duration: 15s
+      # Files lists ask products-service and shops-service which pictures are in use.
+      media:
         timeout-duration: 15s
       # The admin dashboard adds up every order of the period.
       statistics:

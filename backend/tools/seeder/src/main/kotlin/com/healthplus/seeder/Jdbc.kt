@@ -26,7 +26,7 @@ fun date(v: LocalDate?): Any = v ?: NULL_DATE
 
 /**
  * Batched inserts through one prepared statement; flushes every [size] rows and on close.
- * [zone]: how TIMESTAMP columns are read back by the owning service. shop-service stores UTC
+ * [zone]: how TIMESTAMP columns are read back by the owning service. shops-service stores UTC
  * (hibernate.jdbc.time_zone); auth, user and notice services use the JVM's zone.
  */
 class Batch(conn: Connection, sql: String, private val zone: ZoneId = ZoneOffset.UTC, private val size: Int = 1000) : AutoCloseable {

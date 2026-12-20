@@ -18,7 +18,7 @@ export const options = {
 export default function () {
   // Shop owners (users 1..60) are never disabled by the seeder.
   const u = appUser(1 + Math.floor(Math.random() * Number(__ENV.LOGIN_USERS || 60)));
-  const r = http.post(`${BASE}/api/auth/login`, JSON.stringify({ cid: u.cid, netId: u.netId, password: __ENV.APP_PASSWORD }),
+  const r = http.post(`${BASE}/api/auth/sessions`, JSON.stringify({ cid: u.cid, netId: u.netId, password: __ENV.APP_PASSWORD }),
     { headers: { 'Content-Type': 'application/json' }, tags: { name: 'login' } });
   if (__ENV.LOG_FAILS && r.status !== 200) console.warn(`FAIL login ${u.cid} ${r.status} ${String(r.body || '').slice(0, 200)}`);
   check(r, { 'signed in': (x) => x.status === 200 });

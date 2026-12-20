@@ -42,8 +42,9 @@ feign:
 
 healthplus:
   services:
-    shop-service: ${SHOP_SERVICE_URL:http://localhost:8084}
-  # Events for shop-service (settled bills, wallet changes, audit entries) are written with each change and sent
+    shops-service: ${SHOPS_SERVICE_URL:http://localhost:8084}
+    promotion-service: ${PROMOTION_SERVICE_URL:http://localhost:8093}
+  # Events for shops-service (settled bills, wallet changes, audit entries) are written with each change and sent
   # afterwards; this is how often the ones that could not be sent are retried.
   outbox:
     enabled: true

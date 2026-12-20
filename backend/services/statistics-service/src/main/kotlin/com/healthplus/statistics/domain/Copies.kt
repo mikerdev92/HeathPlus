@@ -13,7 +13,7 @@ import javax.persistence.Enumerated
 import javax.persistence.Id
 import javax.persistence.Table
 
-/** Copy of shop-service's shop (only what the statistics read); written by ShopReplica. */
+/** Copy of shops-service's shop (only what the statistics read); written by ShopReplica. */
 @Entity
 @Table(name = "shops")
 @Immutable

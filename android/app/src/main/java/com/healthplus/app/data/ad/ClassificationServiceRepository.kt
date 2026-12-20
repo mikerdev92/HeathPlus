@@ -25,7 +25,7 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
- * Classification services from shop-service, grouped in themes (For holiday, For farmers, For baby…), with the
+ * Classification services from shops-service, grouped in themes (For holiday, For farmers, For baby…), with the
  * shop's products put in each (reviewed by the platform). Saved for offline viewing; changes need the network.
  */
 @Singleton

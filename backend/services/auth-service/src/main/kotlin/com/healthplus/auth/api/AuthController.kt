@@ -17,6 +17,7 @@ import javax.validation.constraints.Pattern
 import javax.validation.constraints.Size
 import org.springframework.http.HttpStatus
 import org.springframework.web.bind.annotation.PostMapping
+import org.springframework.web.bind.annotation.PutMapping
 import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.ResponseStatus
@@ -28,7 +29,7 @@ import java.time.LocalDate
 class AuthController(private val auth: AuthService, private val passwords: com.healthplus.auth.service.PasswordService) {
 
     /** App user sign-up. The CID must have been issued beforehand; users cannot create one. */
-    @PostMapping("/register")
+    @PostMapping("/accounts")
     @ResponseStatus(HttpStatus.CREATED)
     fun register(@Valid @RequestBody req: RegisterRequest): ApiResponse<TokenPair> =
         ApiResponse.ok(
@@ -48,7 +49,7 @@ class AuthController(private val auth: AuthService, private val passwords: com.h
         )
 
     /** App users: cid + netId + password. Staff (admin panel): email + password. */
-    @PostMapping("/login")
+    @PostMapping("/sessions")
     fun login(@Valid @RequestBody req: LoginRequest): ApiResponse<TokenPair> = ApiResponse.ok(
         when {
             !req.cid.isNullOrBlank() && !req.netId.isNullOrBlank() -> auth.loginWithCid(req.cid.trim(), req.netId.trim(), req.password)
@@ -57,7 +58,7 @@ class AuthController(private val auth: AuthService, private val passwords: com.h
         },
     )
 
-    @PostMapping("/refresh")
+    @PostMapping("/sessions/actions/refresh")
     fun refresh(@Valid @RequestBody req: RefreshRequest): ApiResponse<TokenPair> =
         ApiResponse.ok(auth.refresh(req.refreshToken))
 
@@ -65,7 +66,7 @@ class AuthController(private val auth: AuthService, private val passwords: com.h
      * The signed-in user changes their password (the gateway sets X-User-Id from the access token). Every other
      * sign-in ends; the answer is a new token pair for this device.
      */
-    @PostMapping("/password")
+    @PutMapping("/password")
     fun changePassword(
         @org.springframework.web.bind.annotation.RequestHeader(value = com.healthplus.common.web.Headers.USER_ID, required = false) userId: Long?,
         @org.springframework.web.bind.annotation.RequestHeader(value = com.healthplus.common.web.Headers.USER_ROLES, defaultValue = "") roles: String,
@@ -75,7 +76,7 @@ class AuthController(private val auth: AuthService, private val passwords: com.h
         return ApiResponse.ok(passwords.change(id, roles, req.currentPassword, req.newPassword))
     }
 
-    @PostMapping("/logout")
+    @PostMapping("/sessions/actions/logout")
     fun logout(@Valid @RequestBody req: RefreshRequest): ApiResponse<Unit> {
         auth.logout(req.refreshToken)
         return ApiResponse.ok(Unit)

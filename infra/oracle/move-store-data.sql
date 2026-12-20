@@ -1,8 +1,8 @@
--- Copies the store's data (shoppers' addresses, carts and favourites) from shop-service's schema to store-service's,
+-- Copies the store's data (shoppers' addresses, carts and favourites) from shops-service's schema to store-service's,
 -- once, when store-service is first deployed on a database that already has shop data. Run as SYS after store-service
 -- has started once (its Flyway migration creates the tables) and before anyone uses it:
 --   sqlplus / as sysdba, then ALTER SESSION SET CONTAINER = FREEPDB1; @infra/oracle/move-store-data.sql
--- Ids are kept. shop-service keeps buyer_addresses as the read copy store-service updates from here on (the admin
+-- Ids are kept. shops-service keeps buyer_addresses as the read copy store-service updates from here on (the admin
 -- statistics count buyers by city); its cart and favourites tables are no longer used.
 -- It refuses to run if store-service already has data. Local development does not need it: seed.ps1 fills both.
 WHENEVER SQLERROR EXIT FAILURE ROLLBACK

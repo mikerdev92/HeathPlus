@@ -71,7 +71,7 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
- * Analytical statistics from shop-service (grouped by the phone's time zone). Each figure (endpoint + arguments) is
+ * Analytical statistics from shops-service (grouped by the phone's time zone). Each figure (endpoint + arguments) is
  * fetched once per app run and saved for offline viewing; screens read it synchronously through a [Session], which
  * reloads them ([Session.changes]) as figures arrive and shows the offline strip / failure box ([Session.status]).
  */

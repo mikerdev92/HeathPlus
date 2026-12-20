@@ -4,7 +4,7 @@ import java.sql.Connection
 
 /**
  * store-service's schema: shoppers' addresses, carts and favourites. The seed creates none (shoppers make their own),
- * so a reseed only empties it, like shop-service's old copies of these tables.
+ * so a reseed only empties it, like shops-service's old copies of these tables.
  */
 object StoreSeed {
     private val tables = listOf("outbox_events", "buyer_cart_items", "buyer_favorites", "buyer_addresses")

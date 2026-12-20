@@ -6,14 +6,13 @@ import kotlinx.serialization.json.JsonElement
 import retrofit2.http.Body
 import retrofit2.http.DELETE
 import retrofit2.http.GET
-import retrofit2.http.PATCH
 import retrofit2.http.POST
 import retrofit2.http.PUT
 import retrofit2.http.Path
 import retrofit2.http.Query
 
 /**
- * shop-service features beyond products and orders: finance and paid services, ads and classification services,
+ * shops-service features beyond products and orders: finance and paid services, ads and classification services,
  * promotions, delivery and management settings, FAQ, score and the Analyze statistics. Money is ¥ (Double),
  * days are "yyyy-MM-dd", instants ISO-8601 UTC, enums their names.
  */
@@ -50,7 +49,7 @@ interface ShopFeatureApi {
     @GET("api/shop/wallet") suspend fun wallet(): ApiEnvelope<WalletDto>
     @GET("api/shop/bills")
     suspend fun bills(@Query("status") status: String?, @Query("page") page: Int, @Query("size") size: Int): ApiEnvelope<BillPageDto>
-    @POST("api/shop/bills/{number}/pay") suspend fun payBill(@Path("number") number: String, @Body body: PayBillBody): ApiEnvelope<BillDto>
+    @POST("api/shop/bills/{number}/actions/pay") suspend fun payBill(@Path("number") number: String, @Body body: PayBillBody): ApiEnvelope<BillDto>
     @GET("api/shop/deposits") suspend fun deposits(@Query("page") page: Int, @Query("size") size: Int): ApiEnvelope<PageDto<DepositDto>>
     @POST("api/shop/deposits") suspend fun deposit(@Body body: DepositBody): ApiEnvelope<DepositDto>
 
@@ -59,7 +58,7 @@ interface ShopFeatureApi {
     suspend fun ads(@Query("kind") kind: String, @Query("page") page: Int, @Query("size") size: Int): ApiEnvelope<TabbedPageDto<AdDto>>
     @DELETE("api/shop/ads/{id}") suspend fun removeAd(@Path("id") id: Long): ApiEnvelope<JsonElement>
     /** Shop Wallet management: pays the ad's waiting bill from the shop wallet. */
-    @POST("api/shop/ads/{id}/pay-wallet") suspend fun payAdFromWallet(@Path("id") id: Long): ApiEnvelope<AdDto>
+    @POST("api/shop/ads/{id}/actions/pay-wallet") suspend fun payAdFromWallet(@Path("id") id: Long): ApiEnvelope<AdDto>
     @GET("api/shop/ads/notices") suspend fun adNotices(@Query("kind") kind: String): ApiEnvelope<List<ShopNoticeDto>>
     @POST("api/shop/ads/requests") suspend fun requestAd(@Body body: AdRequestBody): ApiEnvelope<AdDto>
     @POST("api/shop/ads/censor-news") suspend fun censorNews(@Body body: CensorNewsBody): ApiEnvelope<AdDto>
@@ -70,7 +69,7 @@ interface ShopFeatureApi {
     @GET("api/shop/classification/services/{id}") suspend fun classService(@Path("id") id: Long): ApiEnvelope<ClassServiceDto>
     @GET("api/shop/classification/services/{id}/products") suspend fun classProducts(@Path("id") id: Long): ApiEnvelope<List<ClassProductDto>>
     @POST("api/shop/classification/services/{id}/products") suspend fun addClassProducts(@Path("id") id: Long, @Body body: ProductIdsBody): ApiEnvelope<Int>
-    @POST("api/shop/classification/services/{id}/products/remove") suspend fun removeClassProducts(@Path("id") id: Long, @Body body: ProductIdsBody): ApiEnvelope<Int>
+    @POST("api/shop/classification/services/{id}/products/actions/remove") suspend fun removeClassProducts(@Path("id") id: Long, @Body body: ProductIdsBody): ApiEnvelope<Int>
 
     // ---- Promotions ----
     @GET("api/shop/promo/candidates")
@@ -81,7 +80,7 @@ interface ShopFeatureApi {
     @GET("api/shop/bundles") suspend fun bundles(): ApiEnvelope<List<BundleDto>>
     @POST("api/shop/bundles") suspend fun createBundle(@Body body: BundleBody): ApiEnvelope<BundleDto>
     @PUT("api/shop/bundles/{id}") suspend fun updateBundle(@Path("id") id: Long, @Body body: BundleBody): ApiEnvelope<BundleDto>
-    @PATCH("api/shop/bundles/{id}/in-use") suspend fun bundleInUse(@Path("id") id: Long, @Body body: InUseBody): ApiEnvelope<BundleDto>
+    @PUT("api/shop/bundles/{id}/in-use") suspend fun bundleInUse(@Path("id") id: Long, @Body body: InUseBody): ApiEnvelope<BundleDto>
     @DELETE("api/shop/bundles/{id}") suspend fun deleteBundle(@Path("id") id: Long): ApiEnvelope<JsonElement>
 
     @GET("api/shop/preferentials") suspend fun preferentials(): ApiEnvelope<PreferentialPageDto>
@@ -90,7 +89,7 @@ interface ShopFeatureApi {
 
     @GET("api/shop/reductions") suspend fun reductions(): ApiEnvelope<List<ReductionDto>>
     @POST("api/shop/reductions") suspend fun addReduction(@Body body: ReductionBody): ApiEnvelope<ReductionDto>
-    @PATCH("api/shop/reductions/{id}") suspend fun editReduction(@Path("id") id: Long, @Body body: ReducedPriceBody): ApiEnvelope<ReductionDto>
+    @PUT("api/shop/reductions/{id}/reduced-price") suspend fun editReduction(@Path("id") id: Long, @Body body: ReducedPriceBody): ApiEnvelope<ReductionDto>
 
     // ---- Settings ----
     @GET("api/shop/delivery-settings") suspend fun delivery(): ApiEnvelope<DeliverySettingsDto>

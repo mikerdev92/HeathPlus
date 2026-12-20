@@ -34,7 +34,7 @@ Suggested layout for the 20,000-user target is in [performance.md](performance.m
 6. Health: `GET /actuator/health` on each service (the gateway's `/actuator/health/readiness` is what a balancer should probe).
 7. Before going live, run the load-test procedure in [performance.md](performance.md#validating-on-the-server) against the server, from separate load-generator machines, and record the results there.
 
-Scaling out on more machines: run more instances of the busiest services (gateway, shop-service, auth-service for sign-in bursts) on other hosts and list them behind the balancer, or point the gateway's `*_SERVICE_URL` at an internal balancer per service. All instances share Redis and Oracle; nothing is kept in memory between requests.
+Scaling out on more machines: run more instances of the busiest services (gateway, shops-service, auth-service for sign-in bursts) on other hosts and list them behind the balancer, or point the gateway's `*_SERVICE_URL` at an internal balancer per service. All instances share Redis and Oracle; nothing is kept in memory between requests.
 
 ## Azure App Service
 

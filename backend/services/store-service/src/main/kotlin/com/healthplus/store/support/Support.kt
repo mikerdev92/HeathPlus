@@ -24,7 +24,7 @@ enum class PaymentMethod { WECHAT, ALIPAY, CARD, CASH_ON_DELIVERY }
 enum class DeliveryMethod { EXPRESS, SAME_DAY, PICKUP }
 
 /**
- * What the store reads from the services that own it: products (products-service), shops (shop-service), ratings and
+ * What the store reads from the services that own it: products (products-service), shops (shops-service), ratings and
  * orders (order-service), roles (staff-service) and names (user-service). What the store cannot do without answers
  * 503; what only decorates a page (ratings, reviews, roles) is left out when its service is down.
  */
@@ -34,6 +34,7 @@ class Sources(
     private val shops: ShopClient,
     private val orders: OrdersClient,
     private val staff: StaffClient,
+    private val warehouse: com.healthplus.store.clients.WarehouseClient,
     private val users: UserClient,
 ) {
     private val log = LoggerFactory.getLogger(javaClass)
@@ -64,7 +65,7 @@ class Sources(
     fun staffRoles(userId: Long): List<JsonNode>? = optional(null) { staff.memberships(userId) }
 
     /** null: could not be checked right now. */
-    fun consignments(userId: Long): List<JsonNode>? = optional(null) { shops.consignorMemberships(userId) }
+    fun consignments(userId: Long): List<JsonNode>? = optional(null) { warehouse.consignorMemberships(userId) }
 
     fun place(req: PlaceOrdersRequest): List<JsonNode> = need("ORDER_SERVICE_UNAVAILABLE") { orders.place(req) }
 

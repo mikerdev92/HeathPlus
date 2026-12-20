@@ -1,5 +1,6 @@
 package com.healthplus.app.data.remote.shop
 
+import retrofit2.http.PUT
 import com.healthplus.app.data.remote.ApiEnvelope
 import kotlinx.serialization.Serializable
 import retrofit2.http.Body
@@ -8,7 +9,7 @@ import retrofit2.http.POST
 import retrofit2.http.Path
 import retrofit2.http.Query
 
-/** The inbox behind the bell (shop-service /api/shop/notifications, backend notify/NotificationController.kt). */
+/** The inbox behind the bell (shops-service /api/shop/notifications, backend notify/NotificationController.kt). */
 interface NotificationApi {
     @GET("api/shop/notifications")
     suspend fun list(
@@ -21,13 +22,13 @@ interface NotificationApi {
     @GET("api/shop/notifications/unread")
     suspend fun unread(): ApiEnvelope<UnreadDto>
 
-    @POST("api/shop/notifications/read")
+    @POST("api/shop/notifications/actions/read")
     suspend fun read(@Body body: ReadIdsDto): ApiEnvelope<UnreadDto>
 
-    @POST("api/shop/notifications/read-all")
+    @POST("api/shop/notifications/actions/read-all")
     suspend fun readAll(@Query("upTo") upTo: Long? = null): ApiEnvelope<UnreadDto>
 
-    @POST("api/shop/notifications/{id}/read")
+    @PUT("api/shop/notifications/{id}/read")
     suspend fun readOne(@Path("id") id: Long): ApiEnvelope<UnreadDto>
 }
 

@@ -31,7 +31,7 @@ class AdminUserEditTests {
 
     @Autowired UserService users;
     @Autowired IssuedCidService cids;
-    /** Stands in for auth-service and shop-service. */
+    /** Stands in for auth-service and shops-service. */
     @MockBean NetIdLinks links;
 
     private static final AtomicInteger next = new AtomicInteger(7000001);

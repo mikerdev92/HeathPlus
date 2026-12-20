@@ -1,9 +1,9 @@
--- Copies products and everything that belongs to them from shop-service's schema to products-service's, once, when
+-- Copies products and everything that belongs to them from shops-service's schema to products-service's, once, when
 -- products-service is first deployed on a database that already has shop data. Run as SYS after products-service has
 -- started once (its Flyway migration creates the tables) and before anyone uses it:
 --   sqlplus / as sysdba, then ALTER SESSION SET CONTAINER = FREEPDB1; @infra/oracle/move-products-data.sql
--- Ids are kept, so orders, reviews, receipts and shop-service's read copy still point at the same products.
--- shop-service keeps its tables as the read copy that products-service updates from here on.
+-- Ids are kept, so orders, reviews, receipts and shops-service's read copy still point at the same products.
+-- shops-service keeps its tables as the read copy that products-service updates from here on.
 -- It refuses to run if products-service already has data. Local development does not need it: seed.ps1 fills both.
 WHENEVER SQLERROR EXIT FAILURE ROLLBACK
 SET SERVEROUTPUT ON

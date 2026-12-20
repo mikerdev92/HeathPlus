@@ -18,7 +18,7 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
- * Management Information Settings from shop-service (defaults until the shop first saves them). The currency is set by
+ * Management Information Settings from shops-service (defaults until the shop first saves them). The currency is set by
  * the platform: the server keeps it whatever is sent. Saved for offline viewing; saving needs the network.
  */
 @Singleton

@@ -42,13 +42,14 @@ feign:
 
 healthplus:
   services:
-    shop-service: ${SHOP_SERVICE_URL:http://localhost:8084}
+    shops-service: ${SHOPS_SERVICE_URL:http://localhost:8084}
+    media-service: ${MEDIA_SERVICE_URL:http://localhost:8092}
     statistics-service: ${STATISTICS_SERVICE_URL:http://localhost:8090}
   shop:
     changes:
       # Product changes wait for the Administration Department's approval.
       gate: ${SHOP_CHANGES_GATE:true}
-  # Audit entries and product snapshots are written with each change and sent to shop-service afterwards; this is
+  # Audit entries and product snapshots are written with each change and sent to shops-service afterwards; this is
   # how often the ones that could not be sent are retried.
   outbox:
     enabled: true

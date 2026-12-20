@@ -3,7 +3,7 @@
 --   sqlplus / as sysdba, then ALTER SESSION SET CONTAINER = FREEPDB1; @infra/oracle/move-statistics-data.sql
 -- The copies (shops, products, price changes, orders with items, reviews, return requests, addresses) come from the
 -- services that own them; from then on their outboxes keep them current. The visitors, search words and employees'
--- daily work move from shop-service's schema, where they are no longer read.
+-- daily work move from shops-service's schema, where they are no longer read.
 -- It refuses to run if statistics-service already has visitors or work figures (it ran before). Local development does not need it: seed.ps1 fills it.
 WHENEVER SQLERROR EXIT FAILURE ROLLBACK
 SET SERVEROUTPUT ON

@@ -27,7 +27,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
-/** Under review, from shop-service: status tab, product type, search, sort, filter and page. */
+/** Under review, from shops-service: status tab, product type, search, sort, filter and page. */
 @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class ReviewProductsViewModel @Inject constructor(

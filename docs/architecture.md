@@ -6,14 +6,18 @@
  Android app ─┐                        ┌─► auth-service ───────┐
               ├─► Azure Front Door ─► APIM ─► gateway ─┼─► user-service ───────┼─► Oracle Database (schema per service)
  Admin panel ─┘     (CDN, WAF)        (rate     (routing,   ├─► notice-service ─────┤   Azure Cache for Redis
-                                       limit)    JWT check, ├─► shop-service ───────┤
+                                       limit)    JWT check, ├─► shops-service ───────┤
                                                  circuit    ├─► finance-service ────┤
                                                  breaker)   ├─► staff-service ──────┤
                                                             ├─► products-service ───┤
                                                             ├─► order-service ──────┤
                                                             ├─► store-service ──────┤
                                                             ├─► statistics-service ─┤
-                                                            └─► admin-service ──────┘
+                                                            ├─► admin-service ──────┤
+                                                            ├─► media-service ──────┤
+                                                            ├─► promotion-service ──┤
+                                                            ├─► warehouse-service ──┤
+                                                            └─► notification-service ┘
                                                                                           Azure Service Bus (events)
                                                                                           Blob Storage (media)
 ```
@@ -28,20 +32,24 @@ All services run on **Azure App Service** (Linux, no containers): each backend s
 | `auth-service` | Kotlin | 8081 | Login, registration, token issue/refresh/revoke, roles & permissions |
 | `user-service` | Java | 8082 | User profiles and accounts, admin user management |
 | `notice-service` | Kotlin | 8083 | App notices (public list, admin create/update/delete, drafts and scheduling) with Redis cache |
-| `shop-service` | Kotlin | 8084 | Shops and everything the app's shop pages show: the Home header, the order read copy, Suggestion Box conversations; the admin side (moderation, approval queue) |
-| `finance-service` | Kotlin | 8085 | Shop wallets (RMB and USD), bills and deposits: the app's Financial pages and the admin's bill confirmation and deposit decisions. Being split out of shop-service, see [service-split.md](service-split.md) |
+| `shops-service` | Kotlin | 8084 | Shops and everything the app's shop pages show: the Home header, the order read copy, Suggestion Box conversations; the admin side (moderation, approval queue) |
+| `finance-service` | Kotlin | 8085 | Shop wallets (RMB and USD), bills and deposits: the app's Financial pages and the admin's bill confirmation and deposit decisions. Being split out of shops-service, see [service-split.md](service-split.md) |
 | `staff-service` | Kotlin | 8086 | Employees, deliverers, roles and permissions, the user's own shop roles, and the shop access check the gateway makes for every `/api/shop` call |
-| `products-service` | Kotlin | 8087 | Listings and drafts, options, pictures on listings, stock and price history, trash classes, minimum prices, photography and duplicates; keeps shop-service's read copy of products current |
-| `order-service` | Kotlin | 8088 | Orders, order processing (print, pack, ship, returns), deliveries and deliverers, shipping costs, the buyer's My orders and return requests, reviews and their moderation; keeps shop-service's read copy of orders current and sends it the order effects (score, consignment, notifications) |
-| `store-service` | Kotlin | 8089 | The store for every app user: product list and pages, cart, favourites, delivery addresses, checkout (orders are made by order-service), the shop's listing preview; keeps shop-service's read copy of addresses current |
-| `admin-service` | Kotlin | 8091 | Platform settings (maintenance, defaults, order processing hours), the help centre's FAQ, the audit trail of every service (shop-service forwards each entry through its outbox) |
+| `products-service` | Kotlin | 8087 | Listings and drafts, options, pictures on listings, stock and price history, trash classes, minimum prices, photography and duplicates; keeps shops-service's read copy of products current |
+| `order-service` | Kotlin | 8088 | Orders, order processing (print, pack, ship, returns), deliveries and deliverers, shipping costs, the buyer's My orders and return requests, reviews and their moderation; keeps shops-service's read copy of orders current and sends it the order effects (score, consignment, notifications) |
+| `store-service` | Kotlin | 8089 | The store for every app user: product list and pages, cart, favourites, delivery addresses, checkout (orders are made by order-service), the shop's listing preview; keeps shops-service's read copy of addresses current |
+| `admin-service` | Kotlin | 8091 | Platform settings (maintenance, defaults, order processing hours), the help centre's FAQ, the audit trail of every service (shops-service forwards each entry through its outbox) |
+| `media-service` | Kotlin | 8092 | The shops' files and the public picture URLs, picture approval; asks products-service and shops-service which pictures are in use |
+| `notification-service` | Kotlin | 8095 | Notifications (both inboxes), the Suggestion Box with its approval queue, and product questions with the shops' answers |
+| `warehouse-service` | Kotlin | 8094 | Warehouse (goods received and their verification, managed returns) and consignment (consignors, their requests and account, the consignor page); stock through products-service |
+| `promotion-service` | Kotlin | 8093 | Ads (Notice news, image ads, publication censorship), classification services, the Lowest service, bundles, preferentials and price reductions, with their review; reads products from products-service |
 | `statistics-service` | Kotlin | 8090 | The shop's Analyze pages and downloads, the Sales report download, the Home order and sales charts, the admin dashboard and per-shop figures; keeps its own copies of orders, products, shops and addresses, fed by their owners' outboxes |
 | `libs/service-kit` | Kotlin | – | Shared by the shop-side services: caller and acting-shop headers, the permission catalogue and StaffRules, paged queries, error mapping |
 | `libs/common` | Java | – | Shared API envelope, error model, exceptions, Feign error decoding |
 
 Service-to-service calls use **OpenFeign** with **Resilience4j** (circuit breaker, retry, timeout). On App Service, each service has its own address (`https://app-hplus-<env>-user-service.azurewebsites.net`), set as app settings by Bicep, so no Eureka server is needed. The apps share a VNet subnet; the internal services accept traffic only from that subnet, so only the gateway (and auth-service's call to user-service) can reach them. URLs live in config (`healthplus.services.*`) and can change per environment.
 
-Asynchronous work goes through **Azure Service Bus**. shop-service sends each notification and audit entry to the `shop-events` topic after the change commits, off the request thread; a listener in every shop-service instance (one shared subscription, so each message is handled once) writes it to the database.
+Asynchronous work goes through **Azure Service Bus**. shops-service sends each audit entry to the `shop-events` topic after the change commits, off the request thread (notifications go to notification-service through its outbox); a listener in every shops-service instance (one shared subscription, so each message is handled once) writes it to the database.
 
 - **Nothing is lost:** if sending fails, the entry is written directly. A message that keeps failing goes to the subscription's dead-letter queue after 10 tries.
 - **No duplicates:** every event has an id. Service Bus drops a repeat sent within 10 minutes, and the listener skips an id it already wrote (unique `event_id` column).
@@ -50,9 +58,9 @@ Asynchronous work goes through **Azure Service Bus**. shop-service sends each no
 
 **Shop access** is decided once per call, in the gateway: for `/api/shop/...` it asks staff-service which shop the caller acts on (their own, or the shop of the app's `X-Shop-Id` when they are its staff) and whether their role allows that page, then forwards `X-Acting-Shop-Id`, `X-Acting-Shop-Status`, `X-Acting-Permissions` and `X-Maintenance`. It removes any such headers a client sends.
 
-finance-service tells shop-service what changed through a **transactional outbox**: settled bills, wallet changes (shop-service keeps a copy of each balance for its lists and the dashboard) and audit entries are written in the same transaction as the change and sent to shop-service's internal API afterwards, in order, until it accepts them. Each event is safe to apply twice.
+finance-service tells shops-service what changed through a **transactional outbox**: settled bills, wallet changes (shops-service keeps a copy of each balance for its lists and the dashboard) and audit entries are written in the same transaction as the change and sent to shops-service's internal API afterwards, in order, until it accepts them. Each event is safe to apply twice.
 
-The other services' audit entries reach the same trail through shop-service (`POST /internal/audit`). High-volume telemetry can go through **Event Hubs**.
+The other services' audit entries reach the same trail through shops-service (`POST /internal/audit`). High-volume telemetry can go through **Event Hubs**.
 
 ## High concurrency
 
@@ -71,8 +79,8 @@ The other services' audit entries reach the same trail through shop-service (`PO
 - **Offline**: the app opens and works without a network.
   - The session (tokens) and the last profile fetched are kept on the device (DataStore). A token refresh that fails only for lack of network keeps the user signed in; only a refusal from the server signs them out.
   - Notices are cached in Room (shown from Room, refreshed from the network when it is reachable).
-  - Shop data comes from shop-service through `CachedCall`: network first, with the last successful response of every screen saved in Room (`api_cache`). Offline, a screen shows its saved copy under an "offline" strip with the time it was saved; with nothing saved it shows why it failed and Retry. Changes need the network and report the server's reason when refused. `NetworkMonitor` reloads Home, Orders and Order service when the connection returns.
-  - Every shop page reads shop-service; no repository holds example data. Three read patterns sit on `CachedCall`:
+  - Shop data comes from shops-service through `CachedCall`: network first, with the last successful response of every screen saved in Room (`api_cache`). Offline, a screen shows its saved copy under an "offline" strip with the time it was saved; with nothing saved it shows why it failed and Retry. Changes need the network and report the server's reason when refused. `NetworkMonitor` reloads Home, Orders and Order service when the connection returns.
+  - Every shop page reads shops-service; no repository holds example data. Three read patterns sit on `CachedCall`:
     - **Paged lists** (orders, listings, feedback, Lowest price, duplication search): one cached call per page and filter; `LoadStatus` gives the screen its offline strip / failure box.
     - **`Synced<T>`** (`data/remote/Synced.kt`) for areas a screen filters and sorts on the phone: wallet, bills, deposits, Lowest service, FAQ, delivery settings and region services, bundles, preferential, price reductions, notice/image ads, classification services, trash classifications and photography requests. It holds the server's copy in memory (all pages, saved in Room), exposes `value` / `status` / `version`, and `write(...)` sends a change and reloads the areas it affects. Screens add `syncStatusView(status) { retry }`; writes report with `toastResult` or show the server's code (`messageRes()`) in their form.
     - **`StatsRepository.Session`** for the Analyze pages: each figure (endpoint + range / unit / currency) is fetched once and cached; a page's session combines the status of the figures it read and bumps `changes` when one arrives, so the page redraws.

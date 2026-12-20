@@ -9,7 +9,7 @@ import retrofit2.http.POST
 import retrofit2.http.PUT
 import retrofit2.http.Path
 
-/** shop-service Site content: About us and the management team. */
+/** shops-service Site content: About us and the management team. */
 interface SiteApi {
     @GET("api/shop/site/about") suspend fun about(): ApiEnvelope<AboutDto>
     @PUT("api/shop/site/about") suspend fun saveAbout(@Body body: AboutBody): ApiEnvelope<AboutDto>

@@ -65,7 +65,7 @@ data class ProductEditDraft(
     val valid: Boolean get() = (if (skus.isNotEmpty()) skus.all { it.valid } else priceValue != null && inventoryValid) && minBuyValid && optionsValid
 }
 
-/** Product Edit page of one approved listing, loaded from and saved to shop-service. */
+/** Product Edit page of one approved listing, loaded from and saved to shops-service. */
 @HiltViewModel
 class ProductEditViewModel @Inject constructor(
     private val products: ProductRepository,

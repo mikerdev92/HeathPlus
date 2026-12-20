@@ -105,7 +105,7 @@ import com.healthplus.app.ui.kit.tone
  *   time**; below, the **content summary**. Tapping a card opens its chat page.
  * - A round **phone** button at the bottom right opens a modal (Purpose, Content); Submit starts a new conversation and
  *   opens its chat.
- * From shop-service, saved for offline viewing.
+ * From shops-service, saved for offline viewing.
  */
 @AndroidEntryPoint
 class ThreadsFragment : MainPageFragment() {

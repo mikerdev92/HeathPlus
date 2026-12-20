@@ -16,7 +16,7 @@ import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.stereotype.Component
 import org.springframework.stereotype.Service
 
-/** Audit entries go to the platform audit log (shop-service) through the outbox, with the change. */
+/** Audit entries go to the platform audit log (shops-service) through the outbox, with the change. */
 @Component
 class Auditor(private val outbox: Outbox) {
     fun record(actor: Caller, action: String, entityType: String, entityId: Any?, shopId: Long?, detail: String? = null) =
@@ -25,7 +25,7 @@ class Auditor(private val outbox: Outbox) {
 
 /**
  * Shop live writes wait for the Administration Department: product changes are sent to the shared change queue (in
- * shop-service) instead of applied, and run here when approved ([com.healthplus.products.api.InternalProductController]).
+ * shops-service) instead of applied, and run here when approved ([com.healthplus.products.api.InternalProductController]).
  * Tests turn the gate off ([healthplus.shop.changes.gate]).
  */
 @Service
@@ -65,12 +65,12 @@ fun ProductView.queued(c: PendingChange) = copy(review = MessageReview.valueOf(c
 
 /**
  * Product pictures: the keys of approved files in the shop's media, cover first. The files themselves (and their
- * review) stay in shop-service; a key is checked there before it is used.
+ * review) are media-service's; a key is checked there before it is used.
  */
 @Component
 class Pictures(
     private val jdbc: JdbcTemplate,
-    private val shops: ShopClient,
+    private val media: com.healthplus.products.clients.MediaClient,
     private val sync: ProductSync,
 ) {
     fun imagesOf(productId: Long): List<String> = keysOf(productId).map { PATH + it }
@@ -127,13 +127,13 @@ class Pictures(
     /** An approved picture of this shop, or IMAGE_NOT_APPROVED / BAD_TYPE. */
     fun requireApprovedImage(shopId: Long, key: String): com.healthplus.products.clients.MediaInfo {
         val f = try {
-            shops.media(shopId, key)
+            media.media(shopId, key)
         } catch (e: FeignException.NotFound) {
             throw ApiException.notFound("File")
         } catch (e: ApiException) {
-            throw e // shop-service's own answer (404 File), decoded from its error envelope
+            throw e // media-service's own answer (404 File), decoded from its error envelope
         } catch (e: Exception) {
-            throw ApiException(503, "SHOP_SERVICE_UNAVAILABLE", "Cannot check the picture right now; try again")
+            throw ApiException(503, "MEDIA_SERVICE_UNAVAILABLE", "Cannot check the picture right now; try again")
         }
         if (f.kind != "IMAGE") throw ApiException.badRequest("BAD_TYPE", "Only a picture can be used here")
         if (f.reviewStatus != "APPROVED") {
@@ -156,7 +156,7 @@ class Pictures(
     }
 
     companion object {
-        /** Media are served by shop-service at this path (through the gateway). */
+        /** Media are served by shops-service at this path (through the gateway). */
         const val PATH = "/api/shop/media/"
         const val MAX_IMAGES = 8
     }

@@ -50,7 +50,7 @@ class StoreCatalog(
     private val queries: Queries,
     private val pictures: Pictures,
 ) {
-    /** Products on sale in the shops [shopIds] (the open ones, as store-service knows them from shop-service). */
+    /** Products on sale in the shops [shopIds] (the open ones, as store-service knows them from shops-service). */
     @Transactional(readOnly = true)
     fun search(shopIds: List<Long>, q: String?, kind: ProductKind?, shopId: Long?, sort: CatalogSort, page: Int, size: Int): PageResult<CatalogProduct> {
         if (shopIds.isEmpty()) return PageResult(emptyList(), 0, page, size)

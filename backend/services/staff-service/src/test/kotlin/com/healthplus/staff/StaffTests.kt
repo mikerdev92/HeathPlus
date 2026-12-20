@@ -33,7 +33,7 @@ import kotlin.test.assertTrue
 
 /**
  * staff-service: hiring and banning staff, the user's shop roles, and the gateway's access decision for /api/shop
- * calls. shop-service and user-service are mocked; the gateway's X-Acting-* headers are sent by hand.
+ * calls. shops-service and user-service are mocked; the gateway's X-Acting-* headers are sent by hand.
  */
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -136,14 +136,14 @@ class StaffTests {
         assertEquals(0, call(HttpMethod.GET, "/api/shop/me/roles", stranger, acting = null).data().size())
         // Opening the role page records the join: the employee is Active from then on.
         assertEquals("INACTIVE", jdbc.queryForObject("SELECT status FROM staff WHERE id = ?", String::class.java, cashierId))
-        call(HttpMethod.POST, "/api/shop/me/roles/$shop/join", cashier, acting = null).andExpect { status { isOk() } }
+        call(HttpMethod.POST, "/api/shop/me/roles/$shop/actions/join", cashier, acting = null).andExpect { status { isOk() } }
         assertEquals("ACTIVE", jdbc.queryForObject("SELECT status FROM staff WHERE id = ?", String::class.java, cashierId))
-        call(HttpMethod.POST, "/api/shop/me/roles/$shop/join", stranger, acting = null).andExpect { status { isForbidden() } }
+        call(HttpMethod.POST, "/api/shop/me/roles/$shop/actions/join", stranger, acting = null).andExpect { status { isForbidden() } }
 
         // The gateway's question: orders yes (both roles), wallet only the cashier, employees neither.
-        access(deliverer, shop, "GET", "/orders").andExpect { status { isOk() }; jsonPath("$.shopId") { value(shop) } }
+        access(deliverer, shop, "GET", "/orders").andExpect { status { isOk() }; jsonPath("$.success") { value(true) }; jsonPath("$.data.shopId") { value(shop) } }
         access(deliverer, shop, "GET", "/wallet").andExpect { status { isForbidden() }; jsonPath("$.error.code") { value("PERMISSION_DENIED") } }
-        access(cashier, shop, "GET", "/wallet").andExpect { status { isOk() }; jsonPath("$.permissions") { isArray() } }
+        access(cashier, shop, "GET", "/wallet").andExpect { status { isOk() }; jsonPath("$.data.permissions") { isArray() } }
         access(cashier, shop, "GET", "/employees").andExpect { status { isForbidden() } }
         access(stranger, shop, "GET", "/orders").andExpect { status { isForbidden() }; jsonPath("$.error.code") { value("NOT_STAFF") } }
         access(cashier, shop + 999, "GET", "/orders").andExpect { status { isForbidden() } }
@@ -161,7 +161,7 @@ class StaffTests {
         caches.cacheNames.forEach { caches.getCache(it)?.clear() }
 
         // Banned: the role is gone at once.
-        call(HttpMethod.PATCH, "/api/shop/staff/$cashierId/status", owner, body = mapOf("status" to "DISABLED")).andExpect { status { isOk() } }
+        call(HttpMethod.PUT, "/api/shop/staff/$cashierId/status", owner, body = mapOf("status" to "DISABLED")).andExpect { status { isOk() } }
         assertEquals(0, call(HttpMethod.GET, "/api/shop/me/roles", cashier, acting = null).data().size())
         access(cashier, shop, "GET", "/wallet").andExpect { status { isForbidden() } }
 
@@ -197,12 +197,12 @@ class StaffTests {
     @Test
     fun `an approved change runs here without queueing again`() {
         val id = hire("cash.li", BuiltinRole.CASHIER)
-        call(HttpMethod.POST, "/internal/changes/apply", 0, acting = null, body = mapOf(
+        call(HttpMethod.POST, "/internal/changes/actions/apply", 0, acting = null, body = mapOf(
             "shopId" to shop, "kind" to "STAFF_UPDATE", "entityId" to id, "actorId" to owner, "actorRoles" to "USER",
             "payload" to mapOf("roleId" to BuiltinRole.WAREHOUSE.roleNo, "phones" to listOf("19912345678")),
         )).andExpect { status { isOk() } }
         assertEquals(BuiltinRole.WAREHOUSE.roleNo, jdbc.queryForObject("SELECT role_no FROM staff WHERE id = ?", Long::class.java, id))
-        call(HttpMethod.POST, "/internal/changes/apply", 0, acting = null, body = mapOf("shopId" to shop, "kind" to "ORDER_ACCEPT", "entityId" to 1))
+        call(HttpMethod.POST, "/internal/changes/actions/apply", 0, acting = null, body = mapOf("shopId" to shop, "kind" to "ORDER_ACCEPT", "entityId" to 1))
             .andExpect { status { isBadRequest() } }
     }
 

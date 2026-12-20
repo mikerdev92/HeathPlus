@@ -36,7 +36,7 @@ data class StockMoveRequest(
 /** [applied] false: the ref was applied before (or undone) and nothing changed now. [products]: their current state. */
 data class StockMoveResult(val applied: Boolean, val products: List<ProductSnapshot>)
 
-/** A consignor's price request, approved in shop-service's consignment. */
+/** A consignor's price request, approved in shops-service's consignment. */
 data class PriceSetRequest(val shopId: Long, val price: BigDecimal, val reason: HistoryReason = HistoryReason.REQUEST, val note: String? = null)
 
 data class ConsignorSetRequest(val shopId: Long, val consignorId: Long?)

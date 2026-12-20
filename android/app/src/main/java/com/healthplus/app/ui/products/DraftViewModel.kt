@@ -76,7 +76,7 @@ data class DraftForm(
     }
 }
 
-/** Create draft (new) or Edit draft ([ARG_DRAFT], a product under review), saved to shop-service. */
+/** Create draft (new) or Edit draft ([ARG_DRAFT], a product under review), saved to shops-service. */
 @HiltViewModel
 class DraftViewModel @Inject constructor(
     private val products: ProductRepository,

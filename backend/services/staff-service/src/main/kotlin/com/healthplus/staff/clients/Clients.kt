@@ -9,10 +9,10 @@ import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestParam
 import java.io.Serializable
 
-/** A shop as staff-service needs it (shop-service owns shops). */
+/** A shop as staff-service needs it (shops-service owns shops). */
 data class ShopInfo(val id: Long, val ownerUserId: Long, val name: String, val ownerName: String?, val status: String) : Serializable
 
-/** A shop change waiting for the Administration Department's decision (shop-service's change requests). */
+/** A shop change waiting for the Administration Department's decision (shops-service's change requests). */
 data class PendingChange(val id: Long, val entityId: Long?, val kind: String, val summary: String?, val review: String) : Serializable
 
 data class SubmitChange(
@@ -25,13 +25,13 @@ data class AuditRecord(
     val detail: String?, val shopId: Long?, val eventId: String?,
 )
 
-/** shop-service's internal API (not routed by the gateway). */
-@FeignClient(name = "shop-service", url = "\${healthplus.services.shop-service}")
+/** shops-service's internal API (not routed by the gateway). */
+@FeignClient(name = "shops-service", url = "\${healthplus.services.shops-service}")
 interface ShopClient {
     @GetMapping("/internal/shops/{id}")
     fun shop(@PathVariable id: Long): ShopInfo
 
-    /** The user's own shop; shop-service opens one for a user who has none yet. 403 SHOP_CLOSED for a closed shop. */
+    /** The user's own shop; shops-service opens one for a user who has none yet. 403 SHOP_CLOSED for a closed shop. */
     @GetMapping("/internal/shops/owned")
     fun owned(@RequestParam userId: Long): ShopInfo
 

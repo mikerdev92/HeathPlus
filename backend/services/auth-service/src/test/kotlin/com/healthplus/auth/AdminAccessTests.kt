@@ -118,7 +118,7 @@ class AdminAccessTests {
             header("X-User-Id", "1"); header("X-User-Roles", "ADMIN")
             contentType = MediaType.APPLICATION_JSON; content = body
         }.andExpect { status { isCreated() }; jsonPath("$.data.level") { value("OPERATOR") }; jsonPath("$.data.email") { value("new.op@hp.local") } }
-        mvc.post("/api/auth/login") {
+        mvc.post("/api/auth/sessions") {
             contentType = MediaType.APPLICATION_JSON; content = """{"email":"new.op@hp.local","password":"Secret123"}"""
         }.andExpect { status { isOk() }; jsonPath("$.data.accessToken") { exists() } }
         mvc.post("/api/admin/access/accounts") {

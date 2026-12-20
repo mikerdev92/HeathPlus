@@ -14,7 +14,7 @@ import org.springframework.web.client.RestTemplate;
 import java.time.Duration;
 import java.util.Map;
 
-/** {@link NetIdLinks} over the internal APIs of auth-service and shop-service (not routed by the gateway). */
+/** {@link NetIdLinks} over the internal APIs of auth-service and shops-service (not routed by the gateway). */
 @Component
 public class HttpNetIdLinks implements NetIdLinks {
 

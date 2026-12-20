@@ -331,7 +331,7 @@ class PlatformDashboardService(
             productsSold = CountDelta.of(salesMetrics.items, prevSales.items),
             newShops = CountDelta.of(shopMetrics.newInPeriod, newShops(scope, prevStart, prevEnd)),
         )
-        // Messages and change requests waiting for the Administration Department are shop-service's (0 while it cannot answer).
+        // Messages and change requests waiting for the Administration Department are shops-service's (0 while it cannot answer).
         val pending = shopService.pending(shop?.id)
         val charts = dashboardCharts(scope, b, start, end, prevStart, prevEnd, orderCounts, deliveryMetrics, productMetrics, userMetrics, shopCounts, orderStats)
 

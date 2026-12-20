@@ -21,7 +21,7 @@ import javax.persistence.PostLoad
 import javax.persistence.PostPersist
 import javax.persistence.PostUpdate
 
-// ---- What shop-service's read copy receives ----
+// ---- What shops-service's read copy receives ----
 
 data class OrderItemRow(
     val id: Long, val productId: Long?, val productNo: String, val productName: String, val kind: String, val inventoryId: String,
@@ -72,7 +72,7 @@ data class OrderSyncBatch(
 // ---- Collecting what a transaction wrote ----
 
 /**
- * JPA callbacks: every order (and review, refund, return request) written in a transaction goes to shop-service's
+ * JPA callbacks: every order (and review, refund, return request) written in a transaction goes to shops-service's
  * read copy once it commits. A load starts watching the transaction: a change written only by the flush at commit
  * would otherwise be noticed too late.
  */
@@ -118,7 +118,7 @@ class ReturnRequestListener {
 
 /**
  * Collects what a transaction changed and, just before it commits, writes one ORDER_SYNC outbox event with the ids;
- * the relay sends their current state to shop-service.
+ * the relay sends their current state to shops-service.
  */
 @Component
 class OrderSync : ApplicationContextAware {
@@ -155,7 +155,7 @@ class OrderSync : ApplicationContextAware {
         }
 
         /**
-         * Runs [write] just before the transaction commits, after its ORDER_SYNC event is written, so shop-service has
+         * Runs [write] just before the transaction commits, after its ORDER_SYNC event is written, so shops-service has
          * the new state before it reads it for the event (an audit entry turns into a notification there). False when
          * no transaction is active (the caller writes at once).
          */

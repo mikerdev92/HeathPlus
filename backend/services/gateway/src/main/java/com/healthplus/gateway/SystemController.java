@@ -39,13 +39,13 @@ class SystemController {
             @Value("${AUTH_SERVICE_URL:http://localhost:8081}") String auth,
             @Value("${USER_SERVICE_URL:http://localhost:8082}") String users,
             @Value("${NOTICE_SERVICE_URL:http://localhost:8083}") String notices,
-            @Value("${SHOP_SERVICE_URL:http://localhost:8084}") String shop) {
+            @Value("${SHOPS_SERVICE_URL:http://localhost:8084}") String shop) {
         this.client = builder.build();
         this.registry = registry;
         services.put("auth-service", auth);
         services.put("user-service", users);
         services.put("notice-service", notices);
-        services.put("shop-service", shop);
+        services.put("shops-service", shop);
     }
 
     @GetMapping("/api/admin/system/health")

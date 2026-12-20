@@ -1,0 +1,234 @@
+package com.healthplus.notification.inbox
+
+import com.fasterxml.jackson.databind.ObjectMapper
+import com.fasterxml.jackson.module.kotlin.readValue
+import com.healthplus.common.error.ApiException
+import com.healthplus.kit.Caller
+import com.healthplus.notification.clients.Shops
+import org.slf4j.LoggerFactory
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty
+import org.springframework.context.annotation.Configuration
+import org.springframework.jdbc.core.JdbcTemplate
+import org.springframework.scheduling.annotation.Scheduled
+import org.springframework.stereotype.Component
+import org.springframework.stereotype.Service
+import org.springframework.transaction.annotation.Transactional
+import java.io.Serializable
+import java.time.Clock
+import java.time.Duration
+import java.time.Instant
+import java.util.UUID
+
+fun utc(instant: Instant): java.sql.Timestamp = java.sql.Timestamp.valueOf(java.time.LocalDateTime.ofInstant(instant, java.time.ZoneOffset.UTC))
+
+enum class Audience { USER, SHOP, STAFF }
+
+/** Who reads: an app user (their own and their shop's notifications) or a platform staff member. */
+data class Reader(val userId: Long, val staff: Boolean, val shopId: Long?) {
+    val key: String get() = (if (staff) "S:" else "U:") + userId
+}
+
+data class NotificationView(
+    val id: Long,
+    val audience: Audience,
+    val type: String,
+    val params: Map<String, String>,
+    val linkId: String?,
+    val shopId: Long?,
+    val createdAt: Instant,
+    val read: Boolean,
+) : Serializable
+
+data class NotificationPage(
+    val items: List<NotificationView>,
+    val total: Long,
+    val page: Int,
+    val size: Int,
+    val unread: Long,
+) : Serializable
+
+data class UnreadView(val count: Long, val latestId: Long?) : Serializable
+
+/**
+ * A notification as other services send it (shops-service's notification rules, through its outbox). [eventId] makes
+ * a repeat harmless: it is written once.
+ */
+data class NotificationMessage(
+    val eventId: String,
+    val audience: String,
+    val userId: Long?,
+    val shopId: Long?,
+    val type: String,
+    /** JSON object of the texts the app fills in. */
+    val params: String?,
+    val linkId: String?,
+    val createdAt: Instant,
+)
+
+/** Writes notifications, in the caller's transaction: a change that rolls back notifies nobody. */
+@Component
+class Notifier(private val jdbc: JdbcTemplate, private val json: ObjectMapper, private val clock: Clock) {
+    fun toUser(userId: Long, type: String, params: Map<String, Any?> = emptyMap(), linkId: Any? = null) =
+        insert(Audience.USER, userId, null, type, params, linkId)
+
+    fun toShop(shopId: Long, type: String, params: Map<String, Any?> = emptyMap(), linkId: Any? = null) =
+        insert(Audience.SHOP, null, shopId, type, params, linkId)
+
+    fun toStaff(type: String, params: Map<String, Any?> = emptyMap(), linkId: Any? = null, shopId: Long? = null) =
+        insert(Audience.STAFF, null, shopId, type, params, linkId)
+
+    private fun insert(audience: Audience, userId: Long?, shopId: Long?, type: String, params: Map<String, Any?>, linkId: Any?) {
+        val clean = params.filterValues { it != null && it.toString().isNotBlank() }.mapValues { it.value.toString().take(300) }
+        var text = if (clean.isEmpty()) null else json.writeValueAsString(clean)
+        if (text != null && text.length > 1000) text = json.writeValueAsString(clean.mapValues { it.value.take(80) })
+        write(NotificationMessage(UUID.randomUUID().toString(), audience.name, userId, shopId, type, text, linkId?.toString()?.take(60), Instant.now(clock)))
+    }
+
+    /** Written once per event id; returns whether it was new. */
+    @Transactional
+    fun write(m: NotificationMessage): Boolean {
+        Audience.valueOf(m.audience)
+        if (jdbc.queryForObject("SELECT COUNT(*) FROM notifications WHERE event_id = ?", Long::class.java, m.eventId)!! > 0) return false
+        jdbc.update(
+            "INSERT INTO notifications (audience, user_id, shop_id, type, params, link_id, created_at, event_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            m.audience, m.userId, m.shopId, m.type.take(40), m.params, m.linkId?.take(60), utc(m.createdAt), m.eventId.take(40),
+        )
+        return true
+    }
+}
+
+/** The inbox: list, unread count, mark read. App users see their own and their shop's notifications; staff, STAFF ones. */
+@Service
+class NotificationService(
+    private val jdbc: JdbcTemplate,
+    private val json: ObjectMapper,
+    private val shops: Shops,
+    private val clock: Clock,
+) {
+    /** An app user reads their own notifications and their shop's (the shop they own; asked of shops-service). */
+    fun appReader(caller: Caller): Reader {
+        val userId = caller.requireUser()
+        return Reader(userId, false, shops.ownedBy(userId))
+    }
+
+    fun staffReader(caller: Caller): Reader = Reader(caller.requireStaff().requireUser(), true, null)
+
+    /** Visibility filter (and its arguments) for [r], optionally one audience only. */
+    private fun visible(r: Reader, audience: Audience? = null): Pair<String, List<Any>> = when {
+        r.staff -> "n.audience = 'STAFF'" to emptyList()
+        audience == Audience.USER -> "(n.audience = 'USER' AND n.user_id = ?)" to listOf(r.userId)
+        audience == Audience.SHOP -> "(n.audience = 'SHOP' AND n.shop_id = ?)" to listOf(r.shopId ?: -1L)
+        else -> "((n.audience = 'USER' AND n.user_id = ?) OR (n.audience = 'SHOP' AND n.shop_id = ?))" to listOf(r.userId, r.shopId ?: -1L)
+    }
+
+    private val unreadSql = """
+        n.id > NVL((SELECT m.read_up_to FROM notification_marks m WHERE m.reader = ?), 0)
+        AND NOT EXISTS (SELECT 1 FROM notification_reads x WHERE x.reader = ? AND x.notification_id = n.id)
+    """.trimIndent()
+
+    @Transactional(readOnly = true)
+    fun list(r: Reader, audience: Audience?, unreadOnly: Boolean, page: Int, size: Int): NotificationPage {
+        val (where, args) = visible(r, audience)
+        val filter = if (unreadOnly) "$where AND $unreadSql" else where
+        val filterArgs = if (unreadOnly) args + listOf(r.key, r.key) else args
+        val safeSize = size.coerceIn(1, 100)
+        val safePage = page.coerceAtLeast(1)
+        val total = jdbc.queryForObject("SELECT COUNT(*) FROM notifications n WHERE $filter", Long::class.java, *filterArgs.toTypedArray())!!
+        val items = jdbc.query(
+            """
+            SELECT n.id, n.audience, n.type, n.params, n.link_id, n.shop_id, n.created_at,
+                   CASE WHEN $unreadSql THEN 0 ELSE 1 END AS is_read
+            FROM notifications n WHERE $filter
+            ORDER BY n.id DESC OFFSET ? ROWS FETCH NEXT ? ROWS ONLY
+            """.trimIndent(),
+            { rs, _ ->
+                NotificationView(
+                    rs.getLong(1), Audience.valueOf(rs.getString(2)), rs.getString(3),
+                    rs.getString(4)?.let { runCatching { json.readValue<Map<String, String>>(it) }.getOrNull() } ?: emptyMap(),
+                    rs.getString(5), rs.getLong(6).takeIf { !rs.wasNull() },
+                    rs.getTimestamp(7).toLocalDateTime().toInstant(java.time.ZoneOffset.UTC), rs.getInt(8) == 1,
+                )
+            },
+            *(listOf<Any>(r.key, r.key) + filterArgs + listOf((safePage - 1) * safeSize, safeSize)).toTypedArray(),
+        )
+        return NotificationPage(items, total, safePage, safeSize, unread(r).count)
+    }
+
+    @Transactional(readOnly = true)
+    fun unread(r: Reader): UnreadView {
+        val (where, args) = visible(r)
+        return jdbc.queryForObject(
+            "SELECT COUNT(CASE WHEN $unreadSql THEN 1 END), MAX(n.id) FROM notifications n WHERE $where",
+            { rs, _ -> UnreadView(rs.getLong(1), rs.getLong(2).takeIf { !rs.wasNull() }) },
+            *(listOf<Any>(r.key, r.key) + args).toTypedArray(),
+        )!!
+    }
+
+    @Transactional
+    fun markRead(r: Reader, ids: List<Long>): UnreadView {
+        val (where, args) = visible(r)
+        val now = utc(Instant.now(clock))
+        ids.distinct().take(200).forEach { id ->
+            val seen = jdbc.queryForObject("SELECT COUNT(*) FROM notifications n WHERE n.id = ? AND $where", Long::class.java, *(listOf<Any>(id) + args).toTypedArray())!!
+            if (seen == 0L) throw ApiException.notFound("Notification")
+            jdbc.update(
+                """
+                MERGE INTO notification_reads x USING (SELECT CAST(? AS VARCHAR2(30)) AS reader, CAST(? AS NUMBER(19)) AS nid FROM dual) s
+                ON (x.reader = s.reader AND x.notification_id = s.nid)
+                WHEN NOT MATCHED THEN INSERT (reader, notification_id, read_at) VALUES (s.reader, s.nid, ?)
+                """.trimIndent(),
+                r.key, id, now,
+            )
+        }
+        return unread(r)
+    }
+
+    /**
+     * Everything visible now (or up to [upTo]: what the user saw, e.g. when the mark was made offline) is read;
+     * single read marks below the new mark are no longer needed.
+     */
+    @Transactional
+    fun markAllRead(r: Reader, upTo: Long? = null): UnreadView {
+        val newest = unread(r).latestId ?: return UnreadView(0, null)
+        val latest = if (upTo != null && upTo > 0) minOf(newest, upTo) else newest
+        val now = utc(Instant.now(clock))
+        jdbc.update(
+            """
+            MERGE INTO notification_marks m USING (SELECT CAST(? AS VARCHAR2(30)) AS reader FROM dual) s ON (m.reader = s.reader)
+            WHEN MATCHED THEN UPDATE SET m.read_up_to = GREATEST(m.read_up_to, ?), m.updated_at = ?
+            WHEN NOT MATCHED THEN INSERT (reader, read_up_to, updated_at) VALUES (s.reader, ?, ?)
+            """.trimIndent(),
+            r.key, latest, now, latest, now,
+        )
+        jdbc.update("DELETE FROM notification_reads WHERE reader = ? AND notification_id <= ?", r.key, latest)
+        return unread(r)
+    }
+
+    /** Notifications are kept for [KEEP]; older ones and their read marks are removed. */
+    @Transactional
+    fun purge(): Int {
+        val cutoff = utc(Instant.now(clock).minus(KEEP))
+        jdbc.update("DELETE FROM notification_reads x WHERE x.notification_id IN (SELECT n.id FROM notifications n WHERE n.created_at < ?)", cutoff)
+        return jdbc.update("DELETE FROM notifications WHERE created_at < ?", cutoff)
+    }
+
+    companion object {
+        val KEEP: Duration = Duration.ofDays(90)
+    }
+}
+
+@Configuration
+@ConditionalOnProperty(name = ["healthplus.notifications.purge"], havingValue = "true", matchIfMissing = true)
+class NotificationPurge(private val service: NotificationService) {
+    private val log = LoggerFactory.getLogger(javaClass)
+
+    @Scheduled(initialDelayString = "PT10M", fixedDelayString = "PT6H")
+    fun run() {
+        try {
+            val n = service.purge()
+            if (n > 0) log.info("Removed {} notifications older than {}", n, NotificationService.KEEP)
+        } catch (e: Exception) {
+            log.error("Notification purge failed", e)
+        }
+    }
+}

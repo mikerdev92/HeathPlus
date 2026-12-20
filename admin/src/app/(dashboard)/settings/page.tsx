@@ -13,7 +13,7 @@ import type { PlatformSettings } from "@/lib/types";
 
 type Values = Omit<PlatformSettings, "updatedAt" | "updatedBy">;
 
-/** Platform settings stored in shop-service; the app and shop APIs apply them (see SettingsService). */
+/** Platform settings stored in shops-service; the app and shop APIs apply them (see SettingsService). */
 export default function SettingsPage() {
   const { t } = useI18n();
   const { can } = useAuth();

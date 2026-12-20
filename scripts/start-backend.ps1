@@ -13,7 +13,7 @@ $services = @(
     @{ Name = 'user-service'; Port = 8082 },
     @{ Name = 'auth-service'; Port = 8081 },
     @{ Name = 'notice-service'; Port = 8083 },
-    @{ Name = 'shop-service'; Port = 8084 },
+    @{ Name = 'shops-service'; Port = 8084 },
     @{ Name = 'finance-service'; Port = 8085 },
     @{ Name = 'staff-service'; Port = 8086 },
     @{ Name = 'products-service'; Port = 8087 },
@@ -21,6 +21,10 @@ $services = @(
     @{ Name = 'store-service'; Port = 8089 },
     @{ Name = 'statistics-service'; Port = 8090 },
     @{ Name = 'admin-service'; Port = 8091 },
+    @{ Name = 'media-service'; Port = 8092 },
+    @{ Name = 'promotion-service'; Port = 8093 },
+    @{ Name = 'warehouse-service'; Port = 8094 },
+    @{ Name = 'notification-service'; Port = 8095 },
     @{ Name = 'gateway'; Port = 8080 }
 )
 

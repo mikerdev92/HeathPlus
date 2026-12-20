@@ -1,5 +1,7 @@
 package com.healthplus.products.api
 
+import com.healthplus.kit.DecisionRequest
+import com.healthplus.kit.BulkDecisionRequest
 import com.fasterxml.jackson.databind.JsonNode
 import com.fasterxml.jackson.databind.ObjectMapper
 import com.healthplus.common.api.ApiResponse
@@ -26,6 +28,7 @@ import com.healthplus.products.product.ListingTrashClassRequest
 import com.healthplus.products.product.MinPriceRequestView
 import com.healthplus.products.product.PhotoRequestView
 import com.healthplus.products.product.PictureService
+import com.healthplus.products.support.Pictures
 import com.healthplus.products.product.PriceRequest
 import com.healthplus.products.product.PriceSetRequest
 import com.healthplus.products.product.ProductExtras
@@ -63,7 +66,6 @@ data class PhotoMoveRequest(
     @field:DateTimeFormat(iso = DateTimeFormat.ISO.DATE) val expectedDate: LocalDate? = null,
 )
 
-data class MinPriceDecision(val approve: Boolean = true, @field:Size(max = 500) val reason: String? = null)
 
 /** The Administration Department's product pages: listings, the review queue, minimum prices and photography. */
 @RestController
@@ -104,23 +106,29 @@ class AdminProductController(
         return ApiResponse.ok(moderation.get(id))
     }
 
-    @PostMapping("/products/{id:\\d+}/approve")
-    fun approve(caller: Caller, @PathVariable id: Long): ApiResponse<ProductView> = ApiResponse.ok(moderation.approve(caller.requireStaff(), id))
+    @PutMapping("/products/{id:\\d+}/decision")
+    @Operation(summary = "APPROVED puts a submission on sale; REJECTED (reason required) sends it back")
+    fun decide(caller: Caller, @PathVariable id: Long, @Valid @RequestBody req: DecisionRequest): ApiResponse<ProductView> {
+        val staff = caller.requireStaff()
+        if (req.approved) return ApiResponse.ok(moderation.approve(staff, id))
+        return ApiResponse.ok(moderation.reject(staff, id, requireReason(req.reason)))
+    }
 
-    @PostMapping("/products/{id:\\d+}/reject")
-    fun reject(caller: Caller, @PathVariable id: Long, @Valid @RequestBody req: ReasonRequest): ApiResponse<ProductView> =
-        ApiResponse.ok(moderation.reject(caller.requireStaff(), id, req.reason))
+    @PutMapping("/products/decisions")
+    @Operation(summary = "The same decision for up to 200 submissions (reason required to reject)")
+    fun decideMany(caller: Caller, @Valid @RequestBody req: BulkDecisionRequest): ApiResponse<BulkResult> =
+        ApiResponse.ok(moderation.bulk(caller.requireStaff(), if (req.approved) "approve" else "reject", req.ids, req.reason?.trim()?.ifEmpty { null }))
 
-    @PostMapping("/products/{id:\\d+}/ban")
+    @PostMapping("/products/{id:\\d+}/actions/ban")
     fun ban(caller: Caller, @PathVariable id: Long, @Valid @RequestBody req: ReasonRequest): ApiResponse<ProductView> =
         ApiResponse.ok(moderation.ban(caller.requireStaff(), id, req.reason))
 
-    @PostMapping("/products/{id:\\d+}/unban")
+    @PostMapping("/products/{id:\\d+}/actions/unban")
     fun unban(caller: Caller, @PathVariable id: Long): ApiResponse<ProductView> = ApiResponse.ok(moderation.unban(caller.requireStaff(), id))
 
-    @PostMapping("/products/bulk/{action}")
-    @Operation(summary = "Bulk approve / reject / ban / unban (up to 200; reason required for reject and ban)")
-    fun bulkProducts(caller: Caller, @PathVariable action: String, @Valid @RequestBody req: BulkReasonRequest): ApiResponse<BulkResult> =
+    @PostMapping("/products/actions/{action:ban|unban}")
+    @Operation(summary = "Ban (reason required) or unban up to 200 products")
+    fun banMany(caller: Caller, @PathVariable action: String, @Valid @RequestBody req: BulkReasonRequest): ApiResponse<BulkResult> =
         ApiResponse.ok(moderation.bulk(caller.requireStaff(), action, req.ids, req.reason?.trim()?.ifEmpty { null }))
 
     @GetMapping("/min-price-requests")
@@ -132,10 +140,10 @@ class AdminProductController(
         return ApiResponse.ok(more.minPriceQueue(status, page, size))
     }
 
-    @PostMapping("/min-price-requests/{id}/decide")
-    @Operation(summary = "Approve (sets the product's minimum price) or reject a minimum price request")
-    fun decideMinPrice(caller: Caller, @PathVariable id: Long, @Valid @RequestBody req: MinPriceDecision): ApiResponse<Unit> {
-        more.decideMinPrice(caller.requireStaff(), id, req.approve, req.reason)
+    @PutMapping("/min-price-requests/{id}/decision")
+    @Operation(summary = "APPROVED sets the product's minimum price; REJECTED turns the request down")
+    fun decideMinPrice(caller: Caller, @PathVariable id: Long, @Valid @RequestBody req: DecisionRequest): ApiResponse<Unit> {
+        more.decideMinPrice(caller.requireStaff(), id, req.approved, req.reason)
         return ApiResponse.ok(Unit)
     }
 
@@ -148,18 +156,22 @@ class AdminProductController(
         return ApiResponse.ok(more.allPhotoRequests(status, q, page, size))
     }
 
-    @PostMapping("/photo-requests/{id}/move")
-    @Operation(summary = "Accept a request (with the expected shoot date) or start it")
+    @PutMapping("/photo-requests/{id}/status")
+    @Operation(summary = "Set a shoot request ACCEPTED (with the expected shoot date) or IN_PROGRESS")
     fun movePhoto(caller: Caller, @PathVariable id: Long, @RequestBody req: PhotoMoveRequest): ApiResponse<PhotoRequestView> =
         ApiResponse.ok(more.movePhotoRequest(caller.requireStaff(), id, req.status, req.expectedDate))
 }
 
-/** An approved shop change of a product kind, run here (shop-service keeps the change queue). */
+/** An approved shop change of a product kind, run here (shops-service keeps the change queue). */
 data class ApplyChangeRequest(
     val shopId: Long, val kind: String, val entityId: Long?, val payload: JsonNode?, val actorId: Long?, val actorRoles: String = "",
 )
 
 /** Internal API for the other shop-side services (not routed by the gateway). */
+data class MediaUsageRequest(val shopId: Long? = null, val keys: List<String>? = null)
+
+data class MediaProductView(val id: Long, val productNo: String, val name: String)
+
 @RestController
 @RequestMapping("/internal")
 class InternalProductController(
@@ -170,7 +182,88 @@ class InternalProductController(
     private val pictures: PictureService,
     private val json: ObjectMapper,
     private val catalog: com.healthplus.products.product.StoreCatalog,
+    private val jdbc: org.springframework.jdbc.core.JdbcTemplate,
+    private val promo: com.healthplus.products.product.PromoLookups,
+    private val warehouse: com.healthplus.products.product.WarehouseLookups,
 ) {
+    /** For warehouse-service: the shop's stock figures (low = [low] units or fewer) and listings per consignor. */
+    @GetMapping("/warehouse/summary")
+    fun warehouseSummary(@RequestParam shopId: Long, @RequestParam(defaultValue = "10") low: Int): com.healthplus.products.product.StockSummary =
+        warehouse.summary(shopId, low)
+
+    /** For warehouse-service: listings by stock, fewest first. */
+    @GetMapping("/warehouse/items")
+    fun warehouseItems(
+        @RequestParam shopId: Long, @RequestParam(defaultValue = "ALL") filter: com.healthplus.products.product.StockFilter,
+        @RequestParam(defaultValue = "10") low: Int, @RequestParam(required = false) q: String?,
+        @RequestParam(defaultValue = "1") page: Int, @RequestParam(defaultValue = "20") size: Int,
+    ): com.healthplus.common.api.PageResult<com.healthplus.products.product.StockItem> = warehouse.items(shopId, filter, low, q, page, size.coerceIn(1, 1000))
+
+    /** For warehouse-service: listings with their consignor (consignorId 0 = the shop's own). */
+    @GetMapping("/warehouse/consigned")
+    fun warehouseConsigned(
+        @RequestParam shopId: Long, @RequestParam(required = false) consignorId: Long?, @RequestParam(required = false) q: String?,
+        @RequestParam(defaultValue = "1") page: Int, @RequestParam(defaultValue = "20") size: Int,
+    ): com.healthplus.common.api.PageResult<com.healthplus.products.product.StockItem> = warehouse.consigned(shopId, consignorId, q, page, size.coerceIn(1, 1000))
+
+    /** For warehouse-service: products by id with stock, price and consignor. */
+    @GetMapping("/warehouse/products")
+    fun warehouseProducts(@RequestParam ids: List<Long>): List<com.healthplus.products.product.StockItem> = warehouse.byIds(ids)
+
+    /** For promotion-service: products by id (any shop, without options). */
+    @GetMapping("/promo/products")
+    fun promoProducts(@RequestParam ids: List<Long>): List<com.healthplus.products.product.ProductView> = promo.products(ids)
+
+    /** For promotion-service: the shop's priced products on sale (the promotion pickers). */
+    @GetMapping("/promo/candidates")
+    fun promoCandidates(
+        @RequestParam shopId: Long, @RequestParam(required = false) q: String?,
+        @RequestParam(defaultValue = "1") page: Int, @RequestParam(defaultValue = "100") size: Int,
+    ): com.healthplus.common.api.PageResult<com.healthplus.products.product.ProductView> = promo.candidates(shopId, q, page, size.coerceIn(1, 100))
+
+    /** For promotion-service: which product numbers are the shop's products on sale. */
+    @GetMapping("/promo/selling-numbers")
+    fun sellingNumbers(@RequestParam shopId: Long, @RequestParam numbers: List<String>): List<String> = promo.sellingNumbers(shopId, numbers)
+
+    /**
+     * For media-service: how many product pictures (galleries and options) use each of [MediaUsageRequest.keys] of the
+     * shop (any shop when null), or every key the shop's products use when keys is null.
+     */
+    @PostMapping("/media/usage")
+    fun mediaUsage(@RequestBody req: MediaUsageRequest): Map<String, Int> {
+        val out = mutableMapOf<String, Int>()
+        fun add(key: String, n: Int) { out[key] = (out[key] ?: 0) + n }
+        val keys = req.keys?.distinct()
+        if (keys != null && keys.isEmpty()) return out
+        if (keys == null && req.shopId == null) throw com.healthplus.common.error.ApiException.badRequest("VALIDATION_FAILED", "shopId or keys")
+        val shopWhere = if (req.shopId != null) " AND p.shop_id = ?" else ""
+        val shopArg = listOfNotNull(req.shopId)
+        val chunks: List<List<String>?> = keys?.chunked(500) ?: listOf(null)
+        for (chunk in chunks) {
+            val keyWhere = chunk?.let { c -> " AND pi.media_key IN (${c.joinToString(",") { "?" }})" } ?: ""
+            jdbc.query(
+                "SELECT pi.media_key, COUNT(*) FROM product_images pi JOIN products p ON p.id = pi.product_id WHERE 1 = 1$shopWhere$keyWhere GROUP BY pi.media_key",
+                { rs, _ -> add(rs.getString(1), rs.getInt(2)) }, *(shopArg + chunk.orEmpty()).toTypedArray(),
+            )
+            val urlWhere = chunk?.let { c -> " AND v.image_url IN (${c.joinToString(",") { "?" }})" } ?: " AND v.image_url LIKE '${Pictures.PATH}%'"
+            jdbc.query(
+                "SELECT v.image_url, COUNT(*) FROM product_variants v JOIN products p ON p.id = v.product_id WHERE 1 = 1$shopWhere$urlWhere GROUP BY v.image_url",
+                { rs, _ -> add(rs.getString(1).removePrefix(Pictures.PATH), rs.getInt(2)) }, *(shopArg + chunk.orEmpty().map { Pictures.PATH + it }).toTypedArray(),
+            )
+        }
+        return out
+    }
+
+    /** For media-service: the shop's products whose gallery or cover shows the picture. */
+    @GetMapping("/media/products")
+    fun mediaProducts(@RequestParam shopId: Long, @RequestParam key: String): List<MediaProductView> = jdbc.query(
+        """SELECT DISTINCT p.id, p.product_no, p.name FROM products p
+           LEFT JOIN product_images pi ON pi.product_id = p.id
+           WHERE p.shop_id = ? AND (pi.media_key = ? OR p.image_url = ?)
+           ORDER BY p.name""",
+        { rs, _ -> MediaProductView(rs.getLong(1), rs.getString(2), rs.getString(3)) }, shopId, key, Pictures.PATH + key,
+    )
+
     /** The store's product list (store-service): products on sale in the open shops it names. */
     @GetMapping("/store/products")
     fun storeProducts(
@@ -193,16 +286,16 @@ class InternalProductController(
     fun move(@RequestBody req: StockMoveRequest): StockMoveResult = stock.move(req)
 
     /** Undo a move whose caller rolled its own change back. */
-    @PostMapping("/stock/moves/undo")
+    @PostMapping("/stock/moves/actions/undo")
     fun undo(@RequestParam ref: String): StockMoveResult = stock.undo(ref)
 
-    @PostMapping("/products/{id}/price")
+    @PutMapping("/products/{id}/price")
     fun setPrice(@PathVariable id: Long, @RequestBody req: PriceSetRequest): ProductSnapshot = stock.setPrice(id, req)
 
     @PutMapping("/products/{id}/consignor")
     fun setConsignor(@PathVariable id: Long, @RequestBody req: ConsignorSetRequest): ProductSnapshot = stock.setConsignor(id, req)
 
-    /** Products as shop-service's read copy keeps them (a missing id comes back as deleted). */
+    /** Products as shops-service's read copy keeps them (a missing id comes back as deleted). */
     @GetMapping("/products/snapshots")
     fun snapshots(@RequestParam ids: List<Long>): List<ProductSnapshot> = stock.snapshots(ids)
 
@@ -210,7 +303,7 @@ class InternalProductController(
     @GetMapping("/products/ids")
     fun ids(@RequestParam shopId: Long): List<Long> = stock.shopProductIds(shopId)
 
-    @PostMapping("/changes/apply")
+    @PostMapping("/changes/actions/apply")
     fun applyChange(@RequestBody req: ApplyChangeRequest) {
         val caller = Caller.of(req.actorId, req.actorRoles)
         val shopId = req.shopId
@@ -236,4 +329,11 @@ class InternalProductController(
             else -> throw ApiException.badRequest("UNKNOWN_CHANGE", "products-service does not run ${req.kind}")
         }
     }
+}
+
+/** A rejection needs its reason (API conventions §3: the reason travels in the decision). */
+internal fun requireReason(reason: String?): String {
+    val r = reason?.trim()
+    if (r.isNullOrEmpty()) throw com.healthplus.common.error.ApiException.badRequest("VALIDATION_FAILED", "reason: required to reject")
+    return r
 }

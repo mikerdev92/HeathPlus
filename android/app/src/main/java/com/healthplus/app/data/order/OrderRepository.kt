@@ -47,7 +47,7 @@ import kotlin.math.ceil
 import kotlin.math.max
 
 /**
- * The shop's orders from shop-service. Lists are cached (Room) for offline viewing; every order seen is kept
+ * The shop's orders from shops-service. Lists are cached (Room) for offline viewing; every order seen is kept
  * in memory so screens opened from a list ([order]) show it at once, and [refresh] fetches its full history.
  * Changes go to the server; on success the order is updated here and [changes] is bumped so lists reload.
  */

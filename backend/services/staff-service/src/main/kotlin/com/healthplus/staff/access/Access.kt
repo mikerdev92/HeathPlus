@@ -78,7 +78,7 @@ class StaffMemberships(
     }
 }
 
-/** Shops, from shop-service (cached briefly: names and statuses change rarely, and changes evict). */
+/** Shops, from shops-service (cached briefly: names and statuses change rarely, and changes evict). */
 @Service
 class ShopLookup(private val shops: ShopClient, private val admin: com.healthplus.staff.clients.AdminClient) {
     @Cacheable(cacheNames = [CACHE], key = "#id", unless = "#result == null")
@@ -90,7 +90,7 @@ class ShopLookup(private val shops: ShopClient, private val admin: com.healthplu
         throw ApiException(503, "SHOP_SERVICE_UNAVAILABLE", "Cannot check the shop right now; try again")
     }
 
-    /** The caller's own shop (shop-service opens one for a new user). */
+    /** The caller's own shop (shops-service opens one for a new user). */
     @Cacheable(cacheNames = [OWNED], key = "#userId")
     fun owned(userId: Long): ShopInfo = call { shops.owned(userId) }
 

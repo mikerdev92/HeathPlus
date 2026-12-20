@@ -1,15 +1,15 @@
 package com.healthplus.app.data.remote.shop
 
+import retrofit2.http.PUT
 import com.healthplus.app.data.remote.ApiEnvelope
 import kotlinx.serialization.Serializable
 import retrofit2.http.Body
 import retrofit2.http.GET
-import retrofit2.http.PATCH
 import retrofit2.http.POST
 import retrofit2.http.Path
 import retrofit2.http.Query
 
-/** shop-service app endpoints (under /api/shop), through the gateway. Amounts arrive as JSON numbers. */
+/** shops-service app endpoints (under /api/shop), through the gateway. Amounts arrive as JSON numbers. */
 interface ShopApi {
     @GET("api/shop/config")
     suspend fun config(): ApiEnvelope<AppConfigDto>
@@ -27,11 +27,11 @@ interface ShopApi {
     suspend fun questions(@Query("page") page: Int, @Query("size") size: Int): ApiEnvelope<PageDto<QuestionDto>>
 
     /** Answer a shopper's product question (or change the answer); it becomes RESOLVED. */
-    @POST("api/shop/questions/{id}/answer")
+    @PUT("api/shop/questions/{id}/answer")
     suspend fun answerQuestion(@Path("id") id: Long, @Body body: AnswerDto): ApiEnvelope<QuestionDto>
 
     /** ACCEPTED (taken on) or DISCUSSING before the answer. */
-    @PATCH("api/shop/questions/{id}/status")
+    @PUT("api/shop/questions/{id}/status")
     suspend fun questionStatus(@Path("id") id: Long, @Body body: QuestionStatusDto): ApiEnvelope<QuestionDto>
 }
 

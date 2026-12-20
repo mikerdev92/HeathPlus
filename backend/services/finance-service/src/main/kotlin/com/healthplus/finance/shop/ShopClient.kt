@@ -7,12 +7,19 @@ import org.springframework.stereotype.Component
 import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.RequestBody
 
-/** shop-service's internal API (not routed by the gateway): who may act on which shop, the audit log, finance events. */
-@FeignClient(name = "shop-service", url = "\${healthplus.services.shop-service}")
+/** shops-service's internal API (not routed by the gateway): who may act on which shop, the audit log, finance events. */
+@FeignClient(name = "shops-service", url = "\${healthplus.services.shops-service}")
 interface ShopClient {
     @PostMapping("/internal/audit")
     fun audit(@RequestBody entry: AuditRecord)
 
+    @PostMapping("/internal/finance-events")
+    fun financeEvent(@RequestBody event: Map<String, Any?>)
+}
+
+/** promotion-service's internal API: the bills of ads and the Lowest service were paid. */
+@FeignClient(name = "promotion-service", url = "\${healthplus.services.promotion-service}", primary = false)
+interface PromotionClient {
     @PostMapping("/internal/finance-events")
     fun financeEvent(@RequestBody event: Map<String, Any?>)
 }

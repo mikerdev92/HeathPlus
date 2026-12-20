@@ -23,7 +23,7 @@ import java.util.UUID
 import java.util.concurrent.atomic.AtomicBoolean
 
 object EventType {
-    /** A shopper's addresses changed: shop-service's read copy gets all of them as they are when the event goes out. */
+    /** A shopper's addresses changed: shops-service's read copy gets all of them as they are when the event goes out. */
     const val ADDRESSES = "ADDRESSES"
 
     /** The same, for statistics-service's copy. */
@@ -71,13 +71,13 @@ class OutboxRelay(
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     fun onWritten(@Suppress("UNUSED_PARAMETER") e: OutboxWritten) = relay()
 
-    /** Retries what could not be sent (shop-service down); also covers events whose kick was lost. */
+    /** Retries what could not be sent (shops-service down); also covers events whose kick was lost. */
     @Scheduled(fixedDelayString = "\${healthplus.outbox.interval-ms:5000}")
     fun scheduled() = relay()
 
     /**
      * Sends pending events in order, one lane per destination (statistics-service being down never holds up
-     * shop-service's events); a lane stops at its first failure so a later event never overtakes an earlier one.
+     * shops-service's events); a lane stops at its first failure so a later event never overtakes an earlier one.
      */
     fun relay() {
         if (!enabled) return

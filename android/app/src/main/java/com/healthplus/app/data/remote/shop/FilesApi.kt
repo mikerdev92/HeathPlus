@@ -9,7 +9,6 @@ import retrofit2.http.Body
 import retrofit2.http.DELETE
 import retrofit2.http.GET
 import retrofit2.http.Multipart
-import retrofit2.http.PATCH
 import retrofit2.http.POST
 import retrofit2.http.PUT
 import retrofit2.http.Part
@@ -22,8 +21,8 @@ interface FilesApi {
     @GET("api/shop/files/summary") suspend fun summary(): ApiEnvelope<FilesSummaryDto>
     @GET("api/shop/files") suspend fun files(@Query("page") page: Int, @Query("size") size: Int): ApiEnvelope<PageDto<ShopFileDto>>
     @Multipart @POST("api/shop/files") suspend fun upload(@Part file: MultipartBody.Part): ApiEnvelope<ShopFileDto>
-    @POST("api/shop/files/{key}/submit") suspend fun submit(@Path("key") key: String): ApiEnvelope<ShopFileDto>
-    @PATCH("api/shop/files/{key}") suspend fun rename(@Path("key") key: String, @Body body: RenameFileBody): ApiEnvelope<ShopFileDto>
+    @POST("api/shop/files/{key}/actions/submit") suspend fun submit(@Path("key") key: String): ApiEnvelope<ShopFileDto>
+    @PUT("api/shop/files/{key}/name") suspend fun rename(@Path("key") key: String, @Body body: RenameFileBody): ApiEnvelope<ShopFileDto>
     @DELETE("api/shop/files/{key}") suspend fun delete(@Path("key") key: String): ApiEnvelope<Unit?>
     @GET("api/shop/files/{key}/products") suspend fun products(@Path("key") key: String): ApiEnvelope<List<FileProductDto>>
     @Streaming @GET("api/shop/files/{key}/content") suspend fun content(@Path("key") key: String): Response<ResponseBody>

@@ -30,7 +30,7 @@ import org.springframework.data.jpa.repository.Modifying
 import org.springframework.data.jpa.repository.Query
 import org.springframework.data.repository.query.Param
 
-// Copied from shop-service with the move; products-service owns these tables now.
+// Copied from shops-service with the move; products-service owns these tables now.
 
 @Entity
 @Table(name = "products")

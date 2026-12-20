@@ -41,6 +41,7 @@ class FinanceTests {
     @Autowired lateinit var moves: WalletMoveRepository
     @Autowired lateinit var outbox: OutboxRepository
     @MockBean lateinit var shop: ShopClient
+    @MockBean lateinit var promotion: com.healthplus.finance.shop.PromotionClient
 
     private val owner = 7L
     private val shopId = 70L
@@ -84,23 +85,25 @@ class FinanceTests {
             jsonPath("$.data.counts.ALL") { value(1) }
             jsonPath("$.data.counts.WAITING_PAYMENT") { value(1) }
         }
-        call(HttpMethod.POST, "/api/shop/bills/$bill/pay", body = mapOf("method" to "SHOP_WALLET"))
+        call(HttpMethod.POST, "/api/shop/bills/$bill/actions/pay", body = mapOf("method" to "SHOP_WALLET"))
             .andExpect { status { isConflict() }; jsonPath("$.error.code") { value("INSUFFICIENT_BALANCE") } }
         // Deposit: Alipay takes RMB only; the balance changes once the platform completes it.
         call(HttpMethod.POST, "/api/shop/deposits", body = mapOf("amount" to "100.00", "currency" to "USD", "method" to "ALIPAY")).andExpect { status { isBadRequest() } }
         val dep = call(HttpMethod.POST, "/api/shop/deposits", body = mapOf("amount" to "100.00", "currency" to "RMB", "method" to "ALIPAY")).data()["id"].asLong()
         call(HttpMethod.GET, "/api/shop/wallet").andExpect { jsonPath("$.data.rmb") { value(0.0) } }
-        call(HttpMethod.POST, "/api/admin/deposits/$dep/decide", 1, "OPERATOR", mapOf("complete" to true)).andExpect { status { isForbidden() } }
-        call(HttpMethod.POST, "/api/admin/deposits/$dep/decide", 1, "ADMIN", mapOf("complete" to true)).andExpect { jsonPath("$.data.status") { value("COMPLETED") } }
+        call(HttpMethod.PUT, "/api/admin/deposits/$dep/decision", 1, "OPERATOR", mapOf("decision" to "APPROVED")).andExpect { status { isForbidden() } }
+        call(HttpMethod.PUT, "/api/admin/deposits/$dep/decision", 1, "ADMIN", mapOf("decision" to null)).andExpect { status { isBadRequest() } }
+        call(HttpMethod.PUT, "/api/admin/deposits/$dep/decision", 1, "ADMIN", mapOf("decision" to "APPROVED")).andExpect { jsonPath("$.data.status") { value("COMPLETED") } }
         call(HttpMethod.GET, "/api/shop/wallet").andExpect { jsonPath("$.data.rmb") { value(100.0) } }
-        call(HttpMethod.POST, "/api/shop/bills/$bill/pay", body = mapOf("method" to "SHOP_WALLET")).andExpect { jsonPath("$.data.status") { value("COMPLETED") } }
+        call(HttpMethod.POST, "/api/shop/bills/$bill/actions/pay", body = mapOf("method" to "SHOP_WALLET")).andExpect { jsonPath("$.data.status") { value("COMPLETED") } }
         call(HttpMethod.GET, "/api/shop/wallet").andExpect { jsonPath("$.data.rmb") { value(82.0) } }
-        call(HttpMethod.POST, "/api/shop/bills/$bill/pay", body = mapOf("method" to "ALIPAY")).andExpect { status { isConflict() } }
+        call(HttpMethod.POST, "/api/shop/bills/$bill/actions/pay", body = mapOf("method" to "ALIPAY")).andExpect { status { isConflict() } }
         call(HttpMethod.GET, "/api/shop/deposits").andExpect { jsonPath("$.data.items[0].number") { value(org.hamcrest.Matchers.startsWith("DP")) } }
 
-        // shop-service is told: the bill settled, the wallet changed (twice), and the audit entries.
+        // shops-service is told: the bill settled, the wallet changed (twice), and the audit entries.
         val types = outbox.findAll().map { it.eventType }
-        assertTrue("BILL_SETTLED" in types)
+        // A Lowest service bill: its settlement is promotion-service's.
+        assertTrue("PROMOTION_BILL_SETTLED" in types)
         assertEquals(2, types.count { it == "WALLET_CHANGED" })
         assertEquals(3, types.count { it == "AUDIT" })
     }
@@ -108,14 +111,15 @@ class FinanceTests {
     @Test
     fun `bank payments wait for the admin's confirmation`() {
         val bill = issue("30.00", 5, "IMAGE_AD", "AD")
-        call(HttpMethod.POST, "/api/shop/bills/$bill/pay", body = mapOf("method" to "BANK_TRANSFER")).andExpect { jsonPath("$.data.status") { value("WAITING_CONFIRM") } }
+        call(HttpMethod.POST, "/api/shop/bills/$bill/actions/pay", body = mapOf("method" to "BANK_TRANSFER")).andExpect { jsonPath("$.data.status") { value("WAITING_CONFIRM") } }
         call(HttpMethod.GET, "/api/admin/bills?status=WAITING_CONFIRM", 1, "OPERATOR").andExpect { jsonPath("$.data.page.items[0].number") { value(bill) } }
-        call(HttpMethod.POST, "/api/admin/bills/$bill/confirm", 1, "ADMIN").andExpect { jsonPath("$.data.status") { value("COMPLETED") } }
-        val settled = outbox.findAll().single { it.eventType == "BILL_SETTLED" }
+        call(HttpMethod.POST, "/api/admin/bills/$bill/actions/confirm", 1, "ADMIN").andExpect { jsonPath("$.data.status") { value("COMPLETED") } }
+        val settled = outbox.findAll().single { it.eventType == "PROMOTION_BILL_SETTLED" }
         val body = json.readTree(settled.body)
+        assertEquals("BILL_SETTLED", body["type"].asText())
         assertEquals("AD", body["sourceType"].asText())
         assertEquals(5L, body["sourceId"].asLong())
-        internal(HttpMethod.GET, "/internal/bills/by-source?shopId=$shopId&sourceType=AD&sourceId=5").andExpect { jsonPath("$.status") { value("COMPLETED") } }
+        internal(HttpMethod.GET, "/internal/bills/by-source?shopId=$shopId&sourceType=AD&sourceId=5").andExpect { jsonPath("$.data.status") { value("COMPLETED") } }
     }
 
     @Test
@@ -134,11 +138,11 @@ class FinanceTests {
     @Test
     fun `debits are idempotent and refused when the wallet is short`() {
         val debit = mapOf("amount" to "40.00", "ref" to "CONSIGN-1", "reason" to "CONSIGN_PAYOUT")
-        internal(HttpMethod.POST, "/internal/wallets/$shopId/debit", debit).andExpect { status { isConflict() }; jsonPath("$.error.code") { value("INSUFFICIENT_BALANCE") } }
-        internal(HttpMethod.POST, "/internal/wallets/$shopId/credit", mapOf("amount" to "100.00", "ref" to "TOPUP-1", "reason" to "TEST")).andExpect { jsonPath("$.rmb") { value(100.0) } }
-        internal(HttpMethod.POST, "/internal/wallets/$shopId/debit", debit).andExpect { jsonPath("$.rmb") { value(60.0) } }
-        internal(HttpMethod.POST, "/internal/wallets/$shopId/debit", debit).andExpect { jsonPath("$.rmb") { value(60.0) } }
-        internal(HttpMethod.GET, "/internal/wallets/$shopId").andExpect { jsonPath("$.rmb") { value(60.0) } }
+        internal(HttpMethod.POST, "/internal/wallets/$shopId/actions/debit", debit).andExpect { status { isConflict() }; jsonPath("$.error.code") { value("INSUFFICIENT_BALANCE") } }
+        internal(HttpMethod.POST, "/internal/wallets/$shopId/actions/credit", mapOf("amount" to "100.00", "ref" to "TOPUP-1", "reason" to "TEST")).andExpect { jsonPath("$.data.rmb") { value(100.0) } }
+        internal(HttpMethod.POST, "/internal/wallets/$shopId/actions/debit", debit).andExpect { jsonPath("$.data.rmb") { value(60.0) } }
+        internal(HttpMethod.POST, "/internal/wallets/$shopId/actions/debit", debit).andExpect { jsonPath("$.data.rmb") { value(60.0) } }
+        internal(HttpMethod.GET, "/internal/wallets/$shopId").andExpect { jsonPath("$.success") { value(true) }; jsonPath("$.data.rmb") { value(60.0) } }
         // An unpaid bill can be withdrawn; a paid one stays.
         val bill = issue("10.00", 9)
         internal(HttpMethod.DELETE, "/internal/bills/$bill?shopId=$shopId").andExpect { status { isOk() } }

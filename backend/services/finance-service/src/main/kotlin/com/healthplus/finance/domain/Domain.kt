@@ -138,4 +138,8 @@ interface WalletMoveRepository : JpaRepository<WalletMove, Long> {
 
 interface OutboxRepository : JpaRepository<OutboxEvent, Long> {
     fun findTop100BySentAtIsNullOrderByIdAsc(): List<OutboxEvent>
+
+    fun findTop100BySentAtIsNullAndEventTypeInOrderByIdAsc(types: Collection<String>): List<OutboxEvent>
+
+    fun findTop100BySentAtIsNullAndEventTypeNotInOrderByIdAsc(types: Collection<String>): List<OutboxEvent>
 }

@@ -54,7 +54,7 @@ healthplus:
     refresh-ttl: ${JWT_REFRESH_TTL:30d}
   services:
     user-service: ${USER_SERVICE_URL:http://localhost:8082}
-    shop-service: ${SHOP_SERVICE_URL:http://localhost:8084}
+    shops-service: ${SHOPS_SERVICE_URL:http://localhost:8084}
 
 management:
   endpoints:

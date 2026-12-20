@@ -393,7 +393,7 @@ class OrderService(
         o.status = OrderStatus.CANCELED
         o.canceledAt = now
         o.events += OrderEvent(OrderEventType.CANCELED, reason?.trim()?.ifEmpty { null }, now)
-        // With "Manage returns" on, the products wait in the warehouse's Return processing (shop-service).
+        // With "Manage returns" on, the products wait in the warehouse's Return processing (shops-service).
         if (shops.settings(shopId).returnsManaged) effects.holdReturns(o, o.items.associate { it.id!! to it.quantity }, reason?.trim()?.ifEmpty { null }, now)
         else restock(o)
         effects.consignRefunds(o, now)

@@ -82,7 +82,7 @@ import javax.inject.Inject
  * reload and search; the product-type tabs; "Date: Select" (a bottom sheet of ranges) with Reset; then the
  * reduced products, 50 a page. Each row: the product picture with its check box on the top-left corner, its name, number,
  * reduction price and price with More, which shows the period and inventory. The blue + at the bottom right adds
- * a reduction. From shop-service, saved for offline viewing.
+ * a reduction. From shops-service, saved for offline viewing.
  */
 @AndroidEntryPoint
 class NormalReduceFragment : MainPageFragment() {

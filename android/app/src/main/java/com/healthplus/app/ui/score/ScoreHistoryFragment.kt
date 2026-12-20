@@ -66,7 +66,7 @@ import com.healthplus.app.ui.kit.tone
  *   search box (product or order number).
  * - One row per change, newest first: the reason (kind · product · order number) and at the right the order price;
  *   below, the date and time and at the right the change (+/−) and the cumulative score after it.
- * From shop-service (saved for offline viewing); the list builds more rows as it scrolls.
+ * From shops-service (saved for offline viewing); the list builds more rows as it scrolls.
  */
 @AndroidEntryPoint
 class ScoreHistoryFragment : MainPageFragment() {

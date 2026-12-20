@@ -35,7 +35,7 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
- * Preferential products from shop-service. Entries wait for the platform's review; their status follows the dates
+ * Preferential products from shops-service. Entries wait for the platform's review; their status follows the dates
  * (waiting display → active → ended). A product can have one entry at a time, for at most 15 days, and must wait 15
  * days after one ends. The same rules are checked here (for the form) and on the server.
  */

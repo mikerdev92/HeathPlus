@@ -48,7 +48,7 @@ class ShippingCosts(
     private val audit: Auditor,
 ) {
     /**
-     * The cost the shop's delivery settings ([settings], from shop-service) give for [o]: store pickup costs nothing;
+     * The cost the shop's delivery settings ([settings], from shops-service) give for [o]: store pickup costs nothing;
      * same-day uses the paid option's company fee.
      */
     fun estimate(o: Order, settings: com.healthplus.orders.clients.OrderSettings): BigDecimal {

@@ -28,7 +28,6 @@ import org.springframework.transaction.annotation.Transactional
 import org.springframework.validation.annotation.Validated
 import org.springframework.web.bind.annotation.DeleteMapping
 import org.springframework.web.bind.annotation.GetMapping
-import org.springframework.web.bind.annotation.PatchMapping
 import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.PutMapping
@@ -78,11 +77,11 @@ class ShopStaffController(private val staff: StaffService) {
     fun editStaff(caller: Caller, @PathVariable id: Long, @Valid @RequestBody req: StaffUpdateRequest): ApiResponse<StaffView> =
         ApiResponse.ok(staff.update(caller, writable(), id, req))
 
-    @PostMapping("/staff/{id:\\d+}/password")
+    @PutMapping("/staff/{id:\\d+}/password")
     fun resetPassword(caller: Caller, @PathVariable id: Long, @Valid @RequestBody req: PasswordRequest): ApiResponse<StaffView> =
         ApiResponse.ok(staff.resetPassword(caller, writable(), id, req.password))
 
-    @PatchMapping("/staff/{id:\\d+}/status")
+    @PutMapping("/staff/{id:\\d+}/status")
     fun staffStatus(caller: Caller, @PathVariable id: Long, @Valid @RequestBody req: StatusRequest): ApiResponse<StaffView> =
         ApiResponse.ok(staff.setStatus(caller, writable(), id, req.status!!))
 
@@ -130,7 +129,7 @@ class MembershipController(
      * The user opened their role page in the app: Employee management then shows the join (last sign-in, device) and
      * an employee who had not signed in yet becomes Active.
      */
-    @PostMapping("/roles/{shopId}/join")
+    @PostMapping("/roles/{shopId}/actions/join")
     @CacheEvict(cacheNames = [StaffMemberships.CACHE], key = "#caller.requireUser()")
     @Transactional
     fun join(caller: Caller, @PathVariable shopId: Long): ApiResponse<MembershipView> {
@@ -253,7 +252,7 @@ class InternalStaffController(
         if (records.isNotEmpty()) log.info("Net ID change of user {}: {} staff record(s) renamed", req.userId, records.size)
     }
 
-    /** shop-service changed a shop's name, owner or status: forget the cached copy. */
+    /** shops-service changed a shop's name, owner or status: forget the cached copy. */
     @PostMapping("/shops/{shopId}/changed")
     @Caching(evict = [
         CacheEvict(cacheNames = [ShopLookup.CACHE], key = "#shopId"),
@@ -262,7 +261,7 @@ class InternalStaffController(
     ])
     fun shopChanged(@PathVariable shopId: Long) = Unit
 
-    @PostMapping("/changes/apply")
+    @PostMapping("/changes/actions/apply")
     fun applyChange(@RequestBody req: ApplyChange): Any? {
         val caller = Caller.of(req.actorId, req.actorRoles)
         val id = req.entityId

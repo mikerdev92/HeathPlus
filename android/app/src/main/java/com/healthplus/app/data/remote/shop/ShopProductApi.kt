@@ -5,7 +5,6 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonElement
 import retrofit2.http.Body
 import retrofit2.http.GET
-import retrofit2.http.PATCH
 import retrofit2.http.POST
 import retrofit2.http.PUT
 import retrofit2.http.Path
@@ -24,22 +23,22 @@ interface ShopProductApi {
     @GET("api/shop/listings/{id}")
     suspend fun listing(@Path("id") id: Long): ApiEnvelope<ListingDetailDto>
 
-    @PATCH("api/shop/listings/{id}/price")
+    @PUT("api/shop/listings/{id}/price")
     suspend fun setPrice(@Path("id") id: Long, @Body body: PriceDto): ApiEnvelope<ProductDto>
 
-    @PATCH("api/shop/listings/{id}/inventory")
+    @PUT("api/shop/listings/{id}/inventory")
     suspend fun setInventory(@Path("id") id: Long, @Body body: InventoryDto): ApiEnvelope<ProductDto>
 
     @PUT("api/shop/listings/{id}")
     suspend fun saveListing(@Path("id") id: Long, @Body body: ListingDetailsDto): ApiEnvelope<ListingDetailDto>
 
-    @POST("api/shop/listings/{id}/trash")
+    @POST("api/shop/listings/{id}/actions/trash")
     suspend fun trashListing(@Path("id") id: Long): ApiEnvelope<ProductDto>
 
-    @POST("api/shop/listings/{id}/restore")
+    @POST("api/shop/listings/{id}/actions/restore")
     suspend fun restoreListing(@Path("id") id: Long): ApiEnvelope<ProductDto>
 
-    @POST("api/shop/listings/{id}/unban")
+    @POST("api/shop/listings/{id}/actions/unban")
     suspend fun unbanListing(@Path("id") id: Long): ApiEnvelope<ProductDto>
 
     @retrofit2.http.DELETE("api/shop/listings/{id}")
@@ -54,7 +53,7 @@ interface ShopProductApi {
     @PUT("api/shop/listings/{id}/hints")
     suspend fun setHints(@Path("id") id: Long, @Body body: HintsBody): ApiEnvelope<ProductDto>
 
-    @POST("api/shop/listings/{id}/reset")
+    @POST("api/shop/listings/{id}/actions/reset")
     suspend fun resetListing(@Path("id") id: Long): ApiEnvelope<ProductDto>
 
     @GET("api/shop/listings/{id}/preview")
@@ -96,10 +95,10 @@ interface ShopProductApi {
     @PUT("api/shop/submissions/{id}")
     suspend fun updateDraft(@Path("id") id: Long, @Body body: DraftDto): ApiEnvelope<ProductDto>
 
-    @PATCH("api/shop/submissions/{id}/price")
+    @PUT("api/shop/submissions/{id}/price")
     suspend fun setSubmissionPrice(@Path("id") id: Long, @Body body: PriceDto): ApiEnvelope<ProductDto>
 
-    @PATCH("api/shop/submissions/{id}/inventory")
+    @PUT("api/shop/submissions/{id}/inventory")
     suspend fun setSubmissionInventory(@Path("id") id: Long, @Body body: InventoryDto): ApiEnvelope<ProductDto>
 
     /** submit / withdraw / trash / restore */

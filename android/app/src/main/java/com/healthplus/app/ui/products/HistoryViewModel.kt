@@ -24,7 +24,7 @@ import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.asStateFlow
 import javax.inject.Inject
 
-/** History page of one listing: inventory or price changes from shop-service, filtered by period, reason and search. */
+/** History page of one listing: inventory or price changes from shops-service, filtered by period, reason and search. */
 @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class HistoryViewModel @Inject constructor(

@@ -31,7 +31,7 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
- * Employee management from shop-service: employees, deliverers and roles. Lists are cached for offline viewing;
+ * Employee management from shops-service: employees, deliverers and roles. Lists are cached for offline viewing;
  * the server checks duplicates (USERNAME_TAKEN, ROLE_NAME_TAKEN) and roles still in use (ROLE_IN_USE).
  */
 @Singleton

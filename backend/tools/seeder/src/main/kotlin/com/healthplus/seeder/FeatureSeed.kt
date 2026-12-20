@@ -5,16 +5,15 @@ import com.healthplus.seeder.Data.building
 import com.healthplus.seeder.Data.mobile
 import com.healthplus.seeder.Data.pick
 import com.healthplus.seeder.Data.weighted
-import com.healthplus.shop.ads.AdService
-import com.healthplus.shop.domain.AdClassification
+import com.healthplus.shops.domain.AdClassification
 
-import com.healthplus.shop.domain.CurrencySetting
-import com.healthplus.shop.domain.DeliveryTime
-import com.healthplus.shop.domain.LowestPosition
-import com.healthplus.shop.domain.ProductKind
-import com.healthplus.shop.domain.ShopOrderStatus
-import com.healthplus.shop.domain.ShopPayMethod
-import com.healthplus.shop.settings.ShopSettingsService
+import com.healthplus.shops.domain.CurrencySetting
+import com.healthplus.shops.domain.DeliveryTime
+import com.healthplus.shops.domain.LowestPosition
+import com.healthplus.shops.domain.ProductKind
+import com.healthplus.shops.domain.ShopOrderStatus
+import com.healthplus.shops.domain.ShopPayMethod
+import com.healthplus.shops.settings.ShopSettingsService
 import java.math.BigDecimal
 import java.math.RoundingMode
 import java.sql.Connection
@@ -213,10 +212,10 @@ class FeatureSeed(private val rng: Random, private val now: Instant) {
                 "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0)",
         )
         NOTICES.forEach { (title, content) -> notices.add(next("shop_notices"), shopId, false, title, content) }
-        AdService.IMAGE_POSITIONS.forEach { p -> notices.add(next("shop_notices"), shopId, true, "$p picture", "Picture prepared for the $p.") }
+        IMAGE_POSITIONS.forEach { p -> notices.add(next("shop_notices"), shopId, true, "$p picture", "Picture prepared for the $p.") }
 
         fun paidAd(kind: String) {
-            val title = if (kind == "NEWS") rng.pick(NOTICES).first else rng.pick(AdService.IMAGE_POSITIONS)
+            val title = if (kind == "NEWS") rng.pick(NOTICES).first else rng.pick(IMAGE_POSITIONS)
             val start = today.minusDays(rng.nextLong(-10, 60))
             val days = rng.nextLong(3, 30)
             val requested = minOf(start.minusDays(rng.nextLong(1, 5)).atTime(9 + rng.nextInt(9), rng.nextInt(60)).atZone(CHINA).toInstant(), now)
@@ -234,7 +233,7 @@ class FeatureSeed(private val rng: Random, private val now: Instant) {
                 todayVisitors, shownDays * rng.nextInt(20, 90) + todayVisitors, date(if (shown) today else null), if (byPoints) BigDecimal.ZERO else cls.price,
                 cls.name, byPoints, str(if (rejected) "The picture does not match the shop's products." else null), NULL_STR, false, kind == "IMAGE", NULL_STR, NULL_STR,
             )
-            if (!byPoints) bill(shopId, if (kind == "NEWS") "NOTICE_NEWS" else "IMAGE_AD", cls.price, requested, AdService.SOURCE, id, forceSettled = !waitingPay)
+            if (!byPoints) bill(shopId, if (kind == "NEWS") "NOTICE_NEWS" else "IMAGE_AD", cls.price, requested, AD_SOURCE, id, forceSettled = !waitingPay)
         }
         repeat(if (busy) 14 else rng.nextInt(1, 5)) { paidAd("NEWS") }
         repeat(if (busy) 8 else rng.nextInt(0, 3)) { paidAd("IMAGE") }
@@ -473,7 +472,7 @@ class FeatureSeed(private val rng: Random, private val now: Instant) {
 
     private fun dayFraction(): Double = ChronoUnit.MINUTES.between(today.atStartOfDay(CHINA).toInstant(), now) / (24.0 * 60)
 
-    /** shop-service stores UTC wall-clock time; [Batch] writes Instants in UTC already. */
+    /** shops-service stores UTC wall-clock time; [Batch] writes Instants in UTC already. */
     private fun utcHour(i: Instant): Instant = i.truncatedTo(ChronoUnit.HOURS)
 
     private fun <T> query(sql: String, vararg params: Any, map: (ResultSet) -> T): List<T> =
@@ -525,3 +524,7 @@ class FeatureSeed(private val rng: Random, private val now: Instant) {
 
 /** finance-service's bill payment methods (its schema's pay_method values). */
 private enum class BillPayMethod { SHOP_WALLET, ALIPAY, WECHAT_PAY, BANK_TRANSFER }
+
+/** promotion-service's image ad positions and the bill source of ads (the seeder writes shops-service's copies first). */
+private val IMAGE_POSITIONS = listOf("Home banner", "Category banner", "Search banner", "Pop-up")
+private const val AD_SOURCE = "AD"

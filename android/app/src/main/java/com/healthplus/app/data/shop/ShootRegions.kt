@@ -4,7 +4,7 @@ import com.healthplus.app.domain.Region
 
 /**
  * China province → city → district catalog for every address picker.
- * English [Region.en] values match shop-service Locations codes. Paths are [province, city, district].
+ * English [Region.en] values match shops-service Locations codes. Paths are [province, city, district].
  */
 internal object ShootRegions {
     private fun city(en: String, zh: String, vararg districts: Pair<String, String>) =

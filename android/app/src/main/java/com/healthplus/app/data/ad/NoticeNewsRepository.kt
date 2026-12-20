@@ -34,7 +34,7 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
- * Notice-news and image ads (one list per [AdKind]) from shop-service, with the shop's notices that can be requested.
+ * Notice-news and image ads (one list per [AdKind]) from shops-service, with the shop's notices that can be requested.
  * Paid requests are charged once by the server (a bill); censorship requests wait for the admin. Saved for offline
  * viewing; requests and removal need the network.
  */

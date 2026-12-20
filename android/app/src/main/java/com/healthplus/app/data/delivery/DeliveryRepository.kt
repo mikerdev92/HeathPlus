@@ -23,7 +23,7 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
- * The shop's delivery method and Service of Region settings from shop-service (defaults until first saved). Saved for
+ * The shop's delivery method and Service of Region settings from shops-service (defaults until first saved). Saved for
  * offline viewing; saving needs the network. The server checks the regions (UNKNOWN_REGIONS) and the times.
  */
 @Singleton

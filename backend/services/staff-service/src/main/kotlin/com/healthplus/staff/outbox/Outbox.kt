@@ -20,7 +20,7 @@ import java.util.UUID
 import java.util.concurrent.atomic.AtomicBoolean
 
 object EventType {
-    /** An entry for the platform audit log, which shop-service keeps. */
+    /** An entry for the platform audit log, which shops-service keeps. */
     const val AUDIT = "AUDIT"
 }
 
@@ -29,7 +29,7 @@ object OutboxWritten
 
 /**
  * Writes audit entries in the caller's transaction (transactional outbox): they exist exactly when the change does,
- * and [OutboxRelay] delivers them to the audit log in shop-service afterwards, at least once (repeats are skipped by
+ * and [OutboxRelay] delivers them to the audit log in shops-service afterwards, at least once (repeats are skipped by
  * event id).
  */
 @Component
@@ -71,7 +71,7 @@ class OutboxRelay(
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     fun onWritten(@Suppress("UNUSED_PARAMETER") e: OutboxWritten) = relay()
 
-    /** Retries what could not be sent (shop-service down); also covers events whose kick was lost. */
+    /** Retries what could not be sent (shops-service down); also covers events whose kick was lost. */
     @Scheduled(fixedDelayString = "\${healthplus.outbox.interval-ms:5000}")
     fun scheduled() = relay()
 

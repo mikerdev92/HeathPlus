@@ -30,8 +30,8 @@ import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 /**
- * Approved listings from shop-service: status tab, product type, search, sort, filter and page. Trash
- * classifications come from shop-service ([ShopRepository]).
+ * Approved listings from shops-service: status tab, product type, search, sort, filter and page. Trash
+ * classifications come from shops-service ([ShopRepository]).
  */
 @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
 @HiltViewModel

@@ -28,7 +28,7 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
- * Bundle projects from shop-service (numbers BD-xxxxx are given by the server). Saved for offline viewing; changes
+ * Bundle projects from shops-service (numbers BD-xxxxx are given by the server). Saved for offline viewing; changes
  * need the network. Items carry the product's current price, cost and stock.
  */
 @Singleton

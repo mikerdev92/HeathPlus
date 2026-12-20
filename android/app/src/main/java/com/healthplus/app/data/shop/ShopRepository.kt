@@ -48,7 +48,7 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
- * The Products menu's extra features, from shop-service: Trash classifications, Photography requests, Lowest price
+ * The Products menu's extra features, from shops-service: Trash classifications, Photography requests, Lowest price
  * management (minimum price change requests), product duplication from other shops' catalogue, and the Products
  * menu counts. Reads are saved for offline viewing; changes need the network.
  */

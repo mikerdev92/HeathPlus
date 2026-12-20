@@ -11,11 +11,11 @@ import org.springframework.web.bind.annotation.RequestParam
 import java.io.Serializable
 import java.time.Instant
 
-/** A shop as products-service needs it (shop-service owns shops). */
+/** A shop as products-service needs it (shops-service owns shops). */
 data class ShopInfo(val id: Long, val ownerUserId: Long, val name: String, val ownerName: String?, val status: String, val phone: String? = null) : Serializable
 
 /**
- * A shop change waiting for the Administration Department's decision (shop-service's change requests). [payload] is
+ * A shop change waiting for the Administration Department's decision (shops-service's change requests). [payload] is
  * the request as submitted (JSON), so a form can show the values that wait for approval.
  */
 data class PendingChange(
@@ -33,11 +33,11 @@ data class AuditRecord(
     val detail: String?, val shopId: Long?, val eventId: String?,
 )
 
-/** A file in a shop's media (shop-service owns media). */
+/** A file in a shop's media (media-service owns media). */
 data class MediaInfo(val key: String, val name: String?, val kind: String, val reviewStatus: String)
 
-/** shop-service's internal API (not routed by the gateway). */
-@FeignClient(name = "shop-service", url = "\${healthplus.services.shop-service}", primary = false)
+/** shops-service's internal API (not routed by the gateway). */
+@FeignClient(name = "shops-service", url = "\${healthplus.services.shops-service}", primary = false)
 interface ShopClient {
     @GetMapping("/internal/shops/{id}")
     fun shop(@PathVariable id: Long): ShopInfo
@@ -51,16 +51,20 @@ interface ShopClient {
     @PostMapping("/internal/audit")
     fun audit(@RequestBody entry: AuditRecord)
 
-    /** 404 when the shop has no such file. */
-    @GetMapping("/internal/media/{shopId}/{key}")
-    fun media(@PathVariable shopId: Long, @PathVariable key: String): MediaInfo
-
-    /** shop-service's read copy of products (orders, the store and statistics read it). */
+    /** shops-service's read copy of products (orders, the store and statistics read it). */
     @PostMapping("/internal/products/sync")
     fun syncProducts(@RequestBody batch: ProductSyncBatch)
 }
 
-/** statistics-service's internal API: its copies get the same snapshots as shop-service's. */
+/** media-service's internal API: the shops' files. */
+@FeignClient(name = "media-service", url = "\${healthplus.services.media-service}", primary = false)
+interface MediaClient {
+    /** 404 when the shop has no such file. */
+    @GetMapping("/internal/media/{shopId}/{key}")
+    fun media(@PathVariable shopId: Long, @PathVariable key: String): MediaInfo
+}
+
+/** statistics-service's internal API: its copies get the same snapshots as shops-service's. */
 @FeignClient(name = "statistics-service", url = "\${healthplus.services.statistics-service}", primary = false)
 interface StatisticsClient {
     @PostMapping("/internal/products/sync")

@@ -23,7 +23,7 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
- * Files from shop-service: the whole list (at most 1,000, newest first) and the summary, saved for offline viewing;
+ * Files from shops-service: the whole list (at most 1,000, newest first) and the summary, saved for offline viewing;
  * the page filters them. Changes need the network and reload both.
  */
 @Singleton

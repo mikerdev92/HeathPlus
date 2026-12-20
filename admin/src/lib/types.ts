@@ -66,7 +66,7 @@ export type Notice = {
 };
 export type NoticeRequest = { title: string; body: string; important: boolean; publishedAt: string | null };
 
-// ---- Commerce (shop-service) ----
+// ---- Commerce (shops-service) ----
 export type DateRange =
   | "TODAY"
   | "YESTERDAY"

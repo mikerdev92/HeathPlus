@@ -29,7 +29,7 @@ import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 /**
- * Home dashboard from shop-service. Each section shows saved data at once when offline, an error with Retry
+ * Home dashboard from shops-service. Each section shows saved data at once when offline, an error with Retry
  * when there is none, and reloads by itself when the connection returns.
  */
 @OptIn(ExperimentalCoroutinesApi::class)

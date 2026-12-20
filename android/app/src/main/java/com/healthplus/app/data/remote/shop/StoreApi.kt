@@ -12,12 +12,12 @@ import retrofit2.http.Path
 import retrofit2.http.Query
 
 /**
- * The store for app users with the Normal user role (shop-service /api/shop/store, backend store/StoreController.kt).
+ * The store for app users with the Normal user role (shops-service /api/shop/store, backend store/StoreController.kt).
  * Nothing here needs or creates a shop.
  */
 interface StoreApi {
     /** Opening the role page: the shop sees the join (last sign-in) in Employee management. */
-    @POST("api/shop/me/roles/{shopId}/join")
+    @POST("api/shop/me/roles/{shopId}/actions/join")
     suspend fun joinRole(@Path("shopId") shopId: Long): ApiEnvelope<MembershipDto>
 
     @GET("api/shop/store/me")
@@ -52,7 +52,7 @@ interface StoreApi {
     @PATCH("api/shop/store/cart/{id}")
     suspend fun changeCart(@Path("id") id: Long, @Body body: CartChangeDto): ApiEnvelope<CartDto>
 
-    @PATCH("api/shop/store/cart/select")
+    @PUT("api/shop/store/cart/selection")
     suspend fun selectAll(@Body body: CartSelectDto): ApiEnvelope<CartDto>
 
     @DELETE("api/shop/store/cart/{id}")
@@ -91,13 +91,13 @@ interface StoreApi {
     @GET("api/shop/store/orders/{id}")
     suspend fun order(@Path("id") id: Long): ApiEnvelope<BuyerOrderDto>
 
-    @POST("api/shop/store/orders/{id}/pay")
+    @POST("api/shop/store/orders/{id}/actions/pay")
     suspend fun pay(@Path("id") id: Long, @Body body: PayDto): ApiEnvelope<BuyerOrderDto>
 
-    @POST("api/shop/store/orders/{id}/cancel")
+    @POST("api/shop/store/orders/{id}/actions/cancel")
     suspend fun cancel(@Path("id") id: Long, @Body body: BuyerCancelDto): ApiEnvelope<BuyerOrderDto>
 
-    @POST("api/shop/store/orders/{id}/receive")
+    @POST("api/shop/store/orders/{id}/actions/receive")
     suspend fun receive(@Path("id") id: Long): ApiEnvelope<BuyerOrderDto>
 
     @POST("api/shop/store/orders/{id}/review")

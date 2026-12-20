@@ -28,7 +28,7 @@ object FinanceSeed {
         copy(shop, f, "wallet_deposits", "id, shop_id, amount, currency, method, collateral, status, requested_at, decided_at, version")
         f.commit()
         listOf("bills", "wallet_deposits").forEach { Wipe.continueIdentity(f, it) }
-        // shop-service's copy of each wallet is at the version just written.
+        // shops-service's copy of each wallet is at the version just written.
         shop.exec("UPDATE shops SET wallet_version = 1")
         shop.exec("DELETE FROM bills")
         shop.exec("DELETE FROM wallet_deposits")

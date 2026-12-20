@@ -48,7 +48,7 @@ class FakeOthers : StaffClient, UserClient, ShopClient {
 
 @TestConfiguration
 class FakeOthersConfig {
-    /** Stands in for the staff-, user- and shop-service clients (one bean of all three types). */
+    /** Stands in for the staff-, user- and shops-service clients (one bean of all three types). */
     @Bean @Primary
     fun fakeOthers() = FakeOthers()
 
@@ -161,8 +161,8 @@ class StatisticsTests {
         jdbc.update("INSERT INTO shop_daily_visits (shop_id, day, wired, mobile) VALUES (?, DATE '2026-12-20', 3, 4)", shop)
         call(HttpMethod.GET, "/internal/visits?shopId=$shop&day=2026-12-20", acting = null).andExpect {
             status { isOk() }
-            jsonPath("$.wired") { value(3) }
-            jsonPath("$.mobile") { value(4) }
+            jsonPath("$.data.wired") { value(3) }
+            jsonPath("$.data.mobile") { value(4) }
         }
     }
 

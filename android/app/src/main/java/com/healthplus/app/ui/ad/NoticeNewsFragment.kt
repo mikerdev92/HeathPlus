@@ -89,7 +89,7 @@ import com.healthplus.app.ui.kit.tone
  * Ad manage → Notice news, and Image ad (the same page; [AdKind] from the route picks the list and wording). Header with search; Sort at the left and Filter at the right (status: All, Paid confirm
  * waiting, Waiting display, Displaying, Rejected); then the ads as cards: status badge at the top right, Request
  * date, Display date, Visitors (today / total), Title, Paid price and More. More shows the content summary and
- * Remove. Tapping a card opens its details in a modal. The blue + at the bottom right adds one. From shop-service.
+ * Remove. Tapping a card opens its details in a modal. The blue + at the bottom right adds one. From shops-service.
  */
 @AndroidEntryPoint
 class NoticeNewsFragment : MainPageFragment() {

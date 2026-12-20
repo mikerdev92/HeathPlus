@@ -4,20 +4,19 @@ import com.healthplus.app.data.remote.ApiEnvelope
 import kotlinx.serialization.Serializable
 import retrofit2.http.Body
 import retrofit2.http.GET
-import retrofit2.http.PATCH
 import retrofit2.http.POST
 import retrofit2.http.PUT
 import retrofit2.http.Path
 import retrofit2.http.Query
 
-/** shop-service order endpoints (Orders page, Order details, Service of an Order). */
+/** shops-service order endpoints (Orders page, Order details, Service of an Order). */
 interface ShopOrderApi {
     /** Orders page notice: whether the shop is running, and its overdue orders. */
     @GET("api/shop/operations")
     suspend fun operations(): ApiEnvelope<OperationDto>
 
     /** Return to Operations (409 ORDERS_OVERDUE while overdue orders are left). */
-    @POST("api/shop/operations/resume")
+    @POST("api/shop/operations/actions/resume")
     suspend fun resumeOperations(): ApiEnvelope<OperationDto>
 
     @GET("api/shop/orders")
@@ -56,14 +55,14 @@ interface ShopOrderApi {
     suspend fun setDeliverer(@Path("id") id: Long, @Body body: DelivererBody): ApiEnvelope<OrderDto>
     @GET("api/shop/orders/deliverer-options")
     suspend fun delivererOptions(): ApiEnvelope<List<DelivererOptionDto>>
-    @POST("api/shop/orders/{id}/accept")
+    @POST("api/shop/orders/{id}/actions/accept")
     suspend fun accept(@Path("id") id: Long): ApiEnvelope<OrderDto>
-    @POST("api/shop/orders/{id}/arrive")
+    @POST("api/shop/orders/{id}/actions/arrive")
     suspend fun arrive(@Path("id") id: Long): ApiEnvelope<OrderDto>
-    @POST("api/shop/orders/{id}/await-service")
+    @POST("api/shop/orders/{id}/actions/await-service")
     suspend fun awaitService(@Path("id") id: Long): ApiEnvelope<OrderDto>
 
-    @POST("api/shop/orders/{id}/cancel")
+    @POST("api/shop/orders/{id}/actions/cancel")
     suspend fun cancel(@Path("id") id: Long, @Body body: CancelOrderDto): ApiEnvelope<OrderDto>
 
     @PUT("api/shop/orders/{id}")
@@ -78,7 +77,7 @@ interface ShopOrderApi {
     @PUT("api/shop/orders/{id}/delivery-time")
     suspend fun editDeliveryTime(@Path("id") id: Long, @Body body: DeliveryTimeDto): ApiEnvelope<OrderDto>
 
-    @PATCH("api/shop/orders/delivery-fee")
+    @PUT("api/shop/orders/delivery-fee")
     suspend fun editDeliveryFees(@Body body: DeliveryFeeDto): ApiEnvelope<List<OrderDto>>
 }
 

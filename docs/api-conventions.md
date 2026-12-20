@@ -1,8 +1,8 @@
-# API conventions (proposed: not applied yet)
+# API conventions
 
 One style for every HTTP API in the project: the public `/api/**` endpoints of every service, the `/internal/**`
-endpoints services call on each other, and the Android app's and admin website's clients. Today the backend has
-369 endpoints with several styles for the same kind of task (see "What changes" below).
+endpoints services call on each other, and the Android app's and admin website's clients. Applied across the project
+on 2026-12-20; see "Applied" below for the decisions made and what is not applied yet.
 
 ## 1. Paths
 
@@ -58,7 +58,41 @@ endpoints services call on each other, and the Android app's and admin website's
 - Any call that changes data takes an idempotency key (`Idempotency-Key` header), so a retry never applies twice.
 - Events between services: `POST /internal/events` with `{ "eventId", "type", "occurredAt", "data" }`.
 
-## What changes
+## Applied (2026-12-20)
+
+Every service follows §1–§4. Decisions made while applying them:
+
+- **Decisions:** one body everywhere, `DecisionRequest` / `BulkDecisionRequest` in `libs/service-kit`
+  (`com.healthplus.kit`). Bulk is `PUT /things/decisions` with `{ ids, decision, reason }`. A rejection that needs a
+  reason answers `400 VALIDATION_FAILED` without one. Where only one answer is possible (a shop turns down a return
+  request; it approves by taking the products back) the other answers `400` with a code (`APPROVE_BY_RETURN`).
+- **Statuses the caller picks:** `PUT …/status` (shops, staff, users, issued CIDs, consignors, threads, questions,
+  shoot requests, ads, the order print mark).
+- **Actions:** `POST …/actions/{name}` for steps that are not a field: order steps, paying, packing, trashing and
+  restoring, submitting, verifying stock moves (`/internal/stock/moves/actions/undo`), joining a role, Return to
+  Operations, and the change gate (`POST /internal/changes/actions/apply` in every service that owns changes).
+  An action on a whole list has no id: `POST /api/shop/orders/actions/print`, `POST …/notifications/actions/read-all`.
+- **`PATCH` stays** only where it really is a partial update: a profile (`/api/users/me`, `/api/admin/users/{id}`)
+  and a cart line (`/api/shop/store/cart/{id}`). Every single-field setter is `PUT …/{part}`.
+- **Sign-in:** `POST /api/auth/accounts` (sign up), `POST /api/auth/sessions` (sign in),
+  `POST /api/auth/sessions/actions/refresh|logout`, `PUT /api/auth/password`.
+- **The envelope on internal answers** is added in one place: `InternalEnvelopeAdvice` (`libs/common`) wraps every
+  `/internal/**` JSON answer, and `EnvelopeDecoder` unwraps it for every Feign client (a body without the envelope
+  is still read, so a caller works against both). The gateway's shop-access check unwraps it itself.
+- **Staff permissions** (`libs/service-kit` `Rules`) follow the new paths; a specific rule comes before a broader
+  one with the same method (`PUT /orders/delivery-fee` before `PUT /orders/*`).
+
+### Not applied yet
+
+- **§5 `Idempotency-Key`** on internal writes. Internal writes are already safe to repeat in their own way (an
+  `eventId` per event, a `ref` per stock or wallet move, one bill per source), but not through one header.
+- **§5 `POST /internal/events`.** Events still arrive at named endpoints (`/internal/orders/sync`,
+  `/internal/order-effects`, `/internal/finance-events`, `/internal/shops/{id}/changed`, …), each with an `eventId`.
+- **`GET /things/{id}/status`** as its own endpoint: a thing's status is read from the thing itself.
+- **`201` on every create and `204` on every delete:** creates answer `200` or `201` as before; deletes answer `200`
+  with the envelope.
+
+## What changed (the plan)
 
 - 26 status and decision endpoints move to §3 (`/decide`, `/approve`, `/reject`, `/confirm`, `PATCH …/status`).
 - Single-field setters that use `PATCH` or `POST` (`/listings/{id}/price`, `/orders/print-status`, …) move to `PUT`.

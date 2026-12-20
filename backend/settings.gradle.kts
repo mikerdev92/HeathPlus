@@ -20,7 +20,7 @@ include(
     ":services:auth-service",
     ":services:user-service",
     ":services:notice-service",
-    ":services:shop-service",
+    ":services:shops-service",
     ":services:finance-service",
     ":services:staff-service",
     ":services:products-service",
@@ -28,5 +28,9 @@ include(
     ":services:store-service",
     ":services:statistics-service",
     ":services:admin-service",
+    ":services:media-service",
+    ":services:promotion-service",
+    ":services:warehouse-service",
+    ":services:notification-service",
     ":tools:seeder",
 )

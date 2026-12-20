@@ -1,0 +1,14 @@
+spring:
+  datasource:
+    url: jdbc:h2:mem:notification;MODE=Oracle;DB_CLOSE_DELAY=-1
+    username: sa
+    password:
+  jpa:
+    hibernate:
+      ddl-auto: none
+healthplus:
+  outbox:
+    # Tests read the outbox table instead of sending it.
+    enabled: false
+  notifications:
+    purge: false

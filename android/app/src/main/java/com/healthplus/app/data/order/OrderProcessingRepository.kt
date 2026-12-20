@@ -1,5 +1,6 @@
 package com.healthplus.app.data.order
 
+import com.healthplus.app.data.remote.shop.DecisionBody
 import com.healthplus.app.core.ApiResult
 import com.healthplus.app.data.remote.CachedCall
 import com.healthplus.app.data.remote.Synced
@@ -22,7 +23,7 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
- * Order processing from shop-service. Lists load whole (at most 1,000 each) and are saved for offline viewing;
+ * Order processing from shops-service. Lists load whole (at most 1,000 each) and are saved for offline viewing;
  * changes need the network and reload the lists they touch, and tell [OrderRepository] so order lists reload.
  */
 @Singleton
@@ -58,7 +59,7 @@ class OrderProcessingRepository @Inject constructor(
     suspend fun returnItems(id: Long, body: ReturnBody): ApiResult<*> = done(returnable.write(refunds, summary) { api.returnItems(id, body) })
 
     suspend fun rejectReturn(id: Long, note: String): ApiResult<*> =
-        done(returnable.write(summary) { api.rejectReturn(id, com.healthplus.app.data.remote.shop.RejectReturnBody(note)) })
+        done(returnable.write(summary) { api.rejectReturn(id, com.healthplus.app.data.remote.shop.RejectReturnBody(DecisionBody.REJECTED, note)) })
 
     /** Orders created [from]..[to] ("yyyy-MM-dd", phone's time zone) as CSV bytes; [status] null = all. */
     suspend fun export(from: String, to: String, status: String?): ApiResult<ByteArray> = withContext(Dispatchers.IO) {

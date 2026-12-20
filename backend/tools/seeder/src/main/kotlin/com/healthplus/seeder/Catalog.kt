@@ -2,7 +2,7 @@ package com.healthplus.seeder
 
 import com.fasterxml.jackson.databind.JsonNode
 import com.fasterxml.jackson.databind.ObjectMapper
-import com.healthplus.shop.domain.ProductKind
+import com.healthplus.shops.domain.ProductKind
 import java.sql.Connection
 import java.sql.Timestamp
 import java.time.Instant
@@ -10,7 +10,7 @@ import java.time.Instant
 /**
  * Real products (brand, name, description, typical price in RMB) from `resources/catalog/catalog.json`.
  * Pictures were downloaded from Open Food / Beauty / Products Facts and Wikimedia Commons (see
- * `catalog/CREDITS.md`); [upload] stores them in shop-service's `media_files`, and seeded products point at them.
+ * `catalog/CREDITS.md`); [upload] stores them in shops-service's `media_files` (copied to media-service's by [MediaSeed]), and seeded products point at them.
  */
 object Catalog {
     class Item(val kind: ProductKind, val brand: String, val name: String, val price: Int, val description: String, val image: String?) {

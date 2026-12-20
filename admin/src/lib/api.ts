@@ -120,7 +120,7 @@ let refreshing: Promise<boolean> | null = null;
 async function refreshTokens(): Promise<boolean> {
   const refreshToken = tokenStorage.refresh();
   if (!refreshToken) return false;
-  refreshing ??= fetch(`${BASE_URL}/api/auth/refresh`, {
+  refreshing ??= fetch(`${BASE_URL}/api/auth/sessions/actions/refresh`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ refreshToken }),
@@ -182,13 +182,16 @@ const get = <T>(path: string, query?: Query) => api<T>(withQuery(path, query));
 const send = <T>(method: string, path: string, body?: unknown) =>
   api<T>(path, { method, body: body === undefined ? undefined : JSON.stringify(body) });
 
+/** API conventions §3: every workflow decision is sent as { decision: "APPROVED" | "REJECTED", reason }. */
+const decisionOf = (approved: boolean) => (approved ? "APPROVED" : "REJECTED");
+
 export const authApi = {
   /** Email (staff accounts) or CID + Net ID (app accounts given website access). */
-  login: (c: LoginCredentials) => send<TokenPair>("POST", "/api/auth/login", c),
-  logout: (refreshToken: string) => send<void>("POST", "/api/auth/logout", { refreshToken }),
+  login: (c: LoginCredentials) => send<TokenPair>("POST", "/api/auth/sessions", c),
+  logout: (refreshToken: string) => send<void>("POST", "/api/auth/sessions/actions/logout", { refreshToken }),
   /** The signed-in account's own password. Other sign-ins end; the answer is a new token pair for this browser. */
   changePassword: (currentPassword: string, newPassword: string, newPasswordConfirm: string) =>
-    send<TokenPair>("POST", "/api/auth/password", { currentPassword, newPassword, newPasswordConfirm }),
+    send<TokenPair>("PUT", "/api/auth/password", { currentPassword, newPassword, newPasswordConfirm }),
 };
 
 export type LoginCredentials = { email: string; password: string } | { cid: string; netId: string; password: string };
@@ -209,13 +212,13 @@ export const usersApi = {
     get<PageResult<User>>("/api/admin/users", { ...q, ids: q.ids?.join(","), netIds: q.netIds?.join(",") }),
   get: (id: number) => get<User>(`/api/admin/users/${id}`),
   update: (id: number, u: UserUpdate) => send<User>("PATCH", `/api/admin/users/${id}`, u),
-  setStatus: (id: number, status: UserStatus) => send<User>("PATCH", `/api/admin/users/${id}/status`, { status }),
+  setStatus: (id: number, status: UserStatus) => send<User>("PUT", `/api/admin/users/${id}/status`, { status }),
 };
 
 export const cidsApi = {
   list: (q: { q?: string; status?: CidStatus; page: number; size: number }) => get<PageResult<IssuedCid>>("/api/admin/cids", q),
   issue: (cids: string[]) => send<{ issued: number; skipped: string[] }>("POST", "/api/admin/cids", { cids }),
-  setStatus: (cid: string, status: "AVAILABLE" | "REVOKED") => send<IssuedCid>("PATCH", `/api/admin/cids/${encodeURIComponent(cid)}/status`, { status }),
+  setStatus: (cid: string, status: "AVAILABLE" | "REVOKED") => send<IssuedCid>("PUT", `/api/admin/cids/${encodeURIComponent(cid)}/status`, { status }),
 };
 
 export const noticesApi = {
@@ -237,8 +240,8 @@ export const locationsApi = {
 export const notificationsApi = {
   list: (q: { unread?: boolean; page: number; size: number }) => get<NotificationPage>("/api/admin/notifications", q),
   unread: () => get<UnreadCount>("/api/admin/notifications/unread"),
-  read: (id: number) => send<UnreadCount>("POST", `/api/admin/notifications/${id}/read`),
-  readAll: () => send<UnreadCount>("POST", "/api/admin/notifications/read-all"),
+  read: (id: number) => send<UnreadCount>("PUT", `/api/admin/notifications/${id}/read`),
+  readAll: () => send<UnreadCount>("POST", "/api/admin/notifications/actions/read-all"),
 };
 
 export const statsApi = {
@@ -258,7 +261,7 @@ export const shopsApi = {
   /** A shop's stock figures and consignors (read only). */
   warehouse: (id: number) => get<ShopWarehouse>(`/api/admin/shops/${id}/warehouse`),
   update: (id: number, s: ShopUpdate) => send<Shop>("PUT", `/api/admin/shops/${id}`, s),
-  setStatus: (id: number, status: ShopStatus, reason?: string) => send<Shop>("PATCH", `/api/admin/shops/${id}/status`, { status, reason }),
+  setStatus: (id: number, status: ShopStatus, reason?: string) => send<Shop>("PUT", `/api/admin/shops/${id}/status`, { status, reason }),
 };
 
 export type ProductAction = "approve" | "reject" | "ban" | "unban";
@@ -270,8 +273,13 @@ export const productsApi = {
     get<TabbedPage<Product>>("/api/admin/submissions", q),
   get: (id: number) => get<Product>(`/api/admin/products/${id}`),
   act: (id: number, action: ProductAction, reason?: string) =>
-    send<Product>("POST", `/api/admin/products/${id}/${action}`, action === "reject" || action === "ban" ? { reason } : undefined),
-  bulk: (action: ProductAction, ids: number[], reason?: string) => send<BulkResult>("POST", `/api/admin/products/bulk/${action}`, { ids, reason }),
+    action === "approve" || action === "reject"
+      ? send<Product>("PUT", `/api/admin/products/${id}/decision`, { decision: decisionOf(action === "approve"), reason })
+      : send<Product>("POST", `/api/admin/products/${id}/actions/${action}`, action === "ban" ? { reason } : undefined),
+  bulk: (action: ProductAction, ids: number[], reason?: string) =>
+    action === "approve" || action === "reject"
+      ? send<BulkResult>("PUT", "/api/admin/products/decisions", { ids, decision: decisionOf(action === "approve"), reason })
+      : send<BulkResult>("POST", `/api/admin/products/actions/${action}`, { ids, reason }),
 };
 
 export const ordersApi = {
@@ -293,40 +301,42 @@ export const reviewsApi = {
     page: number;
     size: number;
   }) => get<ReviewPage>("/api/admin/reviews", q),
-  approve: (id: number) => send<Review>("POST", `/api/admin/reviews/${id}/approve`),
-  reject: (id: number, reason: string) => send<Review>("POST", `/api/admin/reviews/${id}/reject`, { reason }),
-  bulk: (action: "approve" | "reject", ids: number[], reason?: string) => send<BulkResult>("POST", `/api/admin/reviews/bulk/${action}`, { ids, reason }),
+  approve: (id: number) => send<Review>("PUT", `/api/admin/reviews/${id}/decision`, { decision: "APPROVED" }),
+  reject: (id: number, reason: string) => send<Review>("PUT", `/api/admin/reviews/${id}/decision`, { decision: "REJECTED", reason }),
+  bulk: (action: "approve" | "reject", ids: number[], reason?: string) =>
+    send<BulkResult>("PUT", "/api/admin/reviews/decisions", { ids, decision: decisionOf(action === "approve"), reason }),
 };
 
 export const messagesApi = {
   queue: (q: { channel?: ThreadChannel; review?: MessageReview; q?: string; page: number; size: number }) => get<PageResult<QueueItem>>("/api/admin/messages", q),
-  approve: (id: number) => send<Message>("POST", `/api/admin/messages/${id}/approve`),
-  reject: (id: number) => send<Message>("POST", `/api/admin/messages/${id}/reject`),
-  bulk: (action: "approve" | "reject", ids: number[]) => send<BulkResult>("POST", `/api/admin/messages/bulk/${action}`, { ids }),
+  approve: (id: number) => send<Message>("PUT", `/api/admin/messages/${id}/decision`, { decision: "APPROVED" }),
+  reject: (id: number) => send<Message>("PUT", `/api/admin/messages/${id}/decision`, { decision: "REJECTED" }),
+  bulk: (action: "approve" | "reject", ids: number[]) =>
+    send<BulkResult>("PUT", "/api/admin/messages/decisions", { ids, decision: decisionOf(action === "approve") }),
 };
 
 export const changesApi = {
   list: (q: { review?: MessageReview; kind?: string; q?: string; page: number; size: number }) =>
     get<PageResult<AdminChange>>("/api/admin/changes", q),
   decide: (id: number, approved: boolean, reason?: string) =>
-    send<AdminChange>("POST", `/api/admin/changes/${id}/decide`, { approved, reason }),
+    send<AdminChange>("PUT", `/api/admin/changes/${id}/decision`, { decision: decisionOf(approved), reason }),
   bulk: (action: "approve" | "reject", ids: number[], reason?: string) =>
-    send<BulkResult>("POST", `/api/admin/changes/bulk/${action}`, { ids, reason }),
+    send<BulkResult>("PUT", "/api/admin/changes/decisions", { ids, decision: decisionOf(action === "approve"), reason }),
 };
 
 export const questionsApi = {
   list: (q: { review?: MessageReview; q?: string; page: number; size: number }) => get<PageResult<AdminQuestion>>("/api/admin/questions", q),
   decide: (id: number, approved: boolean, reason?: string) =>
-    send<AdminQuestion>("POST", `/api/admin/questions/${id}/decide`, { approved, reason }),
+    send<AdminQuestion>("PUT", `/api/admin/questions/${id}/decision`, { decision: decisionOf(approved), reason }),
   bulk: (action: "approve" | "reject", ids: number[], reason?: string) =>
-    send<BulkResult>("POST", `/api/admin/questions/bulk/${action}`, { ids, reason }),
+    send<BulkResult>("PUT", "/api/admin/questions/decisions", { ids, decision: decisionOf(action === "approve"), reason }),
 };
 
 export const threadsApi = {
   list: (q: { shopId?: number; channel?: ThreadChannel; status?: ThreadStatus; q?: string; page: number; size: number }) => get<ThreadPage>("/api/admin/threads", q),
   messages: (id: number, q: { before?: number; after?: number; limit?: number } = {}) => get<Message[]>(`/api/admin/threads/${id}/messages`, q),
   reply: (id: number, text: string) => send<Message>("POST", `/api/admin/threads/${id}/messages`, { text }),
-  setStatus: (id: number, status: ThreadStatus) => send<Thread>("PATCH", `/api/admin/threads/${id}/status`, { status }),
+  setStatus: (id: number, status: ThreadStatus) => send<Thread>("PUT", `/api/admin/threads/${id}/status`, { status }),
 };
 
 export const auditApi = {
@@ -352,41 +362,41 @@ type Paging = { page: number; size: number };
 /** Bills and deposits of every shop. Confirming a payment and deciding a deposit are ADMIN only. */
 export const financeApi = {
   bills: (q: { status?: BillStatus; q?: string } & Paging) => get<TabbedPage<Bill>>("/api/admin/bills", q),
-  confirmBill: (number: string) => send<Bill>("POST", `/api/admin/bills/${encodeURIComponent(number)}/confirm`),
+  confirmBill: (number: string) => send<Bill>("POST", `/api/admin/bills/${encodeURIComponent(number)}/actions/confirm`),
   deposits: (q: { status?: DepositStatus } & Paging) => get<PageResult<Deposit>>("/api/admin/deposits", q),
-  decideDeposit: (id: number, complete: boolean) => send<Deposit>("POST", `/api/admin/deposits/${id}/decide`, { complete }),
+  decideDeposit: (id: number, complete: boolean) => send<Deposit>("PUT", `/api/admin/deposits/${id}/decision`, { decision: decisionOf(complete) }),
 };
 
 export const adsApi = {
   list: (q: { kind?: AdKind; status?: AdStatus; q?: string } & Paging) => get<TabbedPage<Ad>>("/api/admin/ads", q),
-  decide: (id: number, status: AdStatus, reason?: string) => send<Ad>("POST", `/api/admin/ads/${id}/decide`, { status, reason }),
+  decide: (id: number, status: AdStatus, reason?: string) => send<Ad>("PUT", `/api/admin/ads/${id}/status`, { status, reason }),
 };
 
 /** Review queues where the decision is approve, or reject with a reason. */
 export const classProductsApi = {
   list: (q: { status?: ClassProductStatus } & Paging) => get<PageResult<ClassProduct>>("/api/admin/classification-products", q),
-  decide: (id: number, approve: boolean, reason?: string) => send<void>("POST", `/api/admin/classification-products/${id}/decide`, { approve, reason }),
+  decide: (id: number, approve: boolean, reason?: string) => send<void>("PUT", `/api/admin/classification-products/${id}/decision`, { decision: decisionOf(approve), reason }),
 };
 
 export const preferentialsApi = {
   list: (q: { review?: PreferentialReview } & Paging) => get<PageResult<Preferential>>("/api/admin/preferentials", q),
-  decide: (id: number, approve: boolean, reason?: string) => send<void>("POST", `/api/admin/preferentials/${id}/decide`, { approve, reason }),
+  decide: (id: number, approve: boolean, reason?: string) => send<void>("PUT", `/api/admin/preferentials/${id}/decision`, { decision: decisionOf(approve), reason }),
 };
 
 export const minPricesApi = {
   list: (q: { status?: PriceRequestStatus } & Paging) => get<PageResult<MinPriceRequest>>("/api/admin/min-price-requests", q),
-  decide: (id: number, approve: boolean, reason?: string) => send<void>("POST", `/api/admin/min-price-requests/${id}/decide`, { approve, reason }),
+  decide: (id: number, approve: boolean, reason?: string) => send<void>("PUT", `/api/admin/min-price-requests/${id}/decision`, { decision: decisionOf(approve), reason }),
 };
 
 export const photoRequestsApi = {
   list: (q: { status?: PhotoStatus; q?: string } & Paging) => get<PageResult<PhotoRequest>>("/api/admin/photo-requests", q),
-  move: (id: number, status: PhotoStatus, expectedDate?: string) => send<PhotoRequest>("POST", `/api/admin/photo-requests/${id}/move`, { status, expectedDate }),
+  move: (id: number, status: PhotoStatus, expectedDate?: string) => send<PhotoRequest>("PUT", `/api/admin/photo-requests/${id}/status`, { status, expectedDate }),
 };
 
 export const mediaApi = {
   list: (q: { status?: MediaReviewStatus; q?: string } & Paging) => get<PageResult<AdminMedia>>("/api/admin/media", q),
   decide: (key: string, approved: boolean, reason?: string) =>
-    send<AdminMedia>("POST", `/api/admin/media/${encodeURIComponent(key)}/decide`, { approved, reason }),
+    send<AdminMedia>("PUT", `/api/admin/media/${encodeURIComponent(key)}/decision`, { decision: decisionOf(approved), reason }),
 };
 
 /** Public files on the gateway (product pictures). */

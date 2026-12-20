@@ -68,8 +68,8 @@ class AdminTests {
             jsonPath("$.data.maintenanceMessage") { value("Back at 6") }
         }
         call(HttpMethod.GET, "/api/shop/config", null).andExpect { status { isUnauthorized() } }
-        mvc.get("/internal/settings/maintenance").andExpect { status { isOk() }; content { string("true") } }
-        mvc.get("/internal/settings").andExpect { jsonPath("$.lowStockThreshold") { value(10) }; jsonPath("$.productsPermittedDefault") { value(300) } }
+        mvc.get("/internal/settings/maintenance").andExpect { status { isOk() }; jsonPath("$.success") { value(true) }; jsonPath("$.data") { value(true) } }
+        mvc.get("/internal/settings").andExpect { jsonPath("$.data.lowStockThreshold") { value(10) }; jsonPath("$.data.productsPermittedDefault") { value(300) } }
 
         val actions = jdbc.queryForList("SELECT action FROM audit_log", String::class.java)
         assertEquals(listOf("SETTINGS_UPDATE", "SETTINGS_UPDATE"), actions)
@@ -102,17 +102,17 @@ class AdminTests {
     )
 
     @Test
-    fun `audit - entries from shop-service are written once, and staff search the trail`() {
+    fun `audit - entries from shops-service are written once, and staff search the trail`() {
         val t = Instant.parse("2026-12-20T01:00:00Z")
         val batch = mapOf("entries" to listOf(entry("e1", "SHOP_STATUS", 3, t), entry("e2", "shop_status", 3, t.plusSeconds(60)), entry("e1", "SHOP_STATUS", 3, t)))
         mvc.request(HttpMethod.POST, "/internal/audit/entries") { contentType = MediaType.APPLICATION_JSON; content = json.writeValueAsString(batch) }
-            .andExpect { status { isOk() }; jsonPath("$.written") { value(2) } }
+            .andExpect { status { isOk() }; jsonPath("$.data.written") { value(2) } }
         // A retry of the same batch writes nothing new.
         mvc.request(HttpMethod.POST, "/internal/audit/entries") { contentType = MediaType.APPLICATION_JSON; content = json.writeValueAsString(batch) }
-            .andExpect { jsonPath("$.written") { value(0) } }
+            .andExpect { jsonPath("$.data.written") { value(0) } }
         val other = mapOf("entries" to listOf(entry("e3", "ACCESS_CHANGED", null, t.plusSeconds(120), "Account")))
         mvc.request(HttpMethod.POST, "/internal/audit/entries") { contentType = MediaType.APPLICATION_JSON; content = json.writeValueAsString(other) }
-            .andExpect { jsonPath("$.written") { value(1) } }
+            .andExpect { jsonPath("$.data.written") { value(1) } }
         val bad = mapOf("entries" to listOf(entry("e4", "", 3, t)))
         mvc.request(HttpMethod.POST, "/internal/audit/entries") { contentType = MediaType.APPLICATION_JSON; content = json.writeValueAsString(bad) }
             .andExpect { status { isBadRequest() } }

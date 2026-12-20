@@ -16,7 +16,7 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
- * Score history from shop-service: completed orders add to the shop's score and accepted orders that are canceled
+ * Score history from shops-service: completed orders add to the shop's score and accepted orders that are canceled
  * take from it. The date range is loaded from the server (saved for offline viewing); the search filters it here.
  */
 @Singleton

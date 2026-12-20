@@ -58,7 +58,7 @@ import kotlin.math.ceil
 import kotlin.math.max
 
 /**
- * Products from shop-service: approved listings (price, inventory, options, Trash, Product Edit, histories) and the
+ * Products from shops-service: approved listings (price, inventory, options, Trash, Product Edit, histories) and the
  * Under review page (drafts and submissions). Lists are cached for offline viewing; listings and drafts seen are kept
  * in memory so a row's options or a draft's fields are at hand when its modal or page opens.
  */

@@ -90,7 +90,7 @@ import com.healthplus.app.ui.kit.tone
  * name and search; tabs Manifestation / Waiting manifestation / Waiting request / Rejected (with counts); Sort and
  * Filter; the select-all check box with Set together; then the products (picture with its check box on the
  * top-left corner, name, number, price, preferential, period, and the reason when rejected). The blue + opens the
- * Preferential add modal (Set together opens it for the ticked products). From shop-service, saved for offline viewing.
+ * Preferential add modal (Set together opens it for the ticked products). From shops-service, saved for offline viewing.
  */
 @AndroidEntryPoint
 class PreferentialFragment : MainPageFragment() {

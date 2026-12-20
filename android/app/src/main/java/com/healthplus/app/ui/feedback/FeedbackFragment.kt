@@ -93,7 +93,7 @@ import com.healthplus.app.ui.kit.tone
  * at the right. Then one card per review, 20 a page: avatar, user name and date, the score as stars; Product No.,
  * Product name, Paid price; the feedback text. Filter opens the right side panel: Search, Score (bottom sheet 1–5), Product type
  * (bottom sheet of all types), Reviewer, Start / End date, and Reset / Filter. Tapping a card shows the whole review.
- * From shop-service, saved for offline viewing.
+ * From shops-service, saved for offline viewing.
  */
 @AndroidEntryPoint
 class FeedbackFragment : MainPageFragment() {

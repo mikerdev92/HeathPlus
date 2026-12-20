@@ -62,9 +62,8 @@ data class DepositRequest(
     val collateral: Boolean = false,
 )
 
-data class DepositDecision(val complete: Boolean = true)
 
-/** Internal: a paid service's bill (shop-service's ads and Lowest service). */
+/** Internal: a paid service's bill (shops-service's ads and Lowest service). */
 data class IssueBillRequest(
     @field:NotNull val shopId: Long?,
     @field:NotNull val kind: BillKind?,
@@ -86,7 +85,7 @@ data class WalletMoveRequest(
 /**
  * Shop wallet, bills and deposits. Bills come from the paid services (Notice news, image ads, Lowest service) and
  * from the platform (commission, delivery). Paying from the wallet takes the RMB balance at once; other methods wait
- * for the platform to confirm the payment. Shops live in shop-service: it is told about settled bills and wallet
+ * for the platform to confirm the payment. Shops live in shops-service: it is told about settled bills and wallet
  * changes through the outbox.
  */
 @Service
@@ -259,7 +258,7 @@ class FinanceService(
     private fun lockOrCreate(shopId: Long, now: Instant): Wallet =
         wallets.lock(shopId) ?: wallets.saveAndFlush(Wallet(shopId, updatedAt = now)).let { wallets.lock(shopId)!! }
 
-    /** Flushes so the version is the new one, then tells shop-service. */
+    /** Flushes so the version is the new one, then tells shops-service. */
     private fun changed(w: Wallet) {
         wallets.saveAndFlush(w)
         outbox.walletChanged(w)

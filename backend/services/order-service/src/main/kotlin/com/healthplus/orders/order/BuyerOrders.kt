@@ -145,7 +145,7 @@ data class PlaceOrdersRequest(
 
 /**
  * The shopper's side of orders: My orders (tabs and counts), online payment, cancel before the shop accepts, confirm
- * receipt, one review per order, and return requests. Orders are placed by shop-service's checkout ([place]).
+ * receipt, one review per order, and return requests. Orders are placed by shops-service's checkout ([place]).
  */
 @Service
 class BuyerOrderService(

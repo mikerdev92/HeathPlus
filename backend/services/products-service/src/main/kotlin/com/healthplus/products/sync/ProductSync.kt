@@ -27,7 +27,7 @@ data class VariantSnapshot(
 )
 
 /**
- * A product as shop-service keeps it in its read copy (orders, the store, statistics and the warehouse read products
+ * A product as shops-service keeps it in its read copy (orders, the store, statistics and the warehouse read products
  * there). [deleted]: the product is gone; only [id] is set then.
  */
 data class ProductSnapshot(
@@ -73,7 +73,7 @@ data class ProductSnapshot(
     val imageKeys: List<String> = emptyList(),
 )
 
-/** A row of a product's inventory history, as shop-service's copy keeps it (its history page lists them). */
+/** A row of a product's inventory history, as shops-service's copy keeps it (its history page lists them). */
 data class InventoryChangeRow(
     val id: Long, val shopId: Long, val productId: Long, val beforeQty: Int?, val afterQty: Int, val reason: String, val note: String?,
     val createdAt: Instant,
@@ -84,14 +84,14 @@ data class PriceChangeRow(
     val note: String?, val createdAt: Instant, val kind: String,
 )
 
-/** What shop-service's read copy receives: products (current state) and new history rows (append only). */
+/** What shops-service's read copy receives: products (current state) and new history rows (append only). */
 data class ProductSyncBatch(
     val products: List<ProductSnapshot> = emptyList(),
     val inventoryChanges: List<InventoryChangeRow> = emptyList(),
     val priceChanges: List<PriceChangeRow> = emptyList(),
 )
 
-/** JPA callbacks: every product written in a transaction is sent to shop-service's read copy once it commits. */
+/** JPA callbacks: every product written in a transaction is sent to shops-service's read copy once it commits. */
 class ProductListener {
     /**
      * A loaded product may be changed later and written only by the flush at commit, whose callbacks come too late to
@@ -127,7 +127,7 @@ class PriceHistoryListener {
 
 /**
  * Collects the products a transaction changed and, just before it commits, writes one PRODUCT_SYNC outbox event per
- * product; the relay then sends each product's current state to shop-service. Changes made with SQL (pictures) call
+ * product; the relay then sends each product's current state to shops-service. Changes made with SQL (pictures) call
  * [changed] themselves.
  */
 @Component

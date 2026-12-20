@@ -35,13 +35,13 @@ Three environments: **dev** (local machine or `rg-healthplus-dev`), **staging** 
 | `JWT_ACCESS_TTL`, `JWT_REFRESH_TTL` | auth | `15m`, `30d` | Spring durations (`15m`, `30d`) |
 | `RATE_LIMIT_PER_SECOND`, `RATE_LIMIT_BURST` | gateway | see `.env.example` | per user, or per IP when anonymous |
 | `CORS_ALLOWED_ORIGINS` | gateway | `http://localhost:3000` | admin panel origin(s), comma-separated patterns |
-| `AUTH_SERVICE_URL`, `USER_SERVICE_URL`, `NOTICE_SERVICE_URL`, `SHOP_SERVICE_URL` | gateway (and callers) | `http://localhost:808x` | set by Bicep on Azure |
+| `AUTH_SERVICE_URL`, `USER_SERVICE_URL`, `NOTICE_SERVICE_URL`, `SHOPS_SERVICE_URL` | gateway (and callers) | `http://localhost:808x` | set by Bicep on Azure |
 | `TOMCAT_MAX_THREADS`, `TOMCAT_MIN_SPARE_THREADS`, `TOMCAT_MAX_CONNECTIONS`, `TOMCAT_ACCEPT_COUNT` | servlet services | `200`, `20`, `8192`, `200` | capacity tuning – [performance.md](performance.md) |
 | `GATEWAY_POOL_MAX`, `GATEWAY_POOL_ACQUIRE_TIMEOUT_MS`, `GATEWAY_CONNECT_TIMEOUT_MS`, `GATEWAY_RESPONSE_TIMEOUT` | gateway | `1000`, `5000`, `2000`, `10s` | connection pool from the gateway to the services |
 | `AZURE_STORAGE_CONNECTION_STRING` | media | Azurite | |
 | `SERVICE_BUS_NAMESPACE` | shop | empty | `sb-….servicebus.windows.net`, set by Bicep; the app signs in with its managed identity. Empty (and no connection string) = notifications and audit entries are written straight to the database |
 | `SERVICE_BUS_CONNECTION_STRING` | shop | empty | instead of the namespace, outside Azure (a developer's own Service Bus) |
-| `SERVICE_BUS_TOPIC`, `SERVICE_BUS_SUBSCRIPTION` | shop | `shop-events`, `shop-service` | |
+| `SERVICE_BUS_TOPIC`, `SERVICE_BUS_SUBSCRIPTION` | shop | `shop-events`, `shops-service` | |
 | `APPLICATIONINSIGHTS_CONNECTION_STRING` | all | empty | telemetry on Azure |
 
 Platform settings that operators change at run time (default language, maintenance mode and message, low-stock threshold, default product allowance for new shops) are **not** environment variables: they live in the `platform_settings` table and are edited on the admin panel's Settings page (ADMIN only, audited, cached in Redis).

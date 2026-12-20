@@ -23,7 +23,7 @@ import javax.inject.Inject
 /** Price (yuan) and inventory chosen for one option of a duplicated product. */
 data class VariantSetting(val variantId: Long, val price: Double, val stock: Int)
 
-/** Product duplication: "I agree" state, the search of other shops' products (shop-service) and the duplication. */
+/** Product duplication: "I agree" state, the search of other shops' products (shops-service) and the duplication. */
 @HiltViewModel
 class DuplicateProductsViewModel @Inject constructor(
     private val shop: ShopRepository,

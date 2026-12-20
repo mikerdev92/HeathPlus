@@ -42,7 +42,7 @@ data class ShootForm(
     val valid: Boolean get() = productCountValue != null && kind.isNotEmpty() && contactValid && address.size == 3
 }
 
-/** Photography requests from shop-service: the status tab, the list and the "Request for a Shoot" form. */
+/** Photography requests from shops-service: the status tab, the list and the "Request for a Shoot" form. */
 @HiltViewModel
 class PhotographyViewModel @Inject constructor(
     private val shop: ShopRepository,

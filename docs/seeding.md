@@ -40,7 +40,7 @@ Listings use real pharmacy products from `backend/tools/seeder/src/main/resource
 
 22 of them (vitamins and medicines) have a photo of the real package in `catalog/images/` (800 × 800 JPEG on
 white, from Open Food Facts / Open Products Facts, CC BY-SA 3.0; see `catalog/CREDITS.md`). The seeder uploads
-these into shop-service's `media_files` table, and those products' `image_url` is `/api/shop/media/<file>`.
+these into shops-service's `media_files` table, and those products' `image_url` is `/api/shop/media/<file>`.
 Products without a photo show their kind's icon in the app. To add a photo, put the JPEG in `catalog/images/`,
 set the product's `image` in `catalog.json` and seed again.
 
@@ -68,7 +68,7 @@ The seeder:
 - resets the identity columns so ids start at 1 again;
 - gathers optimizer statistics at the end.
 
-Cached reads have a 60 s TTL in Redis. To see new data at once, restart shop-service or run `memurai-cli FLUSHALL`.
+Cached reads have a 60 s TTL in Redis. To see new data at once, restart shops-service or run `memurai-cli FLUSHALL`.
 
 ## Sign-in accounts
 

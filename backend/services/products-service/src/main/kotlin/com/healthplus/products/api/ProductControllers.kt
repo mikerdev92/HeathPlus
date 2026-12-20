@@ -55,7 +55,6 @@ import org.springframework.http.ResponseEntity
 import org.springframework.validation.annotation.Validated
 import org.springframework.web.bind.annotation.DeleteMapping
 import org.springframework.web.bind.annotation.GetMapping
-import org.springframework.web.bind.annotation.PatchMapping
 import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.PutMapping
@@ -116,12 +115,12 @@ class ListingController(
     @GetMapping("/listings/{id:\\d+}")
     fun listing(caller: Caller, @PathVariable id: Long): ApiResponse<ListingDetailView> = ApiResponse.ok(listings.detail(read(), id))
 
-    @PatchMapping("/listings/{id:\\d+}/price")
+    @PutMapping("/listings/{id:\\d+}/price")
     @Operation(summary = "Price modal (a product with options sets each option)")
     fun setPrice(caller: Caller, @PathVariable id: Long, @Valid @RequestBody req: PriceRequest): ApiResponse<ProductView> =
         ApiResponse.ok(listings.setPrice(caller, write(), id, req))
 
-    @PatchMapping("/listings/{id:\\d+}/inventory")
+    @PutMapping("/listings/{id:\\d+}/inventory")
     @Operation(summary = "Inventory modal; reason required")
     fun setInventory(caller: Caller, @PathVariable id: Long, @Valid @RequestBody req: InventoryRequest): ApiResponse<ProductView> =
         ApiResponse.ok(listings.setInventory(caller, write(), id, req))
@@ -131,13 +130,13 @@ class ListingController(
     fun saveListing(caller: Caller, @PathVariable id: Long, @Valid @RequestBody req: ListingDetailsRequest): ApiResponse<ListingDetailView> =
         ApiResponse.ok(listings.saveDetails(caller, write(), id, req))
 
-    @PostMapping("/listings/{id:\\d+}/trash")
+    @PostMapping("/listings/{id:\\d+}/actions/trash")
     fun trashListing(caller: Caller, @PathVariable id: Long): ApiResponse<ProductView> = ApiResponse.ok(listings.trash(caller, write(), id))
 
-    @PostMapping("/listings/{id:\\d+}/restore")
+    @PostMapping("/listings/{id:\\d+}/actions/restore")
     fun restoreListing(caller: Caller, @PathVariable id: Long): ApiResponse<ProductView> = ApiResponse.ok(listings.restore(caller, write(), id))
 
-    @PostMapping("/listings/{id:\\d+}/unban")
+    @PostMapping("/listings/{id:\\d+}/actions/unban")
     @Operation(summary = "Ask to put a banned listing back on sale")
     fun unbanListing(caller: Caller, @PathVariable id: Long): ApiResponse<ProductView> = ApiResponse.ok(listings.unban(caller, write(), id))
 
@@ -207,26 +206,26 @@ class ListingController(
     fun updateDraft(caller: Caller, @PathVariable id: Long, @Valid @RequestBody req: DraftRequest): ApiResponse<ProductView> =
         ApiResponse.ok(submissions.updateDraft(caller, write(), id, req))
 
-    @PatchMapping("/submissions/{id:\\d+}/price")
+    @PutMapping("/submissions/{id:\\d+}/price")
     @Operation(summary = "Under review: set the price, or each option's price")
     fun setSubmissionPrice(caller: Caller, @PathVariable id: Long, @Valid @RequestBody req: PriceRequest): ApiResponse<ProductView> =
         ApiResponse.ok(submissions.setPrice(caller, write(), id, req))
 
-    @PatchMapping("/submissions/{id:\\d+}/inventory")
+    @PutMapping("/submissions/{id:\\d+}/inventory")
     @Operation(summary = "Under review: set inventory (reason required), or each option's inventory")
     fun setSubmissionInventory(caller: Caller, @PathVariable id: Long, @Valid @RequestBody req: InventoryRequest): ApiResponse<ProductView> =
         ApiResponse.ok(submissions.setInventory(caller, write(), id, req))
 
-    @PostMapping("/submissions/{id:\\d+}/submit")
+    @PostMapping("/submissions/{id:\\d+}/actions/submit")
     fun submit(caller: Caller, @PathVariable id: Long): ApiResponse<ProductView> = ApiResponse.ok(submissions.submit(caller, write(), id))
 
-    @PostMapping("/submissions/{id:\\d+}/withdraw")
+    @PostMapping("/submissions/{id:\\d+}/actions/withdraw")
     fun withdraw(caller: Caller, @PathVariable id: Long): ApiResponse<ProductView> = ApiResponse.ok(submissions.withdraw(caller, write(), id))
 
-    @PostMapping("/submissions/{id:\\d+}/trash")
+    @PostMapping("/submissions/{id:\\d+}/actions/trash")
     fun trashSubmission(caller: Caller, @PathVariable id: Long): ApiResponse<ProductView> = ApiResponse.ok(submissions.trash(caller, write(), id))
 
-    @PostMapping("/submissions/{id:\\d+}/restore")
+    @PostMapping("/submissions/{id:\\d+}/actions/restore")
     fun restoreSubmission(caller: Caller, @PathVariable id: Long): ApiResponse<ProductView> = ApiResponse.ok(submissions.restore(caller, write(), id))
 
     @DeleteMapping("/submissions/{id:\\d+}")
@@ -252,7 +251,7 @@ class ProductExtrasController(private val extras: ProductExtras, private val mor
     fun hints(caller: Caller, @PathVariable id: Long, @Valid @RequestBody req: HintsRequest): ApiResponse<ProductView> =
         ApiResponse.ok(extras.setHints(caller, write(), id, req.hints!!))
 
-    @PostMapping("/listings/{id:\\d+}/reset")
+    @PostMapping("/listings/{id:\\d+}/actions/reset")
     @Operation(summary = "Put the details and price back as they were before the last edit (NOTHING_TO_RESET)")
     fun reset(caller: Caller, @PathVariable id: Long): ApiResponse<ProductView> = ApiResponse.ok(extras.reset(caller, write(), id))
 

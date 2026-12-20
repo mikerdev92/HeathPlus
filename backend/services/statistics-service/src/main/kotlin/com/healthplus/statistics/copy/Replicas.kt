@@ -13,8 +13,8 @@ import java.time.LocalDate
 /*
  * statistics-service keeps copies of what the statistics read. The owners send changes through their outboxes, at
  * least once and in order: order-service (orders with items, reviews, return requests), products-service (products,
- * price changes), shop-service (shops) and store-service (delivery addresses). A row carrying a version is skipped when
- * the copy already has a newer one; the rest are upserted. The bodies are the same as the ones shop-service's own copies
+ * price changes), shops-service (shops) and store-service (delivery addresses). A row carrying a version is skipped when
+ * the copy already has a newer one; the rest are upserted. The bodies are the same as the ones shops-service's own copies
  * get; fields not listed here are ignored.
  */
 
@@ -82,7 +82,7 @@ data class PriceChangeCopy(val id: Long, val shopId: Long, val productId: Long, 
 
 data class ProductSyncBatch(val products: List<ProductCopy> = emptyList(), val priceChanges: List<PriceChangeCopy> = emptyList())
 
-// ---- Shops (shop-service) ----
+// ---- Shops (shops-service) ----
 
 data class ShopCopy(
     val id: Long,

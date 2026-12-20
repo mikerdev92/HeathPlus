@@ -23,10 +23,10 @@ import java.util.UUID
 import java.util.concurrent.atomic.AtomicBoolean
 
 object EventType {
-    /** An entry for the platform audit log, which shop-service keeps. */
+    /** An entry for the platform audit log, which shops-service keeps. */
     const val AUDIT = "AUDIT"
 
-    /** Products changed: their current state goes to shop-service's read copy. */
+    /** Products changed: their current state goes to shops-service's read copy. */
     const val PRODUCT_SYNC = "PRODUCT_SYNC"
 
     /** The same product snapshots for statistics-service's copy. */
@@ -41,7 +41,7 @@ object OutboxWritten
 
 /**
  * Writes events in the caller's transaction (transactional outbox): they exist exactly when the change does, and
- * [OutboxRelay] delivers them to shop-service afterwards, at least once (audit repeats are skipped by event id;
+ * [OutboxRelay] delivers them to shops-service afterwards, at least once (audit repeats are skipped by event id;
  * product snapshots carry the product's version).
  */
 @Component
@@ -93,13 +93,13 @@ class OutboxRelay(
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     fun onWritten(@Suppress("UNUSED_PARAMETER") e: OutboxWritten) = relay()
 
-    /** Retries what could not be sent (shop-service down); also covers events whose kick was lost. */
+    /** Retries what could not be sent (shops-service down); also covers events whose kick was lost. */
     @Scheduled(fixedDelayString = "\${healthplus.outbox.interval-ms:5000}")
     fun scheduled() = relay()
 
     /**
      * Sends pending events in order, one lane per destination (statistics-service being down never holds up
-     * shop-service's events); a lane stops at its first failure so a later event never overtakes an earlier one.
+     * shops-service's events); a lane stops at its first failure so a later event never overtakes an earlier one.
      */
     fun relay() {
         if (!enabled) return

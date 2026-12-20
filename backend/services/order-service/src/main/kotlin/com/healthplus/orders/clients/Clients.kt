@@ -13,9 +13,9 @@ import java.io.Serializable
 import java.math.BigDecimal
 import java.time.Instant
 
-// ---- shop-service ----
+// ---- shops-service ----
 
-/** A shop as order-service needs it (shop-service owns shops). */
+/** A shop as order-service needs it (shops-service owns shops). */
 data class ShopInfo(
     val id: Long, val ownerUserId: Long, val name: String, val ownerName: String?, val status: String, val phone: String? = null,
     val address: String? = null,
@@ -38,7 +38,7 @@ data class OrderSettings(
     val regions: List<RegionFee> = emptyList(),
 ) : Serializable
 
-/** A shop change waiting for the Administration Department's decision (shop-service's change requests). */
+/** A shop change waiting for the Administration Department's decision (shops-service's change requests). */
 data class PendingChange(
     val id: Long, val entityId: Long?, val kind: String, val summary: String?, val review: String,
     val payload: String? = null, val createdAt: Instant? = null,
@@ -65,7 +65,7 @@ data class OrderFacts(
 )
 
 /**
- * What an order change means for the shop, applied by shop-service once per [eventId]:
+ * What an order change means for the shop, applied by shops-service once per [eventId]:
  * SCORE ([reason] ORDER, CANCEL, REVIEW, RETURN), CONSIGN_SALES, CONSIGN_REFUNDS, CONSIGN_RETURN ([lines]: item id →
  * quantity), HOLD_RETURNS ([lines], [reason]: the goods wait in the warehouse's Return processing), NOTIFY_USER /
  * NOTIFY_SHOP ([targetId], [notice], [params], [linkId]).
@@ -83,8 +83,8 @@ data class OrderEffect(
     val linkId: Long? = null,
 )
 
-/** shop-service's internal API (not routed by the gateway). */
-@FeignClient(name = "shop-service", url = "\${healthplus.services.shop-service}", primary = false)
+/** shops-service's internal API (not routed by the gateway). */
+@FeignClient(name = "shops-service", url = "\${healthplus.services.shops-service}", primary = false)
 interface ShopClient {
     @GetMapping("/internal/shops/{id}")
     fun shop(@PathVariable id: Long): ShopInfo
@@ -104,7 +104,7 @@ interface ShopClient {
     @PostMapping("/internal/audit")
     fun audit(@RequestBody entry: AuditRecord)
 
-    /** shop-service's read copy of orders, refunds, return requests and reviews (statistics, Home, History read it). */
+    /** shops-service's read copy of orders, refunds, return requests and reviews (statistics, Home, History read it). */
     @PostMapping("/internal/orders/sync")
     fun syncOrders(@RequestBody batch: OrderSyncBatch)
 
@@ -158,14 +158,21 @@ interface ProductsClient {
     @PostMapping("/internal/stock/moves")
     fun move(@RequestBody req: StockMoveRequest): StockMoveResult
 
-    @PostMapping("/internal/stock/moves/undo")
+    @PostMapping("/internal/stock/moves/actions/undo")
     fun undo(@RequestParam ref: String): StockMoveResult
 
     @GetMapping("/internal/products/snapshots")
     fun products(@RequestParam ids: List<Long>): List<ProductFacts>
 }
 
-/** statistics-service's internal API: its copies get the same snapshots as shop-service's. */
+/** warehouse-service's internal API: consignment sales and refunds, returns to hold (applied once per event id). */
+@FeignClient(name = "warehouse-service", url = "\${healthplus.services.warehouse-service}", primary = false)
+interface WarehouseClient {
+    @PostMapping("/internal/order-effects")
+    fun orderEffect(@RequestBody effect: OrderEffect)
+}
+
+/** statistics-service's internal API: its copies get the same snapshots as shops-service's. */
 @FeignClient(name = "statistics-service", url = "\${healthplus.services.statistics-service}", primary = false)
 interface StatisticsClient {
     @PostMapping("/internal/orders/sync")

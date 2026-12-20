@@ -22,7 +22,7 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
- * Lowest service requests from shop-service. A request is charged once (price per day × days) through a bill; the
+ * Lowest service requests from shops-service. A request is charged once (price per day × days) through a bill; the
  * server checks that the numbers are this shop's products on sale (UNKNOWN_PRODUCTS lists the others).
  */
 @Singleton

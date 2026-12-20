@@ -26,7 +26,7 @@ import kotlin.math.abs
 /**
  * Lowest-price management: tab (Product list / Request change), search, sort, filter (product type, request
  * status), page, the ticked and expanded products and the minimum prices typed in (sent as change requests on
- * Save). Pages are filtered, sorted and paged by shop-service.
+ * Save). Pages are filtered, sorted and paged by shops-service.
  */
 @HiltViewModel
 class LowestPriceViewModel @Inject constructor(

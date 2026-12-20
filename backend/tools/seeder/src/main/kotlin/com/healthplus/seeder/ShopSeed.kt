@@ -7,7 +7,7 @@ import com.healthplus.seeder.Data.personName
 import com.healthplus.seeder.Data.pick
 import com.healthplus.seeder.Data.weighted
 import com.healthplus.kit.access.BuiltinRole
-import com.healthplus.shop.domain.ProductKind
+import com.healthplus.shops.domain.ProductKind
 import com.healthplus.kit.access.Permissions
 import java.math.BigDecimal
 import java.math.RoundingMode

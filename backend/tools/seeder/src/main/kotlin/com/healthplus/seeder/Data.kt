@@ -1,6 +1,6 @@
 package com.healthplus.seeder
 
-import com.healthplus.shop.domain.ProductKind
+import com.healthplus.shops.domain.ProductKind
 import kotlin.random.Random
 
 /** Word lists for realistic sample data, in the style of the app's example data (English text, pinyin names). */

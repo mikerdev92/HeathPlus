@@ -18,14 +18,14 @@ Rules carried over from `Details/requirement.docx` and earlier decisions (see `d
 Android ─┐                         ┌─► auth-service      (8081)  healthplus_auth
          ├─► gateway (8080) ───────┼─► user-service      (8082)  healthplus_users
 Admin  ──┘   JWT, rate limit,      ├─► notice-service    (8083)  healthplus_notices
-             circuit breaker,      └─► shop-service  NEW (8084)  healthplus_shop
+             circuit breaker,      └─► shops-service  NEW (8084)  healthplus_shop
              request id
                                          │  Feign → user-service (owner profile)
                                          └─► audit events (async, @Async executor → audit_log table;
                                              Service Bus binding in Azure)
 ```
 
-### New `shop-service` (Kotlin, Spring Boot 2.6.7)
+### New `shops-service` (Kotlin, Spring Boot 2.6.7)
 
 One service for the seller-side commerce domain, so that cross-entity transactions (an order changing stock and writing inventory history) stay local and consistent. Split further only when load says so.
 
@@ -61,7 +61,7 @@ APIs (all under the gateway, standard `ApiResponse` envelope, `PageResult` pagin
 
 ## 3. Sample data (≥ 40,000 records)
 
-A repeatable, seeded generator (`shop-service` `seed` profile, deterministic `Random(seed)`) that wipes and refills the shop schema, and a matching one in user-service for app users and issued CIDs. Planned volumes: 60 shops · 6,000 products · 9,000 variants · 6,000 listings · 15,000 orders · 35,000 order items · 45,000 order events · 12,000 reviews · 1,500 questions · 600 employees · 300 deliverers · 1,200 threads · 8,000 messages · 30,000 inventory/price changes — well over 40k, with realistic names (Chinese and English), price ranges per product kind, status mixes and dates spread over the last 12 months. One command resets and regenerates it.
+A repeatable, seeded generator (`shops-service` `seed` profile, deterministic `Random(seed)`) that wipes and refills the shop schema, and a matching one in user-service for app users and issued CIDs. Planned volumes: 60 shops · 6,000 products · 9,000 variants · 6,000 listings · 15,000 orders · 35,000 order items · 45,000 order events · 12,000 reviews · 1,500 questions · 600 employees · 300 deliverers · 1,200 threads · 8,000 messages · 30,000 inventory/price changes — well over 40k, with realistic names (Chinese and English), price ranges per product kind, status mixes and dates spread over the last 12 months. One command resets and regenerates it.
 
 ## 4. Admin website
 
@@ -85,7 +85,7 @@ Dashboard (platform KPIs and charts) · App users · Issued CIDs · Staff & role
 
 ## 7. Delivery order
 
-1. Backend: shop-service, schema, seeder, gateway route, request id, audit log, tests.
+1. Backend: shops-service, schema, seeder, gateway route, request id, audit log, tests.
 2. Admin: API layer + all pages above against the real backend.
 3. Android: phase-1 repositories integrated, performance fixes.
 4. Load tests, measurements, fixes for what they find.

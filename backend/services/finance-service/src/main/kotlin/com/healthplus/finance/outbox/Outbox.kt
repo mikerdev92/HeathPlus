@@ -5,6 +5,7 @@ import com.healthplus.finance.domain.OutboxEvent
 import com.healthplus.finance.domain.OutboxRepository
 import com.healthplus.finance.domain.Wallet
 import com.healthplus.finance.shop.AuditRecord
+import com.healthplus.finance.shop.PromotionClient
 import com.healthplus.finance.shop.ShopClient
 import com.healthplus.finance.support.Caller
 import org.slf4j.LoggerFactory
@@ -21,12 +22,18 @@ import java.util.UUID
 import java.util.concurrent.atomic.AtomicBoolean
 
 object EventType {
-    /** A bill was paid and the platform has the money: shop-service updates what it paid for (an ad, a service). */
+    /** A bill was paid and the platform has the money: shops-service updates what it paid for (an ad, a service). */
     const val BILL_SETTLED = "BILL_SETTLED"
-    /** A wallet's balance changed: shop-service keeps a copy for its lists and the dashboard. */
+    /** A wallet's balance changed: shops-service keeps a copy for its lists and the dashboard. */
     const val WALLET_CHANGED = "WALLET_CHANGED"
-    /** An entry for the platform audit log, which shop-service keeps. */
+    /** An entry for the platform audit log, which shops-service keeps. */
     const val AUDIT = "AUDIT"
+    /** BILL_SETTLED of an ad or the Lowest service: for promotion-service, sent in a lane of its own. */
+    const val PROMOTION_BILL_SETTLED = "PROMOTION_BILL_SETTLED"
+
+    /** Bill sources promotion-service owns. */
+    val PROMOTION_SOURCES = setOf("AD", "LOWEST")
+    val PROMOTION_TYPES = listOf(PROMOTION_BILL_SETTLED)
 }
 
 /** Kicks the relay once the transaction that wrote events commits, so they go out at once. */
@@ -34,7 +41,7 @@ object OutboxWritten
 
 /**
  * Writes events in the caller's transaction (transactional outbox): they exist exactly when the change does, and
- * [OutboxRelay] delivers them to shop-service afterwards, at least once (shop-service skips repeats by event id).
+ * [OutboxRelay] delivers them to shops-service afterwards, at least once (shops-service skips repeats by event id).
  */
 @Component
 class Outbox(
@@ -43,14 +50,18 @@ class Outbox(
     private val clock: Clock,
     private val publisher: org.springframework.context.ApplicationEventPublisher,
 ) {
-    private fun add(type: String, body: Map<String, Any?>) {
+    private fun add(type: String, body: Map<String, Any?>, bodyType: String = type) {
         val id = UUID.randomUUID().toString()
-        events.save(OutboxEvent(id, type, json.writeValueAsString(body + ("eventId" to id) + ("type" to type)), Instant.now(clock)))
+        events.save(OutboxEvent(id, type, json.writeValueAsString(body + ("eventId" to id) + ("type" to bodyType)), Instant.now(clock)))
         publisher.publishEvent(OutboxWritten)
     }
 
-    fun billSettled(shopId: Long, sourceType: String?, sourceId: Long?, billNo: String) =
-        add(EventType.BILL_SETTLED, mapOf("shopId" to shopId, "sourceType" to sourceType, "sourceId" to sourceId, "billNo" to billNo))
+    /** To promotion-service for its ads and Lowest service bills, else to shops-service. */
+    fun billSettled(shopId: Long, sourceType: String?, sourceId: Long?, billNo: String) = add(
+        if (sourceType in EventType.PROMOTION_SOURCES) EventType.PROMOTION_BILL_SETTLED else EventType.BILL_SETTLED,
+        mapOf("shopId" to shopId, "sourceType" to sourceType, "sourceId" to sourceId, "billNo" to billNo),
+        EventType.BILL_SETTLED,
+    )
 
     /** Call after the wallet changed and was flushed (its version is the new one). */
     fun walletChanged(w: Wallet) =
@@ -70,28 +81,39 @@ class Outbox(
 class OutboxRelay(
     private val events: OutboxRepository,
     private val shop: ShopClient,
+    private val promotion: PromotionClient,
     private val json: ObjectMapper,
     private val tx: TransactionTemplate,
     private val clock: Clock,
     @Value("\${healthplus.outbox.enabled:true}") private val enabled: Boolean,
 ) {
     private val log = LoggerFactory.getLogger(javaClass)
-    private val running = AtomicBoolean(false)
+    /** One lane per destination: a service that is down holds back only its own events. */
+    private val running = mapOf("shop" to AtomicBoolean(false), "promotion" to AtomicBoolean(false))
 
     @Async
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     fun onWritten(@Suppress("UNUSED_PARAMETER") e: OutboxWritten) = relay()
 
-    /** Retries what could not be sent (shop-service down); also covers events whose kick was lost. */
+    /** Retries what could not be sent (a service down); also covers events whose kick was lost. */
     @Scheduled(fixedDelayString = "\${healthplus.outbox.interval-ms:5000}")
     fun scheduled() = relay()
 
-    /** Sends pending events in order; stops at the first failure so a later event never overtakes an earlier one. */
     fun relay() {
-        if (!enabled || !running.compareAndSet(false, true)) return
+        relay("shop")
+        relay("promotion")
+    }
+
+    /** Sends the lane's pending events in order; stops at the first failure so a later event never overtakes an earlier one. */
+    private fun relay(lane: String) {
+        val flag = running.getValue(lane)
+        if (!enabled || !flag.compareAndSet(false, true)) return
         try {
             while (true) {
-                val batch = tx.execute { events.findTop100BySentAtIsNullOrderByIdAsc() }.orEmpty()
+                val batch = tx.execute {
+                    if (lane == "promotion") events.findTop100BySentAtIsNullAndEventTypeInOrderByIdAsc(EventType.PROMOTION_TYPES)
+                    else events.findTop100BySentAtIsNullAndEventTypeNotInOrderByIdAsc(EventType.PROMOTION_TYPES)
+                }.orEmpty()
                 if (batch.isEmpty()) return
                 for (e in batch) {
                     try {
@@ -105,7 +127,7 @@ class OutboxRelay(
                 }
             }
         } finally {
-            running.set(false)
+            flag.set(false)
         }
     }
 
@@ -120,6 +142,8 @@ class OutboxRelay(
                     e.eventId,
                 ),
             )
+        } else if (e.eventType in EventType.PROMOTION_TYPES) {
+            promotion.financeEvent(body)
         } else {
             shop.financeEvent(body)
         }

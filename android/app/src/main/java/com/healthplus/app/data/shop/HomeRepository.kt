@@ -25,7 +25,7 @@ import java.util.TimeZone
 import javax.inject.Inject
 import javax.inject.Singleton
 
-/** Home dashboard from shop-service, cached for offline use. Charts are bucketed in the phone's time zone. */
+/** Home dashboard from shops-service, cached for offline use. Charts are bucketed in the phone's time zone. */
 @Singleton
 class HomeRepository @Inject constructor(
     private val api: ShopApi,

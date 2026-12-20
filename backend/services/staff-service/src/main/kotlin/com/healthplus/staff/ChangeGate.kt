@@ -12,7 +12,7 @@ import org.springframework.stereotype.Service
 
 /**
  * Shop live writes wait for the Administration Department: staff and role changes are sent to the shared change
- * queue (in shop-service) instead of applied, and run here when approved ([InternalStaffController.applyChange]).
+ * queue (in shops-service) instead of applied, and run here when approved ([InternalStaffController.applyChange]).
  * Tests turn the gate off ([healthplus.shop.changes.gate]).
  */
 @Service

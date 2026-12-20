@@ -4,7 +4,7 @@ import java.sql.Connection
 
 /**
  * products-service's schema. The shop seed still writes products next to their shops; this copies them, ids kept, to
- * healthplus_products (like infra/oracle/move-products-data.sql does on a real database). shop-service keeps its rows:
+ * healthplus_products (like infra/oracle/move-products-data.sql does on a real database). shops-service keeps its rows:
  * they are the read copy products-service updates from then on.
  */
 object ProductsSeed {

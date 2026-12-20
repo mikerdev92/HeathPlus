@@ -80,7 +80,7 @@ import javax.inject.Inject
  * Completed, then the Sort button (a bottom sheet: Creating / Updating / Arrival time), then the selection part:
  * "N selected" with Reset, and the Only Paid Delivery check box with Select all. Then the delivery list: each row
  * has its check box on the left; the order number, order counts, address, creation time, requested delivery time
- * and delivery method; and Edit delivery fee at the bottom right. From shop-service (saved for offline viewing), 50 orders a page.
+ * and delivery method; and Edit delivery fee at the bottom right. From shops-service (saved for offline viewing), 50 orders a page.
  */
 @AndroidEntryPoint
 class OrderServiceFragment : MainPageFragment() {

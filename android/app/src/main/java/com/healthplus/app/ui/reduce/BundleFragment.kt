@@ -65,7 +65,7 @@ import javax.inject.Inject
  * Reduce service → Bundle: a search box at the top of the page, then the bundle projects. Each card shows the
  * bundle number (Delete at its top right), name, update date, the in-use switch, how many products it has, and
  * the product pictures (badges: how many of it, and its % off). The blue + at the bottom right adds a bundle.
- * From shop-service, saved for offline viewing.
+ * From shops-service, saved for offline viewing.
  */
 @AndroidEntryPoint
 class BundleFragment : MainPageFragment() {

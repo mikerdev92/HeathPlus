@@ -69,7 +69,7 @@ class PasswordTests {
     @AfterEach
     fun cleanUp() = credentials.deleteAll()
 
-    private fun login(password: String) = mvc.post("/api/auth/login") {
+    private fun login(password: String) = mvc.post("/api/auth/sessions") {
         contentType = MediaType.APPLICATION_JSON
         content = """{"cid":"P30","netId":"user30","password":"$password"}"""
     }
@@ -77,12 +77,12 @@ class PasswordTests {
     private fun refreshToken(password: String): String =
         json.readTree(login(password).andExpect { status { isOk() } }.andReturn().response.contentAsString)["data"]["refreshToken"].asText()
 
-    private fun refresh(token: String) = mvc.post("/api/auth/refresh") {
+    private fun refresh(token: String) = mvc.post("/api/auth/sessions/actions/refresh") {
         contentType = MediaType.APPLICATION_JSON
         content = """{"refreshToken":"$token"}"""
     }
 
-    private fun change(current: String, next: String, confirm: String = next, userId: Long? = 30) = mvc.post("/api/auth/password") {
+    private fun change(current: String, next: String, confirm: String = next, userId: Long? = 30) = mvc.put("/api/auth/password") {
         userId?.let { header("X-User-Id", it.toString()) }
         header("X-User-Roles", "USER")
         contentType = MediaType.APPLICATION_JSON

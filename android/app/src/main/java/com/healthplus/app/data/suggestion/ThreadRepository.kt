@@ -32,7 +32,7 @@ import javax.inject.Singleton
 data class ThreadLoad(val loaded: Loaded<ThreadPage>, val newMessages: Int)
 
 /**
- * Suggestion Box conversations (Users ↔ Company, Company ↔ Administration Department, Petition box) from shop-service.
+ * Suggestion Box conversations (Users ↔ Company, Company ↔ Administration Department, Petition box) from shops-service.
  * Lists and each chat's latest messages are cached for offline viewing. Nothing arrives in real time: the shop checks
  * for new messages by pulling a list or chat, which asks the server for messages newer than the last one shown.
  */

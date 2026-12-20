@@ -40,7 +40,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /** The services the store reads from, in memory: products, shops, orders, staff and users. */
-class FakeWorld : ProductsClient, ShopClient, OrdersClient, StaffClient, UserClient {
+class FakeWorld : ProductsClient, ShopClient, OrdersClient, StaffClient, UserClient, com.healthplus.store.clients.WarehouseClient {
     val products = linkedMapOf<Long, CatalogProduct>()
     val shops = linkedMapOf<Long, ShopInfo>()
     val ratings = mutableMapOf<Long, ProductRating>()
@@ -157,7 +157,7 @@ class StoreTests {
         }
         call(HttpMethod.GET, "/api/shop/store/products/11", owner).andExpect { jsonPath("$.data.ownShop") { value(true) } }
         call(HttpMethod.GET, "/api/shop/store/products/15").andExpect { status { isNotFound() } }
-        // Ratings are decoration: without order-service the page still shows; without shop-service the store cannot sell.
+        // Ratings are decoration: without order-service the page still shows; without shops-service the store cannot sell.
         world.down = true
         call(HttpMethod.GET, "/api/shop/store/products").andExpect { status { isServiceUnavailable() }; jsonPath("$.error.code") { value("SHOP_SERVICE_UNAVAILABLE") } }
     }
@@ -179,7 +179,7 @@ class StoreTests {
         call(HttpMethod.PATCH, "/api/shop/store/cart/$fishLine", body = mapOf("selected" to false)).andExpect { jsonPath("$.data.selectedCount") { value(1) } }
         // A product taken off sale stays in the cart, unavailable and not selected.
         product(11, 1, "Fish oil", "59.00", stock = 10, status = "UNLISTED")
-        call(HttpMethod.PATCH, "/api/shop/store/cart/select", body = mapOf("selected" to true)).andExpect {
+        call(HttpMethod.PUT, "/api/shop/store/cart/selection", body = mapOf("selected" to true)).andExpect {
             jsonPath("$.data.lines[?(@.productId == 11)].available") { value(false) }
             jsonPath("$.data.selectedCount") { value(1) }
         }
@@ -187,7 +187,7 @@ class StoreTests {
     }
 
     @Test
-    fun `addresses keep one default and shop-service's copy follows`() {
+    fun `addresses keep one default and shops-service's copy follows`() {
         val first = call(HttpMethod.POST, "/api/shop/store/addresses", body = mapOf("name" to "Dana", "phone" to "19912345678", "address" to "8 Tianhe Road, Guangzhou"))
             .andExpect { jsonPath("$.data.isDefault") { value(true) }; jsonPath("$.data.city") { value("Guangzhou") } }.data()["id"].asLong()
         val second = call(HttpMethod.POST, "/api/shop/store/addresses", body = mapOf("name" to "Dana", "phone" to "19912345678", "address" to "Office", "isDefault" to true))

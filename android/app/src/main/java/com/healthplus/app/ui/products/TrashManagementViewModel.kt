@@ -12,7 +12,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import javax.inject.Inject
 
-/** Trash classifications from shop-service. */
+/** Trash classifications from shops-service. */
 @HiltViewModel
 class TrashManagementViewModel @Inject constructor(private val shop: ShopRepository) : ViewModel() {
     val classes: StateFlow<List<TrashClass>> = shop.trashSync.value

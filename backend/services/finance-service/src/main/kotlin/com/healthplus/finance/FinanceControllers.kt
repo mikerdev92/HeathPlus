@@ -6,12 +6,14 @@ import com.healthplus.finance.domain.BillStatus
 import com.healthplus.finance.domain.DepositStatus
 import com.healthplus.finance.shop.ShopAccessResolver
 import com.healthplus.finance.support.Caller
+import com.healthplus.kit.DecisionRequest
 import io.swagger.v3.oas.annotations.Operation
 import org.springframework.validation.annotation.Validated
 import org.springframework.web.bind.annotation.DeleteMapping
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PostMapping
+import org.springframework.web.bind.annotation.PutMapping
 import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RequestParam
@@ -38,7 +40,7 @@ class ShopFinanceController(private val finance: FinanceService, private val acc
     @GetMapping("/bills/{number}")
     fun bill(caller: Caller, @PathVariable number: String): ApiResponse<BillView> = ApiResponse.ok(finance.bill(access.read(caller), number))
 
-    @PostMapping("/bills/{number}/pay")
+    @PostMapping("/bills/{number}/actions/pay")
     @Operation(summary = "Pay a bill. Shop wallet: settled at once (409 INSUFFICIENT_BALANCE); other methods wait for the platform's confirmation")
     fun payBill(caller: Caller, @PathVariable number: String, @Valid @RequestBody req: PayBillRequest): ApiResponse<BillView> =
         ApiResponse.ok(finance.pay(caller, access.write(caller), number, req.method!!))
@@ -68,7 +70,7 @@ class AdminFinanceController(private val finance: FinanceService) {
         return ApiResponse.ok(finance.bills(null, status, q, page, size))
     }
 
-    @PostMapping("/bills/{number}/confirm")
+    @PostMapping("/bills/{number}/actions/confirm")
     @Operation(summary = "Confirm a bill's payment arrived (WAITING_CONFIRM → COMPLETED)")
     fun confirmBill(caller: Caller, @PathVariable number: String): ApiResponse<BillView> = ApiResponse.ok(finance.confirm(caller.requireAdmin(), number))
 
@@ -81,10 +83,10 @@ class AdminFinanceController(private val finance: FinanceService) {
         return ApiResponse.ok(finance.deposits(null, status, page, size))
     }
 
-    @PostMapping("/deposits/{id}/decide")
-    @Operation(summary = "Complete (adds to the shop wallet) or fail a pending deposit")
-    fun decideDeposit(caller: Caller, @PathVariable id: Long, @RequestBody req: DepositDecision): ApiResponse<DepositView> =
-        ApiResponse.ok(finance.decideDeposit(caller.requireAdmin(), id, req.complete))
+    @PutMapping("/deposits/{id}/decision")
+    @Operation(summary = "APPROVED completes a pending deposit (adds to the shop wallet); REJECTED fails it")
+    fun decideDeposit(caller: Caller, @PathVariable id: Long, @Valid @RequestBody req: DecisionRequest): ApiResponse<DepositView> =
+        ApiResponse.ok(finance.decideDeposit(caller.requireAdmin(), id, req.approved))
 }
 
 /** Internal (other services → finance-service; not routed by the gateway). */
@@ -95,11 +97,11 @@ class InternalFinanceController(private val finance: FinanceService) {
     @GetMapping("/wallets/{shopId}")
     fun wallet(@PathVariable shopId: Long): WalletView = finance.wallet(shopId)
 
-    @PostMapping("/wallets/{shopId}/debit")
+    @PostMapping("/wallets/{shopId}/actions/debit")
     @Operation(summary = "Take RMB from the wallet (409 INSUFFICIENT_BALANCE); the same ref twice debits once")
     fun debit(@PathVariable shopId: Long, @Valid @RequestBody req: WalletMoveRequest): WalletView = finance.move(shopId, req, credit = false)
 
-    @PostMapping("/wallets/{shopId}/credit")
+    @PostMapping("/wallets/{shopId}/actions/credit")
     @Operation(summary = "Give RMB back to the wallet (a reversed debit); the same ref twice credits once")
     fun credit(@PathVariable shopId: Long, @Valid @RequestBody req: WalletMoveRequest): WalletView = finance.move(shopId, req, credit = true)
 
@@ -112,7 +114,7 @@ class InternalFinanceController(private val finance: FinanceService) {
     fun bySource(@RequestParam shopId: Long, @RequestParam sourceType: String, @RequestParam sourceId: Long): BillView =
         finance.billBySource(shopId, sourceType, sourceId)
 
-    @PostMapping("/bills/{number}/pay-wallet")
+    @PostMapping("/bills/{number}/actions/pay-wallet")
     fun payFromWallet(@PathVariable number: String, @Valid @RequestBody req: InternalPayRequest): BillView {
         val roles = req.actorRoles.split(',').map { it.trim() }.filter { it.isNotEmpty() }.toSet()
         return finance.pay(Caller(req.actorId, roles), req.shopId!!, number, com.healthplus.finance.domain.BillPayMethod.SHOP_WALLET)
@@ -122,6 +124,6 @@ class InternalFinanceController(private val finance: FinanceService) {
     @Operation(summary = "Withdraw an unpaid bill whose paid service was not created")
     fun cancel(@PathVariable number: String, @RequestParam shopId: Long) = finance.cancelUnpaid(shopId, number)
 
-    @GetMapping("/bill-counts/{shopId}")
-    fun billCounts(@PathVariable shopId: Long): Map<String, Long> = finance.billCounts(shopId)
+    @GetMapping("/bills/counts")
+    fun billCounts(@RequestParam shopId: Long): Map<String, Long> = finance.billCounts(shopId)
 }

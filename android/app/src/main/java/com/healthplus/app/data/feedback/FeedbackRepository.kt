@@ -25,7 +25,7 @@ import kotlin.math.ceil
 import kotlin.math.max
 
 /**
- * Feedback → Product feedback and Company feedback from shop-service (view only). Pages are cached for offline
+ * Feedback → Product feedback and Company feedback from shops-service (view only). Pages are cached for offline
  * viewing; reviews seen are kept in memory so a review opened from the list ([feedback]) shows at once.
  */
 @Singleton

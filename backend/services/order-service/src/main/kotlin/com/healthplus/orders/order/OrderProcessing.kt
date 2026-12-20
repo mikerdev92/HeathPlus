@@ -358,7 +358,7 @@ class OrderProcessingService(
         }
         val summary = picked.joinToString(", ") { (item, q) -> "${item.productName} ×$q" }
         o.events += OrderEvent(OrderEventType.RETURNED, "$summary; refund ¥$refund: $reason".take(500), now)
-        // With "Manage returns" on, the goods wait in the warehouse's Return processing (shop-service).
+        // With "Manage returns" on, the goods wait in the warehouse's Return processing (shops-service).
         val held = shops.settings(shopId).returnsManaged
         if (held) effects.holdReturns(o, lines, reason, now) else restock(o, picked)
         effects.consignReturn(o, lines, now)

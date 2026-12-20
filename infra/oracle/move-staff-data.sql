@@ -1,4 +1,4 @@
--- Copies shop roles and staff from shop-service's schema to staff-service's, once, when staff-service is first
+-- Copies shop roles and staff from shops-service's schema to staff-service's, once, when staff-service is first
 -- deployed on a database that already has shop data. Run as SYS after staff-service has started once (its Flyway
 -- migration creates the tables) and before anyone uses it:
 --   sqlplus / as sysdba, then ALTER SESSION SET CONTAINER = FREEPDB1; @infra/oracle/move-staff-data.sql

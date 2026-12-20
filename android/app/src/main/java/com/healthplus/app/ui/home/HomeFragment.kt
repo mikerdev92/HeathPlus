@@ -62,7 +62,7 @@ import com.healthplus.app.ui.kit.tone
 
 /**
  * Home: the white header shows the shop name and shop balance; the page shows order status,
- * sales status, shop info and product questions (from shop-service).
+ * sales status, shop info and product questions (from shops-service).
  */
 @AndroidEntryPoint
 class HomeFragment : MainPageFragment() {

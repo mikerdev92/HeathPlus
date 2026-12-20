@@ -61,7 +61,7 @@ The raw results, including k6's `summary.json` and before/after `/api/admin/syst
 
 What the numbers show:
 
-- **Reads are cheap.** Under load, shop-service answered in 7.1 ms on average; the time is in the database and serialization.
+- **Reads are cheap.** Under load, shops-service answered in 7.1 ms on average; the time is in the database and serialization.
 - **Sign-in is CPU-bound.** At 10/s on this laptop, sign-ins queued behind BCrypt and the p95 reached 4.1 s, close to the gateway's 5 s limit. That is expected for cost-12 hashing on a shared 4-core machine. On a server, add auth-service instances or CPU cores for sign-in peaks.
 - **Higher concurrency could not be measured on this machine.** A third-party VPN driver installed here (`ASProxy64.dll`, a Winsock LSP) makes any program crash once it holds about 250–300 sockets at once, including k6 and the Oracle listener. That is a limit of this laptop, not of HealthPlus. Run load tests from machines without that software.
 
@@ -76,7 +76,7 @@ These figures come from the measured request mix. They size the server; they are
 - **Starting layout to test:**
   - 2 gateway instances
   - 3 auth-service instances
-  - 3 shop-service instances
+  - 3 shops-service instances
   - 2 user-service instances
   - 1–2 notice-service instances
   - Redis with 2+ GB of memory

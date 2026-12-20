@@ -50,7 +50,7 @@ data class AuditView(
     val shopId: Long?, val detail: String?, val requestId: String?, val at: Instant,
 )
 
-/** One entry as shop-service forwards it: written as it was recorded there, once per event id. */
+/** One entry as shops-service forwards it: written as it was recorded there, once per event id. */
 data class AuditRecord(
     @field:NotBlank @field:Size(max = 40) val eventId: String,
     val actorId: Long? = null,
@@ -89,7 +89,7 @@ class AuditService(private val audits: AuditRepository, private val queries: Que
         }
     }
 
-    /** Entries from shop-service's outbox; ones already written (a retry) are skipped. Returns how many were new. */
+    /** Entries from shops-service's outbox; ones already written (a retry) are skipped. Returns how many were new. */
     @Transactional
     fun receive(batch: List<AuditRecord>): Int {
         val distinct = batch.distinctBy { it.eventId }

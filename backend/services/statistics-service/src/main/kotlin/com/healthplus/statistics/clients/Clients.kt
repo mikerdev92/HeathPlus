@@ -43,7 +43,7 @@ interface UserClient {
 /** Suggestion Box messages and shop change requests waiting for review. */
 data class PendingCounts(val messages: Long, val changes: Long)
 
-@FeignClient(name = "shop-service", url = "\${healthplus.services.shop-service}", primary = false)
+@FeignClient(name = "shops-service", url = "\${healthplus.services.shops-service}", primary = false)
 interface ShopClient {
     /** One shop's, or all shops' when [shopId] is null. */
     @GetMapping("/internal/admin/pending")
@@ -73,11 +73,11 @@ class Users(private val client: UserClient) {
 class Shops(private val client: ShopClient) {
     private val log = LoggerFactory.getLogger(javaClass)
 
-    /** Null while shop-service cannot answer. */
+    /** Null while shops-service cannot answer. */
     fun pending(shopId: Long?): PendingCounts? = try {
         client.pending(shopId)
     } catch (e: Exception) {
-        log.debug("shop-service pending counts unavailable", e)
+        log.debug("shops-service pending counts unavailable", e)
         null
     }
 }

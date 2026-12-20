@@ -60,12 +60,12 @@ class AuthControllerTests {
          "job":"Nurse","netId":"$netId","password":"$password","passwordConfirm":"$confirm","locale":"zh-CN"}
     """.trimIndent()
 
-    private fun register(body: String) = mvc.post("/api/auth/register") {
+    private fun register(body: String) = mvc.post("/api/auth/accounts") {
         contentType = MediaType.APPLICATION_JSON
         content = body
     }
 
-    private fun login(body: String) = mvc.post("/api/auth/login") {
+    private fun login(body: String) = mvc.post("/api/auth/sessions") {
         contentType = MediaType.APPLICATION_JSON
         content = body
     }

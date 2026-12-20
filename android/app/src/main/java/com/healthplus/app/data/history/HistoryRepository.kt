@@ -11,7 +11,7 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
- * History from shop-service, one list per type and date range: loaded from the server (saved for offline viewing),
+ * History from shops-service, one list per type and date range: loaded from the server (saved for offline viewing),
  * newest first, at most [MAX] entries; the search filters them on the phone.
  */
 @Singleton

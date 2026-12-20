@@ -1,0 +1,71 @@
+server:
+  port: 8094
+  shutdown: graceful
+  tomcat:
+    threads:
+      max: ${TOMCAT_MAX_THREADS:200}
+      min-spare: ${TOMCAT_MIN_SPARE_THREADS:10}
+
+spring:
+  application:
+    name: warehouse-service
+  profiles:
+    default: dev
+  datasource:
+    # Oracle: one schema (user) per service.
+    url: jdbc:oracle:thin:@//${DB_HOST:localhost}:${DB_PORT:1521}/${DB_SERVICE:FREEPDB1}
+    username: ${DB_USER:healthplus_warehouse}
+    password: ${DB_PASSWORD:}
+    hikari:
+      maximum-pool-size: ${DB_POOL_MAX:20}
+      minimum-idle: ${DB_POOL_MIN_IDLE:5}
+      connection-timeout: 5000
+      max-lifetime: 1800000
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: ${JPA_DDL_AUTO:none}
+    properties:
+      hibernate:
+        jdbc:
+          # TIMESTAMP columns hold UTC whatever the JVM's zone.
+          time_zone: UTC
+  flyway:
+    enabled: true
+
+feign:
+  client:
+    config:
+      default:
+        connect-timeout: 2000
+        read-timeout: 5000
+
+healthplus:
+  services:
+    shops-service: ${SHOPS_SERVICE_URL:http://localhost:8084}
+    finance-service: ${FINANCE_SERVICE_URL:http://localhost:8085}
+    products-service: ${PRODUCTS_SERVICE_URL:http://localhost:8087}
+    user-service: ${USER_SERVICE_URL:http://localhost:8082}
+  # Audit entries and notifications are written with each change and sent to shops-service afterwards; this is how
+  # often the ones that could not be sent are retried.
+  outbox:
+    enabled: true
+    interval-ms: 5000
+
+  shop:
+    changes:
+      # Shop live writes wait for the Administration Department (shops-service keeps the queue).
+      gate: true
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus,metrics
+  endpoint:
+    health:
+      probes:
+        enabled: true
+  metrics:
+    tags:
+      application: warehouse-service

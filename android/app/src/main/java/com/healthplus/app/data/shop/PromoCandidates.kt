@@ -11,7 +11,7 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
- * The shop's products on sale with a price, from shop-service: what bundles, preferential and price reductions can
+ * The shop's products on sale with a price, from shops-service: what bundles, preferential and price reductions can
  * use. Loaded once per screen visit (all pages, saved for offline use) and searched on the phone.
  */
 @Singleton

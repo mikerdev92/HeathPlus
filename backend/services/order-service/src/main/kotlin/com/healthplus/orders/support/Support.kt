@@ -35,7 +35,7 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 import org.springframework.transaction.support.TransactionTemplate
 import java.time.Instant
 
-/** Audit entries go to the platform audit log (shop-service) through the outbox, with the change. */
+/** Audit entries go to the platform audit log (shops-service) through the outbox, with the change. */
 @Component
 class Auditor(private val outbox: Outbox) {
     fun record(actor: Caller, action: String, entityType: String, entityId: Any?, shopId: Long?, detail: String? = null) =
@@ -44,7 +44,7 @@ class Auditor(private val outbox: Outbox) {
 
 /**
  * Shop live writes wait for the Administration Department: order changes are sent to the shared change queue (in
- * shop-service) instead of applied, and run here when approved (`POST /internal/changes/apply`). Tests turn the gate
+ * shops-service) instead of applied, and run here when approved (`POST /internal/changes/actions/apply`). Tests turn the gate
  * off ([healthplus.shop.changes.gate]).
  */
 @Service
@@ -78,7 +78,7 @@ class ChangeGate(
 
 fun OrderView.queued(c: PendingChange) = copy(review = MessageReview.valueOf(c.review), pendingKind = c.kind, pendingSummary = c.summary)
 
-/** The shop facts orders need, from shop-service. */
+/** The shop facts orders need, from shops-service. */
 @Component
 class Shops(private val client: ShopClient) {
     fun info(shopId: Long): ShopInfo? = try {
@@ -91,7 +91,7 @@ class Shops(private val client: ShopClient) {
 
     fun name(shopId: Long): String = names(listOf(shopId))[shopId].orEmpty()
 
-    /** Shop names by id; empty names when shop-service cannot be reached (a list still shows). */
+    /** Shop names by id; empty names when shops-service cannot be reached (a list still shows). */
     fun names(ids: Collection<Long>): Map<Long, String> {
         if (ids.isEmpty()) return emptyMap()
         return try {
@@ -198,7 +198,7 @@ class Stock(private val client: ProductsClient, txManager: PlatformTransactionMa
 
 /**
  * What an order change means for the shop (score, consignment, returns waiting in the warehouse, notifications):
- * written to the outbox with the change and applied by shop-service once.
+ * written to the outbox with the change and applied by shops-service once.
  */
 @Component
 class Effects(private val outbox: Outbox) {

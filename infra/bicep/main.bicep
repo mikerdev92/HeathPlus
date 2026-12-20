@@ -110,7 +110,7 @@ var services = [
   { name: 'auth-service', dbUser: 'healthplus_auth', internal: true }
   { name: 'user-service', dbUser: 'healthplus_users', internal: true }
   { name: 'notice-service', dbUser: 'healthplus_notices', internal: true }
-  { name: 'shop-service', dbUser: 'healthplus_shop', internal: true }
+  { name: 'shops-service', dbUser: 'healthplus_shop', internal: true }
   { name: 'finance-service', dbUser: 'healthplus_finance', internal: true }
   { name: 'staff-service', dbUser: 'healthplus_staff', internal: true }
   { name: 'products-service', dbUser: 'healthplus_products', internal: true }
@@ -118,13 +118,17 @@ var services = [
   { name: 'store-service', dbUser: 'healthplus_store', internal: true }
   { name: 'statistics-service', dbUser: 'healthplus_statistics', internal: true }
   { name: 'admin-service', dbUser: 'healthplus_admin', internal: true }
+  { name: 'media-service', dbUser: 'healthplus_media', internal: true }
+  { name: 'promotion-service', dbUser: 'healthplus_promotion', internal: true }
+  { name: 'warehouse-service', dbUser: 'healthplus_warehouse', internal: true }
+  { name: 'notification-service', dbUser: 'healthplus_notification', internal: true }
 ]
 var appHost = {
   gateway: 'app-${name}-gateway.azurewebsites.net'
   auth: 'app-${name}-auth-service.azurewebsites.net'
   user: 'app-${name}-user-service.azurewebsites.net'
   notice: 'app-${name}-notice-service.azurewebsites.net'
-  shop: 'app-${name}-shop-service.azurewebsites.net'
+  shop: 'app-${name}-shops-service.azurewebsites.net'
   finance: 'app-${name}-finance-service.azurewebsites.net'
   staff: 'app-${name}-staff-service.azurewebsites.net'
   products: 'app-${name}-products-service.azurewebsites.net'
@@ -132,6 +136,10 @@ var appHost = {
   store: 'app-${name}-store-service.azurewebsites.net'
   statistics: 'app-${name}-statistics-service.azurewebsites.net'
   admin: 'app-${name}-admin-service.azurewebsites.net'
+  media: 'app-${name}-media-service.azurewebsites.net'
+  promotion: 'app-${name}-promotion-service.azurewebsites.net'
+  warehouse: 'app-${name}-warehouse-service.azurewebsites.net'
+  notification: 'app-${name}-notification-service.azurewebsites.net'
 }
 var kvRef = '@Microsoft.KeyVault(VaultName=kv-${name};SecretName='
 
@@ -150,7 +158,7 @@ var commonSettings = [
   { name: 'AUTH_SERVICE_URL', value: 'https://${appHost.auth}' }
   { name: 'USER_SERVICE_URL', value: 'https://${appHost.user}' }
   { name: 'NOTICE_SERVICE_URL', value: 'https://${appHost.notice}' }
-  { name: 'SHOP_SERVICE_URL', value: 'https://${appHost.shop}' }
+  { name: 'SHOPS_SERVICE_URL', value: 'https://${appHost.shop}' }
   { name: 'FINANCE_SERVICE_URL', value: 'https://${appHost.finance}' }
   { name: 'STAFF_SERVICE_URL', value: 'https://${appHost.staff}' }
   { name: 'PRODUCTS_SERVICE_URL', value: 'https://${appHost.products}' }
@@ -158,6 +166,10 @@ var commonSettings = [
   { name: 'STORE_SERVICE_URL', value: 'https://${appHost.store}' }
   { name: 'STATISTICS_SERVICE_URL', value: 'https://${appHost.statistics}' }
   { name: 'ADMIN_SERVICE_URL', value: 'https://${appHost.admin}' }
+  { name: 'MEDIA_SERVICE_URL', value: 'https://${appHost.media}' }
+  { name: 'PROMOTION_SERVICE_URL', value: 'https://${appHost.promotion}' }
+  { name: 'WAREHOUSE_SERVICE_URL', value: 'https://${appHost.warehouse}' }
+  { name: 'NOTIFICATION_SERVICE_URL', value: 'https://${appHost.notification}' }
 ]
 var dbSettings = [
   { name: 'DB_HOST', value: oracleHost }
@@ -187,8 +199,8 @@ resource apps 'Microsoft.Web/sites@2023-12-01' = [for svc in services: {
       appSettings: concat(
         commonSettings,
         empty(svc.dbUser) ? [] : concat(dbSettings, [{ name: 'DB_USER', value: svc.dbUser }]),
-        // shop-service sends notifications and audit entries through Service Bus (signs in with its managed identity).
-        svc.name == 'shop-service' ? [{ name: 'SERVICE_BUS_NAMESPACE', value: '${serviceBus.name}.servicebus.windows.net' }] : []
+        // shops-service sends notifications and audit entries through Service Bus (signs in with its managed identity).
+        svc.name == 'shops-service' ? [{ name: 'SERVICE_BUS_NAMESPACE', value: '${serviceBus.name}.servicebus.windows.net' }] : []
       )
       ipSecurityRestrictionsDefaultAction: svc.internal ? 'Deny' : 'Allow'
       ipSecurityRestrictions: svc.internal ? [
@@ -291,7 +303,7 @@ resource userEvents 'Microsoft.ServiceBus/namespaces/topics@2022-10-01-preview' 
   properties: { defaultMessageTimeToLive: 'P7D', requiresDuplicateDetection: true }
 }
 
-// Notifications and audit entries of shop-service: sent after each change commits, written by the listener.
+// Notifications and audit entries of shops-service: sent after each change commits, written by the listener.
 // A message sent twice within 10 minutes is dropped; the listener also skips an event id it already wrote.
 resource shopEvents 'Microsoft.ServiceBus/namespaces/topics@2022-10-01-preview' = {
   parent: serviceBus
@@ -299,16 +311,16 @@ resource shopEvents 'Microsoft.ServiceBus/namespaces/topics@2022-10-01-preview' 
   properties: { defaultMessageTimeToLive: 'P7D', requiresDuplicateDetection: true, duplicateDetectionHistoryTimeWindow: 'PT10M' }
 }
 
-// Every shop-service instance reads this one subscription, so each message is written once. After 10 failed
-// deliveries a message goes to the dead-letter queue (Azure portal → shop-events → shop-service) to be looked at.
+// Every shops-service instance reads this one subscription, so each message is written once. After 10 failed
+// deliveries a message goes to the dead-letter queue (Azure portal → shop-events → shops-service) to be looked at.
 resource shopEventsWriter 'Microsoft.ServiceBus/namespaces/topics/subscriptions@2022-10-01-preview' = {
   parent: shopEvents
-  name: 'shop-service'
+  name: 'shops-service'
   properties: { lockDuration: 'PT1M', maxDeliveryCount: 10, deadLetteringOnMessageExpiration: true, defaultMessageTimeToLive: 'P7D' }
 }
 
-// shop-service may send to and receive from shop-events (Azure Service Bus Data Sender / Data Receiver).
-resource shopEventsSend 'Microsoft.Authorization/roleAssignments@2022-04-01' = [for (svc, i) in services: if (svc.name == 'shop-service') {
+// shops-service may send to and receive from shop-events (Azure Service Bus Data Sender / Data Receiver).
+resource shopEventsSend 'Microsoft.Authorization/roleAssignments@2022-04-01' = [for (svc, i) in services: if (svc.name == 'shops-service') {
   name: guid(shopEvents.id, svc.name, 'sb-sender')
   scope: shopEvents
   properties: {
@@ -317,7 +329,7 @@ resource shopEventsSend 'Microsoft.Authorization/roleAssignments@2022-04-01' = [
     roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', '69a216fc-b8fb-44d8-bc22-1f3c2cd27a39')
   }
 }]
-resource shopEventsReceive 'Microsoft.Authorization/roleAssignments@2022-04-01' = [for (svc, i) in services: if (svc.name == 'shop-service') {
+resource shopEventsReceive 'Microsoft.Authorization/roleAssignments@2022-04-01' = [for (svc, i) in services: if (svc.name == 'shops-service') {
   name: guid(shopEvents.id, svc.name, 'sb-receiver')
   scope: shopEvents
   properties: {

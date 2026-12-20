@@ -1,7 +1,7 @@
 package com.healthplus.user.service;
 
 /**
- * Other services that store a user's Net ID: auth-service signs app users in with it, and shop-service links shop
+ * Other services that store a user's Net ID: auth-service signs app users in with it, and shops-service links shop
  * staff records to the account whose Net ID is the staff username. Changing a Net ID must change those too.
  */
 public interface NetIdLinks {

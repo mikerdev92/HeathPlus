@@ -30,7 +30,7 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
- * Financial pages from shop-service: wallet balances, bills (paid services, commission, delivery) and wallet
+ * Financial pages from shops-service: wallet balances, bills (paid services, commission, delivery) and wallet
  * deposits. Saved for offline viewing; paying and depositing need the network. A bill paid from the shop wallet is
  * settled at once (the wallet must cover it); other methods wait for the platform to confirm the payment.
  */

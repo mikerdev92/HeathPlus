@@ -40,7 +40,7 @@ fun main(args: Array<String>) {
         Schema("healthplus_auth", "auth-service"),
         Schema("healthplus_users", "user-service"),
         Schema("healthplus_notices", "notice-service"),
-        Schema("healthplus_shop", "shop-service"),
+        Schema("healthplus_shop", "shops-service"),
         Schema("healthplus_finance", "finance-service"),
         Schema("healthplus_staff", "staff-service"),
         Schema("healthplus_products", "products-service"),
@@ -48,6 +48,10 @@ fun main(args: Array<String>) {
         Schema("healthplus_store", "store-service"),
         Schema("healthplus_statistics", "statistics-service"),
         Schema("healthplus_admin", "admin-service"),
+        Schema("healthplus_media", "media-service"),
+        Schema("healthplus_promotion", "promotion-service"),
+        Schema("healthplus_warehouse", "warehouse-service"),
+        Schema("healthplus_notification", "notification-service"),
     )
     schemas.forEach { s ->
         val result = Flyway.configure()
@@ -76,6 +80,10 @@ fun main(args: Array<String>) {
     db.connect("healthplus_store").use { StoreSeed.wipe(it) }
     db.connect("healthplus_statistics").use { StatisticsSeed.wipe(it) }
     db.connect("healthplus_admin").use { AdminSeed.wipe(it) }
+    db.connect("healthplus_media").use { MediaSeed.wipe(it) }
+    db.connect("healthplus_promotion").use { PromotionSeed.wipe(it) }
+    db.connect("healthplus_warehouse").use { WarehouseSeed.wipe(it) }
+    db.connect("healthplus_notification").use { NotificationSeed.wipe(it) }
     db.connect("healthplus_shop").use { Wipe.shop(it) }
     db.connect("healthplus_notices").use { Wipe.notices(it) }
     db.connect("healthplus_users").use { Wipe.users(it) }
@@ -124,13 +132,18 @@ fun main(args: Array<String>) {
     all.putAll(db.connect("healthplus_shop").use { shop -> db.connect("healthplus_orders").use { OrdersSeed.move(shop, it) } })
     println("Copying statistics to statistics-service…")
     all.putAll(db.connect("healthplus_shop").use { shop -> db.connect("healthplus_statistics").use { StatisticsSeed.move(shop, it) } })
+    println("Copying pictures to media-service…")
+    all.putAll(db.connect("healthplus_shop").use { shop -> db.connect("healthplus_media").use { MediaSeed.move(shop, it) } })
+    println("Copying ads and promotions to promotion-service…")
+    all.putAll(db.connect("healthplus_shop").use { shop -> db.connect("healthplus_promotion").use { PromotionSeed.move(shop, it) } })
+    all.putAll(db.connect("healthplus_shop").use { shop -> db.connect("healthplus_notification").use { NotificationSeed.move(shop, it) } })
     println("Copying the audit trail to admin-service…")
     all.putAll(db.connect("healthplus_shop").use { shop -> db.connect("healthplus_admin").use { AdminSeed.move(shop, it) } })
     println()
     all.forEach { (t, n) -> println("  %-24s %,10d".format(t, n)) }
     println("  %-24s %,10d".format("TOTAL", all.values.sum()))
     println("Seeded in %.1f s (seed %d). Sign-in accounts: tools/seeder/seed-accounts.properties".format((System.nanoTime() - started) / 1e9, opts.seed))
-    println("Cached reads (60 s TTL) may show old values briefly; restart shop-service and statistics-service or flush Redis to see them at once.")
+    println("Cached reads (60 s TTL) may show old values briefly; restart shops-service and statistics-service or flush Redis to see them at once.")
 }
 
 data class Options(val seed: Long, val yes: Boolean, val wipeOnly: Boolean) {

@@ -1,17 +1,17 @@
 package com.healthplus.app.data.remote.shop
 
+import retrofit2.http.PUT
 import com.healthplus.app.data.remote.ApiEnvelope
 import kotlinx.serialization.Serializable
 import okhttp3.ResponseBody
 import retrofit2.Response
 import retrofit2.http.Body
 import retrofit2.http.GET
-import retrofit2.http.PATCH
 import retrofit2.http.POST
 import retrofit2.http.Path
 import retrofit2.http.Query
 
-/** shop-service Order processing: print, packing, ship together, returns after delivery, CSV download. */
+/** shops-service Order processing: print, packing, ship together, returns after delivery, CSV download. */
 interface OrderProcessingApi {
     @GET("api/shop/order-processing/summary")
     suspend fun summary(): ApiEnvelope<ProcessingSummaryDto>
@@ -20,19 +20,19 @@ interface OrderProcessingApi {
     suspend fun printQueue(@Query("filter") filter: String, @Query("page") page: Int, @Query("size") size: Int): ApiEnvelope<PageDto<OrderDto>>
 
     /** The documents went to the printer: marks the orders printed. */
-    @POST("api/shop/orders/print")
+    @POST("api/shop/orders/actions/print")
     suspend fun printed(@Body body: IdsBody): ApiEnvelope<List<OrderDto>>
 
-    @PATCH("api/shop/orders/print-status")
+    @PUT("api/shop/orders/print-status")
     suspend fun printStatus(@Body body: PrintStatusBody): ApiEnvelope<List<OrderDto>>
 
     @GET("api/shop/orders/packing")
     suspend fun packQueue(@Query("filter") filter: String, @Query("page") page: Int, @Query("size") size: Int): ApiEnvelope<PageDto<OrderDto>>
 
-    @POST("api/shop/orders/{id}/pack")
+    @POST("api/shop/orders/{id}/actions/pack")
     suspend fun pack(@Path("id") id: Long): ApiEnvelope<OrderDto>
 
-    @POST("api/shop/orders/{id}/unpack")
+    @POST("api/shop/orders/{id}/actions/unpack")
     suspend fun unpack(@Path("id") id: Long): ApiEnvelope<OrderDto>
 
     @GET("api/shop/orders/shipments")
@@ -41,17 +41,17 @@ interface OrderProcessingApi {
     @POST("api/shop/orders/shipments")
     suspend fun shipTogether(@Body body: IdsBody): ApiEnvelope<ShipmentGroupDto>
 
-    @POST("api/shop/orders/{id}/leave-shipment")
+    @POST("api/shop/orders/{id}/actions/leave-shipment")
     suspend fun leaveShipment(@Path("id") id: Long): ApiEnvelope<OrderDto>
 
     @GET("api/shop/orders/returnable")
     suspend fun returnable(@Query("page") page: Int, @Query("size") size: Int): ApiEnvelope<PageDto<OrderDto>>
 
-    @POST("api/shop/orders/{id}/return")
+    @POST("api/shop/orders/{id}/returns")
     suspend fun returnItems(@Path("id") id: Long, @Body body: ReturnBody): ApiEnvelope<OrderDto>
 
     /** Approving is taking the products back ([returnItems]). */
-    @POST("api/shop/orders/{id}/return-request/reject")
+    @PUT("api/shop/orders/{id}/return-request/decision")
     suspend fun rejectReturn(@Path("id") id: Long, @Body body: RejectReturnBody): ApiEnvelope<OrderDto>
 
     @GET("api/shop/orders/refunds")
@@ -70,7 +70,8 @@ data class ProcessingSummaryDto(
     val returnRequests: Long = 0,
 )
 
-@Serializable data class RejectReturnBody(val note: String)
+/** API conventions §3: a decision with its reason; only REJECTED is sent (approving is taking the products back). */
+@Serializable data class RejectReturnBody(val decision: String, val reason: String)
 
 @Serializable data class IdsBody(val ids: List<Long>)
 

@@ -1,8 +1,8 @@
 -- Fills admin-service's schema once, when it is first deployed on a database that already has data. Run as SYS
 -- after admin-service has started once (its Flyway migrations create the tables):
 --   sqlplus / as sysdba, then ALTER SESSION SET CONTAINER = FREEPDB1; @infra/oracle/move-admin-data.sql
--- Copies the platform settings and the FAQ (ids kept) and the audit trail from shop-service's schema. Entries
--- shop-service has already forwarded through its outbox are not copied twice. From then on shop-service keeps its
+-- Copies the platform settings and the FAQ (ids kept) and the audit trail from shops-service's schema. Entries
+-- shops-service has already forwarded through its outbox are not copied twice. From then on shops-service keeps its
 -- audit_log only for the History pages, and its settings and FAQ tables are no longer read.
 -- It refuses to run twice.
 -- Local development does not need it: seed.ps1 fills it.
@@ -11,7 +11,7 @@ SET SERVEROUTPUT ON
 DECLARE
     n NUMBER;
 BEGIN
-    -- Entries only an earlier run copies: ones without an event id, or ones shop-service never put in its outbox.
+    -- Entries only an earlier run copies: ones without an event id, or ones shops-service never put in its outbox.
     SELECT COUNT(*) INTO n FROM healthplus_admin.audit_log a
     WHERE a.event_id IS NULL
        OR (EXISTS (SELECT 1 FROM healthplus_shop.audit_log s WHERE s.event_id = a.event_id)

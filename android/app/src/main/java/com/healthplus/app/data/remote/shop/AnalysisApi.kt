@@ -8,7 +8,7 @@ import retrofit2.http.GET
 import retrofit2.http.Path
 import retrofit2.http.Query
 
-/** shop-service Analyze extras (Monthly total, Inventory analysis, Price comparison, File download) and the Sales report download. */
+/** shops-service Analyze extras (Monthly total, Inventory analysis, Price comparison, File download) and the Sales report download. */
 interface AnalysisApi {
     @GET("api/shop/stats/monthly")
     suspend fun monthly(@Query("year") year: Int, @Query("tz") tz: String): ApiEnvelope<MonthlyDto>

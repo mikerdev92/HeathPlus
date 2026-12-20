@@ -71,6 +71,7 @@ public class ShopAccessFilter implements GlobalFilter, Ordered {
                 })
                 .retrieve()
                 .bodyToMono(Access.class)
+                .map(Access::unwrap)
                 .timeout(Duration.ofSeconds(5))
                 .flatMap(a -> chain.filter(stripped.mutate().request(r -> r.headers(h -> {
                     h.set(SHOP_ID, String.valueOf(a.shopId));
@@ -110,5 +111,11 @@ public class ShopAccessFilter implements GlobalFilter, Ordered {
         public String status;
         public List<String> permissions;
         public boolean maintenance;
+        /** Set when the answer comes in the ApiResponse envelope (API conventions §4): the access itself. */
+        public Access data;
+
+        Access unwrap() {
+            return data != null ? data : this;
+        }
     }
 }

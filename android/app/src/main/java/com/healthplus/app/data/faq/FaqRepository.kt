@@ -14,7 +14,7 @@ import kotlinx.serialization.builtins.ListSerializer
 import javax.inject.Inject
 import javax.inject.Singleton
 
-/** FAQ from shop-service (the platform edits it on the admin website); saved for offline reading. */
+/** FAQ from shops-service (the platform edits it on the admin website); saved for offline reading. */
 @Singleton
 class FaqRepository @Inject constructor(private val api: ShopFeatureApi, cached: CachedCall) {
     val sync = Synced(emptyList<FaqItem>()) {

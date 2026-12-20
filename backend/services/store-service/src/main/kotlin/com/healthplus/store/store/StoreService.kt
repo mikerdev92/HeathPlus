@@ -31,7 +31,7 @@ import javax.validation.constraints.NotNull
 import javax.validation.constraints.Pattern
 import javax.validation.constraints.Size
 
-// ---- Views (android data/remote/shop/StoreApi.kt; unchanged by the move out of shop-service) ----
+// ---- Views (android data/remote/shop/StoreApi.kt; unchanged by the move out of shops-service) ----
 
 /** Who the caller is in the store: every app user is a buyer (Normal user); [hasShop] when they also own a shop. */
 data class StoreMeView(

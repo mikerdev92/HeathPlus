@@ -30,14 +30,14 @@ interface ShopStaffApi {
     @PUT("api/shop/staff/{id}")
     suspend fun update(@Path("id") id: Long, @Body body: StaffUpdateDto): ApiEnvelope<StaffDto>
 
-    @POST("api/shop/staff/{id}/password")
+    @PUT("api/shop/staff/{id}/password")
     suspend fun resetPassword(@Path("id") id: Long, @Body body: PasswordDto): ApiEnvelope<StaffDto>
 
     @DELETE("api/shop/staff/{id}")
     suspend fun delete(@Path("id") id: Long): ApiEnvelope<StaffDto>
 
     /** Staff approval status: ban (DISABLED) or allow again (ACTIVE). */
-    @retrofit2.http.PATCH("api/shop/staff/{id}/status")
+    @PUT("api/shop/staff/{id}/status")
     suspend fun setStatus(@Path("id") id: Long, @Body body: StaffStatusDto): ApiEnvelope<StaffDto>
 
     @GET("api/shop/roles")
