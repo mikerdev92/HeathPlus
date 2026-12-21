@@ -1,6 +1,7 @@
 package com.healthplus.app.data.remote.shop
 
 import com.healthplus.app.data.remote.ApiEnvelope
+import kotlinx.serialization.EncodeDefault
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonElement
 import retrofit2.http.Body
@@ -205,6 +206,7 @@ data class ClassServiceDto(val id: Long, val group: String, val name: String, va
 data class LowestRequestDto(
     val id: Long, val position: String, val days: Int, val start: String, val end: String, val productNumbers: List<String> = emptyList(),
     val amount: Double, val requestedAt: String, val billNumber: String? = null,
+    val review: String = "PENDING", val rejectReason: String? = null,
 )
 @Serializable data class LowestRequestBody(val position: String, val days: Int, val start: String, val numbers: List<String>)
 @Serializable
@@ -232,9 +234,12 @@ data class ReductionDto(val id: Long, val product: ProductDto, val price: Double
 // ---- Settings ----
 @Serializable data class DeliveryOptionDto(val fee: Double, val companyFee: Double? = null, val days: String, val by: String)
 @Serializable
+@OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
 data class DeliverySettingsDto(
-    val currency: String = "RMB", val regions: List<String> = emptyList(), val normal: DeliveryOptionDto, val outFee: Double? = null,
-    val usePaid: Boolean = false, val paid: DeliveryOptionDto, val freeShipping: String, val freeFrom: Double? = null,
+    // Always sent: the app's JSON leaves out values equal to their defaults, and the server requires the currency,
+    // so a shop in RMB (the default) could never save its delivery method.
+    @EncodeDefault val currency: String = "RMB", @EncodeDefault val regions: List<String> = emptyList(), val normal: DeliveryOptionDto, val outFee: Double? = null,
+    @EncodeDefault val usePaid: Boolean = false, val paid: DeliveryOptionDto, val freeShipping: String, val freeFrom: Double? = null,
     val review: String? = null,
 )
 @Serializable

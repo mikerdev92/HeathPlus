@@ -14,6 +14,7 @@ import com.healthplus.app.data.remote.write
 import com.healthplus.app.data.shop.IsoTime
 import com.healthplus.app.domain.LowestPosition
 import com.healthplus.app.domain.LowestRequest
+import com.healthplus.app.domain.LowestReview
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
@@ -60,4 +61,5 @@ class LowestServiceRepository @Inject constructor(private val api: ShopFeatureAp
 private fun LowestRequestDto.toDomain() = LowestRequest(
     id = id, position = enumOr(position, LowestPosition.CHOICE_1), days = days, start = start, end = end, productNumbers = productNumbers,
     requestedAt = IsoTime.localMinute(requestedAt), amount = amount, billNumber = billNumber,
+    review = enumOr(review, LowestReview.PENDING), rejectReason = rejectReason,
 )

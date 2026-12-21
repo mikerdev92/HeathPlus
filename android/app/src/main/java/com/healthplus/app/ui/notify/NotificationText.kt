@@ -39,6 +39,8 @@ fun Context.describe(n: NotificationDto): NotificationText {
         "CLASSIFICATION_REJECTED" -> R.string.notif_class_rejected to getString(R.string.notif_class_rejected_text)
         "PREFERENTIAL_APPROVED" -> R.string.notif_pref_approved to getString(R.string.notif_pref_approved_text)
         "PREFERENTIAL_REJECTED" -> R.string.notif_pref_rejected to getString(R.string.notif_pref_rejected_text)
+        "LOWEST_APPROVED" -> R.string.notif_lowest_approved to getString(R.string.notif_lowest_approved_text)
+        "LOWEST_REJECTED" -> R.string.notif_lowest_rejected to getString(R.string.notif_lowest_rejected_text)
         "MIN_PRICE_APPROVED" -> R.string.notif_min_price_approved to getString(R.string.notif_min_price_approved_text)
         "MIN_PRICE_REJECTED" -> R.string.notif_min_price_rejected to getString(R.string.notif_min_price_rejected_text)
         "PHOTO_STATUS" -> R.string.notif_photo_status to getString(R.string.notif_photo_status_text, statusLabel(s("status")))

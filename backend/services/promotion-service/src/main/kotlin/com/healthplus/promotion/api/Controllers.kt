@@ -39,6 +39,7 @@ import com.healthplus.promotion.promo.InUseBody
 import com.healthplus.promotion.promo.LowestRequestBody
 import com.healthplus.promotion.promo.LowestRequestView
 import com.healthplus.promotion.promo.LowestService
+import com.healthplus.promotion.domain.LowestReview
 import com.healthplus.promotion.promo.PreferentialBody
 import com.healthplus.promotion.promo.PreferentialPageView
 import com.healthplus.promotion.promo.PreferentialService
@@ -237,12 +238,30 @@ class ShopPromotionController(
 @RestController
 @RequestMapping("/api/admin")
 @Validated
-@Tag(name = "Promotions (admin)", description = "Ad, classification product and preferential review")
+@Tag(name = "Promotions (admin)", description = "Ad, classification product, preferential and Recommended service review")
 class AdminPromotionController(
     private val ads: AdService,
     private val classes: ClassificationService,
     private val preferential: PreferentialService,
+    private val lowest: LowestService,
 ) {
+    @GetMapping("/lowest-requests")
+    @Operation(summary = "Recommended service requests of one review state (all when left out), newest first")
+    fun lowestRequests(
+        caller: Caller, @RequestParam(required = false) review: LowestReview?,
+        @RequestParam(defaultValue = "1") @Min(1) page: Int, @RequestParam(defaultValue = "20") @Min(1) @Max(100) size: Int,
+    ): ApiResponse<PageResult<LowestRequestView>> {
+        caller.requireStaff()
+        return ApiResponse.ok(lowest.queue(review, page, size))
+    }
+
+    @PutMapping("/lowest-requests/{id}/decision")
+    @Operation(summary = "Approve or reject a Recommended service request (reason required to reject)")
+    fun decideLowest(caller: Caller, @PathVariable id: Long, @Valid @RequestBody req: DecisionRequest): ApiResponse<Unit> {
+        lowest.decide(caller.requireStaff(), id, req.approved, req.reason)
+        return ApiResponse.ok(Unit)
+    }
+
     @GetMapping("/ads")
     fun ads(
         caller: Caller, @RequestParam(required = false) kind: AdKind?, @RequestParam(required = false) status: AdStatus?,

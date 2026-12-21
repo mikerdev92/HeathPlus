@@ -83,7 +83,7 @@ object OrderPrint {
 
     /**
      * Opens the print dialog for [html]. The WebView must live until the job is spooled, so it is kept in [holder]
-     * by the caller. Returns the job (null when the phone has no print service).
+     * by the caller. Returns the job (null when the phone has no print service or no print screen).
      */
     @SuppressLint("SetJavaScriptEnabled")
     fun print(ctx: Context, jobName: String, html: String, holder: (WebView?) -> Unit, onJob: (PrintJob?) -> Unit) {
@@ -96,7 +96,16 @@ object OrderPrint {
                 @Suppress("DEPRECATION")
                 val adapter = if (Build.VERSION.SDK_INT >= 21) view.createPrintDocumentAdapter(jobName) else view.createPrintDocumentAdapter()
                 val attributes = PrintAttributes.Builder().setMediaSize(PrintAttributes.MediaSize.ISO_A4).build()
-                onJob(manager.print(jobName, adapter, attributes))
+                // A device without the system print screen (some emulators and stripped-down phones) throws here
+                // instead of returning: tell the caller there is no print service rather than closing the app.
+                val job = try {
+                    manager.print(jobName, adapter, attributes)
+                } catch (_: android.content.ActivityNotFoundException) {
+                    null
+                } catch (_: SecurityException) {
+                    null
+                }
+                onJob(job)
             }
         }
         // file:///android_res/ lets the page use the bundled Poppins font.

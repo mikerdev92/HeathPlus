@@ -27,6 +27,7 @@ import com.healthplus.app.ui.kit.toastResult
 import com.healthplus.app.ui.kit.syncStatusView
 import com.healthplus.app.data.lowest.LowestServiceRepository
 import com.healthplus.app.domain.LowestPosition
+import com.healthplus.app.domain.LowestReview
 import com.healthplus.app.ui.common.bottomSheet
 import com.healthplus.app.ui.kit.divider
 import com.healthplus.app.ui.kit.footerButtons
@@ -62,7 +63,7 @@ import com.healthplus.app.ui.main.ReduceMenuItem
 import dagger.hilt.android.AndroidEntryPoint
 
 /**
- * Reduce service → Lowest service. Header: sidebar button, page name, then the circled ? (what this service is, in
+ * Reduce service → Recommended service (named "Lowest service" in the code and API). Header: sidebar button, page name, then the circled ? (what this service is, in
  * a bottom sheet) and reload at the right. The blue + sits at the bottom right. The page's list is not specified
  * yet, so the body shows an empty state.
  */
@@ -98,7 +99,7 @@ class LowestServiceFragment : MainPageFragment() {
         if (vm.open) openRequest()
     }
 
-    /** One request: position, period, product numbers, the amount charged and its bill. */
+    /** One request: position, period, product numbers, the amount charged, its bill and the platform's review. */
     private fun requestRow(r: LowestRequest): View {
         val ctx = requireContext()
         fun line(@StringRes label: Int, value: String, color: Int = UiColors.Title) = ctx.horizontal {
@@ -120,6 +121,13 @@ class LowestServiceFragment : MainPageFragment() {
                 addView(line(R.string.lowest_numbers, r.productNumbers.joinToString(", ")))
                 addView(line(R.string.dh_time, r.requestedAt))
                 r.billNumber?.let { addView(line(R.string.bill_number, it, UiColors.Blue)) }
+                val (status, color) = when (r.review) {
+                    LowestReview.PENDING -> R.string.lowest_review_pending to UiColors.Blue
+                    LowestReview.APPROVED -> R.string.lowest_review_approved to UiColors.Green
+                    LowestReview.REJECTED -> R.string.lowest_review_rejected to UiColors.Price
+                }
+                addView(line(R.string.lowest_review, getString(status), color))
+                r.rejectReason?.takeIf { r.review == LowestReview.REJECTED }?.let { addView(line(R.string.lowest_reason, it, UiColors.Price)) }
             }, flp(MATCH, FrameLayout.LayoutParams.WRAP_CONTENT))
         }
     }

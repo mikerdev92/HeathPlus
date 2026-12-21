@@ -10,6 +10,7 @@ import com.healthplus.promotion.domain.ListingStatus
 import com.healthplus.promotion.domain.LowestPosition
 import com.healthplus.promotion.domain.LowestRequest
 import com.healthplus.promotion.domain.LowestRequestRepository
+import com.healthplus.promotion.domain.LowestReview
 import com.healthplus.promotion.domain.Preferential
 import com.healthplus.promotion.domain.PreferentialRepository
 import com.healthplus.promotion.domain.PreferentialReview
@@ -51,6 +52,8 @@ import javax.validation.constraints.Size
 data class LowestRequestView(
     val id: Long, val position: LowestPosition, val days: Int, val start: LocalDate, val end: LocalDate, val productNumbers: List<String>,
     val amount: BigDecimal, val requestedAt: Instant, val billNumber: String?,
+    /** The platform's review; [rejectReason] is set when it was rejected. */
+    val review: LowestReview, val rejectReason: String?, val decidedAt: Instant?, val shopId: Long,
 )
 
 data class LowestRequestBody(
@@ -153,13 +156,42 @@ class LowestService(
         val r = requests.save(
             LowestRequest(shopId, req.position, req.days, req.start, req.start.plusDays(req.days - 1L), numbers.joinToString(","), amount, Instant.now(clock)),
         )
-        val bill = finance.issue(shopId, BillKind.LOWEST_SERVICE, amount, "LOWEST", r.id!!)
+        val bill = finance.issue(shopId, BillKind.LOWEST_SERVICE, amount, SOURCE, r.id!!)
         audit.audit(caller, "LOWEST_REQUEST", "LowestRequest", r.id, shopId, "${r.position} ${r.days}d $amount")
         return r.view(bill.number)
     }
+
+    /** Admin website: the requests, newest first, of one review state (all when null). */
+    @Transactional(readOnly = true)
+    fun queue(review: LowestReview?, page: Int, size: Int): PageResult<LowestRequestView> {
+        val where: Where<LowestRequest> = { r, _, cb -> listOfNotNull(review?.let { cb.equal(r.get<LowestReview>("review"), it) }) }
+        return queries.page(LowestRequest::class.java, where, listOf(SortBy("id", false)), pageRequest(page, size)).toResult { it.view(null) }
+    }
+
+    /**
+     * Admin decision, once per request; a rejection needs a reason. A rejected request's bill is withdrawn while it is
+     * still unpaid (a paid one stays with the shop's bills for Finance to settle).
+     */
+    @Transactional
+    fun decide(caller: Caller, id: Long, approve: Boolean, reason: String?) {
+        val r = requests.findById(id).orElseThrow { ApiException.notFound("Recommended service request") }
+        if (r.review != LowestReview.PENDING) throw ApiException.conflict("INVALID_STATE", "This request was already reviewed")
+        if (!approve && reason.isNullOrBlank()) throw ApiException.badRequest("VALIDATION_FAILED", "reason: required to reject")
+        r.review = if (approve) LowestReview.APPROVED else LowestReview.REJECTED
+        r.rejectReason = if (approve) null else reason!!.trim()
+        r.decidedAt = Instant.now(clock)
+        if (!approve) finance.withdrawUnpaid(r.shopId, SOURCE, id)
+        audit.audit(caller, if (approve) "LOWEST_APPROVE" else "LOWEST_REJECT", "LowestRequest", id, r.shopId, r.rejectReason)
+    }
+
+    companion object {
+        const val SOURCE = "LOWEST"
+    }
 }
 
-fun LowestRequest.view(bill: String?) = LowestRequestView(id!!, position, days, startDay, endDay, productNos.split(','), amount, requestedAt, bill)
+fun LowestRequest.view(bill: String?) = LowestRequestView(
+    id!!, position, days, startDay, endDay, productNos.split(','), amount, requestedAt, bill, review, rejectReason, decidedAt, shopId,
+)
 
 @Service
 class BundleService(

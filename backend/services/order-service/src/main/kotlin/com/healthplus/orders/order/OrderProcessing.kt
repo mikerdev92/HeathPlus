@@ -194,13 +194,13 @@ class OrderProcessingService(
 
     // ---- Print ----
 
-    /** The documents were sent to the printer: printed now, one more print each. Returns the orders with their products. */
+    /**
+     * The documents were sent to the printer: printed now, one more print each. Returns the orders with their products.
+     * Printing is the shop's own paperwork, so it applies at once and never waits for the Administration Department;
+     * [applyApproved] only keeps print requests queued before this change working when an admin approves them.
+     */
     @Transactional
     fun markPrinted(caller: Caller, shopId: Long, ids: List<Long>, applyApproved: Boolean = false): List<OrderView> {
-        if (changes.shouldQueue(applyApproved) && ids.isNotEmpty()) {
-            val ack = changes.submit(caller, shopId, "ORDER_PRINT", "Order", ids.first(), "Print ${ids.size} orders", IdsRequest(ids))
-            return load(shopId, ids).map { it.view(withHistory = false).queued(ack) }
-        }
         val now = Instant.now(clock)
         return load(shopId, ids).map { o ->
             if (o.status == OrderStatus.CANCELED) conflict("Order ${o.orderNo} is canceled")
@@ -213,13 +213,9 @@ class OrderProcessingService(
         }
     }
 
-    /** Sets or clears the printed mark by hand (a document lost, or printed elsewhere). */
+    /** Sets or clears the printed mark by hand (a document lost, or printed elsewhere). Applies at once, like [markPrinted]. */
     @Transactional
     fun setPrintStatus(caller: Caller, shopId: Long, ids: List<Long>, printed: Boolean, applyApproved: Boolean = false): List<OrderView> {
-        if (changes.shouldQueue(applyApproved) && ids.isNotEmpty()) {
-            val ack = changes.submit(caller, shopId, "ORDER_PRINT", "Order", ids.first(), if (printed) "Mark printed" else "Mark not printed", PrintStatusRequest(ids, printed))
-            return load(shopId, ids).map { it.view(withHistory = false).queued(ack) }
-        }
         val now = Instant.now(clock)
         return load(shopId, ids).map { o ->
             if (printed && o.printedAt == null) {

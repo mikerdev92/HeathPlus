@@ -25,6 +25,7 @@ import type {
   AdminMedia,
   MediaReviewStatus,
   Preferential,
+  RecommendedRequest,
   PreferentialReview,
   PriceRequestStatus,
   BulkResult,
@@ -379,6 +380,11 @@ export const adsApi = {
 export const classProductsApi = {
   list: (q: { status?: ClassProductStatus } & Paging) => get<PageResult<ClassProduct>>("/api/admin/classification-products", q),
   decide: (id: number, approve: boolean, reason?: string) => send<void>("PUT", `/api/admin/classification-products/${id}/decision`, { decision: decisionOf(approve), reason }),
+};
+
+export const recommendedApi = {
+  list: (q: { review?: PreferentialReview } & Paging) => get<PageResult<RecommendedRequest>>("/api/admin/lowest-requests", q),
+  decide: (id: number, approve: boolean, reason?: string) => send<void>("PUT", `/api/admin/lowest-requests/${id}/decision`, { decision: decisionOf(approve), reason }),
 };
 
 export const preferentialsApi = {

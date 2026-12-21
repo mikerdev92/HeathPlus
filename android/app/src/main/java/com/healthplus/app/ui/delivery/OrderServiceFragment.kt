@@ -148,7 +148,7 @@ class OrderServiceFragment : MainPageFragment() {
 
     /**
      * One delivery: the check box at the left centre; the order number, order counts, address, creation time and
-     * requested delivery time; the delivery method with Edit delivery fee at the bottom right. Tapping the row
+     * requested delivery time; the delivery method, then Edit delivery fee below it at the right. Tapping the row
      * toggles the check box.
      */
     private fun deliveryRow(o: Order, checked: Boolean): View {
@@ -172,13 +172,11 @@ class OrderServiceFragment : MainPageFragment() {
                 addView(line(R.string.order_address, o.address, maxLines = 2))
                 addView(line(R.string.order_created, o.createdAt))
                 addView(line(R.string.order_delivery_request, o.deliveryRequestAt))
-                addView(ctx.horizontal {
-                    gravity = Gravity.CENTER_VERTICAL
-                    addView(line(R.string.order_delivery_method, getString(o.deliveryMethod.label())), lp(0, WRAP, 1f))
-                    addView(textIconButton(getString(R.string.order_service_fee_edit), R.drawable.ic_tb_pencil, UiColors.Blue) {
-                        showFeeSheet(o)
-                    }.apply { layoutParams = lp(WRAP, dp(32)).apply { leftMargin = dp(8) } })
-                }, lp())
+                // The method gets the full width (two lines if needed); Edit delivery fee sits on its own line below it.
+                addView(line(R.string.order_delivery_method, getString(o.deliveryMethod.label()), maxLines = 2))
+                addView(textIconButton(getString(R.string.order_service_fee_edit), R.drawable.ic_tb_pencil, UiColors.Blue) {
+                    showFeeSheet(o)
+                }.apply { layoutParams = lp(WRAP, dp(32)).apply { gravity = Gravity.END; topMargin = dp(4) } })
             }, lp(0, WRAP, 1f).apply { leftMargin = dp(8) })
         }
     }

@@ -146,7 +146,7 @@ spring:
         - id: promotion
           uri: ${PROMOTION_SERVICE_URL:http://localhost:8093}
           predicates:
-            - "Path=/api/shop/ads,/api/shop/ads/**,/api/shop/classification/**,/api/shop/promo/**,/api/shop/lowest-service,/api/shop/lowest-service/**,/api/shop/bundles,/api/shop/bundles/**,/api/shop/preferentials,/api/shop/preferentials/**,/api/shop/reductions,/api/shop/reductions/**,/api/admin/ads,/api/admin/ads/**,/api/admin/classification-products,/api/admin/classification-products/**,/api/admin/preferentials,/api/admin/preferentials/**"
+            - "Path=/api/shop/ads,/api/shop/ads/**,/api/shop/classification/**,/api/shop/promo/**,/api/shop/lowest-service,/api/shop/lowest-service/**,/api/shop/bundles,/api/shop/bundles/**,/api/shop/preferentials,/api/shop/preferentials/**,/api/shop/reductions,/api/shop/reductions/**,/api/admin/ads,/api/admin/ads/**,/api/admin/classification-products,/api/admin/classification-products/**,/api/admin/preferentials,/api/admin/preferentials/**,/api/admin/lowest-requests,/api/admin/lowest-requests/**"
           filters:
             - name: CircuitBreaker
               args: { name: promotion, fallbackUri: "forward:/fallback" }

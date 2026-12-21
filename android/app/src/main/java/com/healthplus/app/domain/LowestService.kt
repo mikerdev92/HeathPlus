@@ -16,4 +16,9 @@ data class LowestRequest(
     val amount: Double = position.perDay * days,
     /** The bill issued for it, to pay in Financial → Bill list. */
     val billNumber: String? = null,
+    /** The platform's review: PENDING (under review), APPROVED or REJECTED (with [rejectReason]). */
+    val review: LowestReview = LowestReview.PENDING,
+    val rejectReason: String? = null,
 )
+
+enum class LowestReview { PENDING, APPROVED, REJECTED }

@@ -138,7 +138,7 @@ class NotificationRules(
                 notifier.toShop(shopId, if (e.action == "DEPOSIT_COMPLETE") "DEPOSIT_COMPLETED" else "DEPOSIT_FAILED", mapOf("amount" to e.detail), id)
             }
             "CLASS_PRODUCT_APPROVE", "CLASS_PRODUCT_REJECT", "PREFERENTIAL_APPROVE", "PREFERENTIAL_REJECT",
-            "MIN_PRICE_APPROVE", "MIN_PRICE_REJECT" -> if (byPlatform && shopId != null) {
+            "MIN_PRICE_APPROVE", "MIN_PRICE_REJECT", "LOWEST_APPROVE", "LOWEST_REJECT" -> if (byPlatform && shopId != null) {
                 val type = e.action.replace("CLASS_PRODUCT", "CLASSIFICATION").replace("_APPROVE", "_APPROVED").replace("_REJECT", "_REJECTED")
                 notifier.toShop(shopId, type, mapOf("reason" to e.detail), id)
             }
@@ -153,6 +153,9 @@ class NotificationRules(
             "BILL_PAY" -> staff("STAFF_BILL_PAID", shopId, id, "number" to id)
             "CLASS_PRODUCTS_ADD" -> staff("STAFF_CLASSIFICATION", shopId, id, "count" to e.detail?.split(',')?.size)
             "PREFERENTIAL_ADD", "PREFERENTIAL_SET" -> staff("STAFF_PREFERENTIAL", shopId, null)
+            // Recommended service ("Lowest service" in the code): detail is "<position> <days>d <amount>".
+            "LOWEST_REQUEST" -> staff("STAFF_LOWEST", shopId, id, "days" to e.detail?.split(' ')?.getOrNull(1)?.removeSuffix("d"),
+                "amount" to e.detail?.split(' ')?.getOrNull(2))
             "MIN_PRICE_REQUEST" -> staff("STAFF_MIN_PRICE", shopId, null, "count" to id?.split(',')?.size)
             "PHOTO_REQUEST_CREATE" -> staff("STAFF_PHOTO", shopId, id, "number" to e.detail)
             "FILE_UPLOAD" -> staff("STAFF_IMAGE", shopId, id, "name" to e.detail)

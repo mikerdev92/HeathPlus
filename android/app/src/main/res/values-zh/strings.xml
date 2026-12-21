@@ -511,7 +511,7 @@
     <string name="bill_confirmed">确认日期</string>
     <string name="bill_kind_news">公告新闻费用</string>
     <string name="bill_kind_image">图片广告费用</string>
-    <string name="bill_kind_lowest">最低价服务费用</string>
+    <string name="bill_kind_lowest">推荐服务费用</string>
     <string name="bill_kind_commission">平台佣金</string>
     <string name="bill_kind_delivery">配送费结算</string>
     <string name="sp_total_amount">总数量</string>
@@ -959,7 +959,7 @@
     <string name="reduce_normal">普通降价服务</string>
     <string name="reduce_points">按优惠积分</string>
     <string name="reduce_bundle">组合套装</string>
-    <string name="reduce_lowest">最低价服务</string>
+    <string name="reduce_lowest">推荐服务</string>
     <string name="reduce_title">降价</string>
     <string name="reduce_search_hint">搜索商品名称或编号</string>
     <string name="reduce_date">日期：</string>
@@ -1001,12 +1001,16 @@
     <string name="bundle_deleted">套装已删除。</string>
     <string name="bundle_empty">暂无套装</string>
     <string name="bundle_add">添加套装</string>
-    <string name="lowest_help">关于最低价服务</string>
-    <string name="lowest_help_title">最低价服务</string>
-    <string name="lowest_help_body">参加最低价服务的商品将以您设定的最低价出售。点击 + 添加商品。</string>
-    <string name="lowest_empty">最低价服务中暂无商品。</string>
-    <string name="lowest_add">添加到最低价服务</string>
+    <string name="lowest_help">关于推荐服务</string>
+    <string name="lowest_help_title">推荐服务</string>
+    <string name="lowest_help_body">申请通过平台审核后，推荐服务中的商品将在您选择的位置展示，展示天数即您付费的天数。点击 + 提交申请。</string>
+    <string name="lowest_empty">推荐服务中暂无商品。</string>
+    <string name="lowest_add">添加到推荐服务</string>
     <string name="lowest_request_title">申请添加</string>
+    <string name="lowest_review">状态</string>
+    <string name="lowest_review_pending">审核中</string>
+    <string name="lowest_review_approved">已通过</string>
+    <string name="lowest_review_rejected">已拒绝</string>
     <string name="lowest_position">展示位置</string>
     <string name="lowest_select">请选择</string>
     <string name="lowest_choice">选项 %1$d（¥%2$s/天）</string>
@@ -1023,7 +1027,7 @@
     <string name="lowest_amount_hint">请选择位置和天数。</string>
     <string name="lowest_amount_detail">¥%1$s/天 × %2$d 天</string>
     <string name="lowest_pay">支付</string>
-    <string name="lowest_paid">已支付，申请已提交。</string>
+    <string name="lowest_paid">已支付，申请已提交审核。</string>
     <string name="lowest_err_position">请选择展示位置。</string>
     <string name="lowest_err_days">请输入 10 到 365 天。</string>
     <string name="lowest_err_numbers">请至少输入一个商品编号。</string>
@@ -2066,6 +2070,10 @@
     <string name="notif_pref_approved_text">您的折扣或积分设置已通过审核。</string>
     <string name="notif_pref_rejected">优惠设置被拒绝</string>
     <string name="notif_pref_rejected_text">您的折扣或积分设置未通过审核。</string>
+    <string name="notif_lowest_approved">推荐服务已通过</string>
+    <string name="notif_lowest_approved_text">您的推荐服务申请已通过审核。</string>
+    <string name="notif_lowest_rejected">推荐服务被拒绝</string>
+    <string name="notif_lowest_rejected_text">您的推荐服务申请未通过审核。</string>
     <string name="notif_min_price_approved">最低价已通过</string>
     <string name="notif_min_price_approved_text">您的最低价申请已通过。</string>
     <string name="notif_min_price_rejected">最低价被拒绝</string>
@@ -2328,7 +2336,7 @@
     <string name="op_mark_not_printed">标记未打印</string>
     <string name="op_print_n">打印（%1$d）</string>
     <string name="op_pick_first">请先勾选要打印的订单。</string>
-    <string name="op_no_print_service">此手机没有打印服务。请安装打印机应用或使用“另存为 PDF”。</string>
+    <string name="op_no_print_service">此设备没有打印服务，请安装打印机应用后再打印。</string>
     <string name="op_print_sent">已发送到打印机，并标记为已打印</string>
     <string name="op_print_mark_failed">已打印，但标记未保存：%1$s</string>
     <string name="op_saved">已保存</string>
@@ -2541,7 +2549,7 @@
     <string name="hk_upload">上传文件</string>
     <string name="hk_bill_notice_news">账单：公告新闻</string>
     <string name="hk_bill_image_ad">账单：图片广告</string>
-    <string name="hk_bill_lowest_service">账单：最低价服务</string>
+    <string name="hk_bill_lowest_service">账单：推荐服务</string>
     <string name="hk_bill_commission">账单：佣金</string>
     <string name="hk_bill_delivery">账单：配送</string>
     <string name="hk_deposit">钱包充值</string>

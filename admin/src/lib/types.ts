@@ -630,6 +630,22 @@ export type Preferential = {
   rejectReason: string | null;
 };
 
+/** A Recommended service request ("Lowest service" in the API): a paid position for some days, reviewed once. */
+export type RecommendedRequest = {
+  id: number;
+  shopId: number;
+  position: "CHOICE_1" | "CHOICE_2";
+  days: number;
+  start: string;
+  end: string;
+  productNumbers: string[];
+  amount: number;
+  requestedAt: string;
+  review: PreferentialReview;
+  rejectReason: string | null;
+  decidedAt: string | null;
+};
+
 export type PriceRequestStatus = "SUBMITTED" | "REJECTED";
 export type MinPriceRequest = {
   id: number;

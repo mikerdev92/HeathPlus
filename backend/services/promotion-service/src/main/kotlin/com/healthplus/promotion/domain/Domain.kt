@@ -88,7 +88,14 @@ class LowestRequest(
     val amount: BigDecimal,
     @Column(name = "requested_at") val requestedAt: Instant,
     @Id @GeneratedValue(strategy = GenerationType.IDENTITY) val id: Long? = null,
-)
+) {
+    /** The platform's review: PENDING until an admin approves or rejects it (with a reason). */
+    @Enumerated(EnumType.STRING) var review: LowestReview = LowestReview.PENDING
+    @Column(name = "reject_reason") var rejectReason: String? = null
+    @Column(name = "decided_at") var decidedAt: Instant? = null
+}
+
+enum class LowestReview { PENDING, APPROVED, REJECTED }
 
 @Entity
 @Table(name = "ads")

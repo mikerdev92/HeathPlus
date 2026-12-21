@@ -2,6 +2,7 @@ package com.healthplus.app.ui.main
 
 import android.content.Context
 import android.text.InputType
+import android.util.TypedValue
 import android.view.Gravity
 import android.view.KeyEvent
 import android.view.View
@@ -50,13 +51,59 @@ fun Context.whiteHeader(title: String, onMenu: () -> Unit, actions: List<View> =
             } else {
                 addView(iconButton(R.drawable.ic_tb_menu_2, UiColors.Title, getString(R.string.open_menu), onClick = onMenu))
             }
-            titleView = text(title, 19, UiColors.Title, bold = true, maxLines = 1)
+            titleView = text(title, 19, UiColors.Title, bold = true, maxLines = 1).apply { shrinkToFit(15) }
             addView(titleView, lp(0, WRAP, 1f).apply { leftMargin = dp(6); rightMargin = dp(4) })
             actions.forEach { addView(it) }
         }, lp(MATCH, dp(60)))
         addView(divider())
     }
     return Header(view, titleView)
+}
+
+/**
+ * A title too long for its space gets smaller, 1sp at a time down to [minSp], then takes a second line before it is
+ * cut with "…" (e.g. "Recommended service" next to three header buttons). A new, shorter title starts again from the full size.
+ */
+private fun TextView.shrinkToFit(minSp: Int) {
+    val full = textSize
+    val min = minSp * resources.displayMetrics.scaledDensity
+    // setSingleLine sets the text again; that must not count as a new title.
+    var fitting = false
+    addTextChangedListener(object : android.text.TextWatcher {
+        override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+        override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = Unit
+        override fun afterTextChanged(s: android.text.Editable?) {
+            if (fitting) return
+            if (textSize != full) setTextSize(TypedValue.COMPLEX_UNIT_PX, full)
+            if (maxLines != 1) setSingleLine(true)
+        }
+    })
+    addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+        val room = width - totalPaddingLeft - totalPaddingRight
+        if (room <= 0 || maxLines != 1 || android.text.Layout.getDesiredWidth(text, paint) <= room) return@addOnLayoutChangeListener
+        // Smallest size that fits on one line, or the smallest size on two lines.
+        var size = textSize
+        val step = resources.displayMetrics.scaledDensity
+        // getDesiredWidth counts the title's bold font span, which plain measureText leaves out.
+        val probe = android.text.TextPaint(paint)
+        while (size - step >= min - 0.5f) {
+            size -= step
+            probe.textSize = size
+            if (android.text.Layout.getDesiredWidth(text, probe) <= room) break
+        }
+        probe.textSize = size
+        val twoLines = android.text.Layout.getDesiredWidth(text, probe) > room
+        post {
+            setTextSize(TypedValue.COMPLEX_UNIT_PX, size)
+            // The title starts single-line (text() sets it), which ignores maxLines until it is turned off.
+            if (twoLines) {
+                fitting = true
+                setSingleLine(false)
+                maxLines = 2
+                fitting = false
+            }
+        }
+    }
 }
 
 /** White header in search mode: back arrow (closes search) and a borderless search field, focused on open. */

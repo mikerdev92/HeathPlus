@@ -199,6 +199,12 @@ class Finance(private val client: FinanceClient) {
         if (e.status == 404) null else throw e
     }
 
+    /** Withdraws the latest bill of a paid service while it still waits for payment; a paid bill is left alone. */
+    fun withdrawUnpaid(shopId: Long, sourceType: String, sourceId: Long) {
+        val bill = billOf(shopId, sourceType, sourceId)?.takeIf { it.status == "WAITING_PAYMENT" } ?: return
+        call { client.cancelUnpaid(bill.number, shopId) }
+    }
+
     /** Pays [number] from the shop's RMB wallet at once (409 INSUFFICIENT_BALANCE). */
     fun payFromWallet(caller: Caller, shopId: Long, number: String): FinanceBill =
         call { client.payFromWallet(number, PayFromWallet(shopId, caller.userId, caller.rolesHeader)) }

@@ -241,6 +241,7 @@ class NotificationsFragment : MainPageFragment() {
                 else nav.openAdMenu(AdMenuItem.NOTICE_NEWS)
             "CLASSIFICATION_APPROVED", "CLASSIFICATION_REJECTED" -> nav.openAdMenu(AdMenuItem.CLASSIFICATION)
             "PREFERENTIAL_APPROVED", "PREFERENTIAL_REJECTED" -> nav.openReduceMenu(ReduceMenuItem.NORMAL)
+            "LOWEST_APPROVED", "LOWEST_REJECTED" -> nav.openReduceMenu(ReduceMenuItem.LOWEST)
             "REVIEW_PUBLISHED" -> nav.openFeedbackMenu(FeedbackMenuItem.PRODUCT)
             "SUGGESTION_REPLY" -> id?.let { nav.openThreadChat(it) }
             "RETURN_REQUESTED" -> nav.openReturnRequests()

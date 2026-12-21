@@ -523,7 +523,7 @@
     <string name="bill_confirmed">Confirm date</string>
     <string name="bill_kind_news">Notice news fee</string>
     <string name="bill_kind_image">Image ad fee</string>
-    <string name="bill_kind_lowest">Lowest service fee</string>
+    <string name="bill_kind_lowest">Recommended service fee</string>
     <string name="bill_kind_commission">Platform commission</string>
     <string name="bill_kind_delivery">Delivery fee settlement</string>
     <string name="sp_total_amount">Total amount</string>
@@ -982,7 +982,7 @@
     <string name="reduce_normal">Normal reduce service</string>
     <string name="reduce_points">By preferential points</string>
     <string name="reduce_bundle">Bundle</string>
-    <string name="reduce_lowest">Lowest service</string>
+    <string name="reduce_lowest">Recommended service</string>
     <string name="reduce_title">Price reduction</string>
     <string name="reduce_search_hint">Search product name or number</string>
     <string name="reduce_date">Date:</string>
@@ -1024,12 +1024,16 @@
     <string name="bundle_deleted">Bundle deleted.</string>
     <string name="bundle_empty">No bundles</string>
     <string name="bundle_add">Add bundle</string>
-    <string name="lowest_help">About Lowest service</string>
-    <string name="lowest_help_title">Lowest service</string>
-    <string name="lowest_help_body">Products in the Lowest service are sold at the lowest price you set for them. Tap + to add a product.</string>
-    <string name="lowest_empty">No products in the Lowest service yet.</string>
-    <string name="lowest_add">Add to Lowest service</string>
+    <string name="lowest_help">About Recommended service</string>
+    <string name="lowest_help_title">Recommended service</string>
+    <string name="lowest_help_body">Products in the Recommended service are shown in the position you choose, for the days you pay for, once the platform approves the request. Tap + to add a request.</string>
+    <string name="lowest_empty">No products in the Recommended service yet.</string>
+    <string name="lowest_add">Add to Recommended service</string>
     <string name="lowest_request_title">Request add</string>
+    <string name="lowest_review">Status</string>
+    <string name="lowest_review_pending">Under review</string>
+    <string name="lowest_review_approved">Approved</string>
+    <string name="lowest_review_rejected">Rejected</string>
     <string name="lowest_position">Position</string>
     <string name="lowest_select">Select</string>
     <string name="lowest_choice">Choice %1$d (¥%2$s/day)</string>
@@ -1046,7 +1050,7 @@
     <string name="lowest_amount_hint">Choose the position and days.</string>
     <string name="lowest_amount_detail">¥%1$s/day × %2$d days</string>
     <string name="lowest_pay">Pay</string>
-    <string name="lowest_paid">Paid. Your request was sent.</string>
+    <string name="lowest_paid">Paid. Your request was sent for review.</string>
     <string name="lowest_err_position">Select the position.</string>
     <string name="lowest_err_days">Enter 10 to 365 days.</string>
     <string name="lowest_err_numbers">Enter at least one product number.</string>
@@ -2111,6 +2115,10 @@
     <string name="notif_pref_approved_text">Your discount or bonus-point setting was approved.</string>
     <string name="notif_pref_rejected">Preferential rejected</string>
     <string name="notif_pref_rejected_text">Your discount or bonus-point setting was rejected.</string>
+    <string name="notif_lowest_approved">Recommended service approved</string>
+    <string name="notif_lowest_approved_text">Your Recommended service request was approved.</string>
+    <string name="notif_lowest_rejected">Recommended service rejected</string>
+    <string name="notif_lowest_rejected_text">Your Recommended service request was rejected.</string>
     <string name="notif_min_price_approved">Minimum price approved</string>
     <string name="notif_min_price_approved_text">Your minimum price request was approved.</string>
     <string name="notif_min_price_rejected">Minimum price rejected</string>
@@ -2373,7 +2381,7 @@
     <string name="op_mark_not_printed">Mark not printed</string>
     <string name="op_print_n">Print (%1$d)</string>
     <string name="op_pick_first">Tick the orders to print first.</string>
-    <string name="op_no_print_service">This phone has no print service. Install your printer\'s app or use Save as PDF.</string>
+    <string name="op_no_print_service">No print service on this device. Install a printer app to print.</string>
     <string name="op_print_sent">Sent to the printer; marked printed</string>
     <string name="op_print_mark_failed">Printed, but the mark was not saved: %1$s</string>
     <string name="op_saved">Saved</string>
@@ -2586,7 +2594,7 @@
     <string name="hk_upload">File uploaded</string>
     <string name="hk_bill_notice_news">Bill: notice news</string>
     <string name="hk_bill_image_ad">Bill: image ad</string>
-    <string name="hk_bill_lowest_service">Bill: lowest price service</string>
+    <string name="hk_bill_lowest_service">Bill: Recommended service</string>
     <string name="hk_bill_commission">Bill: commission</string>
     <string name="hk_bill_delivery">Bill: delivery</string>
     <string name="hk_deposit">Wallet deposit</string>
