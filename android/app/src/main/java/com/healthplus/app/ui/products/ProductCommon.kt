@@ -172,13 +172,21 @@ internal fun Context.productListImage(p: ShopProduct, sizeDp: Int): View {
     }
     show()
     return frame {
+        layoutParams = android.view.ViewGroup.LayoutParams(dp(sizeDp), dp(sizeDp))
         addView(stage, flp(MATCH, MATCH))
         addView(dots, flp(MATCH, WRAP, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { bottomMargin = host.dp(4) })
     }
 }
 
 /** The product photo, or a soft-coloured placeholder with an icon for its kind. [sizeDp] square, 8 dp corners. */
-internal fun Context.productImage(p: ShopProduct, sizeDp: Int): View {
+internal fun Context.productImage(p: ShopProduct, sizeDp: Int): View =
+    productImageView(p, sizeDp).also { it.layoutParams = android.view.ViewGroup.LayoutParams(dp(sizeDp), dp(sizeDp)) }
+
+/**
+ * [productImage] without its default size. The default ([sizeDp] square) keeps a real photo from growing to its own
+ * pixel size on a page that adds it without layout params; a page's own layout params still win.
+ */
+private fun Context.productImageView(p: ShopProduct, sizeDp: Int): View {
     if (com.healthplus.app.ui.kit.mediaUrl(p.imageUrl) != null) {
         return productPhoto(p.imageUrl, 10, 2).apply {
             background = roundedDp(UiColors.White, 10, UiColors.Border)

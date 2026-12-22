@@ -264,7 +264,7 @@ class ProductStatsFragment : MainPageFragment() {
             // Tapping the card opens the product's history ("More" keeps its own tap).
             onClick { nav.openProductHistory(l.product.id, vm.list.value.range) }
             addView(ctx.horizontal {
-                addView(ctx.productImage(l.product, 64))
+                addView(ctx.productImage(l.product, 64), lp(ctx.dp(64), ctx.dp(64)))
                 addView(ctx.vertical {
                     addView(ctx.text(l.product.number, 12, UiColors.Grey, maxLines = 1))
                     addView(ctx.text(l.product.name, 15, UiColors.Title, bold = true, maxLines = 2) { padDp(0, 2, 0, 4) })

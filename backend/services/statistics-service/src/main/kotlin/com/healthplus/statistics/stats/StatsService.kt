@@ -179,9 +179,12 @@ class StatsService(
 
     private fun from(day: LocalDate, zone: ZoneId): Timestamp = utc(day.atStartOfDay(zone).toInstant())
 
-    private fun orders(shopId: Long, start: LocalDate, end: LocalDate, zone: ZoneId): List<OrderRow> = jdbc.query(
+    private fun orders(shopId: Long, start: LocalDate, end: LocalDate, zone: ZoneId): List<OrderRow> = orders("created_at", shopId, start, end, zone)
+
+    /** The shop's orders whose [column] (created_at or arrived_at) falls from [start] to [end], days in [zone]. */
+    private fun orders(column: String, shopId: Long, start: LocalDate, end: LocalDate, zone: ZoneId): List<OrderRow> = jdbc.query(
         "SELECT id, order_no, status, client_name, contact_phone, client_username, address, region, currency, sales_price, delivery_fee, item_count, " +
-            "created_at, arrived_at, canceled_at, deliverer_id, delivery_request_at FROM orders WHERE shop_id = ? AND created_at >= ? AND created_at < ?",
+            "created_at, arrived_at, canceled_at, deliverer_id, delivery_request_at FROM orders WHERE shop_id = ? AND $column >= ? AND $column < ?",
         { rs, _ ->
             OrderRow(
                 rs.getLong("id"), rs.getString("order_no"), OrderStatus.valueOf(rs.getString("status")), rs.getString("client_name"),
@@ -193,6 +196,13 @@ class StatsService(
         },
         shopId, from(start, zone), from(end.plusDays(1), zone),
     )
+
+    /**
+     * Earnings: the orders delivered (arrived_at) from [start] to [end], whenever they were placed. An order earns on the
+     * day it is completed, so unpaid, unprocessed, accepted and still-delivering orders are not earnings yet.
+     */
+    private fun completedOrders(shopId: Long, start: LocalDate, end: LocalDate, zone: ZoneId): List<OrderRow> =
+        orders("arrived_at", shopId, start, end, zone).filter { !it.isCanceled && it.arrived != null }
 
     private fun local(t: Instant, zone: ZoneId) = LocalDateTime.ofInstant(t, zone)
 
@@ -258,23 +268,28 @@ class StatsService(
     fun earnings(shopId: Long, range: SummaryRange, unit: CountUnit, currency: Currency, zone: ZoneId): EarningsView {
         val now = now(zone)
         val (cur, prev) = rounds(range, now.toLocalDate())
-        val all = orders(shopId, minOf(cur.start, prev.start), maxOf(cur.end, prev.end), zone).filter { it.currency == currency }
+        val first = minOf(cur.start, prev.start)
+        val last = maxOf(cur.end, prev.end)
+        // Orders placed (order counts, canceled, clients) and orders completed (the money, completed count, products sold).
+        val all = orders(shopId, first, last, zone).filter { it.currency == currency }
+        val done = completedOrders(shopId, first, last, zone).filter { it.currency == currency }
+        fun inRound(t: Instant, r: Round) = local(t, zone).toLocalDate().let { d -> !d.isBefore(r.start) && !d.isAfter(r.end) }
         fun round(r: Round): Pair<List<String>, EarningRoundView> {
             val s = slots(r, unit, now)
-            val rows = all.filter { local(it.created, zone).toLocalDate().let { d -> !d.isBefore(r.start) && !d.isAfter(r.end) } }
+            val rows = all.filter { inRound(it.created, r) }
+            val earned = done.filter { inRound(it.arrived!!, r) }
             val sale = MutableList(s.size) { BigDecimal.ZERO }
             val fee = MutableList(s.size) { BigDecimal.ZERO }
             val count = DoubleArray(s.size)
-            rows.forEach { o ->
-                val i = s.of(local(o.created, zone)) ?: return@forEach
-                count[i] += 1.0
-                if (!o.isCanceled) { sale[i] = sale[i] + o.sales; fee[i] = fee[i] + o.fee }
+            rows.forEach { o -> s.of(local(o.created, zone))?.let { count[it] += 1.0 } }
+            earned.forEach { o ->
+                val i = s.of(local(o.arrived!!, zone)) ?: return@forEach
+                sale[i] = sale[i] + o.sales; fee[i] = fee[i] + o.fee
             }
-            val live = rows.filterNot { it.isCanceled }
             return s.labels to EarningRoundView(
-                r.start, r.end, r.days, rows.size, money(live.fold(BigDecimal.ZERO) { a, o -> a + o.sales }), money(live.fold(BigDecimal.ZERO) { a, o -> a + o.fee }),
-                sale.map(::money), fee.map(::money), count.toList(), rows.count { it.isCanceled }, rows.count { it.arrived != null },
-                rows.map { it.username ?: it.client }.distinct().size, live.sumOf { it.itemCount },
+                r.start, r.end, r.days, rows.size, money(earned.fold(BigDecimal.ZERO) { a, o -> a + o.sales }), money(earned.fold(BigDecimal.ZERO) { a, o -> a + o.fee }),
+                sale.map(::money), fee.map(::money), count.toList(), rows.count { it.isCanceled }, earned.size,
+                rows.map { it.username ?: it.client }.distinct().size, earned.sumOf { it.itemCount },
             )
         }
         val (labels, c) = round(cur)
@@ -282,17 +297,17 @@ class StatsService(
         return EarningsView(range, unit, currency, labels, c, p)
     }
 
-    /** One entry per day of the round, newest first. */
+    /** One entry per day of the round, newest first: what the orders completed that day earned. */
     @Cacheable(cacheNames = [CACHE], key = "'days:' + #shopId + ':' + #range + ':' + #currency + ':' + T(String).valueOf(#zone)")
     @Transactional(readOnly = true)
     fun earningDays(shopId: Long, range: SummaryRange, currency: Currency, zone: ZoneId): List<EarningDayView> {
         val (cur, _) = rounds(range, now(zone).toLocalDate())
-        val byDay = orders(shopId, cur.start, cur.end, zone).filter { it.currency == currency }.groupBy { local(it.created, zone).toLocalDate() }
+        val byDay = completedOrders(shopId, cur.start, cur.end, zone).filter { it.currency == currency }
+            .groupBy { local(it.arrived!!, zone).toLocalDate() }
         return (0 until cur.days).map { cur.end.minusDays(it.toLong()) }.map { d ->
             val rows = byDay[d].orEmpty()
-            val live = rows.filterNot { it.isCanceled }
-            EarningDayView(d, currency, money(live.fold(BigDecimal.ZERO) { a, o -> a + o.sales }), rows.count { it.arrived != null },
-                money(live.fold(BigDecimal.ZERO) { a, o -> a + o.fee }))
+            EarningDayView(d, currency, money(rows.fold(BigDecimal.ZERO) { a, o -> a + o.sales }), rows.size,
+                money(rows.fold(BigDecimal.ZERO) { a, o -> a + o.fee }))
         }
     }
 

@@ -158,7 +158,7 @@ class ProductHistoryFragment : PageFragment() {
         }
         return card {
             addView(ctx.horizontal {
-                addView(ctx.productImage(l.product, 64))
+                addView(ctx.productImage(l.product, 64), lp(ctx.dp(64), ctx.dp(64)))
                 addView(ctx.vertical {
                     addView(line(R.string.phis_inventory_id, l.inventoryId))
                     addView(line(R.string.pst_sale_price, l.price ?: "-", UiColors.Price))

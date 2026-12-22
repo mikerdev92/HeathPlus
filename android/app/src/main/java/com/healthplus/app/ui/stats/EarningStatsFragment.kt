@@ -196,7 +196,7 @@ class EarningStatsFragment : MainPageFragment() {
 
     /**
      * Earning list: the same period select, a summary line (days, completed orders, totals in the chosen
-     * currency), then one card per day, newest first: date, sale price, completed orders, delivery fee.
+     * currency), then one card per day with earnings, newest first: date, sale price, completed orders, delivery fee.
      */
     private fun renderList(s: EarningStatsViewModel.State) {
         val ctx = requireContext()
@@ -213,10 +213,12 @@ class EarningStatsFragment : MainPageFragment() {
             } },
             { ctx.text(listSummary(list, s.currency), 13, UiColors.Grey) { padDp(4, 10, 4, 0) } },
         )
-        val tail = if (list.isEmpty()) listOf<() -> View>({
+        // Cards only for days that earned something; the summary above still covers the whole period.
+        val earned = list.filter { it.completedOrders > 0 || it.salePrice != 0.0 || it.deliveryFee != 0.0 }
+        val tail = if (earned.isEmpty()) listOf<() -> View>({
             ctx.text(getString(R.string.ern_list_empty), 14, UiColors.Grey) { gravity = Gravity.CENTER; padDp(0, 40) }
         }) else emptyList()
-        lazy.submit(head, list.map { d -> { dayRow(d) } }, tail, same)
+        lazy.submit(head, earned.map { d -> { dayRow(d) } }, tail, same)
     }
 
     /** "7 days · 86 completed orders · ¥12,340.00 · RMB" */

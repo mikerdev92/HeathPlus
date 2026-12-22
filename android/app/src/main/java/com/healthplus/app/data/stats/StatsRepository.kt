@@ -239,16 +239,27 @@ class StatsRepository @Inject constructor(private val api: ShopFeatureApi, priva
     }
 }
 
-private fun SaleStatusDto.toDomain(range: SummaryRange) = SaleStatus(
-    range = range,
-    labels = labels,
-    amounts = amounts.mapNotNull { (k, v) -> enumOrNull<SaleCurrency>(k)?.let { it to v } }.toMap(),
-    totals = totals.mapNotNull { (k, m) ->
+/**
+ * The server sends only the currencies (and order kinds) that have sales; every currency and kind is filled in here
+ * (zero line, zero totals) so the Analyze summary can show both currency checks without missing keys.
+ */
+private fun SaleStatusDto.toDomain(range: SummaryRange): SaleStatus {
+    val zeroLine = List(labels.size) { 0.0 }
+    val sent = amounts.mapNotNull { (k, v) -> enumOrNull<SaleCurrency>(k)?.let { it to v } }.toMap()
+    val sentTotals = totals.mapNotNull { (k, m) ->
         enumOrNull<SaleOrderKind>(k)?.let { kind ->
             kind to m.mapNotNull { (c, t) -> enumOrNull<SaleCurrency>(c)?.let { it to SaleTotal(t.orders, t.products, t.amount) } }.toMap()
         }
-    }.toMap(),
-)
+    }.toMap()
+    return SaleStatus(
+        range = range,
+        labels = labels,
+        amounts = SaleCurrency.entries.associateWith { sent[it] ?: zeroLine },
+        totals = SaleOrderKind.entries.associateWith { kind ->
+            SaleCurrency.entries.associateWith { sentTotals[kind]?.get(it) ?: SaleTotal(0, 0, 0.0) }
+        },
+    )
+}
 
 private fun CountRoundDto.toDomain() = CountRound(start, end, values)
 

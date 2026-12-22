@@ -154,8 +154,8 @@ class AnalyzeSummaryFragment : MainPageFragment() {
             }, lp().apply { topMargin = ctx.dp(6) })
             val shown = SaleCurrency.entries.filter { it in s.currencies }
             addView(LineChartView(ctx).apply {
-                set(status.labels, shown.map { c -> ChartLine(c.color(), status.amounts.getValue(c)) },
-                    shown.joinToString(prefix = "Sale chart: ") { c -> money(c, status.amounts.getValue(c).sum()) }) { v ->
+                set(status.labels, shown.map { c -> ChartLine(c.color(), status.amounts[c] ?: List(status.labels.size) { 0.0 }) },
+                    shown.joinToString(prefix = "Sale chart: ") { c -> money(c, status.amounts[c].orEmpty().sum()) }) { v ->
                     if (v >= 1000) {
                         val k = v / 1000
                         (if (k % 1.0 == 0.0) k.toLong().toString() else "%.1f".format(Locale.US, k)) + "k"
@@ -172,9 +172,9 @@ class AnalyzeSummaryFragment : MainPageFragment() {
     /** "Submitted order ......... $1,234.56" (one total per checked currency), then "Orders N  Products N" at the right. */
     private fun orderRows(k: SaleOrderKind, status: SaleStatus, shown: List<SaleCurrency>): View {
         val ctx = requireContext()
-        val totals = status.totals.getValue(k)
-        val orders = shown.sumOf { totals.getValue(it).orders }
-        val products = shown.sumOf { totals.getValue(it).products }
+        val totals = status.totals[k].orEmpty()
+        val orders = shown.sumOf { (totals[it]?.orders ?: 0) }
+        val products = shown.sumOf { (totals[it]?.products ?: 0) }
         return ctx.vertical {
             addView(ctx.horizontal {
                 addView(ctx.text(getString(k.label()), 14, k.color(), bold = true), lp(0, WRAP, 1f))
@@ -182,7 +182,7 @@ class AnalyzeSummaryFragment : MainPageFragment() {
                     gravity = Gravity.END
                     if (shown.isEmpty()) addView(ctx.text("-", 16, UiColors.Title, bold = true))
                     shown.forEach { c ->
-                        addView(ctx.text(money(c, totals.getValue(c).amount), 16, UiColors.Title, bold = true, maxLines = 1))
+                        addView(ctx.text(money(c, totals[c]?.amount ?: 0.0), 16, UiColors.Title, bold = true, maxLines = 1))
                     }
                 })
             })

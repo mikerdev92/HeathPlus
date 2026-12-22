@@ -115,6 +115,8 @@ class StatisticsTests {
     private fun order(
         status: String = "PAID", currency: String = "RMB", qty: Int = 2, unit: String = "59.00", productId: Long = 10, fee: String = "0.00",
         arrived: Boolean = false, canceled: Boolean = false, ago: Duration = Duration.ofMinutes(30), shopId: Long = shop, buyer: Long? = 67,
+        /** How long after it was placed an [arrived] order was delivered. */
+        deliveredAfter: Duration = Duration.ofMinutes(10),
     ): Long {
         val id = ++orderId
         val created = now.minus(ago)
@@ -123,7 +125,7 @@ class StatisticsTests {
             "contactPhone" to "19700000001", "clientUsername" to null, "address" to "1 Nanjing Road", "region" to "Shanghai", "country" to "China",
             "province" to "Shanghai", "city" to "Shanghai", "currency" to currency, "salesPrice" to java.math.BigDecimal(unit).multiply(java.math.BigDecimal(qty)),
             "deliveryFee" to fee, "itemCount" to qty, "paid" to true, "hasPreferential" to false, "buyerUserId" to buyer, "createdAt" to created,
-            "deliveryRequestAt" to created.plus(Duration.ofDays(1)), "arrivedAt" to if (arrived) created.plus(Duration.ofMinutes(10)) else null,
+            "deliveryRequestAt" to created.plus(Duration.ofDays(1)), "arrivedAt" to if (arrived) created.plus(deliveredAfter) else null,
             "canceledAt" to if (canceled) created.plus(Duration.ofMinutes(5)) else null, "version" to 1,
             "items" to listOf(mapOf("id" to id * 10, "productId" to productId, "productName" to "Vitamin C", "kind" to "VITAMIN", "inventoryId" to "INV$productId",
                 "quantity" to qty, "unitPrice" to unit)),
@@ -206,6 +208,31 @@ class StatisticsTests {
         call(HttpMethod.GET, "/api/shop/stats/deliveries?range=TODAY").andExpect { jsonPath("$.data.records.length()") { value(0) } }
         // Another shop's product is not this shop's.
         call(HttpMethod.GET, "/api/shop/stats/products/10", acting = 2).andExpect { status { isNotFound() } }
+    }
+
+    @Test
+    fun `earnings count completed orders on the day they were delivered`() {
+        product(10, "Vitamin C", "59.00", 30)
+        // Placed three days ago, delivered 20 minutes ago: today's earning, not that day's.
+        order(arrived = true, fee = "8.00", ago = Duration.ofDays(3).plusMinutes(20), deliveredAfter = Duration.ofDays(3))
+        // Paid but not delivered yet, and canceled: no earnings.
+        order(qty = 5)
+        order(canceled = true)
+
+        val days = call(HttpMethod.GET, "/api/shop/stats/earning-days?range=LAST_7_DAYS&currency=RMB").data()
+        assertEquals(7, days.size())
+        assertEquals(118.0, days[0]["salePrice"].asDouble())
+        assertEquals(8.0, days[0]["deliveryFee"].asDouble())
+        assertEquals(1, days[0]["completedOrders"].asInt())
+        assertEquals(1, (0 until days.size()).count { days[it]["salePrice"].asDouble() > 0 })
+        call(HttpMethod.GET, "/api/shop/stats/earnings?range=LAST_7_DAYS&currency=RMB").andExpect {
+            jsonPath("$.data.current.salePrice") { value(118.0) }
+            jsonPath("$.data.current.deliveryFee") { value(8.0) }
+            jsonPath("$.data.current.completed") { value(1) }
+            // Orders placed in the period: all three, the canceled one too.
+            jsonPath("$.data.current.orders") { value(3) }
+            jsonPath("$.data.current.cancelled") { value(1) }
+        }
     }
 
     @Test
