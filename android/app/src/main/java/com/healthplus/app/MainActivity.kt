@@ -359,6 +359,8 @@ class MainActivity : AppCompatActivity(), AppNav {
     override fun openSaleHelp(topic: com.healthplus.app.ui.ad.HelpTopic): Unit = push(Routes.saleHelp(topic))
 
     override fun openAddReduction(): Unit = push(Routes.ADD_REDUCTION)
+    override fun openApprovedNotices(selected: Long): Unit = push("approved_notices/$selected")
+    override fun openApprovedImageAds(selected: Long): Unit = push("approved_image_ads/$selected")
 
     override fun openBundleEdit(id: Long): Unit = push(Routes.bundleEdit(id))
 

@@ -76,6 +76,10 @@ interface AppNav {
     fun openSaleHelp(topic: com.healthplus.app.ui.ad.HelpTopic)
     /** Normal reduce service → +: Add price reduction (above the list; Back returns to it). */
     fun openAddReduction()
+    /** News service request → Notice: approved Publication censorship notices; [selected] the one chosen now (0 = none). */
+    fun openApprovedNotices(selected: Long)
+    /** Image ad request → Image ad: approved Publication censorship image ads; [selected] the one chosen now (0 = none). */
+    fun openApprovedImageAds(selected: Long)
     /** Bundle → tap a bundle: its edit page. */
     fun openBundleEdit(id: Long)
     /** Bundle edit → Select products, starting with [productIds] ticked. */

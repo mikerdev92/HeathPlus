@@ -48,7 +48,7 @@ class NoticeNewsRepository @Inject constructor(private val api: ShopFeatureApi, 
                 api.ads(kind.name, p, PAGE_SIZE).mapData { it.page }
             }
             val notices = cached.get("ads.notices.${kind.name}", ListSerializer(ShopNoticeDto.serializer())) { api.adNotices(kind.name) }
-            ads.zip(notices).map { (a, n) -> Snapshot(a.map { it.toDomain() }, n.map { ShopNotice(it.id, it.title, it.content) }) }
+            ads.zip(notices).map { (a, n) -> Snapshot(a.map { it.toDomain() }, n.map { ShopNotice(it.id, it.title, it.content, it.imageKey, it.position, IsoTime.localMinute(it.requestedAt), it.description, it.withContact, it.withImages, it.additionalInfo, it.contactInfo) }) }
         }
     }
 
@@ -85,8 +85,8 @@ class NoticeNewsRepository @Inject constructor(private val api: ShopFeatureApi, 
     /** Pays the ad's waiting bill from the shop wallet (NOTHING_TO_PAY, INSUFFICIENT_BALANCE). */
     suspend fun payFromWallet(kind: AdKind, id: Long): ApiResult<*> = sync(kind).write { api.payAdFromWallet(id) }
 
-    /** The shop's notices (or images) that can be requested. */
-    fun shopNotices(kind: AdKind): List<ShopNotice> = snapshot(kind).notices
+    /** The shop's notices (or images) that can be requested, newest first (approved in Publication censorship). */
+    fun shopNotices(kind: AdKind): List<ShopNotice> = snapshot(kind).notices.sortedByDescending { it.id }
 
     /** Publication censorship news request: waits for the admin's approval (no payment). */
     suspend fun requestNews(kind: AdKind, title: String, content: String, description: String, withContact: Boolean, withImages: Boolean): ApiResult<*> =
@@ -96,15 +96,20 @@ class NoticeNewsRepository @Inject constructor(private val api: ShopFeatureApi, 
     suspend fun requestImage(kind: AdKind, positionName: String, additional: String, contact: String, description: String, imageKey: String): ApiResult<*> =
         sync(kind).write { api.censorImage(CensorImageBody(positionName, additional.trim(), contact.trim(), description.trim(), imageKey)) }
 
-    /** News / image service request: charged once (the classification's price, or points) and waits for confirmation. */
+    /**
+     * News / image service request: charged once (the classification's price, or points) and waits for confirmation.
+     * An image ad shows the picture of the approved image ad chosen ([noticeId]).
+     */
     suspend fun request(kind: AdKind, noticeId: Long, from: String, to: String, classification: AdClassification,
-                        position: String? = null, byPoints: Boolean = false, imageKey: String? = null): ApiResult<*> =
-        sync(kind).write { api.requestAd(AdRequestBody(kind.name, noticeId, from, to, classification.name, position, byPoints, imageKey)) }
+                        position: String? = null, byPoints: Boolean = false): ApiResult<*> =
+        sync(kind).write { api.requestAd(AdRequestBody(kind.name, noticeId, from, to, classification.name, position, byPoints)) }
 
     companion object {
         /** Admin account the approved image is sent to. */
         const val ADMIN_USERNAME = "healthplus_admin"
         /** Where an image ad can be shown. */
+        /** Where the shop's picture [key] is served. */
+        fun mediaPath(key: String) = "/api/shop/media/$key"
         val IMAGE_POSITIONS = listOf("Home banner", "Category banner", "Search banner", "Pop-up")
         private val DAY_FMT = SimpleDateFormat("yyyy-MM-dd", Locale.US)
         fun today(): String = DAY_FMT.format(Date())

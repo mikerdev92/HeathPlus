@@ -34,7 +34,18 @@ class ShopNotice(
     var title: String,
     var content: String,
     @Id @GeneratedValue(strategy = GenerationType.IDENTITY) val id: Long? = null,
-)
+) {
+    /** A News service request can use the notice only once the admin approved it; editing asks again. */
+    @Enumerated(EnumType.STRING) var review: MessageReview = MessageReview.PENDING
+    @Column(name = "reject_reason") var rejectReason: String? = null
+    @Column(name = "created_at") var createdAt: Instant = Instant.now()
+    @Column(name = "decided_at") var decidedAt: Instant? = null
+    @Column(name = "created_by") var createdBy: Long? = null
+    @Column(name = "creator_name") var creatorName: String? = null
+    @Column(name = "creator_phone") var creatorPhone: String? = null
+    /** Image ads ([image] rows): the shop's approved picture shown, by its media key. */
+    @Column(name = "image_key") var imageKey: String? = null
+}
 
 @Entity
 @Table(name = "score_entries")

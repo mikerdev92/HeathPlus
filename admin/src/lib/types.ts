@@ -584,6 +584,8 @@ export type Ad = {
   additionalInfo: string | null;
   contactInfo: string | null;
   imageUrl?: string | null;
+  /** Image ads: every picture, in slideshow order. */
+  imageUrls?: string[];
 };
 
 export type MediaReviewStatus = "DRAFT" | "PENDING" | "APPROVED" | "REJECTED";

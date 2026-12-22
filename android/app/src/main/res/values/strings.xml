@@ -805,7 +805,7 @@
     <string name="img_removed">Image ad removed.</string>
     <string name="img_detail">Image ad</string>
     <string name="img_request_title">Image ad service request</string>
-    <string name="img_notice">Image</string>
+    <string name="img_notice">Image ad</string>
     <string name="img_add">Add image ad</string>
     <string name="cls_search_hint">Search classification</string>
     <string name="cls_theme_search_hint">Search holiday, farmers, baby…</string>
@@ -953,7 +953,7 @@
     <string name="img_bill_days">Display days</string>
     <string name="img_bill_requested">Paid at</string>
     <string name="img_bill_total">Total paid</string>
-    <string name="img_err_notice">Select an image.</string>
+    <string name="img_err_notice">Select an approved image ad.</string>
     <string name="news_request_title">News service request</string>
     <string name="news_notice">Notice</string>
     <string name="news_classification">Ad classification</string>
@@ -2969,4 +2969,17 @@
     <string name="pw_mismatch">The new passwords do not match</string>
     <string name="pw_wrong">The current password is wrong</string>
     <string name="pw_changed">Password changed</string>
+    <string name="img_position_auto">Set by the image ad you choose</string>
+    <string name="an_title">Approved notices</string>
+    <string name="an_intro">Notices the admin approved in Publication censorship → Notice news. Tap one to read it, then Select to use it in this request.</string>
+    <string name="an_empty">No approved notices yet. Submit a notice for approval in Publication censorship → Notice news; it shows here once the admin approves it.</string>
+    <string name="an_go_censor">Request notice approval</string>
+    <string name="an_select">Select</string>
+    <string name="an_selected">Selected</string>
+    <string name="an_requested">Submitted</string>
+    <string name="an_content">Content</string>
+    <string name="ai_title">Approved image ads</string>
+    <string name="ai_intro">Image ads the admin approved in Publication censorship → Image ads. Tap one to see it, then Select to use it in this request.</string>
+    <string name="ai_empty">No approved image ads yet. Submit an image ad for approval in Publication censorship → Image ads; it shows here once the admin approves it.</string>
+    <string name="ai_go_censor">Request image ad approval</string>
 </resources>

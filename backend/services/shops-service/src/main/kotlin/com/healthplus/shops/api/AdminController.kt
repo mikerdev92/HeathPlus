@@ -61,6 +61,7 @@ class AdminController(
     private val changeRequests: com.healthplus.shops.change.ChangeRequestService,
     private val userShops: com.healthplus.shops.people.UserShops,
 ) {
+
     @GetMapping("/locations")
     @Operation(summary = "China province → city → district catalog for address pickers and dashboard filters")
     fun locations(caller: Caller): ApiResponse<com.healthplus.shops.geo.LocationCatalog> {

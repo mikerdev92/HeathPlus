@@ -90,7 +90,17 @@ class Products(private val client: ProductsClient) {
 
 // ---- shops-service ----
 
-data class ShopNoticeView(val id: Long, val title: String, val content: String)
+/**
+ * What an ad can be made from: an approved Publication censorship notice (with [requestedAt] and [description]), or
+ * an approved Publication censorship image ad with its picture ([imageKey], the shop's media key) and [position].
+ */
+data class ShopNoticeView(
+    val id: Long, val title: String, val content: String, val imageKey: String? = null, val position: String? = null,
+    val requestedAt: java.time.Instant? = null, val description: String? = null,
+    val withContact: Boolean = false, val withImages: Boolean = false,
+    /** Image ads (a Publication censorship image ad): its additional and contact info, and the picture's path. */
+    val additionalInfo: String? = null, val contactInfo: String? = null, val imageUrl: String? = null,
+)
 
 data class AuditRecord(
     val actorId: Long?, val actorRoles: String, val action: String, val entityType: String, val entityId: String?,
@@ -99,23 +109,8 @@ data class AuditRecord(
 
 @FeignClient(name = "shops-service", url = "\${healthplus.services.shops-service}", primary = false)
 interface ShopClient {
-    /** The shop's notices of one kind (its site content): an ad shows one of them. */
-    @GetMapping("/internal/shops/{id}/notices")
-    fun notices(@PathVariable id: Long, @RequestParam image: Boolean): List<ShopNoticeView>
-
     @PostMapping("/internal/audit")
     fun audit(@RequestBody entry: AuditRecord)
-}
-
-@Component
-class ShopNotices(private val client: ShopClient) {
-    fun of(shopId: Long, image: Boolean): List<ShopNoticeView> = try {
-        client.notices(shopId, image)
-    } catch (e: ApiException) {
-        throw e
-    } catch (e: Exception) {
-        throw ApiException(503, "SHOP_SERVICE_UNAVAILABLE", "The shop's notices cannot be read right now; try again")
-    }
 }
 
 // ---- media-service ----

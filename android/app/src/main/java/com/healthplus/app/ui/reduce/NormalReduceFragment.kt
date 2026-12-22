@@ -230,26 +230,27 @@ class NormalReduceFragment : MainPageFragment() {
     }
 
     /**
-     * One reduced product: check box at the item's top left (beside, not on, the picture), the picture, then the name, number, reduction price and price
-     * (with More / Less at the right); More shows the period and inventory.
+     * One reduced product: the picture with a bare check box on its top-left corner, then the name, number, reduction
+     * price and price (with More / Less at the right); More shows the period and inventory.
      */
     private fun reductionRow(r: PriceReduction, checked: Boolean, open: Boolean): View {
         val ctx = requireContext()
         return ctx.horizontal {
             gravity = Gravity.TOP
             padDp(0, 12)
-            // The check box at the top-left of the item, outside the picture; tapping it or the picture ticks it.
-            addView(AppCompatCheckBox(ctx).apply {
-                isChecked = checked
-                contentDescription = r.product.name
-                minWidth = 0
-                minHeight = 0
-                setPadding(0, 0, 0, 0)
-                setOnClickListener { vm.toggle(r.id) }
-            }, lp(WRAP, WRAP).apply { rightMargin = dp(8) })
+            // The picture; the check box sits on its top-left corner with no background. Tapping either ticks it.
             addView(ctx.frame {
                 onClick { vm.toggle(r.id) }
                 addView(ctx.productImage(r.product, 76), flp(dp(76), dp(76)))
+                addView(AppCompatCheckBox(ctx).apply {
+                    isChecked = checked
+                    contentDescription = r.product.name
+                    background = null
+                    minWidth = 0
+                    minHeight = 0
+                    setPadding(0, 0, 0, 0)
+                    setOnClickListener { vm.toggle(r.id) }
+                }, flp(WRAP, WRAP, Gravity.TOP or Gravity.START) { leftMargin = dp(2); topMargin = dp(2) })
             }, lp(dp(76), dp(76)))
             addView(ctx.vertical {
                 addView(ctx.text(r.product.name, 15, UiColors.Title, bold = true, maxLines = 2))

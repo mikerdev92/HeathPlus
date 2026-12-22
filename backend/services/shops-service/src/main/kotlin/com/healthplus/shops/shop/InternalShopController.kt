@@ -56,8 +56,6 @@ data class PendingChangeView(
     val payload: String? = null, val createdAt: java.time.Instant? = null,
 )
 
-data class ShopNoticeInfo(val id: Long, val title: String, val content: String)
-
 /** Internal API about shops, for the other shop-side services (not routed by the gateway). */
 @RestController
 @RequestMapping("/internal")
@@ -72,7 +70,6 @@ class InternalShopController(
     private val delivery: com.healthplus.shops.domain.DeliverySettingsRepository,
     private val regions: com.healthplus.shops.domain.DeliveryRegionRepository,
     private val jdbc: org.springframework.jdbc.core.JdbcTemplate,
-    private val notices: com.healthplus.shops.domain.ShopNoticeRepository,
 ) {
     /** The shops that sell now (the store lists their products only). */
     @GetMapping("/shops/open-ids")
@@ -145,11 +142,6 @@ class InternalShopController(
     @GetMapping("/changes/pending")
     fun pending(@RequestParam shopId: Long, @RequestParam entityType: String, @RequestParam ids: List<Long>): List<PendingChangeView> =
         changes.pendingRows(shopId, entityType, ids).map { it.view() }
-
-    /** For promotion-service: the shop's notices of one kind (Notice news and image ads show one of them). */
-    @GetMapping("/shops/{id}/notices")
-    fun notices(@PathVariable id: Long, @RequestParam image: Boolean): List<ShopNoticeInfo> =
-        notices.findByShopIdAndImageOrderById(id, image).map { ShopNoticeInfo(it.id!!, it.title, it.content) }
 
     /** products-service keeps this read copy of products (and their history rows) current. */
     @PostMapping("/products/sync")

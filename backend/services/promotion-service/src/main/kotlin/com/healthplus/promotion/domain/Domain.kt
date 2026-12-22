@@ -260,6 +260,8 @@ interface LowestRequestRepository : JpaRepository<LowestRequest, Long>, JpaSpeci
 
 interface AdRepository : JpaRepository<Ad, Long>, JpaSpecificationExecutor<Ad> {
     fun findByIdAndShopId(id: Long, shopId: Long): Ad?
+    /** A shop's ads of one kind and status, newest first (Notice news: its approved censorship notices). */
+    fun findByShopIdAndKindAndStatusOrderByIdDesc(shopId: Long, kind: AdKind, status: AdStatus): List<Ad>
 }
 
 interface ClassThemeRepository : JpaRepository<ClassTheme, Long>

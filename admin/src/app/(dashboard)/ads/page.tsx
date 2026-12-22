@@ -174,9 +174,16 @@ export default function AdsPage() {
               {a.description && <Descriptions.Item label={t("photo.note")}>{a.description}</Descriptions.Item>}
               {a.contactInfo && <Descriptions.Item label={t("ads.contact")}>{a.contactInfo}</Descriptions.Item>}
               {a.additionalInfo && <Descriptions.Item label={t("ads.extra")}>{a.additionalInfo}</Descriptions.Item>}
-              {a.imageUrl && (
+              {(a.imageUrls?.length ? a.imageUrls : a.imageUrl ? [a.imageUrl] : []).length > 0 && (
                 <Descriptions.Item label={t("ads.image")}>
-                  <Image src={publicUrl(a.imageUrl)} alt={a.title} width={160} />
+                  {/* Every picture of the slideshow, in show order; click one to see it large and step through them. */}
+                  <Image.PreviewGroup>
+                    <Space wrap>
+                      {(a.imageUrls?.length ? a.imageUrls : [a.imageUrl as string]).map((u, i) => (
+                        <Image key={`${u}-${i}`} src={publicUrl(u)} alt={`${a.title} (${i + 1})`} width={120} />
+                      ))}
+                    </Space>
+                  </Image.PreviewGroup>
                 </Descriptions.Item>
               )}
             </Descriptions>

@@ -201,18 +201,17 @@ class FeatureSeed(private val rng: Random, private val now: Instant) {
         )
     }
 
-    // ---------- Notices, notice news, image ads and censorship ----------
+    // ---------- Notice news, image ads and censorship ----------
 
     private fun ads(shopId: Long, busy: Boolean) {
-        val notices = batch("shop_notices", "INSERT INTO shop_notices (id, shop_id, image, title, content) VALUES (?, ?, ?, ?, ?)")
         val ads = batch(
             "ads",
             "INSERT INTO ads (id, shop_id, kind, title, content, status, requested_at, display_from, display_to, today_visitors, total_visitors, visitors_day, " +
                 "paid, classification, by_points, reject_reason, description, with_contact, with_images, additional_info, contact_info, version) " +
                 "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0)",
         )
-        NOTICES.forEach { (title, content) -> notices.add(next("shop_notices"), shopId, false, title, content) }
-        IMAGE_POSITIONS.forEach { p -> notices.add(next("shop_notices"), shopId, true, "$p picture", "Picture prepared for the $p.") }
+        // Times in UTC like the services (the column default would be the database's local time).
+        val now = Instant.now()
 
         fun paidAd(kind: String) {
             val title = if (kind == "NEWS") rng.pick(NOTICES).first else rng.pick(IMAGE_POSITIONS)

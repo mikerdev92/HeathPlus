@@ -2,7 +2,6 @@ package com.healthplus.promotion
 
 import com.fasterxml.jackson.databind.JsonNode
 import com.fasterxml.jackson.databind.ObjectMapper
-import com.healthplus.promotion.clients.ShopNoticeView
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
@@ -43,7 +42,7 @@ class PromotionTests {
     fun clean() {
         listOf("outbox_events", "lowest_requests", "ads", "classification_products", "shop_classifications", "bundle_items", "bundles", "preferentials", "price_reductions")
             .forEach { jdbc.execute("DELETE FROM $it") }
-        products.items.clear(); finance.bills.clear(); finance.sources.clear(); finance.balances.clear(); shops.notices.clear(); shops.audits.clear()
+        products.items.clear(); finance.bills.clear(); finance.sources.clear(); finance.balances.clear(); shops.audits.clear()
     }
 
     /** A call as the gateway forwards it: the acting shop resolved (null permissions = the owner). */
@@ -81,8 +80,17 @@ class PromotionTests {
 
     @Test
     fun `ads - paid requests wait for the payment, censorship requests for review`() {
-        shops.notices[shop] = mutableListOf(false to ShopNoticeView(5, "Holiday hours", "Open 9 to 21"), true to ShopNoticeView(6, "Banner", "Sale"))
-        val notice = call(HttpMethod.GET, "/api/shop/ads/notices?kind=NEWS").andExpect { jsonPath("$.data.length()") { value(1) } }.data()[0]["id"].asLong()
+        // Notice news is made from a Publication censorship notice once the admin approved it.
+        val pending = call(HttpMethod.POST, "/api/shop/ads/censor-news", mapOf("title" to "Holiday hours", "content" to "Open 9 to 21", "description" to "For the holidays"))
+            .data()["id"].asLong()
+        call(HttpMethod.GET, "/api/shop/ads/notices?kind=NEWS").andExpect { jsonPath("$.data.length()") { value(0) } }
+        call(HttpMethod.POST, "/api/shop/ads/requests", mapOf("kind" to "NEWS", "noticeId" to pending, "from" to today.toString(), "to" to today.toString(), "classification" to "CHOICE_1_30"))
+            .andExpect { status { isNotFound() } }
+        admin(HttpMethod.PUT, "/api/admin/ads/$pending/status", mapOf("status" to "APPROVED")).andExpect { status { isOk() } }
+        val notice = call(HttpMethod.GET, "/api/shop/ads/notices?kind=NEWS").andExpect {
+            jsonPath("$.data.length()") { value(1) }; jsonPath("$.data[0].title") { value("Holiday hours") }; jsonPath("$.data[0].description") { value("For the holidays") }
+        }.data()[0]["id"].asLong()
+        call(HttpMethod.GET, "/api/shop/ads/notices?kind=NEWS", acting = otherShop).andExpect { jsonPath("$.data.length()") { value(0) } }
         call(HttpMethod.POST, "/api/shop/ads/requests", mapOf("kind" to "NEWS", "noticeId" to notice, "from" to today.minusDays(1).toString(), "to" to today.toString(), "classification" to "CHOICE_1_30"))
             .andExpect { status { isBadRequest() }; jsonPath("$.error.code") { value("PAST_START") } }
         call(HttpMethod.POST, "/api/shop/ads/requests", mapOf("kind" to "NEWS", "noticeId" to 6, "from" to today.toString(), "to" to today.toString(), "classification" to "CHOICE_1_30"))
@@ -107,13 +115,27 @@ class PromotionTests {
         call(HttpMethod.GET, "/api/shop/ads?kind=NEWS&status=DISPLAYING").andExpect { jsonPath("$.data.page.total") { value(1) }; jsonPath("$.data.counts.DISPLAYING") { value(1) } }
         call(HttpMethod.DELETE, "/api/shop/ads/$ad").andExpect { status { isConflict() } }
 
-        // Image ads: an approved picture of the shop, and media-service learns which pictures ads show.
-        call(HttpMethod.POST, "/api/shop/ads/requests", mapOf("kind" to "IMAGE", "noticeId" to 6, "from" to today.toString(), "to" to today.toString(), "classification" to "CHOICE_2_15", "position" to "Home banner", "imageKey" to "draft.png"))
-            .andExpect { status { isConflict() }; jsonPath("$.error.code") { value("IMAGE_NOT_APPROVED") } }
-        call(HttpMethod.POST, "/api/shop/ads/requests", mapOf("kind" to "IMAGE", "noticeId" to 6, "from" to today.toString(), "to" to today.toString(), "classification" to "CHOICE_2_15", "position" to "Home banner", "imageKey" to "ok.png"))
-            .andExpect { jsonPath("$.data.imageUrl") { value("/api/shop/media/ok.png") } }
-        call(HttpMethod.POST, "/internal/media/usage", mapOf("shopId" to shop), acting = null).andExpect { jsonPath("$.data['ok.png']") { value(1) } }
-        call(HttpMethod.POST, "/internal/media/usage", mapOf("keys" to listOf("ok.png", "x.png")), acting = null).andExpect { jsonPath("$.data['ok.png']") { value(1) }; jsonPath("$.data['x.png']") { doesNotExist() } }
+        // Image ads are made from a Publication censorship image ad once the admin approved it (an approved picture of the shop).
+        val censorImage = { key: String -> call(HttpMethod.POST, "/api/shop/ads/censor-images",
+            mapOf("positionName" to "Top", "additional" to "20% off", "contact" to "Front desk", "description" to "Winter sale", "imageKey" to key)) }
+        censorImage("draft.png").andExpect { status { isConflict() }; jsonPath("$.error.code") { value("IMAGE_NOT_APPROVED") } }
+        val img = censorImage("ok.png").andExpect { jsonPath("$.data.status") { value("SUBMITTED") } }.data()["id"].asLong()
+        call(HttpMethod.GET, "/api/shop/ads/notices?kind=IMAGE").andExpect { jsonPath("$.data.length()") { value(0) } }
+        call(HttpMethod.POST, "/api/shop/ads/requests", mapOf("kind" to "IMAGE", "noticeId" to img, "from" to today.toString(), "to" to today.toString(), "classification" to "CHOICE_2_15"))
+            .andExpect { status { isNotFound() } }
+        admin(HttpMethod.PUT, "/api/admin/ads/$img/status", mapOf("status" to "APPROVED")).andExpect { status { isOk() } }
+        call(HttpMethod.GET, "/api/shop/ads/notices?kind=IMAGE").andExpect {
+            jsonPath("$.data.length()") { value(1) }; jsonPath("$.data[0].position") { value("Top") }; jsonPath("$.data[0].imageKey") { value("ok.png") }
+            jsonPath("$.data[0].contactInfo") { value("Front desk") }; jsonPath("$.data[0].imageUrl") { value("/api/shop/media/ok.png") }
+        }
+        call(HttpMethod.GET, "/api/shop/ads/notices?kind=IMAGE", acting = otherShop).andExpect { jsonPath("$.data.length()") { value(0) } }
+        // Its picture and position win over anything the request sends.
+        call(HttpMethod.POST, "/api/shop/ads/requests", mapOf("kind" to "IMAGE", "noticeId" to img, "from" to today.toString(), "to" to today.toString(),
+            "classification" to "CHOICE_2_15", "position" to "Home banner", "imageKey" to "draft.png"))
+            .andExpect { jsonPath("$.data.imageUrl") { value("/api/shop/media/ok.png") }; jsonPath("$.data.title") { value("Top: Winter sale") } }
+        // media-service learns which pictures ads show (the censorship image ad and the image ad).
+        call(HttpMethod.POST, "/internal/media/usage", mapOf("shopId" to shop), acting = null).andExpect { jsonPath("$.data['ok.png']") { value(2) } }
+        call(HttpMethod.POST, "/internal/media/usage", mapOf("keys" to listOf("ok.png", "x.png")), acting = null).andExpect { jsonPath("$.data['ok.png']") { value(2) }; jsonPath("$.data['x.png']") { doesNotExist() } }
         call(HttpMethod.POST, "/internal/media/usage", mapOf("shopId" to otherShop, "keys" to listOf("ok.png")), acting = null).andExpect { jsonPath("$.data['ok.png']") { doesNotExist() } }
         call(HttpMethod.POST, "/internal/media/usage", emptyMap<String, Any>(), acting = null).andExpect { status { isBadRequest() } }
 
@@ -127,8 +149,10 @@ class PromotionTests {
         call(HttpMethod.DELETE, "/api/shop/ads/999999", user = 3001, perms = "AD_WALLET").andExpect { status { isForbidden() } }
         call(HttpMethod.POST, "/api/shop/ads/999999/actions/pay-wallet", user = 3001, perms = "AD_WALLET").andExpect { status { isNotFound() } }
 
-        // The audit entries reach shops-service (History, notifications) through the outbox.
-        assertEquals(listOf("AD_REQUEST", "AD_REQUEST", "AD_REQUEST", "AD_REQUEST", "AD_REJECTED", "AD_REMOVE"), audits())
+        // The audit entries reach shops-service (History, notifications) through the outbox: the censorship notice
+        // (requested, approved), the two news ads, the censorship image ad (requested, approved), the image ad, then
+        // the rejected and removed censorship notice.
+        assertEquals(listOf("AD_REQUEST", "AD_APPROVED", "AD_REQUEST", "AD_REQUEST", "AD_REQUEST", "AD_APPROVED", "AD_REQUEST", "AD_REQUEST", "AD_REJECTED", "AD_REMOVE"), audits())
     }
 
     @Test

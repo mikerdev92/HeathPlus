@@ -1,5 +1,7 @@
 package com.healthplus.app.ui.kit
 
+import android.content.Context
+
 import android.graphics.drawable.Drawable
 import android.widget.ImageView
 import com.bumptech.glide.Glide
@@ -49,12 +51,14 @@ fun sizedMediaUrl(resolved: String, size: PhotoSize): String {
  * Progressive load: the small thumbnail is shown at once (stretched to the view), then the
  * medium/large file crossfades in. Lists pass [PhotoSize.SMALL] so only the thumbnail is fetched.
  * A failed high-res request leaves the thumbnail in place.
+ * [onShown] runs once, when the first picture (thumbnail or full) is on the view, e.g. to stop a shimmer.
  */
 fun ImageView.loadPhoto(
     url: String?,
     size: PhotoSize = PhotoSize.SMALL,
     radiusDp: Int = 0,
     scale: PhotoScale = PhotoScale.FIT,
+    onShown: (() -> Unit)? = null,
 ) {
     val full = mediaUrl(url, size)
     if (full == null) {
@@ -70,18 +74,46 @@ fun ImageView.loadPhoto(
     val options = photoOptions(dp(radiusDp), scale)
     val glide = Glide.with(this)
     val thumbUrl = mediaUrl(url, PhotoSize.SMALL)
+    val shown = onShown?.let { ShownOnce(it) }
     if (size == PhotoSize.SMALL || thumbUrl == null || thumbUrl == full) {
-        glide.load(full).apply(options).transition(DrawableTransitionOptions.withCrossFade(120)).into(this)
+        glide.load(full).apply(options).transition(DrawableTransitionOptions.withCrossFade(120)).listener(shown).into(this)
         return
     }
-    val thumb = glide.load(thumbUrl).apply(options).diskCacheStrategy(DiskCacheStrategy.AUTOMATIC)
+    val thumb = glide.load(thumbUrl).apply(options).diskCacheStrategy(DiskCacheStrategy.AUTOMATIC).listener(shown)
     glide.load(full)
         .thumbnail(thumb)
         .apply(options)
         .diskCacheStrategy(DiskCacheStrategy.AUTOMATIC)
         .transition(DrawableTransitionOptions.withCrossFade(280))
-        .listener(KeepThumbnailOnError)
+        .listener(if (shown == null) KeepThumbnailOnError else KeepThumbnailAndTell(shown))
         .into(this)
+}
+
+/** Fetches [url] at [size] into Glide's cache ahead of time (e.g. a slideshow's next picture), so it shows at once. */
+fun Context.preloadPhoto(url: String?, size: PhotoSize) {
+    val full = mediaUrl(url, size) ?: return
+    Glide.with(this).load(full).diskCacheStrategy(DiskCacheStrategy.AUTOMATIC).preload()
+}
+
+/** Calls [block] the first time a picture is ready (or every load failed), on the main thread. */
+private class ShownOnce(private val block: () -> Unit) : RequestListener<Drawable> {
+    private var done = false
+    fun fire() { if (!done) { done = true; block() } }
+    override fun onLoadFailed(e: GlideException?, model: Any?, target: Target<Drawable>, isFirstResource: Boolean): Boolean {
+        fire(); return false
+    }
+    override fun onResourceReady(
+        resource: Drawable, model: Any, target: Target<Drawable>, dataSource: DataSource, isFirstResource: Boolean,
+    ): Boolean { fire(); return false }
+}
+
+private class KeepThumbnailAndTell(private val shown: ShownOnce) : RequestListener<Drawable> {
+    override fun onLoadFailed(e: GlideException?, model: Any?, target: Target<Drawable>, isFirstResource: Boolean): Boolean {
+        shown.fire(); return !isFirstResource
+    }
+    override fun onResourceReady(
+        resource: Drawable, model: Any, target: Target<Drawable>, dataSource: DataSource, isFirstResource: Boolean,
+    ): Boolean { shown.fire(); return false }
 }
 
 private fun photoOptions(radiusPx: Int, scale: PhotoScale): RequestOptions {

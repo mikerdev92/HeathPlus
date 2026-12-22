@@ -333,15 +333,18 @@ class InternalPromotionController(private val events: ApplicationEventPublisher,
         val keys = req.keys?.distinct()
         if (keys != null && keys.isEmpty()) return emptyMap()
         if (keys == null && req.shopId == null) throw ApiException.badRequest("VALIDATION_FAILED", "shopId or keys")
+        // An image ad shows every picture of its slideshow (image_urls, one per line; older rows only image_url).
+        val sql = StringBuilder("SELECT image_url, image_urls FROM ads WHERE image_url LIKE '$path%'")
+        val args = mutableListOf<Any>()
+        req.shopId?.let { sql.append(" AND shop_id = ?"); args.add(it) }
+        val wanted = keys?.toSet()
         val out = mutableMapOf<String, Int>()
-        for (chunk in keys?.chunked(500) ?: listOf(null)) {
-            val sql = StringBuilder("SELECT image_url, COUNT(*) FROM ads WHERE image_url LIKE '$path%'")
-            val args = mutableListOf<Any>()
-            req.shopId?.let { sql.append(" AND shop_id = ?"); args.add(it) }
-            chunk?.let { c -> sql.append(" AND image_url IN (${c.joinToString(",") { "?" }})"); args.addAll(c.map { path + it }) }
-            sql.append(" GROUP BY image_url")
-            jdbc.query(sql.toString(), { rs, _ -> val k = rs.getString(1).removePrefix(path); out[k] = (out[k] ?: 0) + rs.getInt(2) }, *args.toTypedArray())
-        }
+        jdbc.query(sql.toString(), { rs, _ ->
+            val urls = rs.getString(2)?.split('\n')?.map { it.trim() }?.filter { it.isNotEmpty() } ?: listOfNotNull(rs.getString(1))
+            urls.distinct().filter { it.startsWith(path) }.map { it.removePrefix(path) }
+                .filter { wanted == null || it in wanted }
+                .forEach { k -> out[k] = (out[k] ?: 0) + 1 }
+        }, *args.toTypedArray())
         return out
     }
 }

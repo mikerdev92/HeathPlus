@@ -16,6 +16,7 @@ import androidx.annotation.StringRes
 import androidx.appcompat.widget.AppCompatCheckBox
 import androidx.core.view.ViewCompat
 import androidx.fragment.app.viewModels
+import androidx.navigation.fragment.findNavController
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -28,6 +29,7 @@ import com.healthplus.app.ui.kit.syncStatusView
 import com.healthplus.app.data.ad.NoticeNewsRepository
 import com.healthplus.app.data.files.FileRepository
 import com.healthplus.app.data.remote.shop.ShopFileDto
+import com.healthplus.app.ui.kit.PhotoScale
 import com.healthplus.app.ui.kit.PhotoSize
 import com.healthplus.app.ui.kit.productPhoto
 import com.healthplus.app.domain.NoticeNews
@@ -67,6 +69,7 @@ import com.healthplus.app.ui.kit.selectable
 import com.healthplus.app.ui.kit.selectableBorderless
 import com.healthplus.app.ui.kit.text
 import com.healthplus.app.ui.kit.vScroll
+import com.healthplus.app.ui.kit.hScroll
 import com.healthplus.app.ui.kit.vertical
 import com.healthplus.app.ui.main.AdMenuItem
 import com.healthplus.app.ui.main.CensorMenuItem
@@ -74,6 +77,7 @@ import com.healthplus.app.ui.main.DrawerItem
 import com.healthplus.app.ui.main.MainPageFragment
 import com.healthplus.app.ui.main.PageFrame
 import com.healthplus.app.ui.main.whiteSearchHeader
+import com.healthplus.app.ui.navigation.nav
 import dagger.hilt.android.AndroidEntryPoint
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.SharingStarted
@@ -93,6 +97,7 @@ import com.healthplus.app.ui.kit.tone
  */
 @AndroidEntryPoint
 class NoticeNewsFragment : MainPageFragment() {
+
     private val vm: NoticeNewsViewModel by viewModels()
     private val kind: AdKind get() = AdKind.valueOf(requireArguments().getString(ARG_KIND) ?: AdKind.NEWS.name)
     private val texts: AdTexts get() = AdTexts.of(kind)
@@ -122,6 +127,13 @@ class NoticeNewsFragment : MainPageFragment() {
         collect(combine(vm.sort, vm.status) { s, f -> s to f }) { renderBar() }
         collect(combine(vm.page, vm.expanded) { p, e -> p to e }) { (p, e) -> renderList(p, e) }
         vm.detail.takeIf { it != 0L }?.let(vm::item)?.let(::openItem)
+        // Back from Approved notices / image ads: the one selected there (an image ad also sets the position).
+        findNavController().currentBackStackEntry?.savedStateHandle?.let { result ->
+            result.remove<Long>(ApprovedNoticesFragment.RESULT)?.let { id ->
+                vm.rNotice = id
+                if (kind.isImage) vm.shopNotices().firstOrNull { it.id == id }?.let { vm.rPosition = it.position ?: it.title }
+            }
+        }
         if (vm.requestOpen) openAnyRequest()
     }
 
@@ -213,16 +225,18 @@ class NoticeNewsFragment : MainPageFragment() {
                 addView(info(R.string.news_requested, n.requestedAt), lp(0, WRAP, 1f))
                 addView(badge(n.status), lp(WRAP, WRAP).apply { leftMargin = dp(8) })
             })
-            addView(info(R.string.news_display, "${n.displayFrom} ~ ${n.displayTo}"))
+            // Publication censorship requests are not shown or paid for: no display date or paid price.
+            if (!kind.censorship) addView(info(R.string.news_display, "${n.displayFrom} ~ ${n.displayTo}"))
             // Image ad cards have no visitors or title line.
             if (!kind.isImage) {
                 addView(info(R.string.news_visitors, getString(R.string.news_visitors_value, n.todayVisitors, n.totalVisitors)))
                 addView(ctx.text(n.title, 15, UiColors.Title, bold = true, maxLines = 2), lp().apply { topMargin = dp(6) })
             }
-            // Paid price, with More / Less at the right.
+            // Paid price (not for censorship requests), with More / Less at the right.
             addView(ctx.horizontal {
                 gravity = Gravity.CENTER_VERTICAL
-                addView(info(R.string.news_paid, money(n.paid), UiColors.Price), lp(0, WRAP, 1f))
+                if (kind.censorship) addView(View(ctx), lp(0, 0, 1f))
+                else addView(info(R.string.news_paid, money(n.paid), UiColors.Price), lp(0, WRAP, 1f))
                 addView(ctx.horizontal {
                     gravity = Gravity.CENTER_VERTICAL
                     background = selectableBorderless(ctx)
@@ -299,14 +313,15 @@ class NoticeNewsFragment : MainPageFragment() {
     private fun imagePosition(n: NoticeNews): String = n.title.substringBefore(":").trim()
 
     /**
-     * The ad image. Ads carry no picture file (a request sends its caption), so it is drawn: a tinted banner (colour by position)
-     * with a picture icon and the ad's caption.
+     * The ad image: the picture of the approved image ad it was requested with. Older ads carry no picture, so theirs is
+     * drawn: a tinted banner (colour by position) with a picture icon and the ad's caption.
      */
     private fun bannerImage(n: NoticeNews, large: Boolean = false): View {
         val ctx = requireContext()
-        if (!n.imageUrl.isNullOrBlank()) {
-            return ctx.productPhoto(n.imageUrl, 8, 0, if (large) PhotoSize.LARGE else PhotoSize.MEDIUM).apply {
-                minimumHeight = dp(if (large) 180 else 110)
+        n.imageUrl?.let { url ->
+            return ctx.productPhoto(url, radiusDp = 8, paddingDp = 0, size = if (large) PhotoSize.LARGE else PhotoSize.MEDIUM).apply {
+                background = ctx.roundedDp(UiColors.PageGrey, 8)
+                contentDescription = n.title
             }
         }
         val palette = listOf(0xFF1C6DD0, 0xFF1F9D6B, 0xFFF08C00, 0xFFD9433F, 0xFF7C4DFF).map { it.toInt() }
@@ -408,9 +423,9 @@ class NoticeNewsFragment : MainPageFragment() {
                 })
                 addView(ctx.text(n.title, 18, UiColors.Title, bold = true), lp().apply { topMargin = dp(8) })
                 addView(info(R.string.news_requested, n.requestedAt), lp().apply { topMargin = dp(10) })
-                addView(info(R.string.news_display, "${n.displayFrom} ~ ${n.displayTo}"))
+                if (!kind.censorship) addView(info(R.string.news_display, "${n.displayFrom} ~ ${n.displayTo}"))
                 addView(info(R.string.news_visitors, getString(R.string.news_visitors_value, n.todayVisitors, n.totalVisitors)))
-                addView(info(R.string.news_paid, money(n.paid), UiColors.Price))
+                if (!kind.censorship) addView(info(R.string.news_paid, money(n.paid), UiColors.Price))
                 n.classification?.let { addView(info(R.string.news_classification, classText(it))) }
                 n.description?.let { addView(info(R.string.cn_description, it)) }
                 if (n.withContact) addView(info(R.string.cn_contact_short, getString(R.string.cn_included)))
@@ -653,13 +668,26 @@ class NoticeNewsFragment : MainPageFragment() {
         val amountDetail = ctx.text("", 13, UiColors.Grey)
         val total = ctx.text("", 18, UiColors.Price, bold = true, maxLines = 1)
         val error = ctx.text("", 13, UiColors.Price) { visibility = View.GONE; padDp(0, 10, 0, 0) }
+        // Image ad: the chosen image ad's picture and text under its field.
+        val chosen = ctx.vertical { visibility = View.GONE }
         fun refresh() {
             val n = vm.rNotice.takeIf { it != 0L }?.let { id -> vm.shopNotices().firstOrNull { it.id == id } }
-            notice.text = n?.title ?: getString(R.string.lowest_select)
+            // An image ad's own name is its picture's (its title is the position, shown below).
+            notice.text = (if (image) n?.content else n?.title) ?: getString(R.string.lowest_select)
             notice.setTextColor(if (n == null) UiColors.Placeholder else UiColors.Title)
+            if (image) {
+                chosen.removeAllViews()
+                chosen.visibility = if (n?.imageUrl == null) View.GONE else View.VISIBLE
+                n?.imageUrl?.let { url ->
+                    chosen.addView(ctx.productPhoto(url, radiusDp = 10, paddingDp = 0, size = PhotoSize.MEDIUM).apply {
+                        background = ctx.roundedDp(UiColors.PageGrey, 10)
+                        contentDescription = n.title
+                    }, lp(MATCH, (resources.displayMetrics.widthPixels - ctx.dp(64)) * 9 / 16))
+                }
+            }
             from.text = vm.rFrom
             to.text = vm.rTo
-            position.text = vm.rPosition ?: getString(R.string.lowest_select)
+            position.text = vm.rPosition ?: getString(R.string.img_position_auto)
             position.setTextColor(if (vm.rPosition == null) UiColors.Placeholder else UiColors.Title)
             pointsBox.isChecked = vm.rPoints
             val k = vm.rKind
@@ -692,22 +720,20 @@ class NoticeNewsFragment : MainPageFragment() {
             addView(ctx.text(getString(texts.requestTitle), 18, UiColors.Title, bold = true) { gravity = Gravity.CENTER })
             addView(fieldLabel(texts.notice))
             addView(selectBox(notice, R.drawable.ic_tb_chevron_down) {
-                val list = vm.shopNotices()
-                choiceSheet(getString(texts.notice), list.map { it.title }, list.indexOfFirst { it.id == vm.rNotice }) {
-                    vm.rNotice = list[it].id; refresh()
-                }
+                // The Approved notices / image ads page; the request reopens with the one selected there.
+                if (image) nav.openApprovedImageAds(vm.rNotice) else nav.openApprovedNotices(vm.rNotice)
             })
+            if (image) addView(chosen, lp().apply { topMargin = dp(8) })
             if (image) {
-                // Ad position, then "Request by preferential points".
+                // Ad position: set by the image ad chosen (read only), then "Request by preferential points".
                 addView(fieldLabel(R.string.img_position))
-                addView(selectBox(position, R.drawable.ic_tb_chevron_down) {
-                    val list = NoticeNewsRepository.IMAGE_POSITIONS
-                    choiceSheet(getString(R.string.img_position), list, list.indexOf(vm.rPosition)) { vm.rPosition = list[it]; refresh() }
-                })
-                val picture = ctx.text(pictureName(vm.rImageKey), 15, if (vm.rImageKey == null) UiColors.Placeholder else UiColors.Title, maxLines = 1)
-                addView(fieldLabel(R.string.img_picture))
-                addView(selectBox(picture, R.drawable.ic_tb_photo) {
-                    pickApproved(vm.rImageKey) { vm.rImageKey = it; picture.text = pictureName(it); picture.setTextColor(UiColors.Title) }
+                addView(ctx.horizontal {
+                    gravity = Gravity.CENTER_VERTICAL
+                    minimumHeight = dp(44)
+                    padDp(10, 0)
+                    background = ctx.roundedDp(UiColors.PageGrey, 12, UiColors.Border)
+                    addView(position, lp(0, WRAP, 1f))
+                    addView(ctx.icon(R.drawable.ic_tb_lock, UiColors.Grey, 16), lp(dp(16), dp(16)).apply { leftMargin = dp(4) })
                 })
                 addView(ctx.horizontal {
                     gravity = Gravity.CENTER_VERTICAL
@@ -792,8 +818,11 @@ class NoticeNewsFragment : MainPageFragment() {
         })
     }
 
-    private fun showSortSheet() = choiceSheet(getString(R.string.order_sort_title),
-        NoticeNewsSort.entries.map { getString(it.label()) }, NoticeNewsSort.entries.indexOf(vm.sortValue)) { vm.setSort(NoticeNewsSort.entries[it]) }
+    /** Censorship requests have no display date or paid price, so they sort only by request date and visitors. */
+    private fun showSortSheet() {
+        val sorts = if (kind.censorship) NoticeNewsSort.entries - setOf(NoticeNewsSort.DISPLAY, NoticeNewsSort.PAID) else NoticeNewsSort.entries
+        choiceSheet(getString(R.string.order_sort_title), sorts.map { getString(it.label()) }, sorts.indexOf(vm.sortValue)) { vm.setSort(sorts[it]) }
+    }
 
     private fun showFilterSheet() {
         val options = listOf<NoticeNewsStatus?>(null) + NoticeNewsStatus.of(kind)
@@ -996,9 +1025,6 @@ class NoticeNewsViewModel @Inject constructor(
     var rPosition: String?
         get() = saved[KEY_R_POSITION]
         set(v) { saved[KEY_R_POSITION] = v }
-    var rImageKey: String?
-        get() = saved[KEY_R_IMAGE]
-        set(v) { saved[KEY_R_IMAGE] = v }
     var rPoints: Boolean
         get() = saved[KEY_R_POINTS] ?: false
         set(v) { saved[KEY_R_POINTS] = v }
@@ -1016,7 +1042,6 @@ class NoticeNewsViewModel @Inject constructor(
         rTo = NoticeNewsRepository.shift(rFrom, 6)
         rKind = null
         rPosition = null
-        rImageKey = null
         rPoints = false
         rDays = "7"
         cTitle = ""
@@ -1039,7 +1064,6 @@ class NoticeNewsViewModel @Inject constructor(
     fun requestProblem(): Int? = when {
         rNotice == 0L -> if (kind.isImage) R.string.img_err_notice else R.string.news_err_notice
         kind.isImage && rPosition == null -> R.string.img_err_position
-        kind.isImage && rImageKey.isNullOrBlank() -> R.string.img_err_picture
         rFrom < NoticeNewsRepository.today() -> R.string.pref_err_past
         kind.isImage && requestDays() == null -> R.string.img_days_hint
         !kind.isImage && rTo < rFrom -> R.string.pref_err_order
@@ -1137,8 +1161,7 @@ class NoticeNewsViewModel @Inject constructor(
         val position = if (kind.isImage) rPosition else null
         val points = kind.isImage && rPoints
         // Charged once by the server; on success the new one shows first.
-        val imageKey = if (kind.isImage) rImageKey else null
-        submit(done) { repo.request(kind, notice, from, to, classification, position, points, imageKey) }
+        submit(done) { repo.request(kind, notice, from, to, classification, position, points) }
     }
 
     /** The ad shown in the detail modal (0 = none); kept so the modal reopens after a rotation. */
@@ -1160,7 +1183,6 @@ class NoticeNewsViewModel @Inject constructor(
         const val KEY_R_TO = "r_to"
         const val KEY_R_KIND = "r_kind"
         const val KEY_R_POSITION = "r_position"
-        const val KEY_R_IMAGE = "r_image"
         const val KEY_R_POINTS = "r_points"
         const val KEY_R_DAYS = "r_days"
         const val KEY_C_TITLE = "c_title"
@@ -1176,3 +1198,4 @@ class NoticeNewsViewModel @Inject constructor(
         const val KEY_CI_DESC = "ci_desc"
     }
 }
+

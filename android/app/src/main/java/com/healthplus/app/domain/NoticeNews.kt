@@ -57,8 +57,16 @@ enum class CensorImagePosition(val width: Int, val height: Int) {
     TOP(1080, 360), FULL_SCREEN(1080, 1920), NEWS_LIST(690, 300), RECOMMENDED_PRODUCT(600, 600), COMPANY_INTRO(1080, 600),
 }
 
-/** One of the shop's own notices that can be promoted as notice news. */
-data class ShopNotice(val id: Long, val title: String, val content: String)
+/** One of the shop's own approved notices (or image ads, with their picture [imageKey] and [position]) that can be requested. */
+data class ShopNotice(
+    val id: Long, val title: String, val content: String, val imageKey: String? = null, val position: String? = null,
+    /** Notice news: when it was submitted for approval (local "yyyy-MM-dd HH:mm"), its description and options. */
+    val requestedAt: String = "", val description: String? = null, val withContact: Boolean = false, val withImages: Boolean = false,
+    /** Image ads: the censorship image ad's additional and contact info. */
+    val additionalInfo: String? = null, val contactInfo: String? = null,
+) {
+    val imageUrl: String? get() = imageKey?.let { "/api/shop/media/$it" }
+}
 
 /** Ad classification options of a News service request: the choice number and its price (once per request). */
 enum class AdClassification(val choice: Int, val price: Double) {

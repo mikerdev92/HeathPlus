@@ -787,7 +787,7 @@
     <string name="img_removed">图片广告已删除。</string>
     <string name="img_detail">图片广告</string>
     <string name="img_request_title">图片广告服务申请</string>
-    <string name="img_notice">图片</string>
+    <string name="img_notice">图片广告</string>
     <string name="img_add">添加图片广告</string>
     <string name="cls_search_hint">搜索分类</string>
     <string name="cls_theme_search_hint">搜索节日、农民、婴儿…</string>
@@ -931,7 +931,7 @@
     <string name="img_bill_days">展示天数</string>
     <string name="img_bill_requested">支付时间</string>
     <string name="img_bill_total">实付金额</string>
-    <string name="img_err_notice">请选择图片。</string>
+    <string name="img_err_notice">请选择一条已通过的图片广告。</string>
     <string name="news_request_title">新闻服务申请</string>
     <string name="news_notice">公告</string>
     <string name="news_classification">广告分类</string>
@@ -2922,4 +2922,17 @@
     <string name="pw_mismatch">两次输入的新密码不一致</string>
     <string name="pw_wrong">当前密码不正确</string>
     <string name="pw_changed">密码已修改</string>
+    <string name="img_position_auto">由所选图片广告决定</string>
+    <string name="an_title">已通过的公告</string>
+    <string name="an_intro">在“出版审查 → 公告新闻”中经管理员审核通过的公告。点按查看内容，再点“选择”用于本次申请。</string>
+    <string name="an_empty">还没有已通过的公告。请在“出版审查 → 公告新闻”中提交公告审核，管理员通过后会显示在这里。</string>
+    <string name="an_go_censor">申请公告审核</string>
+    <string name="an_select">选择</string>
+    <string name="an_selected">已选择</string>
+    <string name="an_requested">提交时间</string>
+    <string name="an_content">内容</string>
+    <string name="ai_title">已通过的图片广告</string>
+    <string name="ai_intro">在“出版审查 → 图片广告”中经管理员审核通过的图片广告。点按查看，再点“选择”用于本次申请。</string>
+    <string name="ai_empty">还没有已通过的图片广告。请在“出版审查 → 图片广告”中提交图片广告审核，管理员通过后会显示在这里。</string>
+    <string name="ai_go_censor">申请图片广告审核</string>
 </resources>

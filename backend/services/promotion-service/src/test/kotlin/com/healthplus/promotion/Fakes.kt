@@ -13,7 +13,6 @@ import com.healthplus.promotion.clients.MediaInfo
 import com.healthplus.promotion.clients.PayFromWallet
 import com.healthplus.promotion.clients.ProductsClient
 import com.healthplus.promotion.clients.ShopClient
-import com.healthplus.promotion.clients.ShopNoticeView
 import feign.FeignException
 import feign.Request
 import org.springframework.boot.test.context.TestConfiguration
@@ -77,12 +76,9 @@ class FakeFinance : FinanceClient {
     }
 }
 
-/** shops-service: the shops' notices, and the audit entries it is sent. */
+/** shops-service: the audit entries it is sent. */
 class FakeShop : ShopClient {
-    val notices = mutableMapOf<Long, MutableList<Pair<Boolean, ShopNoticeView>>>()
     val audits = mutableListOf<AuditRecord>()
-
-    override fun notices(id: Long, image: Boolean): List<ShopNoticeView> = notices[id].orEmpty().filter { it.first == image }.map { it.second }
 
     override fun audit(entry: AuditRecord) {
         audits += entry

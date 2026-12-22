@@ -10,7 +10,6 @@ import com.healthplus.promotion.domain.AdSort
 import com.healthplus.promotion.domain.AdStatus
 import com.healthplus.promotion.domain.BillKind
 import com.healthplus.promotion.clients.ShopNoticeView
-import com.healthplus.promotion.clients.ShopNotices
 import com.healthplus.promotion.domain.BillSettled
 import com.healthplus.promotion.clients.Finance
 import com.healthplus.promotion.domain.ZONE
@@ -45,6 +44,8 @@ data class AdView(
     val status: AdStatus, val rejectReason: String?, val classification: AdClassification?, val byPoints: Boolean,
     val description: String?, val withContact: Boolean, val withImages: Boolean, val additionalInfo: String?, val contactInfo: String?,
     val imageUrl: String? = null,
+    /** Image ads: the picture as a one-item list (older admin pages read this). */
+    val imageUrls: List<String> = listOfNotNull(imageUrl),
 )
 
 data class AdQuery(val kind: AdKind? = null, val status: AdStatus? = null, val q: String? = null, val sort: AdSort = AdSort.REQUEST, val shopId: Long? = null)
@@ -56,10 +57,10 @@ data class AdRequest(
     @field:NotNull val from: LocalDate?,
     @field:NotNull val to: LocalDate?,
     @field:NotNull val classification: AdClassification?,
-    /** Image ads: where it is shown (one of [AdService.IMAGE_POSITIONS]). */
+    /** Image ads: where it is shown (one of [AdService.IMAGE_POSITIONS]); the chosen image ad's position wins. */
     @field:Size(max = 40) val position: String? = null,
     val byPoints: Boolean = false,
-    /** Image ads: an approved picture of this shop. */
+    /** Image ads made from an older picture row without a picture: an approved picture of this shop. */
     @field:Size(max = 120) val imageKey: String? = null,
 )
 
@@ -87,7 +88,6 @@ data class AdDecisionRequest(@field:NotNull val status: AdStatus?, @field:Size(m
 @Service
 class AdService(
     private val ads: AdRepository,
-    private val notices: ShopNotices,
     private val finance: Finance,
     private val queries: Queries,
     private val audit: Outbox,
@@ -132,8 +132,21 @@ class AdService(
         audit.audit(caller, "AD_REMOVE", "Ad", id, shopId, a.title)
     }
 
-    /** The shop's notices an ad of [kind] can show (shops-service keeps them with the shop's site). */
-    fun notices(shopId: Long, kind: AdKind): List<ShopNoticeView> = notices.of(shopId, kind.isImage)
+    /**
+     * What an ad of [kind] can be made from, newest first: for Notice news, the shop's Publication censorship notices
+     * the admin approved; for image ads, its approved Publication censorship image ads (position, picture and text).
+     */
+    fun notices(shopId: Long, kind: AdKind): List<ShopNoticeView> =
+        if (kind.isImage) ads.findByShopIdAndKindAndStatusOrderByIdDesc(shopId, AdKind.CENSOR_IMAGE, AdStatus.APPROVED).mapNotNull {
+            val url = it.imageUrl ?: return@mapNotNull null
+            ShopNoticeView(it.id!!, it.title, it.additionalInfo ?: it.description.orEmpty(), imageKey = url.removePrefix(com.healthplus.promotion.clients.Pictures.PATH),
+                position = it.title.substringBefore(":").trim(), requestedAt = it.requestedAt, description = it.description,
+                additionalInfo = it.additionalInfo, contactInfo = it.contactInfo, imageUrl = url)
+        }
+        else ads.findByShopIdAndKindAndStatusOrderByIdDesc(shopId, AdKind.CENSOR_NEWS, AdStatus.APPROVED).map {
+            ShopNoticeView(it.id!!, it.title, it.content.orEmpty(), requestedAt = it.requestedAt, description = it.description,
+                withContact = it.withContact, withImages = it.withImages)
+        }
 
     /** Ad manage request. Paid with money: a bill is issued and the ad waits for the payment; with points it waits for review. */
     @Transactional
@@ -142,19 +155,23 @@ class AdService(
         // Placing an ad is Priority product management; paying it from the shop's points is Shop Wallet management.
         if (!kind.censorship) com.healthplus.kit.ActingShop.current()?.require("AD_PRIORITY")
         if (req.byPoints) com.healthplus.kit.ActingShop.current()?.require("AD_WALLET")
-        val n = notices.of(shopId, kind.isImage).firstOrNull { it.id == req.noticeId!! } ?: throw ApiException.notFound("Shop notice")
+        val n = notices(shopId, kind).firstOrNull { it.id == req.noticeId!! } ?: throw ApiException.notFound("Shop notice")
         checkPeriod(req.from!!, req.to!!)
-        val position = req.position?.trim()?.takeIf { it.isNotEmpty() }
-        if (kind.isImage && position !in IMAGE_POSITIONS) throw ApiException.badRequest("VALIDATION_FAILED", "position: must be one of $IMAGE_POSITIONS")
+        // An image ad is shown where its approved censorship image ad says.
+        val position = if (kind.isImage) n.position?.takeIf { it.isNotEmpty() } else null
+        if (kind.isImage && position == null) throw ApiException.badRequest("VALIDATION_FAILED", "The image ad has no position")
+        // An image ad shows the picture of the approved image ad chosen (still an approved picture of this shop).
         val imageUrl = if (kind.isImage) {
-            val key = req.imageKey?.trim()?.takeIf { it.isNotEmpty() }
-                ?: throw ApiException.badRequest("IMAGE_REQUIRED", "Choose an approved picture")
+            val key = (n.imageKey ?: req.imageKey)?.trim()?.takeIf { it.isNotEmpty() }
+                ?: throw ApiException.badRequest("IMAGE_REQUIRED", "Choose an approved image ad")
             pictures.requireApproved(shopId, key)
         } else null
         val price = req.classification!!.price
         val a = ads.save(
             Ad(
-                shopId = shopId, kind = kind, title = if (position != null) "$position: ${n.title}" else n.title, content = n.content,
+                // Image ads keep the censorship image ad's name ("Position: text").
+                shopId = shopId, kind = kind, title = n.title,
+                content = n.content,
                 status = if (kind.censorship) AdStatus.SUBMITTED else AdStatus.PAY_CONFIRM, requestedAt = Instant.now(clock),
                 displayFrom = req.from, displayTo = req.to, paid = price, classification = req.classification, byPoints = req.byPoints,
                 imageUrl = imageUrl,

@@ -167,6 +167,8 @@ object Routes {
     const val SALE_HELP_TOPIC = "sale_help/{${SaleHelpTopicFragment.ARG_TOPIC}}"
     fun saleHelp(topic: HelpTopic): String = "sale_help/${topic.name}"
     const val ADD_REDUCTION = "add_reduction"
+    const val APPROVED_NOTICES = "approved_notices/{${com.healthplus.app.ui.ad.ApprovedNoticesFragment.ARG_SELECTED}}"
+    const val APPROVED_IMAGE_ADS = "approved_image_ads/{${com.healthplus.app.ui.ad.ApprovedNoticesFragment.ARG_SELECTED}}"
     const val BUNDLE_EDIT = "bundle_edit/{${BundleEditFragment.ARG_ID}}"
     fun bundleEdit(id: Long): String = "bundle_edit/$id"
     const val BUNDLE_SELECT = "bundle_select?${BundleSelectFragment.ARG_IDS}={${BundleSelectFragment.ARG_IDS}}"
@@ -307,6 +309,15 @@ fun NavController.buildAppGraph(): NavGraph = createGraph(startDestination = Rou
 
     fragment<NormalReduceFragment>(Routes.reduce(ReduceMenuItem.NORMAL))
     fragment<AddReductionFragment>(Routes.ADD_REDUCTION)
+    // News service request → Notice: the approved Publication censorship notices to choose from.
+    fragment<com.healthplus.app.ui.ad.ApprovedNoticesFragment>(Routes.APPROVED_NOTICES) {
+        argument(com.healthplus.app.ui.ad.ApprovedNoticesFragment.ARG_SELECTED) { type = NavType.LongType; defaultValue = 0L }
+    }
+    // Image ad request → Image ad: the same page with the approved Publication censorship image ads.
+    fragment<com.healthplus.app.ui.ad.ApprovedNoticesFragment>(Routes.APPROVED_IMAGE_ADS) {
+        argument(com.healthplus.app.ui.ad.ApprovedNoticesFragment.ARG_SELECTED) { type = NavType.LongType; defaultValue = 0L }
+        argument(com.healthplus.app.ui.ad.ApprovedNoticesFragment.ARG_IMAGE) { type = NavType.BoolType; defaultValue = true }
+    }
     fragment<BundleEditFragment>(Routes.BUNDLE_EDIT) {
         argument(BundleEditFragment.ARG_ID) { type = NavType.LongType }
     }

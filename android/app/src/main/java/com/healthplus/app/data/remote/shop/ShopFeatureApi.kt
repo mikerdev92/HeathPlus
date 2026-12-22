@@ -187,7 +187,17 @@ data class AdDto(
     val classification: String? = null, val byPoints: Boolean = false, val description: String? = null, val withContact: Boolean = false,
     val withImages: Boolean = false, val additionalInfo: String? = null, val contactInfo: String? = null, val imageUrl: String? = null,
 )
-@Serializable data class ShopNoticeDto(val id: Long, val title: String, val content: String)
+/** An approved notice, or image ad with its picture ([imageKey]), that a request can be made from. */
+/**
+ * What an ad can be made from. Notice news: a Publication censorship notice the admin approved ([requestedAt],
+ * [description], [withContact], [withImages] as submitted). Image ads: [imageKey] and [position].
+ */
+@Serializable data class ShopNoticeDto(
+    val id: Long, val title: String, val content: String, val imageKey: String? = null, val position: String? = null,
+    val requestedAt: String? = null, val description: String? = null, val withContact: Boolean = false, val withImages: Boolean = false,
+    /** Image ads (an approved Publication censorship image ad): its additional and contact info. */
+    val additionalInfo: String? = null, val contactInfo: String? = null,
+)
 @Serializable
 data class AdRequestBody(
     val kind: String, val noticeId: Long?, val from: String, val to: String, val classification: String, val position: String? = null, val byPoints: Boolean = false,
